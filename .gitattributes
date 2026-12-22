@@ -1,0 +1,5 @@
+# Siempre con saltos de línea de Linux (LF), también al descargarlo en Windows:
+# los scripts .sh con saltos de Windows (CRLF) fallan en bash.
+* text=auto eol=lf
+*.png binary
+*.jks binary
