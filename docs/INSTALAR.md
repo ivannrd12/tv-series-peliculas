@@ -46,7 +46,7 @@ Hay dos formas; la primera es la más cómoda.
 1. Instala **Downloader** (de AFTVnews) desde Google Play en la tele.
 2. Activa sus fuentes desconocidas como en el paso 2 de la opción A.
 3. En Downloader escribe esta dirección (siempre baja la última versión):
-   `https://github.com/USUARIO/REPO/releases/latest/download/TVSP-android.apk`
+   `https://github.com/ivannrd12/tv-series-peliculas/releases/latest/download/TVSP-android.apk`
 4. Cuando termine, pulsa **Instalar**.
 
 La primera vez que abras la app en la tele verás un **código QR**: escanéalo con el móvil para mandarle tu
