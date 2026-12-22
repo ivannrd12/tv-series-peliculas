@@ -108,7 +108,10 @@ jobs:
       - name: Prueba de humo (app y reproductor)
         run: |
           herramientas/preparar-web.sh
-          escritorio/pruebas/humo.sh
+          # Si falla, lo que dijo la prueba se ve en el resumen de la ejecución (sin iniciar sesión)
+          set +e; escritorio/pruebas/humo.sh 2>&1 | tee humo.log; r=${PIPESTATUS[0]}; set -e
+          if [ "$r" != 0 ]; then { echo '### Prueba de humo fallida'; echo '```'; tail -n 120 humo.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"; fi
+          exit $r
       - name: Compilar
         run: |
           cd escritorio
@@ -150,7 +153,10 @@ jobs:
       - name: Prueba de humo (app y reproductor)
         run: |
           herramientas/preparar-web.sh
-          escritorio/pruebas/humo.sh
+          # Si falla, lo que dijo la prueba se ve en el resumen de la ejecución (sin iniciar sesión)
+          set +e; escritorio/pruebas/humo.sh 2>&1 | tee humo.log; r=${PIPESTATUS[0]}; set -e
+          if [ "$r" != 0 ]; then { echo '### Prueba de humo fallida'; echo '```'; tail -n 120 humo.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"; fi
+          exit $r
       - name: Compilar
         run: cd escritorio && ./construir.sh --win
       - uses: actions/upload-artifact@v4
