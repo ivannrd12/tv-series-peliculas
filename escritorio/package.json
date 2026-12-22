@@ -3,7 +3,7 @@
   "productName": "TVSP",
   "version": "3.11.0",
   "description": "Reproductor IPTV con guía, perfiles, deportes y grabaciones (Windows y Linux)",
-  "author": "Iván <ivan@tvsp.local>",
+  "author": "Iván Nebreda",
   "homepage": "https://github.com/",
   "main": "principal.js",
   "private": true,
@@ -103,5 +103,6 @@
       "mpv-config/**"
     ]
   },
-  "desktopName": "tvsp.desktop"
+  "desktopName": "tvsp.desktop",
+  "license": "MIT"
 }

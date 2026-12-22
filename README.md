@@ -45,3 +45,15 @@ herramientas/ scripts comunes (preparar la web con la clave de TMDB)
 ```
 
 Cómo está hecha, cómo probarla y cómo publicar una versión: **[docs/DESARROLLO.md](docs/DESARROLLO.md)**.
+
+## Licencia
+
+Código bajo **[licencia MIT](LICENSE)**: puedes usarlo, cambiarlo y compartirlo libremente, siempre que
+mantengas el aviso de autoría. Se ofrece tal cual, sin garantías.
+
+Usa código y programas de otros, cada uno con su licencia: [mpv](https://mpv.io) (GPL, va incluido en el
+instalador de Windows; su código está en github.com/mpv-player/mpv), [Electron](https://www.electronjs.org)
+(MIT), [ExoPlayer/Media3](https://developer.android.com/media/media3) (Apache 2.0), el decodificador
+FFmpeg de [Jellyfin](https://github.com/jellyfin/jellyfin-androidx-media) (FFmpeg, LGPL/GPL), qrcode.js (MIT) y
+hls.js (Apache 2.0). Datos de [TMDB](https://www.themoviedb.org) (esta app usa su API pero no está
+respaldada ni certificada por TMDB) y de ESPN.
