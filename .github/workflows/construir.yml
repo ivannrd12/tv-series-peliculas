@@ -1,4 +1,5 @@
-# Prueba y compila la app en cada cambio. Con una etiqueta de versión (git tag v3.11 && git push --tags)
+# Prueba y compila la app en cada cambio. Para publicar una versión: en GitHub, Actions → «Probar y
+# compilar» → Run workflow → escribir la versión (3.12); o con una etiqueta (git tag v3.12 && git push --tags). Entonces
 # además publica en "Releases": el APK (móviles y teles), el instalador de Windows y Linux (.deb y AppImage).
 #
 # Las versiones públicas NO llevan clave de TMDB: cada persona pone la suya en la app (es gratis).
@@ -14,10 +15,20 @@ on:
     branches: [main]
     tags: ["v*"]
   pull_request:
+  # Publicar desde la web: Actions → «Probar y compilar» → Run workflow → escribir la versión (3.12)
   workflow_dispatch:
+    inputs:
+      version:
+        description: "Versión a publicar (por ejemplo 3.12). Vacío: solo probar y compilar"
+        required: false
+        default: ""
 
 permissions:
   contents: read
+
+env:
+  # La versión: de la etiqueta (v3.12) o de lo escrito al lanzarlo a mano. Vacío = no se publica.
+  PUBLICAR: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || (inputs.version != '' && format('v{0}', inputs.version) || '') }}
 
 
 jobs:
@@ -48,8 +59,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: "8.14.3" }
       - name: Versión
-        run: echo "TVSP_VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
-        if: startsWith(github.ref, 'refs/tags/v')
+        run: echo "TVSP_VERSION=${PUBLICAR#v}" >> "$GITHUB_ENV"
+        if: env.PUBLICAR != ''
       - name: Firma (si está configurada)
         env: { FIRMA_B64: "${{ secrets.TVSP_FIRMA_B64 }}" }
         run: |
@@ -82,8 +93,8 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: "22" }
       - name: Versión
-        run: echo "VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
-        if: startsWith(github.ref, 'refs/tags/v')
+        run: echo "VERSION=${PUBLICAR#v}" >> "$GITHUB_ENV"
+        if: env.PUBLICAR != ''
       - name: Preparar
         run: |
           sudo apt-get update -q
@@ -116,8 +127,8 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
       - name: Versión
-        run: echo "VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
-        if: startsWith(github.ref, 'refs/tags/v')
+        run: echo "VERSION=${PUBLICAR#v}" >> "$GITHUB_ENV"
+        if: env.PUBLICAR != ''
       - name: Descargar mpv para Windows (va dentro del instalador)
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
@@ -142,7 +153,7 @@ jobs:
 
   publicar:
     name: Publicar versión
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: startsWith(github.ref, 'refs/tags/v') || inputs.version != ''
     needs: [android, linux, windows]
     runs-on: ubuntu-latest
     permissions: { contents: write }
@@ -156,6 +167,11 @@ jobs:
           # Copia con nombre fijo: así .../releases/latest/download/TVSP-android.apk siempre baja la última
           cp salida/TVSP-*-android.apk salida/TVSP-android.apk
           ls -l salida
-          gh release create "$GITHUB_REF_NAME" salida/* \
-            --title "TV, series y películas ${GITHUB_REF_NAME#v}" \
-            --notes-file docs/NOVEDADES.md
+          # Si la versión ya existe (por ejemplo, creada desde la web), se le suben los archivos
+          if gh release view "$PUBLICAR" >/dev/null 2>&1; then
+            gh release upload "$PUBLICAR" salida/* --clobber
+          else
+            gh release create "$PUBLICAR" salida/* --target "$GITHUB_SHA" \
+              --title "TV, series y películas ${PUBLICAR#v}" \
+              --notes-file docs/NOVEDADES.md
+          fi

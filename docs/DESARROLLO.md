@@ -125,8 +125,9 @@ cd escritorio && ./construir.sh --win         # Windows: instalador .exe (necesi
 ## Publicar una versión
 
 1. Pasar las pruebas y apuntar los cambios en `docs/NOVEDADES.md` (es el texto de la versión).
-2. `git tag v3.12 && git push origin v3.12`. GitHub compila Android, Windows y Linux y lo publica en
-   Releases. El número sale de la etiqueta (Android: versión 3.12, código 3120).
+2. En GitHub: **Actions → Probar y compilar → Run workflow**, escribir la versión (`3.12`) y pulsar *Run*.
+   (O con una etiqueta: `git tag v3.12 && git push origin v3.12`.) GitHub pasa las pruebas, compila Android,
+   Windows y Linux y lo publica en Releases (Android: versión 3.12, código 3120).
 
 Secretos de GitHub (*Settings → Secrets and variables → Actions*), una sola vez:
 
