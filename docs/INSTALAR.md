@@ -1,0 +1,129 @@
+# Cómo instalar la app
+
+Todo se descarga de **Releases** (en la página del proyecto en GitHub, a la derecha), en la última versión.
+Es gratis y no pide cuenta. Después de instalar, mira [Primeros pasos](#primeros-pasos).
+
+- [Móvil Android](#móvil-android)
+- [Tele (Google TV / Android TV)](#tele-google-tv--android-tv)
+- [Windows](#windows)
+- [Linux Mint, Ubuntu, Debian](#linux-mint-ubuntu-debian)
+- [Cualquier Linux (AppImage)](#cualquier-linux-appimage)
+- [Actualizar y desinstalar](#actualizar)
+
+---
+
+## Móvil Android
+
+Necesitas Android 7 o superior.
+
+1. En el móvil, abre la última versión en Releases y descarga **`TVSP-…-android.apk`**.
+2. Ábrelo desde las notificaciones o desde *Archivos → Descargas*.
+3. Si Android pregunta, permite **«Instalar aplicaciones desconocidas»** para el navegador o el gestor de
+   archivos que uses (solo hace falta la primera vez).
+4. Si sale un aviso de **Play Protect** («aplicación no reconocida»), pulsa *Más detalles → Instalar de todas
+   formas*. Sale porque la app no está en Google Play, no porque tenga nada malo.
+5. Abre **TV, series y películas** y acepta las notificaciones si quieres avisos de programas o de gol.
+
+## Tele (Google TV / Android TV)
+
+Es el mismo archivo `.apk` que en el móvil: la app detecta sola que está en una tele.
+Hay dos formas; la primera es la más cómoda.
+
+### Opción A: desde el móvil con «Send files to TV»
+
+1. Instala **Send files to TV** desde Google Play en la tele y en el móvil (es gratis).
+2. En la tele, activa las fuentes desconocidas para esa app:
+   - En **Google TV**: *Ajustes → Sistema → Información* y pulsa 7 veces sobre *Compilación del SO de Android TV*
+     hasta que diga que eres desarrollador. Después *Ajustes → Aplicaciones → Seguridad y restricciones →
+     Fuentes desconocidas* y activa **Send files to TV**.
+   - En Android TV antiguo: *Ajustes → Seguridad → Fuentes desconocidas*.
+3. Descarga el `.apk` en el móvil (como arriba, sin instalarlo), abre Send files to TV en los dos aparatos,
+   en la tele pulsa *Receive* y en el móvil *Send* → elige el `.apk` → tu tele.
+4. En la tele, abre el archivo recibido y pulsa **Instalar**.
+
+### Opción B: directamente en la tele con «Downloader»
+
+1. Instala **Downloader** (de AFTVnews) desde Google Play en la tele.
+2. Activa sus fuentes desconocidas como en el paso 2 de la opción A.
+3. En Downloader escribe esta dirección (siempre baja la última versión):
+   `https://github.com/USUARIO/REPO/releases/latest/download/TVSP-android.apk`
+4. Cuando termine, pulsa **Instalar**.
+
+La primera vez que abras la app en la tele verás un **código QR**: escanéalo con el móvil para mandarle tu
+lista sin teclear con el mando.
+
+## Windows
+
+Windows 10 u 11 de 64 bits. El reproductor (mpv) ya va incluido: no hay que instalar nada más.
+
+1. Descarga **`TVSP-…-win-x64.exe`** y ábrelo.
+2. Si aparece **«Windows protegió su PC»**, pulsa *Más información → Ejecutar de todas formas*.
+   Sale porque el instalador no está firmado con un certificado de pago.
+3. Elige la carpeta (o deja la que propone) y termina. Se crea un acceso en el escritorio y en el menú Inicio.
+4. La primera vez, si el **Firewall** pregunta, permite el acceso en **redes privadas**: hace falta para
+   manejar el ordenador con el móvil y para recibir lo que mandas desde el móvil.
+
+Las grabaciones y descargas se guardan en *Vídeos\TV, series y películas*.
+
+## Linux Mint, Ubuntu, Debian
+
+Paquete `.deb` de 64 bits. Se instala para **todos los usuarios** del ordenador e instala solo el
+reproductor mpv si no lo tienes.
+
+1. Descarga **`TVSP-…-linux-amd64.deb`**.
+2. Haz doble clic sobre él (en Linux Mint se abre el instalador de paquetes) y pulsa *Instalar paquete*.
+   O en una terminal, desde la carpeta de descargas:
+   ```
+   sudo apt install ./TVSP-*-linux-amd64.deb
+   ```
+3. Ábrela desde el menú: **TV, series y películas** (o escribiendo `tvsp` en una terminal).
+
+Las grabaciones y descargas se guardan en *Vídeos/TV, series y películas* de cada usuario.
+
+## Cualquier Linux (AppImage)
+
+Para distribuciones que no usan `.deb` (Fedora, Arch, openSUSE…). No se instala: es un único archivo.
+
+1. Instala el reproductor **mpv** con el gestor de tu distribución, por ejemplo:
+   `sudo dnf install mpv` · `sudo pacman -S mpv` · `sudo zypper install mpv`
+2. Descarga **`TVSP-…-linux-x86_64.AppImage`**, dale permiso de ejecución
+   (clic derecho → *Propiedades → Permisos → Permitir ejecutar*, o `chmod +x TVSP-*.AppImage`) y ábrelo.
+3. Si no arranca y dice algo de **FUSE**, instala `libfuse2` (en Ubuntu 24.04: `libfuse2t64`).
+
+---
+
+## Primeros pasos
+
+1. **Pon tu lista**: pega la dirección M3U de tu proveedor o elige el archivo. En la tele, escanea el QR
+   con el móvil y mándala desde allí.
+2. **Crea tu perfil** y elige avatar.
+3. En **Ajustes** elige idioma de audio y subtítulos, tus **competiciones y equipos favoritos** y, si quieres,
+   los avisos de gol (desactivados por defecto).
+4. Si tienes la app en la tele y en el móvil, en la misma Wi‑Fi se encuentran solos: los perfiles se
+   sincronizan y puedes **enviar a la tele** o usar el móvil como **mando**.
+
+## Actualizar
+
+- **Android (móvil y tele)**: instala el `.apk` nuevo encima, igual que la primera vez. No se pierde nada.
+- **Windows**: abre el instalador nuevo; sustituye la versión anterior y mantiene tus datos.
+- **Linux .deb**: instala el `.deb` nuevo igual que el primero.
+- **AppImage**: cambia el archivo por el nuevo.
+
+## Desinstalar
+
+- **Android**: mantén pulsado el icono → *Desinstalar* (en la tele: *Ajustes → Aplicaciones*).
+- **Windows**: *Configuración → Aplicaciones → TV, series y películas → Desinstalar*.
+- **Linux .deb**: desde el gestor de software o con `sudo apt remove tvsp-escritorio`.
+- **AppImage**: borra el archivo.
+
+Las grabaciones y descargas no se borran al desinstalar: están en tu carpeta de Vídeos.
+
+## Problemas frecuentes
+
+- **«Falta el reproductor mpv»** (Linux AppImage): instálalo → `sudo apt install mpv`.
+- **El móvil no encuentra la tele o el ordenador**: tienen que estar en la misma Wi‑Fi, y en Windows hay
+  que permitir la app en el Firewall (redes privadas).
+- **Un canal se corta** (Android): en el reproductor, *Ajustes → ¿Por qué se corta?* te dice si es la Wi‑Fi, internet,
+  el proveedor o el canal.
+- **No salen carátulas**: la versión compilada en GitHub trae una clave de TMDB; si compilas tú la app sin
+  ella, pon tu propia clave gratuita de themoviedb.org en Ajustes.

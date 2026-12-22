@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ficha de la app: permisos, pantallas y cómo aparece en la tele -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Internet: catálogo del PC, carátulas y vídeos del proveedor -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- "Seguir viendo" en la pantalla de inicio de Google TV -->
+    <uses-permission android:name="com.android.providers.tv.permission.WRITE_EPG_DATA" />
+    <!-- Buscar la Samsung (DLNA) en la Wi-Fi -->
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Recibir desde el móvil: servicio siempre activo, arrancar al encender la caja
+         y poder abrir la app sola ("Mostrar sobre otras apps") -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <!-- Descargas propias (pelis y capítulos para ver sin conexión) -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Grabaciones: empezar a la hora exacta aunque el móvil esté en reposo -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+
+    <!-- Es una app de tele: no necesita pantalla táctil -->
+    <uses-feature android:name="android.software.leanback" android:required="false" />
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+
+    <!-- usesCleartextTraffic: deja usar "http://" (el PC y muchos canales no usan https) -->
+    <application
+        android:label="TV, series y películas"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:banner="@drawable/banner"
+        android:usesCleartextTraffic="true"
+        android:theme="@android:style/Theme.DeviceDefault.NoActionBar.Fullscreen">
+
+        <!-- Pantalla principal: la web con carátulas, secciones y fichas -->
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:configChanges="orientation|screenSize|screenLayout|keyboard|keyboardHidden|navigation">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <!-- LEANBACK_LAUNCHER: que salga en el menú de apps de Google TV -->
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- Pantalla del reproductor (ExoPlayer) -->
+        <!-- supportsPictureInPicture: ventana flotante en los móviles -->
+        <activity
+            android:name=".ReproductorActivity"
+            android:exported="false"
+            android:supportsPictureInPicture="true"
+            android:resizeableActivity="true"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation" />
+
+        <!-- Receptor de la tele (puerto 8738): lo que mandan los móviles -->
+        <service
+            android:name=".DescargaServicio"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+        <service
+            android:name=".ReceptorService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Recibir en la tele lo que se manda desde el móvil de casa" />
+        </service>
+
+        <!-- Grabaciones de programas (móvil) -->
+        <receiver android:name=".Grabaciones" android:exported="false" />
+        <service
+            android:name=".GrabacionServicio"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+
+        <!-- Recordatorios de partidos y programas -->
+        <receiver android:name=".Avisos" android:exported="false" />
+        <receiver android:name=".VigilaCuenta" android:exported="false" />
+        <!-- Avisos de gol de tus equipos (móvil) -->
+        <receiver android:name=".Goles" android:exported="false" />
+        <service
+            android:name=".GolesServicio"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+
+        <!-- Al encender la caja: arrancar el receptor -->
+        <receiver android:name=".AlEncender" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>

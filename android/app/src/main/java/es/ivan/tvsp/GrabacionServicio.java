@@ -1,0 +1,245 @@
+package es.ivan.tvsp;
+
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.app.Service;
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.ServiceInfo;
+import android.os.Build;
+import android.os.IBinder;
+import android.os.PowerManager;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+
+/**
+ * Graba un programa del directo en el móvil (de uno en uno).
+ *
+ * CORTE GARANTIZADO, para no llenar la memoria:
+ *   1. Se graba hasta la hora de fin de la guía + 3 minutos, y ni un segundo más:
+ *      además del bucle, un temporizador corta la conexión a esa hora.
+ *   2. Tope absoluto de 4 horas (aunque la guía dijera otra cosa).
+ *   3. Antes de empezar se calcula cuánto ocupará (≈ 2 GB por hora) y, si no cabe, no se graba.
+ *      Mientras graba, si quedan menos de 300 MB libres, se para y se guarda lo grabado.
+ *   4. Si el servidor corta, se reintenta como mucho 6 veces (esperando cada vez más) y se
+ *      para: así no se insiste contra la cuenta si otro aparato la está usando.
+ * Mientras graba, las descargas esperan; si en el móvil se pone otra cosa, la grabación se para.
+ */
+public class GrabacionServicio extends Service {
+    private static final String AGENTE = "VLC/3.0.20 LibVLC/3.0.20";
+    private static final int NOTI = 3;
+    private static final long BYTES_POR_SEGUNDO = 550_000;        // ≈ 4,4 Mbps (un directo HD típico)
+    private static final long LIBRE_MINIMO = 300L * 1024 * 1024;
+
+    private static volatile GrabacionServicio activo;
+    private volatile boolean parar;
+    private volatile String motivoParar = "";
+    private volatile HttpURLConnection conexion;
+    private PowerManager.WakeLock despierto;
+
+    static void empezar(Context c, String id) {
+        Intent i = new Intent(c, GrabacionServicio.class).putExtra("id", id);
+        if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i); else c.startService(i);
+    }
+
+    /** Parar la grabación en curso (botón, borrarla, o el usuario pone otra cosa en el móvil). */
+    static void parar(Context c, String motivo) {
+        GrabacionServicio s = activo;
+        if (s == null) return;
+        s.motivoParar = motivo;
+        s.parar = true;
+        s.cortar();
+    }
+
+    static boolean grabando() { return activo != null && !activo.parar; }
+
+    @Override public IBinder onBind(Intent i) { return null; }
+
+    @Override
+    public int onStartCommand(Intent intent, int flags, int startId) {
+        if ("parar".equals(intent != null ? intent.getAction() : null)) { parar(this, "parada"); return START_NOT_STICKY; }
+        String id = intent != null ? intent.getStringExtra("id") : null;
+        Notification n = notificacion("Preparando la grabación…", "", true);
+        if (Build.VERSION.SDK_INT >= 34) startForeground(NOTI, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC);
+        else startForeground(NOTI, n);
+        if (id == null || activo != null) { if (activo == null) stopSelf(); return START_NOT_STICKY; }
+        activo = this;
+        despierto = ((PowerManager) getSystemService(POWER_SERVICE)).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "tvsp:grabar");
+        despierto.acquire(Grabaciones.MAXIMO + Grabaciones.DESPUES + 120_000);
+        new Thread(() -> grabar(id), "grabar").start();
+        return START_NOT_STICKY;
+    }
+
+    @Override
+    public void onDestroy() {
+        parar = true;
+        cortar();
+        activo = null;
+        if (despierto != null && despierto.isHeld()) despierto.release();
+        super.onDestroy();
+    }
+
+    private void cortar() {
+        HttpURLConnection c = conexion;
+        if (c != null) new Thread(c::disconnect).start();
+    }
+
+    // ------------------------------------------------------------------
+
+    private void grabar(String id) {
+        JSONObject g = Grabaciones.buscar(this, id);
+        String estadoFinal = "fallo", motivo = "";
+        try {
+            if (g == null || !"programada".equals(g.optString("estado"))) return;
+            long ahora = System.currentTimeMillis();
+            long hasta = Math.min(g.getLong("fin") + Grabaciones.DESPUES, ahora + Grabaciones.MAXIMO);
+            String titulo = g.optString("titulo"), canal = g.optString("canal");
+            File archivo = new File(g.getString("archivo"));
+            //noinspection ResultOfMethodCallIgnored
+            archivo.getParentFile().mkdirs();
+
+            // ¿Cabe? (lo que dura × lo que suele ocupar un directo, más un margen)
+            long necesita = (hasta - ahora) / 1000 * BYTES_POR_SEGUNDO + LIBRE_MINIMO;
+            if (archivo.getParentFile().getUsableSpace() < necesita) {
+                estadoFinal = "sin espacio";
+                motivo = "Hacían falta unos " + (necesita >> 20) + " MB libres";
+                return;
+            }
+
+            Grabaciones.cambiar(this, id, "estado", "grabando");
+            DescargaServicio.pausarPorGrabacion(true);
+            avisarCajas(g, "Grabando: " + canal);
+            aviso(titulo, "Grabando " + canal + " hasta las " + hora(hasta), true);
+
+            // Corte por hora garantizado, aunque una lectura se quedara colgada
+            new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
+                if (activo == this) { motivoParar = "fin"; parar = true; cortar(); }
+            }, hasta - ahora + 5_000);
+
+            JSONArray urls = g.optJSONArray("urls");
+            int fallos = 0, cual = 0;
+            try (FileOutputStream salida = new FileOutputStream(archivo, true)) {
+                byte[] buf = new byte[64 * 1024];
+                while (!parar && System.currentTimeMillis() < hasta) {
+                    String url = Cuenta.completar(this, urls.getString(cual % urls.length()));
+                    try {
+                        HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+                        c.setRequestProperty("User-Agent", AGENTE);
+                        c.setConnectTimeout(10_000);
+                        c.setReadTimeout(20_000);
+                        conexion = c;
+                        if (c.getResponseCode() >= 400) throw new Exception("HTTP " + c.getResponseCode());
+                        long ultimoControl = 0;
+                        try (InputStream in = c.getInputStream()) {
+                            int n;
+                            while (!parar && (n = in.read(buf)) > 0) {
+                                salida.write(buf, 0, n);
+                                fallos = 0;
+                                long t = System.currentTimeMillis();
+                                if (t >= hasta) break;
+                                if (t - ultimoControl > 10_000) {
+                                    ultimoControl = t;
+                                    if (archivo.getParentFile().getUsableSpace() < LIBRE_MINIMO) {
+                                        motivoParar = "sin espacio"; parar = true;
+                                    }
+                                }
+                            }
+                        }
+                        c.disconnect();
+                    } catch (Exception e) {
+                        if (parar || System.currentTimeMillis() >= hasta) break;
+                        if (++fallos > 6) { motivoParar = "cortada"; motivo = "El servidor dejó de enviar (¿otro aparato usando la cuenta?)"; break; }
+                        cual++;                                                  // probar la otra dirección del canal
+                        dormir(Math.min(60_000, 5_000L << (fallos - 1)));       // 5, 10, 20, 40, 60, 60 s
+                    }
+                }
+            }
+            long bytes = archivo.length();
+            if (bytes < 1_000_000) { estadoFinal = "fallo"; if (motivo.isEmpty()) motivo = "No llegó a grabarse nada"; archivo.delete(); }
+            else if (motivoParar.equals("sin espacio")) { estadoFinal = "sin espacio"; motivo = "Se paró al quedarse el móvil sin espacio"; }
+            else if (motivoParar.equals("cortada") || motivoParar.equals("video")) {
+                estadoFinal = "cortada";
+                if (motivoParar.equals("video")) motivo = "Se paró al poner otra cosa en el móvil";
+            } else if (motivoParar.equals("parada")) { estadoFinal = "lista"; motivo = "Parada a mano"; }
+            else estadoFinal = "lista";
+        } catch (Exception e) {
+            motivo = e.getMessage() != null ? e.getMessage() : "";
+        } finally {
+            if (g != null && !"borrada".equals(motivoParar)) {
+                Grabaciones.cambiar(this, id, "estado", estadoFinal);
+                Grabaciones.cambiar(this, id, "motivo", motivo);
+                aviso(g.optString("titulo"), textoFinal(estadoFinal, motivo), false);
+            }
+            if (g != null) avisarCajas(g, "");
+            DescargaServicio.pausarPorGrabacion(false);
+            activo = null;
+            stopForeground(true);                                          // quita "Grabando…"; queda el aviso final
+            stopSelf();
+        }
+    }
+
+    private static String textoFinal(String estado, String motivo) {
+        switch (estado) {
+            case "lista": return "Grabación lista" + (motivo.isEmpty() ? "" : " (" + motivo.toLowerCase() + ")");
+            case "sin espacio": return "Sin espacio: " + motivo;
+            case "cortada": return "Grabación cortada" + (motivo.isEmpty() ? "" : ": " + motivo);
+            default: return "No se pudo grabar" + (motivo.isEmpty() ? "" : ": " + motivo);
+        }
+    }
+
+    /** En las cajas de casa: "Móvil de Iván · Grabando: DAZN 1" (para que nadie corte la grabación sin saberlo). */
+    private void avisarCajas(JSONObject g, String que) {
+        JSONArray cajas = g.optJSONArray("cajas");
+        if (cajas == null) return;
+        new Thread(() -> {
+            for (int i = 0; i < cajas.length(); i++) {
+                try {
+                    HttpURLConnection c = (HttpURLConnection) new URL(cajas.getString(i) + "/viendo").openConnection();
+                    c.setConnectTimeout(1500); c.setReadTimeout(1500); c.setDoOutput(true);
+                    c.setRequestProperty("Content-Type", "application/json");
+                    c.getOutputStream().write(new JSONObject().put("aparato", g.optString("aparato")).put("que", que)
+                            .toString().getBytes(StandardCharsets.UTF_8));
+                    c.getResponseCode();
+                    c.disconnect();
+                } catch (Exception ignorado) { }
+            }
+        }).start();
+    }
+
+    private void aviso(String titulo, String texto, boolean enCurso) {
+        getSystemService(NotificationManager.class).notify(enCurso ? NOTI : ("g" + titulo).hashCode(), notificacion(titulo, texto, enCurso));
+    }
+
+    private Notification notificacion(String titulo, String texto, boolean enCurso) {
+        NotificationManager nm = getSystemService(NotificationManager.class);
+        if (Build.VERSION.SDK_INT >= 26)
+            nm.createNotificationChannel(new NotificationChannel("grabaciones", "Grabaciones", NotificationManager.IMPORTANCE_LOW));
+        Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(this, "grabaciones") : new Notification.Builder(this);
+        b.setSmallIcon(android.R.drawable.ic_btn_speak_now).setContentTitle(titulo).setContentText(texto)
+                .setOngoing(enCurso).setOnlyAlertOnce(true)
+                .setContentIntent(PendingIntent.getActivity(this, 3, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE));
+        if (enCurso) {
+            PendingIntent stop = PendingIntent.getService(this, 4, new Intent(this, GrabacionServicio.class).setAction("parar"),
+                    PendingIntent.FLAG_IMMUTABLE);
+            b.addAction(new Notification.Action.Builder(
+                    android.graphics.drawable.Icon.createWithResource(this, android.R.drawable.ic_media_pause), "Parar", stop).build());
+        }
+        return b.build();
+    }
+
+    private static String hora(long ms) {
+        return new java.text.SimpleDateFormat("HH:mm", java.util.Locale.ROOT).format(new java.util.Date(ms));
+    }
+
+    private static void dormir(long ms) { try { Thread.sleep(ms); } catch (InterruptedException ignorado) { } }
+}

@@ -1,0 +1,17 @@
+# Lo que se genera al compilar
+web/js/nucleo/claves.js
+android/build/
+android/app/build/
+android/.gradle/
+android/local.properties
+android/app/src/main/assets/web/
+escritorio/node_modules/
+escritorio/dist/
+escritorio/web/
+escritorio/mpv/
+__pycache__/
+*.pyc
+# Firma del APK: nunca en el repositorio (va como secreto de GitHub)
+*.jks
+*.keystore
+.DS_Store

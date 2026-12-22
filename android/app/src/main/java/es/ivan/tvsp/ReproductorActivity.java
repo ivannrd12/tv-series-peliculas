@@ -1,0 +1,1285 @@
+package es.ivan.tvsp;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.app.PictureInPictureParams;
+import android.content.Intent;
+import android.content.pm.ActivityInfo;
+import android.content.res.Configuration;
+import android.graphics.Color;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.util.Rational;
+import android.util.TypedValue;
+import android.view.GestureDetector;
+import android.view.Gravity;
+import android.view.KeyEvent;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
+import android.view.WindowManager;
+import android.widget.FrameLayout;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import androidx.annotation.OptIn;
+import androidx.media3.common.C;
+import androidx.media3.common.Format;
+import androidx.media3.common.MediaItem;
+import androidx.media3.common.MimeTypes;
+import androidx.media3.common.PlaybackException;
+import androidx.media3.common.Player;
+import androidx.media3.common.TrackSelectionOverride;
+import androidx.media3.common.Tracks;
+import androidx.media3.common.util.UnstableApi;
+import androidx.media3.datasource.DefaultDataSource;
+import androidx.media3.datasource.DefaultHttpDataSource;
+import androidx.media3.exoplayer.DecoderCounters;
+import androidx.media3.exoplayer.DefaultLoadControl;
+import androidx.media3.exoplayer.DefaultRenderersFactory;
+import androidx.media3.exoplayer.ExoPlayer;
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
+import androidx.media3.exoplayer.source.ProgressiveMediaSource;
+import androidx.media3.ui.AspectRatioFrameLayout;
+import androidx.media3.ui.PlayerView;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.File;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * Reproductor (ExoPlayer / Media3 + FFmpeg para el sonido).
+ *
+ * EN LA TELE (mando, sin botones en pantalla):
+ *   Directos:            ▲ ▼ canal · ◀ ▶ 10 s · OK pausa
+ *   Películas y series:  ◀ ▶ 10 s · OK pausa · ▲ ▼ ver la barra
+ *   Mantener OK (o botón Menú): ajustes de audio, subtítulos e imagen.
+ *
+ * EN EL MÓVIL (táctil): PanelTactil con línea de tiempo, ±10 s, DIRECTO, mandar a la tele,
+ *   ajustes, ventana flotante y bloqueo. Doble toque a un lado = 10 s; deslizar arriba/abajo = canal.
+ *
+ * DIRECTO CON PAUSA Y RETROCESO: el Grabador guarda el canal en el aparato y el
+ *   reproductor lee de esa grabación (BufferDataSource). Ver Grabador.java.
+ */
+@OptIn(markerClass = UnstableApi.class)
+public class ReproductorActivity extends Activity implements PanelTactil.Acciones {
+
+    private static final String AGENTE = "VLC/3.0.20 LibVLC/3.0.20";
+    private static final long SALTO = 10_000;
+    private static final long OCULTAR = 3_000;
+    private static final long MARGEN_DIRECTO = 8_000;
+
+    // gratis: la primera dirección es la emisión oficial gratuita (canal en abierto): no gasta la cuenta
+    private static class Canal { String clave, nombre, ahora; boolean gratis; List<String> urls = new ArrayList<>(); }
+    private static class Tele { String nombre, ip, dlna; int puerto; }   // dlna: tele sin nuestra app (Samsung)
+
+    private ExoPlayer player;
+    private PlayerView vista;
+    private PanelTactil panel;                 // solo en el móvil
+    private boolean enTele, enVentana, okLargo;
+    private TextView rotulo, estado, marcador, stats;
+    private boolean verStats, conRetroceso = true, parado;
+    private long inicioFallos;
+    private boolean listoAbierto;                 // el directo normal llegó a verse desde que se abrió
+    private int fallosSeguidos;
+    // Diagnóstico de cortes: cuántos cortes ha habido en esta sesión y cuándo
+    private int cortes;
+    private final java.util.ArrayDeque<Long> horasCortes = new java.util.ArrayDeque<>();
+    private long ultimoDiagnosticoAuto;
+    private long estimacionRed = -1;            // bits/s que estima ExoPlayer (sin pausa/retroceso)
+    private long posAlParar;
+    private final Handler reloj = new Handler(Looper.getMainLooper());
+    private final Runnable ocultarTodo = this::ocultarTodo;
+    private final Runnable aplicarSalto = this::aplicarSalto;
+    private final Runnable refresco = new Runnable() {
+        @Override public void run() { refrescar(); vigilar(); reloj.postDelayed(this, 500); }
+    };
+
+    private String clave, titulo, ahora = "";
+    private boolean directo, terminado;
+    private List<String> urls = new ArrayList<>();
+    private boolean gratis;                     // urls.get(0) es la emisión gratuita oficial
+    /** Este móvil está viendo algo con la cuenta ahora (lo consulta VigilaCuenta). */
+    static volatile boolean usandoCuenta;
+    private int intento;
+    private final List<Canal> canales = new ArrayList<>();
+    private int canalActual;
+    private int canalAbierto = -1, canalPrevio = -1;     // para "canal anterior"
+    private final StringBuilder numeroTecleado = new StringBuilder();
+    private final List<Tele> teles = new ArrayList<>();
+
+    private Grabador grabador;
+    private boolean modoGrabado;
+    private long horaInicio, saltoPendiente;
+    private int fallosGrabado;
+    private String audio = "es", subs = "no";
+    private int minutosDirecto = 10;
+    /** Lo que ha funcionado y lo que no (para que la app marque lo caído). */
+    private final java.util.Set<String> bien = new java.util.LinkedHashSet<>(), fallos = new java.util.LinkedHashSet<>();
+    private long desdeActual;                       // byte por el que se abrió la grabación
+    private long cargandoDesde, quietoDesde, ultimaPos = -1, ultimoAviso, ultimaReconexion;
+
+    // ------------------------------------------------------------------
+    // Arranque
+    // ------------------------------------------------------------------
+
+    @Override
+    protected void onCreate(Bundle guardado) {
+        super.onCreate(guardado);
+        enTele = MainActivity.esTele(this);
+        actual = this;
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+
+        long inicioMs = 0;
+        try {
+            JSONObject d = new JSONObject(getIntent().getStringExtra("datos"));
+            clave = d.getString("clave");
+            titulo = d.optString("titulo") + (d.optString("sub").isEmpty() ? "" : " · " + d.optString("sub"));
+            directo = d.optBoolean("directo");
+            ahora = d.optString("ahora");
+            JSONObject aj = d.optJSONObject("ajustes");          // Ajustes de la app
+            if (aj != null) {
+                audio = aj.optString("audio", "es");
+                subs = aj.optString("subs", "no");
+                minutosDirecto = aj.optInt("minutos", 10);
+                verStats = aj.optBoolean("stats", false);
+                conRetroceso = aj.optBoolean("retroceso", true);
+            }
+            inicioMs = (long) (d.optDouble("inicio", 0) * 1000);
+            urls = lista(d.getJSONArray("urls"));
+            gratis = d.optBoolean("gratis");
+            JSONArray cs = d.optJSONArray("canales");
+            for (int i = 0; cs != null && i < cs.length(); i++) {
+                JSONObject c = cs.getJSONObject(i);
+                Canal k = new Canal();
+                k.clave = c.getString("c"); k.nombre = c.getString("n");
+                k.urls = lista(c.getJSONArray("u")); k.ahora = c.optString("a"); k.gratis = c.optBoolean("g");
+                if (k.clave.equals(clave)) canalActual = canales.size();
+                canales.add(k);
+            }
+            JSONArray ts = d.optJSONArray("teles");
+            for (int i = 0; ts != null && i < ts.length(); i++) {
+                JSONObject t = ts.getJSONObject(i);
+                Tele k = new Tele();
+                k.nombre = t.getString("nombre"); k.ip = t.getString("ip"); k.puerto = t.optInt("puerto", 8738);
+                k.dlna = t.optString("dlna", null);
+                teles.add(k);
+            }
+        } catch (Exception e) { finish(); return; }
+
+        // Mientras se ve algo, las descargas de este móvil esperan (una sola conexión en muchas cuentas)
+        // Si este móvil estaba grabando y se pone otra cosa de internet, la grabación se para
+        // (la cuenta solo admite una conexión; la web ya avisó antes de abrir esto)
+        // Ver algo de la cuenta en el móvil para la grabación (una sola conexión). Lo gratuito no.
+        if (!enTele && !gratis && !urls.isEmpty() && urls.get(0).startsWith("http")) GrabacionServicio.parar(this, "video");
+        DescargaServicio.pausarPorVideo(this, true);
+        construirPantalla();
+        crearReproductor();
+        if (!enTele) prepararMovil();
+        if (directo) abrirDirecto();
+        else abrirNormal(0, inicioMs);
+        reloj.post(refresco);
+        if (enTele) avisar(null, "Mantén OK: audio, subtítulos e imagen");
+    }
+
+    private static List<String> lista(JSONArray a) throws Exception {
+        List<String> l = new ArrayList<>();
+        for (int i = 0; i < a.length(); i++) l.add(a.getString(i));
+        return l;
+    }
+
+    private void construirPantalla() {
+        FrameLayout raiz = new FrameLayout(this);
+        raiz.setBackgroundColor(Color.BLACK);
+        vista = new PlayerView(this);
+        vista.setShowBuffering(PlayerView.SHOW_BUFFERING_ALWAYS);
+        vista.setShowPreviousButton(false);
+        vista.setShowNextButton(false);
+        vista.setShowRewindButton(false);
+        vista.setShowFastForwardButton(false);
+        vista.setShowSubtitleButton(false);
+        vista.setControllerAutoShow(false);
+        vista.setControllerShowTimeoutMs((int) OCULTAR);
+        raiz.addView(vista);
+
+        rotulo = texto(22, Gravity.TOP | Gravity.START);
+        estado = texto(20, Gravity.BOTTOM | Gravity.START);
+        marcador = texto(18, Gravity.TOP | Gravity.END);
+        raiz.addView(rotulo, (FrameLayout.LayoutParams) rotulo.getTag());
+        raiz.addView(estado, (FrameLayout.LayoutParams) estado.getTag());
+        raiz.addView(marcador, (FrameLayout.LayoutParams) marcador.getTag());
+        if (verStats) {
+            stats = texto(13, Gravity.BOTTOM | Gravity.END);
+            stats.setVisibility(View.VISIBLE);
+            raiz.addView(stats, (FrameLayout.LayoutParams) stats.getTag());
+        }
+        construirPanelPartido(raiz);
+        reloj.postDelayed(medirRetraso, 15_000);
+        setContentView(raiz);
+        if (!enTele) {
+            panel = new PanelTactil(this, raiz, directo, !teles.isEmpty(),
+                    Build.VERSION.SDK_INT >= 26, this);
+            panel.ponerTitulo(titulo);
+        }
+    }
+
+    private TextView texto(int sp, int gravedad) {
+        TextView t = new TextView(this);
+        t.setTextColor(Color.WHITE);
+        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
+        t.setBackgroundColor(0xB0000000);
+        t.setPadding(32, 14, 32, 14);
+        t.setVisibility(View.GONE);
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(-2, -2, gravedad);
+        lp.setMargins(48, 40, 48, 40);
+        t.setTag(lp);
+        return t;
+    }
+
+    private void crearReproductor() {
+        DefaultHttpDataSource.Factory http = new DefaultHttpDataSource.Factory()
+                .setUserAgent(AGENTE).setAllowCrossProtocolRedirects(true)
+                .setConnectTimeoutMs(15000).setReadTimeoutMs(60000);
+
+        DefaultLoadControl reserva = directo
+                ? new DefaultLoadControl.Builder().setBufferDurationsMs(5_000, 30_000, 2_000, 5_000).build()
+                : new DefaultLoadControl.Builder().setBufferDurationsMs(30_000, 150_000, 2_500, 5_000).build();
+
+        // EXTENSION_RENDERER_MODE_ON: primero los decodificadores de la caja/móvil; si alguno
+        // no sabe (Dolby en muchos móviles, MP2…), FFmpeg decodifica ese sonido.
+        DefaultRenderersFactory decodificadores = new DefaultRenderersFactory(this)
+                .setEnableDecoderFallback(true)
+                .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON);
+
+        player = new ExoPlayer.Builder(this, decodificadores)
+                // DefaultDataSource: internet (http) y también archivos del móvil (descargas)
+                .setMediaSourceFactory(new DefaultMediaSourceFactory(new DefaultDataSource.Factory(this, http)))
+                .setLoadControl(reserva)
+                .build();
+        // Idioma del audio y subtítulos según los Ajustes de la app
+        androidx.media3.common.TrackSelectionParameters.Builder pistas = player.getTrackSelectionParameters().buildUpon()
+                .setPreferredAudioLanguage("orig".equals(audio) ? null : audio);
+        if (!"no".equals(subs)) pistas.setPreferredTextLanguage(subs);
+        player.setTrackSelectionParameters(pistas.build());
+        vista.setPlayer(player);
+        vista.setUseController(enTele && !directo);    // en el móvil, el panel táctil; en directo, rótulos
+
+        player.addAnalyticsListener(new androidx.media3.exoplayer.analytics.AnalyticsListener() {
+            @Override public void onBandwidthEstimate(EventTime t, int ms, long bytes, long estimacion) { estimacionRed = estimacion; }
+        });
+        player.addListener(new Player.Listener() {
+            @Override public void onPlayerError(PlaybackException error) { alFallar(error); }
+            @Override public void onPlaybackStateChanged(int s) {
+                if (s == Player.STATE_ENDED && !directo) { terminado = true; finish(); }
+                if (s == Player.STATE_ENDED && modoGrabado) pasarCorte();
+                // Directo sin grabación: si el servidor cierra la conexión el reproductor "termina"
+                // y antes se quedaba parado para siempre. Volver a abrir el mismo canal.
+                // (solo si ya se estaba viendo: al abrir un canal el reproductor pasa un instante
+                // por "terminado" y antes se tomaba por un corte, abriendo otra conexión de más)
+                if (s == Player.STATE_ENDED && directo && !modoGrabado && listoAbierto) {
+                    listoAbierto = false;
+                    Diagnostico.apuntar("El servidor cerró el canal: volviendo a abrirlo");
+                    reloj.postDelayed(() -> { if (player != null && !modoGrabado) abrirNormal(intento, 0); }, 1500);
+                }
+                if (s == Player.STATE_READY) { fallosGrabado = 0; listoAbierto = true; bien.add(claveActual()); fallos.remove(claveActual()); }
+            }
+            @Override public void onIsPlayingChanged(boolean si) {
+                if (panel != null) panel.ponerReproduciendo(si);
+                actualizarVentanaFlotante();
+            }
+        });
+    }
+
+    // ------------------------------------------------------------------
+    // Móvil: pantalla completa, gestos y ventana flotante
+    // ------------------------------------------------------------------
+
+    private void prepararMovil() {
+        setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
+        pantallaCompleta();
+        GestureDetector gestos = new GestureDetector(this, new GestureDetector.SimpleOnGestureListener() {
+            @Override public boolean onDown(MotionEvent e) { return true; }
+            @Override public boolean onSingleTapConfirmed(MotionEvent e) { panel.tocar(); return true; }
+            @Override public boolean onDoubleTap(MotionEvent e) {          // doble toque: 10 s
+                if (panel.bloqueado()) return true;
+                saltar(e.getX() < vista.getWidth() / 2f ? -SALTO : SALTO);
+                return true;
+            }
+            @Override public boolean onFling(MotionEvent a, MotionEvent b, float vx, float vy) {
+                if (panel.bloqueado() || !directo || canales.size() < 2 || Math.abs(vy) < Math.abs(vx)) return false;
+                cambiarCanal(vy < 0 ? 1 : -1);
+                return true;
+            }
+        });
+        vista.setOnTouchListener((v, e) -> gestos.onTouchEvent(e));
+    }
+
+    /** Esconde las barras de Android (estado y botones): se recuperan deslizando desde el borde. */
+    private void pantallaCompleta() {
+        if (Build.VERSION.SDK_INT >= 30) {
+            WindowInsetsController c = getWindow().getInsetsController();
+            if (c != null) {
+                c.hide(WindowInsets.Type.systemBars());
+                c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+            }
+        } else {
+            getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN
+                    | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
+        }
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean foco) {
+        super.onWindowFocusChanged(foco);
+        if (foco && !enTele) pantallaCompleta();
+    }
+
+    /** Ventana flotante (Picture in Picture): el vídeo sigue en una ventanita mientras usas otras apps. */
+    @Override
+    public void ventanaFlotante() {
+        if (Build.VERSION.SDK_INT < 26) return;
+        try { enterPictureInPictureMode(parametrosVentana()); }
+        catch (Exception e) { Toast.makeText(this, "Este móvil no permite ventana flotante", Toast.LENGTH_SHORT).show(); }
+    }
+
+    private PictureInPictureParams parametrosVentana() {
+        PictureInPictureParams.Builder b = new PictureInPictureParams.Builder().setAspectRatio(new Rational(16, 9));
+        if (Build.VERSION.SDK_INT >= 31) b.setAutoEnterEnabled(player != null && player.isPlaying());
+        return b.build();
+    }
+
+    private void actualizarVentanaFlotante() {
+        if (!enTele && Build.VERSION.SDK_INT >= 31) {
+            try { setPictureInPictureParams(parametrosVentana()); } catch (Exception ignorado) { }
+        }
+    }
+
+    /** Botón Inicio del móvil mientras se ve algo: pasar a ventana flotante (Android 8 a 11). */
+    @Override
+    protected void onUserLeaveHint() {
+        super.onUserLeaveHint();
+        if (!enTele && Build.VERSION.SDK_INT >= 26 && Build.VERSION.SDK_INT < 31 && player != null && player.isPlaying())
+            ventanaFlotante();
+    }
+
+    @Override
+    public void onPictureInPictureModeChanged(boolean si, Configuration c) {
+        super.onPictureInPictureModeChanged(si, c);
+        enVentana = si;
+        if (si) {                                   // en la ventanita: solo el vídeo
+            if (panel != null) panel.ocultar();
+            ocultarTodo();
+            rotulo.setVisibility(View.GONE);
+            estado.setVisibility(View.GONE);
+            marcador.setVisibility(View.GONE);
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Películas / series y directos "normales"
+    // ------------------------------------------------------------------
+
+    /** Clave de lo que se está viendo (en directo, el canal actual). */
+    private String claveActual() {
+        return directo && !canales.isEmpty() ? canales.get(canalActual).clave : clave;
+    }
+
+    private void abrirNormal(int i, long posMs) {
+        listoAbierto = false;
+        intento = i;
+        apuntarViendo(true);
+        if (gratis && i == 0) Diagnostico.apuntar("Abriendo " + titulo + " (emisión gratuita oficial: no gasta la cuenta)");
+        String url = urls.get(i);
+        MediaItem.Builder item = new MediaItem.Builder().setUri(url);
+        if (url.contains(".m3u8")) item.setMimeType(MimeTypes.APPLICATION_M3U8);
+        else if (directo) item.setMimeType(MimeTypes.VIDEO_MP2T);
+        player.setMediaItem(item.build(), posMs);
+        player.prepare();
+        player.play();
+        avisar(directo ? cabecera() : titulo, null);
+    }
+
+    private void alFallar(PlaybackException error) {
+        Diagnostico.apuntar("Error del reproductor: " + error.getErrorCodeName());
+        long ahoraMs = System.currentTimeMillis();
+        if (ahoraMs - inicioFallos > 60_000) { inicioFallos = ahoraMs; fallosSeguidos = 0; }
+        fallosSeguidos++;
+
+        if (modoGrabado) {
+            // Fallo leyendo lo grabado (un trozo raro del canal): reabrir en el mismo punto,
+            // hasta 3 veces por minuto. Si sigue, ver el canal sin pausa/retroceso.
+            if (error.errorCode == PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED
+                    || error.errorCode == PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED) {
+                // Lo que manda el servidor no se entiende (pasa a veces al empezar): pedirlo
+                // otra vez al servidor y seguir desde lo nuevo, en vez de esperar a que corte él
+                Diagnostico.apuntar("Lo recibido no se entiende: se vuelve a pedir el canal");
+                grabador.reconectar();
+            }
+            if (fallosSeguidos <= 3) { verDesde(grabador.byteEnHora(horaViendo() + 1_000)); return; }
+            Diagnostico.apuntar("Demasiados fallos con pausa/retroceso: se ve sin ella");
+            pararGrabador();
+            fallosSeguidos = 0;
+            abrirNormal(0, 0);
+            return;
+        }
+        if (directo && error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW) {
+            player.seekToDefaultPosition(); player.prepare(); return;
+        }
+        // Corte de red con una peli/serie: reintentar el mismo enlace donde iba (2 veces)
+        boolean red = error.errorCode >= 2000 && error.errorCode < 3000;
+        if (!directo && red && fallosSeguidos <= 2) {
+            final long pos = player.getCurrentPosition();
+            avisar(titulo, "↻ Reconectando…");
+            reloj.postDelayed(() -> { if (player != null) abrirNormal(intento, pos); }, 2000);
+            return;
+        }
+        if (intento + 1 < urls.size()) {
+            abrirNormal(intento + 1, directo ? 0 : player.getCurrentPosition());
+        } else {
+            reloj.removeCallbacks(ocultarTodo);
+            if (!bien.contains(claveActual())) fallos.add(claveActual());
+            rotulo.setText(titulo + "\n⚠ No se puede reproducir." + (directo ? " Comprobando por qué…" : " Prueba más tarde o con otro canal."));
+            rotulo.setVisibility(View.VISIBLE);
+            if (directo) DiagnosticoCortes.analizar(this, datosCanal(), r -> runOnUiThread(() -> {
+                if (rotulo != null) { rotulo.setText(titulo + "\n⚠ " + r.conclusion); rotulo.setVisibility(View.VISIBLE); }
+            }));
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Directo grabado (pausa y retroceso)
+    // ------------------------------------------------------------------
+
+    /** Tele: apuntar en su receptor qué se está viendo (lo consultan los móviles de casa). */
+    private void apuntarViendo(boolean viendoAlgo) {
+        boolean conCuenta = viendoAlgo && !(gratis && intento == 0);   // lo gratuito no ocupa la cuenta
+        usandoCuenta = conCuenta && !enTele;
+        if (enTele) ReceptorService.ponerViendo(ReceptorService.nombreTele(this), conCuenta ? titulo : "");
+        if (enTele) ReceptorService.marcarPartido(ReceptorService.nombreTele(this), viendoAlgo ? partidoActual : 0);
+    }
+
+    private void abrirDirecto() {
+        intento = 0;
+        decirCanalAWeb();
+        if (!canales.isEmpty() && canalAbierto != canalActual) {     // apuntar de dónde se viene
+            if (canalAbierto >= 0) canalPrevio = canalAbierto;
+            canalAbierto = canalActual;
+        }
+        if (gratis) {                             // canal en abierto: su emisión oficial, sin grabador
+            pararGrabador(); fallosSeguidos = 0;
+            if (panel != null) panel.ponerTitulo(titulo);
+            abrirNormal(0, 0);
+            avisar(cabecera(), "Emisión gratuita · no gasta tu cuenta");
+            return;
+        }
+        apuntarViendo(true);
+        listoAbierto = false;
+        pararGrabador();
+        fallosSeguidos = 0;
+        // En directo, primero el enlace original (.ts) y luego las variantes HLS: cada enlace
+        // que falla es una conexión más a la cuenta, así que se empieza por el que más funciona
+        String ultimo = urls.get(urls.size() - 1);
+        if (!ultimo.contains(".m3u8") && urls.size() > 1 && urls.get(0).contains(".m3u8")) {
+            urls = new ArrayList<>(urls);
+            urls.remove(urls.size() - 1);
+            urls.add(0, ultimo);
+        }
+        String original = urls.get(0);
+        avisar(cabecera(), "Conectando…");
+        if (panel != null) panel.ponerTitulo(titulo);
+        if (original.contains(".m3u8")) { abrirNormal(0, 0); return; }
+        if (!conRetroceso) {                     // Ajustes: directo "tal cual", como VLC (sin pausa ni retroceso)
+            Diagnostico.apuntar("Abriendo " + titulo + " (sin pausa/retroceso)");
+            abrirNormal(0, 0);
+            return;
+        }
+        Diagnostico.apuntar("Abriendo " + titulo);
+        grabador = new Grabador(original, AGENTE, new File(getCacheDir(), "directo"), minutosDirecto);
+        grabador.empezar();
+        final Grabador este = grabador;
+        final long limite = System.currentTimeMillis() + 45_000;   // da tiempo a los reintentos del grabador
+        reloj.post(new Runnable() {
+            @Override public void run() {
+                if (este != grabador) return;
+                if (grabador.fallo() || System.currentTimeMillis() > limite) {
+                    Diagnostico.apuntar("No se pudo abrir con pausa/retroceso: probando sin ella");
+                    pararGrabador(); abrirNormal(0, 0);
+                } else if (grabador.bytesGrabados() >= 188 * 2000) {
+                    modoGrabado = true;
+                    verDesde(grabador.primerByte());
+                    avisar(cabecera(), "● EN DIRECTO");
+                } else reloj.postDelayed(this, 150);
+            }
+        });
+    }
+
+    private String cabecera() {
+        String t = canales.size() > 1 ? (canalActual + 1) + " · " + titulo : titulo;   // número del canal (para teclearlo)
+        return ahora == null || ahora.isEmpty() ? t : t + "\n" + ahora;
+    }
+
+    /** Volver al canal que se estaba viendo antes (zapping de ida y vuelta). */
+    public void canalAnterior() {
+        if (!directo || canalPrevio < 0 || canalPrevio >= canales.size()) { avisar(null, "No hay canal anterior"); return; }
+        irACanal(canalPrevio);
+    }
+
+    /** Ir a un canal por su número (el que sale junto al nombre). */
+    private void irACanal(int indice) {
+        if (indice < 0 || indice >= canales.size() || indice == canalActual) return;
+        cambiarCanal(indice - canalActual);
+    }
+
+    /** Números del mando: se van juntando ("1", "12"…) y 1,5 s después se cambia. */
+    private void teclearNumero(int cifra) {
+        if (!directo || canales.size() < 2) return;
+        if (numeroTecleado.length() >= 4) numeroTecleado.setLength(0);
+        numeroTecleado.append(cifra);
+        int n = Integer.parseInt(numeroTecleado.toString());
+        String nombre = n >= 1 && n <= canales.size() ? canales.get(n - 1).nombre : "no existe";
+        avisar(numeroTecleado + " · " + nombre, null);
+        reloj.removeCallbacks(irAlNumero);
+        reloj.postDelayed(irAlNumero, 1500);
+    }
+
+    private final Runnable irAlNumero = () -> {
+        int n = numeroTecleado.length() > 0 ? Integer.parseInt(numeroTecleado.toString()) : 0;
+        numeroTecleado.setLength(0);
+        irACanal(n - 1);
+    };
+
+    private void verDesde(long desde) {
+        desdeActual = desde;
+        cargandoDesde = 0; quietoDesde = 0;
+        horaInicio = grabador.horaDeByte(desde);
+        final Grabador g = grabador;
+        MediaItem item = new MediaItem.Builder()
+                .setUri(Uri.parse("directo://grabacion?desde=" + desde))
+                .setMimeType(MimeTypes.VIDEO_MP2T).build();
+        player.setMediaSource(new ProgressiveMediaSource.Factory(() -> new BufferDataSource(g))
+                .createMediaSource(item));
+        player.prepare();
+        player.play();
+    }
+
+    private long horaViendo() { return horaInicio + Math.max(0, player.getCurrentPosition()); }
+
+    private long retraso() {
+        return modoGrabado ? Math.max(0, System.currentTimeMillis() - horaViendo()) : 0;
+    }
+
+    private long horaMasAntigua() { return grabador.horaDeByte(grabador.primerByte()); }
+
+    @Override
+    public void irAlDirecto() {
+        if (grabador == null) return;
+        // 6 s por detrás del directo: un colchón para que un pequeño corte de internet no pare la imagen
+        verDesde(grabador.byteEnHora(System.currentTimeMillis() - 6_000));
+    }
+
+    /** Se ha llegado a una reconexión del canal: seguir a partir de ella. */
+    private void pasarCorte() {
+        Diagnostico.apuntar("Pasando un corte del canal");
+        long corte = grabador.siguienteCorte(desdeActual);
+        if (corte == Long.MAX_VALUE) irAlDirecto(); else verDesde(corte);
+    }
+
+    /**
+     * Vigilante (cada medio segundo). Antes recuperaba demasiado pronto y saltando
+     * al directo, y con una conexión lenta empeoraba las cosas. Ahora distingue:
+     *  - No llegan datos del canal (Wi‑Fi o servidor): solo se reconecta y se espera.
+     *  - Llegan datos pero la imagen no avanza (fallo del reproductor): se reabre
+     *    EN EL MISMO SITIO, sin saltar.
+     */
+    private void vigilar() {
+        if (stats != null) pintarStats();
+        if (player == null || !directo || !player.getPlayWhenReady()) { cargandoDesde = 0; quietoDesde = 0; return; }
+        long ahora = System.currentTimeMillis();
+        int estadoP = player.getPlaybackState();
+
+        if (modoGrabado && grabador != null && grabador.fallo()) {   // el grabador se ha rendido
+            pararGrabador();
+            player.stop();
+            reloj.removeCallbacks(ocultarTodo);
+            rotulo.setText(titulo + "\n⚠ El servidor IPTV no responde. Comprobando por qué…");
+            rotulo.setVisibility(View.VISIBLE);
+            DiagnosticoCortes.analizar(this, datosCanal(), r -> runOnUiThread(() -> {
+                if (rotulo != null) { rotulo.setText(titulo + "\n⚠ " + r.conclusion); rotulo.setVisibility(View.VISIBLE); }
+            }));
+            return;
+        }
+        if (modoGrabado && grabador != null && grabador.msSinDatos() > 75_000 && ahora - ultimaReconexion > 75_000) {
+            ultimaReconexion = ahora;
+            Diagnostico.apuntar("75 s sin recibir datos del canal: reconectando");
+            grabador.reconectar();
+            apuntarCorte();
+        }
+
+        if (estadoP == Player.STATE_BUFFERING) {
+            if (cargandoDesde == 0) cargandoDesde = ahora;
+        } else {
+            if (cargandoDesde > 0 && ahora - cargandoDesde > 1500)
+                Diagnostico.apuntar("Cargando " + (ahora - cargandoDesde) / 1000 + " s" + (modoGrabado
+                        ? " (descarga " + grabador.velocidad() * 8 / 1000 + " kb/s)" : ""));
+            cargandoDesde = 0;
+        }
+
+        long frames = player.getCurrentPosition();
+        DecoderCounters dc = player.getVideoDecoderCounters();
+        if (dc != null) { dc.ensureUpdated(); frames = dc.renderedOutputBufferCount; }
+        if (estadoP == Player.STATE_READY && frames == ultimaPos) {
+            if (quietoDesde == 0) quietoDesde = ahora;
+        } else quietoDesde = 0;
+        ultimaPos = frames;
+
+        if (ahora - ultimoAviso < 15_000) return;               // no insistir: dar tiempo a que arranque
+        boolean hayDatos = !modoGrabado || grabador.bytesSinLeer() > 512 * 1024;
+        // Sin grabación (no se sabe si llegan datos) se espera más: reabrir es otra conexión a la cuenta
+        // Sin grabación no se sabe si llegan datos: se espera mucho (60 s). Reconectar enseguida
+        // deja sesiones "fantasma" en el servidor que ocupan la conexión de la cuenta
+        boolean atascadoCargando = cargandoDesde > 0 && ahora - cargandoDesde > (modoGrabado ? 10_000 : 60_000) && hayDatos;
+        boolean congelado = quietoDesde > 0 && ahora - quietoDesde > 6_000;
+        if (!atascadoCargando && !congelado) {
+            if (cargandoDesde > 0 && ahora - cargandoDesde > 4_000 && !hayDatos)
+                avisar(null, "Esperando señal del canal…");
+            return;
+        }
+        ultimoAviso = ahora;
+        Diagnostico.apuntar(congelado ? "Imagen congelada 6 s: reabriendo en el mismo punto"
+                : modoGrabado ? "Cargando 10 s con datos ya descargados: reabriendo en el mismo punto"
+                : "Cargando 60 s (sin pausa/retroceso): reconectando");
+        cargandoDesde = 0; quietoDesde = 0;
+        avisar(null, "↻ Recuperando…");
+        apuntarCorte();
+        if (!modoGrabado) {                       // soltar la conexión, dar 3 s al servidor y volver a abrir
+            player.stop();
+            reloj.postDelayed(() -> { if (player != null) abrirNormal(intento, 0); }, 3000);
+            return;
+        }
+        verDesde(grabador.byteEnHora(horaViendo()));
+    }
+
+    /** Datos técnicos en pantalla (Ajustes → Mostrar datos técnicos). */
+    private void pintarStats() {
+        if (!directo || !modoGrabado || grabador == null) { stats.setText(""); return; }
+        long v = grabador.velocidad();
+        long margen = v > 0 ? grabador.bytesSinLeer() / v : 0;
+        long buf = Math.max(0, player.getBufferedPosition() - player.getCurrentPosition()) / 1000;
+        stats.setText("↓ " + String.format(java.util.Locale.ROOT, "%.1f", v * 8 / 1e6) + " Mb/s · reserva " + buf
+                + " s + " + margen + " s · reconexiones " + grabador.reconexiones + " · cortes " + grabador.cortesReales
+                + (grabador.msSinDatos() > 3000 ? " · ⚠ sin datos " + grabador.msSinDatos() / 1000 + " s" : ""));
+    }
+
+    private void saltarDirecto(long ms) {
+        if (!modoGrabado) { avisar(titulo, "Este canal no permite retroceder"); return; }
+        saltoPendiente += ms;
+        long destino = Math.min(System.currentTimeMillis(), Math.max(horaMasAntigua(), horaViendo() + saltoPendiente));
+        long atras = System.currentTimeMillis() - destino;
+        avisar(null, atras < MARGEN_DIRECTO ? "▶ Ir al directo" : "◀ ▶  −" + reloj(atras));
+        reloj.removeCallbacks(aplicarSalto);
+        reloj.postDelayed(aplicarSalto, 700);
+    }
+
+    private void aplicarSalto() {
+        long destino = horaViendo() + saltoPendiente;
+        saltoPendiente = 0;
+        irA(destino);
+    }
+
+    /** Ver la grabación desde la hora "destino" (o el directo si es casi ahora). */
+    private void irA(long destino) {
+        if (destino >= System.currentTimeMillis() - MARGEN_DIRECTO) { irAlDirecto(); avisar(null, "● EN DIRECTO"); }
+        else verDesde(grabador.byteEnHora(Math.max(destino, horaMasAntigua())));
+    }
+
+    private void pararGrabador() {
+        modoGrabado = false;
+        saltoPendiente = 0;
+        reloj.removeCallbacks(aplicarSalto);
+        if (grabador != null) { grabador.detener(); grabador = null; }
+    }
+
+    /**
+     * Cambiar de canal. Se muestra el nombre al momento, pero no se conecta hasta que
+     * se deja de pulsar 0,7 s: si no, al pasar 5 canales seguidos se abrían 5 conexiones
+     * a la cuenta y el servidor acababa rechazando o bloqueando.
+     */
+    private void cambiarCanal(int paso) {
+        canalActual = (canalActual + paso + canales.size()) % canales.size();
+        Canal c = canales.get(canalActual);
+        clave = c.clave; titulo = c.nombre; urls = c.urls; ahora = c.ahora; gratis = c.gratis;
+        pararGrabador();
+        player.stop();
+        avisar(cabecera(), "…");
+        if (panel != null) panel.ponerTitulo(titulo);
+        reloj.removeCallbacks(abrirCanalElegido);
+        reloj.postDelayed(abrirCanalElegido, 700);
+    }
+
+    private final Runnable abrirCanalElegido = this::abrirDirecto;
+
+    // ------------------------------------------------------------------
+    // Acciones (las usan el mando y el panel táctil)
+    // ------------------------------------------------------------------
+
+    @Override public void atras() { finish(); }
+
+    @Override
+    public void pausa() {
+        if (player.isPlaying()) { player.pause(); if (directo) avisar(null, "❚❚ En pausa"); }
+        else {
+            if (player.getPlaybackState() == Player.STATE_IDLE) player.prepare();
+            player.play();
+            if (directo) avisar(null, retraso() < MARGEN_DIRECTO ? "● EN DIRECTO" : "−" + reloj(retraso()));
+        }
+    }
+
+    @Override
+    public void saltar(long ms) {
+        if (directo) saltarDirecto(ms);
+        else {
+            player.seekTo(Math.max(0, player.getCurrentPosition() + ms));
+            if (enTele) mostrarBarra();
+        }
+    }
+
+    @Override
+    public void buscar(float f) {
+        if (directo) {
+            if (!modoGrabado) return;
+            long viejo = horaMasAntigua(), ahoraMs = System.currentTimeMillis();
+            irA(viejo + (long) (f * (ahoraMs - viejo)));
+        } else {
+            long dur = player.getDuration();
+            if (dur > 0) player.seekTo((long) (f * dur));
+        }
+    }
+
+    /** Móvil: mandar lo que se está viendo a una tele de casa y cerrar el reproductor. */
+    @Override
+    public void mandarALaTele() {
+        if (teles.isEmpty()) return;
+        if (teles.size() == 1) { mandarA(teles.get(0)); return; }
+        String[] nombres = new String[teles.size()];
+        for (int i = 0; i < nombres.length; i++) nombres[i] = teles.get(i).nombre;
+        int[] iconos = new int[nombres.length];
+        java.util.Arrays.fill(iconos, R.drawable.ic_tele);
+        Mando.ventana(new AlertDialog.Builder(this).setTitle("Ver en…")
+                .setAdapter(conIconos(nombres, iconos), (d, i) -> mandarA(teles.get(i))).show());
+    }
+
+    private void mandarA(Tele t) {
+        final double inicio = directo ? 0 : player.getCurrentPosition() / 1000.0;
+        final String c = clave;
+        if (t.dlna != null && !t.dlna.isEmpty()) {           // Samsung: se le pasa el enlace del vídeo
+            final List<String> us = new ArrayList<>(directo && !canales.isEmpty() ? canales.get(canalActual).urls : urls);
+            final String tit = directo && !canales.isEmpty() ? canales.get(canalActual).nombre : titulo;
+            final String cl = directo && !canales.isEmpty() ? canales.get(canalActual).clave : clave;
+            Toast.makeText(this, "Enviando a " + t.nombre + "…", Toast.LENGTH_SHORT).show();
+            soltarParaOtro();
+            new Thread(() -> {
+                List<String> cajas = new ArrayList<>();          // las Xiaomi hacen de intermediario
+                for (Tele x : teles) if (x.dlna == null || x.dlna.isEmpty()) cajas.add("http://" + x.ip + ":" + x.puerto);
+                boolean ok = Dlna.enviar(t.dlna, us, tit, inicio, directo, cajas);
+                runOnUiThread(() -> {
+                    Toast.makeText(this, ok ? "Viéndose en " + t.nombre
+                            : t.nombre + " no puede abrir este vídeo", Toast.LENGTH_LONG).show();
+                    if (ok) finish(); else volverTrasSoltar(inicio);
+                });
+            }).start();
+            return;
+        }
+        soltarParaOtro();
+        new Thread(() -> {
+            boolean ok = false;
+            try {
+                HttpURLConnection con = (HttpURLConnection) new URL("http://" + t.ip + ":" + t.puerto + "/ver").openConnection();
+                con.setRequestMethod("POST"); con.setDoOutput(true);
+                con.setConnectTimeout(4000); con.setReadTimeout(4000);
+                con.setRequestProperty("Content-Type", "application/json");
+                con.getOutputStream().write(new JSONObject().put("clave", c).put("inicio", inicio)
+                        .toString().getBytes(StandardCharsets.UTF_8));
+                ok = con.getResponseCode() == 200;
+                con.disconnect();
+            } catch (Exception ignorado) { }
+            final boolean enviado = ok;
+            runOnUiThread(() -> {
+                Toast.makeText(this, enviado ? "Enviado a " + t.nombre
+                        : t.nombre + " no responde. ¿Está encendida?", Toast.LENGTH_SHORT).show();
+                if (enviado) finish(); else volverTrasSoltar(inicio);
+            });
+        }).start();
+    }
+
+    /**
+     * Antes de mandar a otra tele: soltar la conexión de ESTE aparato. Con cuentas de una
+     * sola conexión, si el móvil sigue conectado la tele no puede abrir el canal.
+     */
+    private void soltarParaOtro() {
+        pararGrabador();
+        if (player != null) player.stop();
+    }
+
+    /** No se pudo mandar: seguir viéndolo aquí. */
+    private void volverTrasSoltar(double inicio) {
+        if (player == null) return;
+        if (directo) abrirDirecto(); else abrirNormal(intento, (long) (inicio * 1000));
+    }
+
+    /** Ajustes: pista de audio, subtítulos y cómo se ajusta la imagen (en la tele y en el móvil). */
+    @Override
+    public void ajustes() {
+        boolean conAnterior = directo && canalPrevio >= 0 && canalPrevio < canales.size();
+        // Cada opción: texto, icono y lo que hace (en el mismo orden)
+        List<String> ops = new ArrayList<>();
+        List<Integer> ics = new ArrayList<>();
+        List<Runnable> hacer = new ArrayList<>();
+        if (hayPanelPartido()) { ops.add("Datos del partido"); ics.add(R.drawable.ic_balon); hacer.add(this::abrirPanelPartido); }
+        if (conAnterior) { ops.add("Canal anterior: " + canales.get(canalPrevio).nombre); ics.add(R.drawable.ic_anterior); hacer.add(this::canalAnterior); }
+        ops.add("Audio"); ics.add(R.drawable.ic_audio); hacer.add(() -> elegirPista(C.TRACK_TYPE_AUDIO));
+        ops.add("Subtítulos"); ics.add(R.drawable.ic_subtitulos); hacer.add(() -> elegirPista(C.TRACK_TYPE_TEXT));
+        ops.add("Imagen"); ics.add(R.drawable.ic_imagen); hacer.add(this::elegirImagen);
+        if (directo) { ops.add("¿Por qué se corta?"); ics.add(R.drawable.ic_diagnostico); hacer.add(this::diagnosticar); }
+        String[] opciones = ops.toArray(new String[0]);
+        int[] iconos = new int[ics.size()];
+        for (int k = 0; k < iconos.length; k++) iconos[k] = ics.get(k);
+        Mando.ventana(new AlertDialog.Builder(this).setTitle("Ajustes")
+                .setAdapter(conIconos(opciones, iconos), (d, j) -> hacer.get(j).run()).show());
+    }
+
+    // ---------------- Datos del partido (fútbol) ----------------
+    // El contenido lo prepara la web (reproduccion/panel.js) y llega por MainActivity:
+    // aquí solo se pinta, a la derecha, encima del vídeo.
+
+    /** Último panel de cada canal: clave → HTML sencillo ("" = ese canal no tiene partido). */
+    private static final java.util.Map<String, String> PANELES = new java.util.HashMap<>();
+    /** El reproductor abierto (para que la web le pase datos), o null. */
+    private static ReproductorActivity actual;
+    private android.widget.ScrollView panelPartido;
+    private TextView panelTexto, avisoGol;
+    private String canalAvisadoWeb = "";
+
+    /** Partido (id de API-Football) del canal que se ve ahora, o 0. Lo usan Goles (no avisar de él) y la caja. */
+    static volatile long partidoActual;
+
+    static void ponerPanel(String clave, String html, long partido) {
+        synchronized (PANELES) { PANELES.put(clave, html); }
+        ReproductorActivity r = actual;
+        if (r != null && clave.equals(r.clave)) {
+            partidoActual = html.isEmpty() ? 0 : partido;
+            if (r.enTele) ReceptorService.marcarPartido(ReceptorService.nombreTele(r), partidoActual);
+        }
+        if (r != null) r.runOnUiThread(() -> { if (clave.equals(r.clave) && r.panelPartido != null
+                && r.panelPartido.getVisibility() == View.VISIBLE) r.pintarPanel(html); });
+    }
+
+    static void avisoPartido(String texto) {
+        ReproductorActivity r = actual;
+        if (r != null) r.runOnUiThread(() -> r.mostrarAvisoGol(texto));
+    }
+
+    private boolean hayPanelPartido() {
+        String h; synchronized (PANELES) { h = PANELES.get(clave); }
+        return directo && h != null && !h.isEmpty();
+    }
+
+    private void construirPanelPartido(FrameLayout raiz) {
+        float dp = getResources().getDisplayMetrics().density;
+        panelTexto = new TextView(this);
+        panelTexto.setTextColor(Color.WHITE);
+        panelTexto.setTextSize(TypedValue.COMPLEX_UNIT_SP, enTele ? 15 : 14);
+        panelTexto.setLineSpacing(0, 1.15f);
+        int p = (int) (18 * dp);
+        panelTexto.setPadding(p, p, p, p);
+        panelPartido = new android.widget.ScrollView(this);
+        panelPartido.setBackgroundColor(0xF0101318);
+        panelPartido.addView(panelTexto);
+        panelPartido.setVisibility(View.GONE);
+        panelPartido.setFocusable(true);
+        int ancho = (int) Math.min(getResources().getDisplayMetrics().widthPixels * 0.9f, (enTele ? 520 : 420) * dp);
+        raiz.addView(panelPartido, new FrameLayout.LayoutParams(ancho, -1, Gravity.END));
+        if (!enTele) panelTexto.setOnClickListener(v -> cerrarPanelPartido());     // tocar: cerrar
+
+        avisoGol = texto(16, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+        avisoGol.setBackgroundColor(0xE0263238);
+        avisoGol.setMaxWidth((int) (560 * dp));
+        raiz.addView(avisoGol, (FrameLayout.LayoutParams) avisoGol.getTag());
+    }
+
+    private void pintarPanel(String html) {
+        panelTexto.setText(android.text.Html.fromHtml(html + "<br><br><small>" + (enTele ? "Atrás: cerrar · ▲ ▼: mover" : "Toca para cerrar") + "</small>",
+                android.text.Html.FROM_HTML_MODE_COMPACT));
+    }
+
+    private void abrirPanelPartido() {
+        String h; synchronized (PANELES) { h = PANELES.get(clave); }
+        if (h == null || h.isEmpty()) return;
+        pintarPanel(h);
+        panelPartido.scrollTo(0, 0);
+        panelPartido.setVisibility(View.VISIBLE);
+        if (enTele) panelPartido.requestFocus();
+    }
+
+    private boolean panelAbierto() { return panelPartido != null && panelPartido.getVisibility() == View.VISIBLE; }
+    private void cerrarPanelPartido() { if (panelPartido != null) panelPartido.setVisibility(View.GONE); }
+
+    private final Runnable ocultarAvisoGol = () -> { if (avisoGol != null) avisoGol.setVisibility(View.GONE); };
+    private void mostrarAvisoGol(String texto) {
+        if (enVentana || avisoGol == null) return;
+        avisoGol.setText(texto);
+        avisoGol.setVisibility(View.VISIBLE);
+        reloj.removeCallbacks(ocultarAvisoGol);
+        reloj.postDelayed(ocultarAvisoGol, 10_000);
+    }
+
+    /**
+     * Cuánto va por detrás de la realidad lo que se ve (ms), o -1 si no se puede saber:
+     *   · .ts con pausa/retroceso: hora oficial de la emisión (TDT) + lo que vas atrasado + ~2 s de búfer;
+     *   · HLS con hora de programa (EXT-X-PROGRAM-DATE-TIME): lo da ExoPlayer.
+     */
+    private long retrasoMedido() {
+        if (player == null) return -1;
+        if (modoGrabado && grabador != null) {
+            long r = grabador.retrasoEmision();
+            return r < 0 ? -1 : r + retraso() + 2000;
+        }
+        long o = player.getCurrentLiveOffset();
+        return o == C.TIME_UNSET || o < 0 || o > 10 * 60_000L ? -1 : o;
+    }
+
+    /** Cada 30 s se lo dice a la web (la clasificación en directo usa ese margen para el resultado propio). */
+    private final Runnable medirRetraso = new Runnable() {
+        @Override public void run() {
+            long r = directo ? retrasoMedido() : -1;
+            if (r >= 0) MainActivity.ejecutarEnWeb("window.alRetrasoMedido && alRetrasoMedido(" + r + ")");
+            reloj.postDelayed(this, 30_000);
+        }
+    };
+
+    /** Se ha cambiado de canal dentro del reproductor: que la web prepare los datos del nuevo. */
+    private void decirCanalAWeb() {
+        if (clave == null || clave.equals(canalAvisadoWeb)) return;
+        canalAvisadoWeb = clave;
+        cerrarPanelPartido();
+        partidoActual = 0;
+        MainActivity.ejecutarEnWeb("window.alCanalReproductor && alCanalReproductor(" + org.json.JSONObject.quote(clave) + ")");
+    }
+
+    // ---------------- Diagnóstico de cortes ----------------
+
+    /** Un corte más. Si van 2 en 5 minutos, se mira solo por qué (como mucho una vez cada 10 min). */
+    private void apuntarCorte() {
+        cortes++;
+        long ahora = System.currentTimeMillis();
+        horasCortes.addLast(ahora);
+        while (!horasCortes.isEmpty() && ahora - horasCortes.peekFirst() > 5 * 60_000) horasCortes.pollFirst();
+        if (horasCortes.size() >= 2 && ahora - ultimoDiagnosticoAuto > 10 * 60_000) {
+            ultimoDiagnosticoAuto = ahora;
+            DiagnosticoCortes.analizar(this, datosCanal(), r -> runOnUiThread(() -> {
+                if (player == null || estado == null) return;
+                estado.setText("⚠ " + r.conclusion + (enTele ? "\n(Más detalles: botón de ajustes → ¿Por qué se corta?)" : ""));
+                estado.setVisibility(View.VISIBLE);
+                reloj.removeCallbacks(ocultarTodo);
+                reloj.postDelayed(ocultarTodo, 12_000);
+            }));
+        }
+    }
+
+    /** Lo que se sabe ahora mismo del canal, para el diagnóstico. */
+    private DiagnosticoCortes.Canal datosCanal() {
+        DiagnosticoCortes.Canal c = new DiagnosticoCortes.Canal();
+        if (!urls.isEmpty()) c.url = urls.get(Math.max(0, Math.min(intento, urls.size() - 1)));
+        c.reconexiones = cortes;
+        if (modoGrabado && grabador != null) {
+            long v = grabador.velocidadMedia(30_000);
+            c.recibe = v > 0 ? v * 8 : -1;
+            c.necesita = grabador.bitrate();
+        } else {
+            c.recibe = estimacionRed;
+            Format f = player != null ? player.getVideoFormat() : null;
+            if (f != null && f.bitrate > 0) c.necesita = f.bitrate;
+        }
+        return c;
+    }
+
+    /** Ajustes → «¿Por qué se corta?»: mide todo y lo explica en claro. */
+    private void diagnosticar() {
+        AlertDialog espera = new AlertDialog.Builder(this).setTitle("¿Por qué se corta?")
+                .setMessage("Comprobando tu red, internet y el servidor del proveedor…").show();
+        Mando.ventana(espera);
+        DiagnosticoCortes.analizar(this, datosCanal(), r -> runOnUiThread(() -> {
+            if (isFinishing()) return;
+            espera.dismiss();
+            Mando.ventana(new AlertDialog.Builder(this).setTitle("¿Por qué se corta?")
+                    .setMessage(r.texto()).setPositiveButton("Entendido", null).show());
+        }));
+    }
+
+    /** Lista de opciones con un icono de línea a la izquierda, del mismo color que el texto
+     *  (igual que los iconos del resto de la app; nada de emojis de colores). */
+    private android.widget.ListAdapter conIconos(String[] textos, int[] iconos) {
+        return new android.widget.ArrayAdapter<String>(this, android.R.layout.select_dialog_item, textos) {
+            @Override public View getView(int pos, View v, android.view.ViewGroup padre) {
+                android.widget.TextView t = (android.widget.TextView) super.getView(pos, v, padre);
+                android.graphics.drawable.Drawable d = androidx.core.content.ContextCompat.getDrawable(getContext(), iconos[pos]).mutate();
+                int lado = Math.round(24 * getResources().getDisplayMetrics().density);
+                d.setBounds(0, 0, lado, lado);
+                d.setTint(t.getCurrentTextColor());
+                t.setCompoundDrawablesRelative(d, null, null, null);
+                t.setCompoundDrawablePadding(Math.round(16 * getResources().getDisplayMetrics().density));
+                return t;
+            }
+        };
+    }
+
+    private void elegirPista(int tipo) {
+        List<Tracks.Group> grupos = new ArrayList<>();
+        List<Integer> indices = new ArrayList<>();
+        List<String> nombres = new ArrayList<>();
+        int marcada = -1;
+        if (tipo == C.TRACK_TYPE_TEXT) { nombres.add("Desactivados"); grupos.add(null); indices.add(-1); }
+        for (Tracks.Group g : player.getCurrentTracks().getGroups()) {
+            if (g.getType() != tipo) continue;
+            for (int i = 0; i < g.length; i++) {
+                if (!g.isTrackSupported(i)) continue;
+                if (g.isTrackSelected(i)) marcada = nombres.size();
+                nombres.add(describir(g.getTrackFormat(i), nombres.size() + 1 - (tipo == C.TRACK_TYPE_TEXT ? 1 : 0)));
+                grupos.add(g); indices.add(i);
+            }
+        }
+        if (tipo == C.TRACK_TYPE_TEXT && marcada < 0) marcada = 0;
+        if (nombres.isEmpty() || (tipo == C.TRACK_TYPE_TEXT && nombres.size() == 1)) {
+            Toast.makeText(this, tipo == C.TRACK_TYPE_AUDIO ? "Solo hay un audio" : "Este vídeo no trae subtítulos",
+                    Toast.LENGTH_SHORT).show();
+            return;
+        }
+        Mando.ventana(new AlertDialog.Builder(this).setTitle(tipo == C.TRACK_TYPE_AUDIO ? "Audio" : "Subtítulos")
+                .setSingleChoiceItems(nombres.toArray(new String[0]), marcada, (d, n) -> {
+                    var p = player.getTrackSelectionParameters().buildUpon();
+                    if (grupos.get(n) == null) p.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true);
+                    else p.setTrackTypeDisabled(tipo, false)
+                            .setOverrideForType(new TrackSelectionOverride(grupos.get(n).getMediaTrackGroup(), indices.get(n)));
+                    player.setTrackSelectionParameters(p.build());
+                    d.dismiss();
+                }).show());
+    }
+
+    /** "Español · AC-3 · 5.1" */
+    private static String describir(Format f, int n) {
+        StringBuilder s = new StringBuilder();
+        if (f.label != null) s.append(f.label);
+        else if (f.language != null && !f.language.equals("und")) s.append(new Locale(f.language).getDisplayLanguage(new Locale("es")));
+        else s.append("Pista ").append(n);
+        if (f.sampleMimeType != null) {
+            String m = f.sampleMimeType;
+            String codec = m.contains("eac3") ? "Dolby+" : m.contains("ac3") ? "Dolby" : m.contains("dts") ? "DTS"
+                    : m.contains("aac") ? "AAC" : m.contains("mpeg") ? "MP3/MP2" : "";
+            if (!codec.isEmpty()) s.append(" · ").append(codec);
+        }
+        if (f.channelCount == 6) s.append(" · 5.1");
+        return s.toString();
+    }
+
+    private void elegirImagen() {
+        String[] modos = {"Ajustar (sin cortar)", "Rellenar la pantalla (recorta bordes)", "Estirar"};
+        int[] valores = {AspectRatioFrameLayout.RESIZE_MODE_FIT, AspectRatioFrameLayout.RESIZE_MODE_ZOOM,
+                AspectRatioFrameLayout.RESIZE_MODE_FILL};
+        int actual = 0;
+        for (int i = 0; i < valores.length; i++) if (vista.getResizeMode() == valores[i]) actual = i;
+        Mando.ventana(new AlertDialog.Builder(this).setTitle("Imagen")
+                .setSingleChoiceItems(modos, actual, (d, i) -> { vista.setResizeMode(valores[i]); d.dismiss(); })
+                .show());
+    }
+
+    // ------------------------------------------------------------------
+    // Mando (tele)
+    // ------------------------------------------------------------------
+
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent e) {
+        int k = e.getKeyCode();
+        boolean abajo = e.getAction() == KeyEvent.ACTION_DOWN;
+        // Con «Datos del partido» abierto: Atrás lo cierra; ▲ ▼ lo mueven (no cambian de canal)
+        if (panelAbierto()) {
+            if (k == KeyEvent.KEYCODE_BACK || k == KeyEvent.KEYCODE_DPAD_LEFT) { if (!abajo) cerrarPanelPartido(); return true; }
+            if (k == KeyEvent.KEYCODE_DPAD_UP || k == KeyEvent.KEYCODE_DPAD_DOWN) {
+                if (abajo) panelPartido.smoothScrollBy(0, (k == KeyEvent.KEYCODE_DPAD_UP ? -1 : 1) * panelPartido.getHeight() / 3);
+                return true;
+            }
+        }
+        if (!enTele) return super.dispatchKeyEvent(e);
+
+        // OK: pulsación corta = pausa; mantenido = ajustes
+        if (k == KeyEvent.KEYCODE_DPAD_CENTER || k == KeyEvent.KEYCODE_ENTER) {
+            if (abajo && e.getRepeatCount() == 0) okLargo = false;
+            else if (abajo && !okLargo) { okLargo = true; ajustes(); }
+            else if (!abajo && !okLargo) { pausa(); if (directo) avisar(cabecera(), null); else mostrarBarra(); }
+            return true;
+        }
+        if (k == KeyEvent.KEYCODE_MENU || k == KeyEvent.KEYCODE_SETTINGS) { if (abajo) ajustes(); return true; }
+        if (k == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) { if (abajo) pausa(); return true; }
+
+        if (directo) {
+            if (!abajo) return k != KeyEvent.KEYCODE_BACK || super.dispatchKeyEvent(e);
+            if (k >= KeyEvent.KEYCODE_0 && k <= KeyEvent.KEYCODE_9) { teclearNumero(k - KeyEvent.KEYCODE_0); return true; }
+            if (k >= KeyEvent.KEYCODE_NUMPAD_0 && k <= KeyEvent.KEYCODE_NUMPAD_9) { teclearNumero(k - KeyEvent.KEYCODE_NUMPAD_0); return true; }
+            switch (k) {
+                case KeyEvent.KEYCODE_LAST_CHANNEL: case KeyEvent.KEYCODE_PROG_RED:
+                    canalAnterior(); return true;
+                case KeyEvent.KEYCODE_DPAD_UP: case KeyEvent.KEYCODE_CHANNEL_UP:
+                    if (canales.size() > 1) cambiarCanal(-1); return true;
+                case KeyEvent.KEYCODE_DPAD_DOWN: case KeyEvent.KEYCODE_CHANNEL_DOWN:
+                    if (canales.size() > 1) cambiarCanal(1); return true;
+                case KeyEvent.KEYCODE_DPAD_LEFT: case KeyEvent.KEYCODE_MEDIA_REWIND:
+                    saltar(-SALTO); return true;
+                case KeyEvent.KEYCODE_DPAD_RIGHT: case KeyEvent.KEYCODE_MEDIA_FAST_FORWARD:
+                    saltar(SALTO); return true;
+            }
+            return super.dispatchKeyEvent(e);
+        }
+        // Películas y series
+        if (k == KeyEvent.KEYCODE_DPAD_LEFT || k == KeyEvent.KEYCODE_DPAD_RIGHT
+                || k == KeyEvent.KEYCODE_MEDIA_REWIND || k == KeyEvent.KEYCODE_MEDIA_FAST_FORWARD) {
+            if (abajo) saltar(k == KeyEvent.KEYCODE_DPAD_LEFT || k == KeyEvent.KEYCODE_MEDIA_REWIND ? -SALTO : SALTO);
+            return true;
+        }
+        if (abajo && (k == KeyEvent.KEYCODE_DPAD_UP || k == KeyEvent.KEYCODE_DPAD_DOWN)) { mostrarBarra(); return true; }
+        return super.dispatchKeyEvent(e);
+    }
+
+    // ------------------------------------------------------------------
+    // Lo que se ve encima del vídeo
+    // ------------------------------------------------------------------
+
+    private void mostrarBarra() {
+        vista.showController();
+        reloj.removeCallbacks(ocultarTodo);
+        reloj.postDelayed(ocultarTodo, OCULTAR);
+    }
+
+    private void avisar(String arriba, String abajo) {
+        if (enVentana) return;
+        if (arriba != null && enTele) { rotulo.setText(arriba); rotulo.setVisibility(View.VISIBLE); }
+        if (abajo != null) { estado.setText(abajo); estado.setVisibility(View.VISIBLE); }
+        reloj.removeCallbacks(ocultarTodo);
+        reloj.postDelayed(ocultarTodo, OCULTAR);
+    }
+
+    private void ocultarTodo() {
+        if (player != null && player.isPlaying()) estado.setVisibility(View.GONE);
+        rotulo.setVisibility(View.GONE);
+        vista.hideController();
+    }
+
+    /** Cada medio segundo: el "−2:35" de arriba (tele) y la línea de tiempo (móvil). */
+    private void refrescar() {
+        if (player == null) return;
+        long r = retraso();
+        boolean atrasado = modoGrabado && r >= MARGEN_DIRECTO;
+        marcador.setText("−" + reloj(r) + (enTele ? "  ▶ directo" : ""));
+        marcador.setVisibility(atrasado && !enVentana && (enTele || !panel.visible()) ? View.VISIBLE : View.GONE);
+        if (panel == null || !panel.visible()) return;
+        if (directo) {
+            if (modoGrabado) {
+                long viejo = horaMasAntigua(), ahoraMs = System.currentTimeMillis(), total = Math.max(1, ahoraMs - viejo);
+                // En directo la imagen siempre va unos segundos por detrás del reloj (lo que
+                // tarda en llegar y en cargarse): si se está en directo, la barra va llena
+                float f = atrasado ? Math.min(1f, (horaViendo() - viejo) / (float) total) : 1f;
+                panel.ponerTiempo(f,
+                        atrasado ? "−" + reloj(r) : "En directo", reloj(total), !atrasado);
+            } else panel.ponerTiempo(-1, "En directo", "", true);
+        } else {
+            long dur = player.getDuration(), pos = player.getCurrentPosition();
+            panel.ponerTiempo(dur > 0 ? pos / (float) dur : 0, reloj(pos), dur > 0 ? reloj(dur) : "", false);
+        }
+    }
+
+    private static String reloj(long ms) {
+        long s = ms / 1000;
+        return s >= 3600 ? String.format(Locale.ROOT, "%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60)
+                         : String.format(Locale.ROOT, "%d:%02d", s / 60, s % 60);
+    }
+
+    // ------------------------------------------------------------------
+    // Salir
+    // ------------------------------------------------------------------
+
+    @Override
+    public void finish() {
+        apuntarViendo(false);
+        if (player != null) {
+            long dur = player.getDuration();
+            Intent r = new Intent();
+            r.putExtra("clave", clave);
+            r.putExtra("pos", directo ? 0 : player.getCurrentPosition() / 1000);
+            r.putExtra("dur", directo || dur == C.TIME_UNSET ? 0 : dur / 1000);
+            r.putExtra("terminado", terminado);
+            try {
+                r.putExtra("estado", new JSONObject()
+                        .put("bien", new org.json.JSONArray(bien)).put("fallos", new org.json.JSONArray(fallos)).toString());
+            } catch (Exception ignorado) { }
+            setResult(RESULT_OK, r);
+        }
+        super.finish();
+    }
+
+    /**
+     * La app deja de verse (botón de inicio, se apaga la tele, otra app…).
+     * ANTES solo se pausaba: la grabación del directo seguía conectada al servidor IPTV
+     * para siempre, ocupando la conexión de la cuenta (y reconectando si el servidor la
+     * rechazaba). Por eso luego "no funcionaba en ningún sitio". Ahora se suelta todo.
+     */
+    @Override
+    protected void onStop() {
+        Mando.yaNoEstaDelante(this);
+        super.onStop();
+        if (enVentana) { finish(); return; }       // se cerró la ventana flotante: terminar
+        if (directo) {                             // un directo en segundo plano no sirve de nada
+            if (!isFinishing()) Diagnostico.apuntar("Se dejó de ver la app (inicio, tele apagada…): se cierra el directo");
+            else Diagnostico.apuntar("Cerrado el canal");
+            finish();
+            return;
+        }
+        if (player != null) {                      // peli/serie: guardar el punto y cerrar la conexión
+            posAlParar = player.getCurrentPosition();
+            player.pause();
+            player.stop();
+            parado = true;
+        }
+    }
+
+    @Override
+    protected void onStart() {
+        Mando.estaDelante(this);
+        super.onStart();
+        if (parado && player != null) {            // volver: seguir donde estaba
+            parado = false;
+            player.seekTo(posAlParar);
+            player.prepare();
+        }
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        usandoCuenta = false;
+        if (actual == this) { actual = null; partidoActual = 0; }
+        DescargaServicio.pausarPorVideo(this, false);
+        reloj.removeCallbacksAndMessages(null);
+        if (panel != null) panel.liberar();
+        pararGrabador();
+        if (player != null) player.release();
+        player = null;
+    }
+}

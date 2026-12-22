@@ -1,0 +1,138 @@
+/* =============================================================================
+   pantallas/lista.js — «Tu lista»: elegirla (dirección o archivo), recibirla en
+   la tele desde un móvil y mandarla del móvil a una tele. (Leerla: datos/lista.js)
+   ============================================================================= */
+
+/** Pantalla para elegir la lista. primera: al instalar la app (sin catálogo todavía). */
+function pantallaLista(primera = false) {
+  const f = Lista.fuente;
+  const html = `<div class="lista-config">
+    ${primera ? `<div class="logo grande">TV, series<br>y <b>películas</b></div>
+      <h1>Añade tu lista</h1>
+      <p class="explica">La app funciona con <b>tu propia lista M3U</b>, la que te da tu proveedor de televisión.
+        Solo se guarda en este aparato.</p>` : `<p class="explica">${f ? `Ahora: <b>${esc(f.tipo === "url" ? Cuenta.ocultar(f.url) : f.nombre)}</b>
+        ${f.entradas ? ` · ${f.entradas.toLocaleString("es-ES")} entradas` : ""}` : "Todavía no hay ninguna lista."}</p>`}
+    ${ES_TELE ? `<section class="lista-opcion desde-movil">
+      <h2>Desde el móvil (lo más cómodo)</h2>
+      <div class="qr-fila"><div class="qr" id="qr-lista"></div>
+        <div><p><b>Escanea este código con la cámara del móvil</b> (en la misma Wi‑Fi): se abre una página
+          donde pegar la dirección o elegir el archivo. No hace falta instalar nada.</p>
+          <p id="qr-direccion" class="direccion"></p>
+          <p>O, con la app en el móvil: <b>Ajustes → Mandar mi lista a una tele</b> y elige
+            <b>«${esc(EN_APP && Nativo.nombre ? Nativo.nombre() : "esta tele")}»</b>.</p></div></div>
+    </section>` : ""}
+    <section class="lista-opcion">
+      <h2>Con una dirección (URL)</h2>
+      <p>Suele ser algo como <code>http://servidor:8080/get.php?username=…&amp;password=…&amp;type=m3u_plus</code></p>
+      <div class="fila-campo"><input id="url-lista" type="url" inputmode="url" autocomplete="off" placeholder="http://…"
+        value="${f?.tipo === "url" && !/\{[UP]\}/.test(f.url) ? esc(f.url) : ""}"><button class="boton primario" id="cargar-url">Cargar</button></div>
+    </section>
+    <section class="lista-opcion">
+      <h2>Con un archivo</h2>
+      <p>Un archivo <code>.m3u</code> o <code>.m3u8</code> guardado en este aparato.</p>
+      <button class="boton" id="elegir-archivo">Elegir archivo</button>
+      <input type="file" id="archivo-lista" accept=".m3u,.m3u8,audio/x-mpegurl,audio/mpegurl,application/vnd.apple.mpegurl,text/plain,*/*" hidden>
+    </section>
+
+    <div id="estado-lista" class="estado-lista"></div>
+  </div>`;
+  if (primera) app.innerHTML = `<div class="pantalla-sola">${html}</div>`;
+  else { estado.seccion = ""; marco("Tu lista", true).innerHTML = html; }
+
+  const avisar = (t, clase = "") => { const e = $("#estado-lista"); e.className = "estado-lista " + clase; e.innerHTML = t; };
+  const avance = n => avisar(`<div class="girando"></div> Leyendo la lista… ${n.toLocaleString("es-ES")} entradas`);
+  const hecho = async paquete => {
+    const n = c => paquete.items.filter(i => i[1] === c).length;
+    nota(`Lista cargada: ${n("T") + n("D")} canales, ${n("P")} películas y ${n("S")} series`);
+    if (!(await perfilesDisponibles()).length || !estado.perfil) { estado.perfil = ""; return enrutar(); }
+    if (primera) await Perfil.abrir(estado.perfil);
+    ir("#/inicio", { reemplazar: primera });
+  };
+  const fallo = e => avisar(`⚠ ${esc(e.message || e)}`, "error");
+
+  $("#cargar-url").onclick = async () => {
+    const url = $("#url-lista").value.trim();
+    if (!url) return $("#url-lista").focus();
+    avisar(`<div class="girando"></div> Descargando la lista…`);
+    try { await hecho(await Lista.desdeUrl(url, avance)); } catch (e) { fallo(e); }
+  };
+  $("#url-lista").addEventListener("keydown", e => { if (e.key === "Enter") $("#cargar-url").click(); });
+  $("#elegir-archivo").onclick = () => $("#archivo-lista").click();
+  $("#archivo-lista").onchange = async e => {
+    const a = e.target.files[0];
+    if (!a) return;
+    avisar(`<div class="girando"></div> Leyendo ${esc(a.name)}…`);
+    try {
+      const paquete = await Lista.desdeArchivo(a, avance);
+      await BD.guardar("lista-archivo", a);        // copia, por si luego se manda a una tele
+      await hecho(paquete);
+    } catch (err) { fallo(err); }
+  };
+  if (ES_TELE) pintarQrLista();
+  if (modoTele()) seleccionar(primera && ES_TELE ? $("#url-lista") : $("#cargar-url"));
+}
+
+/** Tele: QR con la dirección de su página para mandar la lista (la sirve ReceptorService). */
+async function pintarQrLista() {
+  const caja = $("#qr-lista"), dir = EN_APP && Nativo.miDireccion ? Nativo.miDireccion() : "";
+  if (!caja) return;
+  if (!dir) { $(".qr-fila").innerHTML = `<p>La tele no está conectada a ninguna Wi‑Fi.</p>`; return; }
+  $("#qr-direccion").textContent = dir;
+  try {
+    if (!window.qrcode) await new Promise((ok, mal) => { const s = document.createElement("script");
+      s.src = "js/terceros/qrcode.js"; s.onload = ok; s.onerror = mal; document.head.appendChild(s); });
+    const qr = qrcode(0, "M");                                   // tamaño automático, corrección media
+    qr.addData(dir); qr.make();
+    caja.innerHTML = qr.createSvgTag({ cellSize: 6, margin: 3, scalable: true });
+  } catch (e) { caja.remove(); }
+}
+
+/** Tele: un móvil ha mandado su lista. */
+async function recibirLista(fuente) {
+  app.innerHTML = `<div class="cargando"><div class="girando"></div><span id="recibiendo">Cargando la lista que has mandado desde el móvil…</span></div>`;
+  const avance = n => { const e = $("#recibiendo"); if (e) e.textContent = `Leyendo la lista… ${n.toLocaleString("es-ES")} entradas`; };
+  try {
+    const paquete = fuente.tipo === "url" ? await Lista.desdeUrl(fuente.url, avance) : await Lista.desdeGuardada(fuente, avance);
+    nota(`Lista cargada: ${paquete.items.length.toLocaleString("es-ES")} elementos`);
+  } catch (e) {
+    app.innerHTML = `<div class="cargando">⚠ No se pudo cargar la lista: ${esc(e.message)}<br><br>
+      <button class="boton" onclick="location.reload()">Volver</button></div>`;
+    return;
+  }
+  if (!(await perfilesDisponibles()).length) { estado.perfil = ""; return enrutar(); }
+  if (estado.perfil) await Perfil.abrir(estado.perfil);
+  history.replaceState(null, "", "#/inicio");
+  enrutar();
+}
+
+/** Móvil: mandar la lista de este móvil a una tele con la app. */
+function mandarListaATele() {
+  const teles = Teles.app;
+  Teles.buscar();
+  abrirDialogo(`<h3>Mandar mi lista a una tele</h3>
+    <p>La tele tiene que tener la app abierta (o instalada) y estar en la misma Wi‑Fi.</p>
+    <div class="dlg-opciones">${teles.length ? teles.map(t => `<button class="dlg-opcion" data-ip="${esc(t.ip)}" data-puerto="${t.puerto || 8738}">${icono("tv")} ${esc(t.nombre)}</button>`).join("")
+      : `<p class="nota-menu">Buscando teles… Si no aparece, abre la app en la tele y vuelve a intentarlo.</p>`}</div>
+    <div class="dlg-botones"><button class="boton" data-no>Cerrar</button></div>`,
+    dlg => {
+      dlg.querySelector("[data-no]").onclick = () => cerrarDialogo();
+      dlg.querySelectorAll("[data-ip]").forEach(b => b.onclick = async () => {
+        const nombre = b.textContent.trim();
+        b.textContent = "Mandando…";
+        try {
+          const f = Lista.fuente, dir = `http://${b.dataset.ip}:${b.dataset.puerto}/lista`;
+          let r;
+          if (f?.tipo === "url") r = await fetch(dir, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url: Cuenta.completar(f.url) }) });
+          else {
+            const archivo = await BD.leer("lista-archivo");
+            if (!archivo) throw new Error("No encuentro el archivo de la lista: vuelve a elegirlo en «Tu lista»");
+            r = await fetch(dir, { method: "POST", headers: { "Content-Type": "text/plain", "X-Nombre": encodeURIComponent(f?.nombre || "lista.m3u") }, body: archivo });
+          }
+          if (!r.ok) throw new Error("La tele no ha aceptado la lista");
+          cerrarDialogo(); nota(`Lista mandada a ${nombre}. Se está cargando en la tele.`);
+        } catch (e) { b.textContent = "⚠ " + (e.message.includes("fetch") ? "La tele no responde" : e.message); }
+      });
+    }, ".dlg-opcion");
+  // Cuando terminen de buscarse, repintar si sigue abierta
+  setTimeout(() => { if ($(".dialogo-capa") && Teles.app.length !== teles.length) mandarListaATele(); }, 4500);
+}

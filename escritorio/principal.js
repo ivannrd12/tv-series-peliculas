@@ -1,0 +1,180 @@
+/* =============================================================================
+   principal.js — App de escritorio (Windows y Linux).
+
+   La interfaz es la misma web que va dentro de la app de Android (carpeta web/ del
+   repositorio). Aquí solo se hace lo que en Android hace Java:
+     · abrir la ventana con la web (protocolo propio tvsp://, para que guarde sus datos);
+     · darle "window.Nativo" (puente.js) con las mismas funciones que en Android;
+     · cada función, en su archivo de nativo/: reproductor (mpv), descargas, grabaciones,
+       avisos, goles, cuenta protegida, receptor (mando desde el móvil), red…
+   Si se cierra la ventana con grabaciones o avisos pendientes, la app sigue en la
+   bandeja del sistema (junto al reloj) hasta que se elige «Salir».
+   ============================================================================= */
+
+const { app, BrowserWindow, protocol, ipcMain, shell, Tray, Menu, nativeImage, dialog } = require("electron");
+const path = require("path");
+const fs = require("fs");
+const os = require("os");
+
+const nativo = require("./nativo");          // todas las funciones de window.Nativo
+const registro = require("./nativo/registro");
+
+// En las pruebas automáticas, datos en una carpeta temporal (no se mezclan con los de verdad)
+if (process.env.TVSP_PRUEBA) app.setPath("userData", fs.mkdtempSync(path.join(os.tmpdir(), "tvsp-prueba-")));
+// Una sola app abierta: si se abre otra vez, se trae la que ya hay
+if (!app.requestSingleInstanceLock()) { app.quit(); return; }
+
+// tvsp:// funciona como una web normal (guarda datos, permite fetch…)
+protocol.registerSchemesAsPrivileged([{
+  scheme: "tvsp", privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true },
+}]);
+
+/** Carpeta de la web: dentro del programa instalado o, al desarrollar, la del repositorio. */
+const CARPETA_WEB = app.isPackaged ? path.join(process.resourcesPath, "web") : path.join(__dirname, "..", "web");
+
+let ventana = null, bandeja = null, saliendo = false;
+
+const TIPOS = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
+  ".png": "image/png", ".svg": "image/svg+xml", ".json": "application/json", ".m3u": "audio/x-mpegurl; charset=utf-8" };
+
+/** tvsp://app/web/… → archivos de la web; tvsp://app/datos/lista.m3u → la lista descargada. */
+function servir(peticion) {
+  const ruta = decodeURIComponent(new URL(peticion.url).pathname);
+  let archivo = null;
+  if (ruta.startsWith("/web/")) {
+    archivo = path.resolve(CARPETA_WEB, "." + ruta.slice(4));
+    if (!archivo.startsWith(CARPETA_WEB + path.sep)) archivo = null;      // nada fuera de la carpeta de la web
+  } else if (ruta === "/datos/lista.m3u") archivo = nativo.red.archivoLista();
+  if (!archivo || !fs.existsSync(archivo)) return new Response("", { status: 404 });
+  return new Response(fs.readFileSync(archivo), { headers: { "content-type": TIPOS[path.extname(archivo)] || "application/octet-stream", "cache-control": "no-store" } });
+}
+
+function crearVentana() {
+  ventana = new BrowserWindow({
+    width: 1360, height: 860, minWidth: 820, minHeight: 560, backgroundColor: "#0d0f14",
+    title: "TV, series y películas", icon: path.join(__dirname, "icono.png"), autoHideMenuBar: true, show: false,
+    webPreferences: { preload: path.join(__dirname, "puente.js"), contextIsolation: true, sandbox: false, spellcheck: false },
+  });
+  ventana.removeMenu();
+  ventana.once("ready-to-show", () => ventana.show());
+  ventana.loadURL("tvsp://app/web/index.html");
+  // Enlaces externos (TMDB, YouTube…) en el navegador del sistema
+  ventana.webContents.setWindowOpenHandler(({ url }) => { if (/^https?:/.test(url)) shell.openExternal(url); return { action: "deny" }; });
+  ventana.webContents.on("will-navigate", (e, url) => { if (!url.startsWith("tvsp://")) { e.preventDefault(); if (/^https?:/.test(url)) shell.openExternal(url); } });
+  // F11: pantalla completa · F12: herramientas (para ver errores) · Ctrl+R: recargar
+  ventana.webContents.on("before-input-event", (e, t) => {
+    if (t.type !== "keyDown") return;
+    if (t.key === "F11") { ventana.setFullScreen(!ventana.isFullScreen()); e.preventDefault(); }
+    if (t.key === "F12") { ventana.webContents.toggleDevTools(); e.preventDefault(); }
+    if (t.key.toLowerCase() === "r" && t.control) { ventana.webContents.reload(); e.preventDefault(); }
+  });
+  ventana.on("focus", () => nativo.web.ejecutar("window.alVolverALaApp && alVolverALaApp()"));
+  // Cerrar la ventana: si hay cosas pendientes (grabar, avisar), la app sigue en la bandeja
+  ventana.on("close", e => {
+    if (saliendo || !nativo.hayPendientes()) return;
+    e.preventDefault();
+    ventana.hide();
+    ponerBandeja();
+    nativo.notificar("Sigue en marcha", "Hay grabaciones o avisos pendientes. Para cerrarla del todo: icono junto al reloj → Salir.");
+  });
+  ventana.on("closed", () => { ventana = null; });
+  nativo.web.usar(ventana);
+  if (process.env.TVSP_PRUEBA) pruebaDeHumo();
+}
+
+/**
+ * Prueba automática (sin pantalla, en GitHub): TVSP_PRUEBA=1 electron .
+ * Abre la app, ejecuta TVSP_PRUEBA_JS en la web (si se da), enseña los errores y se cierra.
+ */
+/** Prueba del reproductor (mpv sin imagen): fallos, cambiar de canal, panel y salir. */
+async function pruebaReproductor() {
+  const rep = require("./nativo/reproductor");
+  const espera = ms => new Promise(ok => setTimeout(ok, ms));
+  const b = process.env.TVSP_PRUEBA_REPRODUCTOR, r = {};
+  await ventana.webContents.executeJavaScript("window.__salidas = []; window.alSalirDelReproductor = (...a) => __salidas.push(a); window.__canales = []; window.alCanalReproductor = c => __canales.push(c); 1");
+  nativo.llamar("reproducir", [JSON.stringify({ clave: "c1", titulo: "Canal 1", directo: true, urls: [b + "/no-existe.ts", b + "/canal1.ts"],
+    canales: [{ c: "c1", n: "Canal 1", u: [b + "/no-existe.ts", b + "/canal1.ts"], a: "Ahora: Noticias" }, { c: "c2", n: "Canal 2", u: [b + "/canal2.ts"] }], ajustes: { pantallaCompleta: false } })]);
+  await espera(5000);
+  let e = rep.estadoActual();
+  r.abre_mpv = rep.abierto();
+  r.prueba_otra_direccion = !!e && e.intento === 1 && e.bien.has("c1");
+  rep._pulsar("UP"); await espera(3000);
+  e = rep.estadoActual();
+  r.cambia_de_canal = !!e && e.clave === "c2" && e.bien.has("c2");
+  r.avisa_a_la_web = (await ventana.webContents.executeJavaScript("__canales")).join() === "c2";
+  nativo.llamar("panelPartido", ["c2", "<b>Barça – Madrid</b><br><font color=\"#ffcc66\">Qué se juegan</font>", "1001"]);
+  rep._pulsar("i"); await espera(800);
+  r.panel = rep.panelVisible();
+  rep._pulsar("ESC"); await espera(500);
+  r.panel_se_cierra = !rep.panelVisible();
+  rep._pulsar("BS"); await espera(2500);
+  r.canal_anterior = rep.estadoActual()?.clave === "c1";
+  rep._pulsar("q"); await espera(2000);
+  const s = await ventana.webContents.executeJavaScript("__salidas");
+  r.al_salir = !rep.abierto() && s.length === 1 && s[0][0] === "c1" && s[0][4].bien.includes("c1") && s[0][4].bien.includes("c2");
+  r.ass = rep.aAss('<b>a</b><br><font color="#ff0000">b</font>&nbsp;c') === "{\\b1}a{\\b0}\\N{\\c&H0000ff&}b{\\c&HFFFFFF&}\\hc";
+  return r;
+}
+
+function pruebaDeHumo() {
+  const errores = [];
+  ventana.webContents.on("console-message", (e) => { if (e.level === "error") errores.push(e.message); });
+  ventana.webContents.once("did-finish-load", () => setTimeout(async () => {
+    let r = null;
+    try { r = await ventana.webContents.executeJavaScript(process.env.TVSP_PRUEBA_JS || "({ nativo: typeof Nativo, escritorio: EN_ESCRITORIO, titulo: document.title })"); }
+    catch (e) { errores.push(String(e)); }
+    if (process.env.TVSP_PRUEBA_REPRODUCTOR) r = await pruebaReproductor();
+    console.log("PRUEBA " + JSON.stringify({ resultado: r, errores }));
+    saliendo = true; app.exit(errores.length ? 1 : 0);
+  }, Number(process.env.TVSP_PRUEBA_ESPERA || 4000)));
+}
+
+function mostrar() {
+  if (!ventana) crearVentana();
+  if (ventana.isMinimized()) ventana.restore();
+  ventana.show(); ventana.focus();
+}
+
+function ponerBandeja() {
+  if (bandeja) return;
+  bandeja = new Tray(nativeImage.createFromPath(path.join(__dirname, "icono.png")).resize({ width: 22, height: 22 }));
+  bandeja.setToolTip("TV, series y películas");
+  bandeja.setContextMenu(Menu.buildFromTemplate([
+    { label: "Abrir", click: mostrar },
+    { type: "separator" },
+    { label: "Salir", click: () => { saliendo = true; app.quit(); } },
+  ]));
+  bandeja.on("click", mostrar);
+}
+
+app.on("second-instance", mostrar);
+app.on("before-quit", () => { saliendo = true; nativo.cerrar(); });
+app.on("window-all-closed", () => { if (saliendo || !nativo.hayPendientes()) app.quit(); });
+
+app.whenReady().then(() => {
+  app.setAppUserModelId("es.ivan.tvsp");                 // Windows: nombre en las notificaciones
+  protocol.handle("tvsp", servir);
+  // Lo que pide la web: síncrono (devuelve algo) o no
+  ipcMain.on("nativo-sinc", (e, metodo, args) => {
+    try { e.returnValue = nativo.llamar(metodo, args); }
+    catch (err) { registro.apuntar(`Error en ${metodo}: ${err.message}`); e.returnValue = null; }
+  });
+  ipcMain.on("nativo", (e, metodo, args) => {
+    try { nativo.llamar(metodo, args); } catch (err) { registro.apuntar(`Error en ${metodo}: ${err.message}`); }
+  });
+  nativo.empezar({ mostrar, avisoSinMpv });
+  crearVentana();
+});
+
+/** Sin mpv no se puede ver nada: explicar cómo instalarlo (en Windows va dentro del instalador). */
+function avisoSinMpv() {
+  const linux = process.platform === "linux";
+  dialog.showMessageBox(ventana, {
+    type: "warning", title: "Falta el reproductor mpv",
+    message: "Para ver los canales hace falta el reproductor mpv.",
+    detail: linux ? "Instálalo con:\n\n  sudo apt install mpv\n\n(o desde la tienda de aplicaciones de tu Linux) y vuelve a intentarlo."
+      : "Vuelve a instalar la app: mpv va incluido en el instalador.",
+  });
+}
+
+module.exports = { CARPETA_WEB, version: () => app.getVersion(), nombreEquipo: () => os.hostname() };

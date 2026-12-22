@@ -1,0 +1,769 @@
+"""
+pruebas.py — Pruebas automáticas de la app (web) en móvil y tele simulados.
+
+    cd pruebas && python3 pruebas.py            (todas)
+    python3 pruebas.py navegacion avisos        (solo algunas)
+
+Cada prueba abre aparatos limpios (sin datos guardados). Al final dice cuántas
+comprobaciones han ido bien y cuáles no. Pasarlas antes de cada versión.
+"""
+import json
+import sys
+
+from playwright.sync_api import sync_playwright
+
+from arnes import Aparato, Resultados, Servidores
+
+R = Resultados()
+PRUEBAS = {}
+
+
+def prueba(f):
+    PRUEBAS[f.__name__] = f
+    return f
+
+
+def preparado(nav, tele=False, nombre="Móvil", perfil="Iván"):
+    """Aparato con la lista cargada y un perfil abierto."""
+    a = Aparato(nav, tele=tele, nombre=nombre)
+    a.cargar_lista()
+    a.esperar(0.5)
+    if a.js("!document.querySelector('.perfil[data-id]')"):
+        a.crear_perfil(perfil)
+    else:                                   # el perfil ya vino sincronizado desde la caja: abrirlo
+        a.pag.click(".perfil[data-id]")
+        a.esperar(0.8)
+    return a
+
+
+GUIA_FALSA = """(() => {
+  const b = Math.floor(Date.now() / 1000 / 3600) * 3600 - 3600;
+  Catalogo.epg = { base: b, canales: {} };
+  const dep = Catalogo.items.filter(i => i.d && i.t === 'Deportes'), tv = Catalogo.items.filter(i => i.d && i.t === 'TV');
+  for (const i of Catalogo.items.filter(i => i.d)) Catalogo.epg.canales[i.c] = [[0, 90, 'Programa de ' + i.n], [90, 200, 'Otro'], [200, 400, 'Más']];
+  Catalogo.epg.canales[dep[0].c] = [[0, 200, 'Otro'], [200, 320, 'DIRECTO LaLiga EA Sports: Barcelona - Real Madrid · LaLiga EA Sports'], [320, 400, 'Resumen: Barcelona - Real Madrid']];
+  Catalogo.epg.canales[dep[1].c] = [[0, 260, 'Algo'], [260, 380, 'DIRECTO Liga Endesa: Barça - Real Madrid · Liga Endesa']];
+  Catalogo.epg.canales[tv[0].c] = [[0, 300, 'Noticias'], [300, 360, 'Pasapalabra']];
+})()"""
+
+
+# =====================================================================
+@prueba
+def primera_vez(nav, srv):
+    print("Primera vez: elegir lista y crear perfil")
+    a = Aparato(nav)
+    R.comprobar("sale la pantalla de elegir lista", a.js("!!document.querySelector('#url-lista')"))
+    a.pag.fill("#url-lista", "http://mal/x"); a.pag.click("#cargar-url"); a.esperar(0.8)
+    R.comprobar("una dirección mala da un error claro", "404" in a.pag.inner_text("#estado-lista"))
+    a.cargar_lista()
+    R.comprobar("tras cargar, pide crear perfil", a.js("!!document.querySelector('#nuevo')"))
+    a.crear_perfil()
+    R.comprobar("llega a Inicio", a.js("location.hash") == "#/inicio")
+    tipos = a.js("[...new Set(Catalogo.items.map(i => i.t))].sort()")
+    R.comprobar("hay TV, Deportes, Películas y Series", tipos == ["Deportes", "Películas", "Series", "TV"], tipos)
+    serie = a.js("(() => { const s = Catalogo.items.find(i => i.t === 'Series'); return [s.eps.length, s.eps[0].c]; })()")
+    R.comprobar("las series traen sus episodios", serie[0] > 1 and serie[1].startswith("ep:"), serie)
+    R.sin_errores(a, "primera vez")
+    a.cerrar()
+
+
+@prueba
+def navegacion(nav, srv):
+    print("Navegación en el móvil: volver al mismo sitio, buscar y volver")
+    a = preparado(nav)
+    a.ir("#/s/Películas")
+    a.js("document.querySelector('#contenido').scrollTop = 3000"); a.esperar(0.5)
+    antes = a.js("document.querySelector('#contenido').scrollTop")
+    a.js("[...document.querySelectorAll('#rejilla .tarjeta')].find(t => t.getBoundingClientRect().top > 100).click()"); a.esperar(0.6)
+    R.comprobar("tocar una peli abre su ficha", a.js("location.hash").startswith("#/ficha/"))
+    a.js("history.back()"); a.esperar(1.0)
+    despues = a.js("document.querySelector('#contenido').scrollTop")
+    R.comprobar("al volver sigue a la misma altura", abs(antes - despues) < 5, f"{antes} -> {despues}")
+
+    a.ir("#/inicio")
+    a.js("document.querySelector('#contenido').scrollTop = 200; document.querySelectorAll('#contenido .fila')[1].scrollLeft = 300"); a.esperar(0.3)
+    antes = a.js("[document.querySelector('#contenido').scrollTop, document.querySelectorAll('#contenido .fila')[1].scrollLeft]")
+    a.js("alSalirDelReproductor('x', 0, 0, false, null)"); a.esperar(0.8)
+    despues = a.js("[document.querySelector('#contenido').scrollTop, document.querySelectorAll('#contenido .fila')[1].scrollLeft]")
+    R.comprobar("Inicio no se mueve al cerrar un vídeo", antes == despues, f"{antes} -> {despues}")
+
+    a.ir("#/s/Películas")
+    a.js("const q = document.querySelector('#q'); q.value = 'pelicula 1'; q.dispatchEvent(new Event('input'))"); a.esperar(0.8)
+    filtradas = a.js("estado.total")
+    a.js("history.back()"); a.esperar(0.8)
+    R.comprobar("atrás quita la búsqueda", a.js("estado.q") == "" and a.js("estado.total") > filtradas,
+                f"q={a.js('estado.q')!r} total={a.js('estado.total')}")
+    R.comprobar("y se queda en la sección", "Pel" in a.js("decodeURIComponent(location.hash)"))
+    R.sin_errores(a, "navegación")
+    a.cerrar()
+
+
+@prueba
+def tele(nav, srv):
+    print("Tele: mando (flechas, OK, atrás)")
+    a = preparado(nav, tele=True, nombre="Tele salón")
+    R.comprobar("modo tele activo", a.js("modoTele()"))
+    a.ir("#/s/Películas")
+    for _ in range(3):
+        a.pag.keyboard.press("ArrowDown"); a.esperar(0.15)
+    a.pag.keyboard.press("ArrowRight"); a.esperar(0.15)
+    elegida = a.js("document.activeElement?.dataset?.clave || ''")
+    R.comprobar("las flechas mueven la selección por las tarjetas", elegida.startswith("mov:"), elegida)
+    a.pag.keyboard.press("Enter"); a.esperar(0.8)
+    R.comprobar("OK abre la ficha", a.js("location.hash").startswith("#/ficha/"))
+    a.js("history.back()"); a.esperar(1.2)
+    R.comprobar("al volver, la misma tarjeta seleccionada", a.js("document.activeElement?.dataset?.clave || ''") == elegida)
+    a.ir("#/ajustes")
+    R.comprobar("en la tele no hay avisos", not a.js("!!document.querySelector('[data-accion=avisos]')"))
+    R.sin_errores(a, "tele")
+    a.cerrar()
+
+
+@prueba
+def sincronizar(nav, srv):
+    print("Sincronizar perfiles entre dos móviles a través de la caja")
+    a = preparado(nav, nombre="Móvil A")
+    peli = a.js("Catalogo.items.find(i => i.t === 'Películas').c")
+    a.js(f"Perfil.alternarFav({json.dumps(peli)}); Perfil.guardarProgreso({json.dumps(peli)}, 600, 6000)")
+    a.esperar(3.5)
+    b = preparado(nav, nombre="Móvil B")
+    a.esperar(1.0)
+    R.comprobar("el perfil aparece en el otro móvil", b.js("Perfil.id") != "")
+    R.comprobar("con sus favoritos", b.js("Perfil.fav") == [peli], b.js("Perfil.fav"))
+    R.comprobar("y por dónde iba", peli in b.js("Object.keys(Perfil.prog)"))
+    b.js(f"Perfil.alternarFav({json.dumps(peli)})"); b.esperar(3.5)
+    a.js("Sync.ahora()"); a.esperar(1.5)
+    R.comprobar("quitar un favorito en uno lo quita en el otro", a.js("Perfil.fav") == [])
+    a.js("Avisos.anadirRegla('Barcelona', 'futbol')"); a.esperar(3.5)
+    b.js("Sync.ahora()"); b.esperar(1.5)
+    R.comprobar("los avisos también viajan", b.js("Avisos.lista().length") == 1)
+    a.js("borrarPerfil(estado.perfil)"); a.esperar(3.5)
+    b.js("Sync.ahora()"); b.esperar(1.5)
+    R.comprobar("borrar el perfil lo borra en el otro", b.js("perfilesDisponibles().then(l => l.length)") == 0)
+    R.sin_errores(a, "móvil A"); R.sin_errores(b, "móvil B")
+    a.cerrar(); b.cerrar()
+
+
+@prueba
+def avisos(nav, srv):
+    print("Avisos de equipos y programas")
+    a = preparado(nav)
+    a.js(GUIA_FALSA)
+    a.js("Avisos.anadirRegla('Barcelona', 'futbol')"); a.esperar(0.8)
+    t = a.js("Avisos.proximos().map(p => p.titulo)")
+    R.comprobar("Barcelona/fútbol: el partido de LaLiga y nada más", len(t) == 1 and "LaLiga" in t[0], t)
+    R.comprobar("se programa en Android", len(a.js("window.__avisos || []")) == 1)
+    a.js("Avisos.anadirRegla('Barça', 'baloncesto'); Avisos.anadirRegla('pasapalabra', 'todo')"); a.esperar(0.8)
+    t = a.js("Avisos.proximos().map(p => p.titulo)")
+    R.comprobar("baloncesto y programa normal también", len(t) == 3, t)
+    R.comprobar("los resúmenes no avisan", not any("Resumen" in x for x in t))
+    a.ir("#/avisos")
+    R.comprobar("pantalla de avisos con sus 3 reglas", a.js("document.querySelectorAll('[data-quitar]').length") == 3)
+    a.js("document.querySelector('[data-quitar]').click()"); a.esperar(0.6)
+    R.comprobar("quitar un aviso", a.js("Avisos.lista().length") == 2)
+    R.sin_errores(a, "avisos")
+    a.cerrar()
+    t = Aparato(nav, tele=True)
+    t.cargar_lista(); t.crear_perfil("Tele"); t.js(GUIA_FALSA)
+    t.js("Avisos.anadirRegla('Barcelona', 'futbol')"); t.esperar(0.8)
+    R.comprobar("la tele no programa notificaciones", not t.js("window.__avisos"))
+    t.cerrar()
+
+
+@prueba
+def busqueda(nav, srv):
+    print("Búsqueda: con faltas y por actor")
+    a = preparado(nav)
+    r = a.js("Catalogo.filtrar('Todo', 'pelicual 5').slice(0, 3).map(i => i.n)")
+    R.comprobar("encuentra con una letra mal", "Película 5" in r, r)
+    R.comprobar("y lo marca como aproximado", a.js("Catalogo.aproximada"))
+    r = a.js("Donde.persona('brad pitt').then(r => r && r.items.map(i => i.n))")
+    R.comprobar("por actor: sus pelis de la lista", r == ["Película 5"], r)
+    R.sin_errores(a, "búsqueda")
+    a.cerrar()
+
+
+@prueba
+def pantallas(nav, srv):
+    print("Todas las pantallas se pintan sin errores")
+    for tele in (False, True):
+        a = preparado(nav, tele=tele)
+        a.js(GUIA_FALSA)
+        rutas = ["#/inicio", "#/s/TV", "#/s/Deportes", "#/s/Películas", "#/s/Series", "#/s/Favoritos", "#/s/Guía", "#/ajustes", "#/lista"]
+        for ruta in rutas + ([] if tele else ["#/avisos", "#/mando", "#/grabaciones"]):
+            a.ir(ruta, 0.5)
+            R.comprobar(f"{'tele' if tele else 'móvil'} {ruta}", a.js("document.querySelector('#contenido, .lista-config')?.innerText.length > 0"))
+        a.ir("#/s/Guía")
+        chips = a.js("[...document.querySelectorAll('.chip[data-t]')].map(c => c.textContent)")
+        R.comprobar("guía: solo Todos/TV/Deportes", chips == ["Todos", "TV", "Deportes"], chips)
+        a.ir("#/ficha/" + a.js("encodeURIComponent(Catalogo.items.find(i => i.t === 'Series').c)"))
+        R.comprobar("ficha de serie con episodios", a.js("document.querySelectorAll('.episodio').length") > 0)
+        a.ir("#/ajustes")
+        a.js("document.querySelector('#contenido').scrollTop = 400; scrollTo(0, 400)"); a.esperar(0.2)
+        antes = a.js("[document.querySelector('#contenido').scrollTop, scrollY]")
+        a.js("Eventos.lanzar('meta'); mostrarAjustes()"); a.esperar(0.4)
+        R.comprobar("Ajustes no salta al actualizarse", antes == a.js("[document.querySelector('#contenido').scrollTop, scrollY]"))
+        R.sin_errores(a, "tele" if tele else "móvil")
+        a.cerrar()
+
+
+@prueba
+def mando(nav, srv):
+    print("El móvil como mando")
+    a = preparado(nav)
+    a.esperar(0.5)
+    a.ir("#/mando")
+    a.js("document.querySelector('[data-o=arriba]').click(); document.querySelector('[data-o=ok]').click()"); a.esperar(0.6)
+    a.pag.fill("#m-texto", "barça"); a.pag.click("#m-enviar"); a.esperar(0.6)
+    recibido = json.loads(a.pag.evaluate("fetch('http://127.0.0.1:8738/mando').then(r => r.text())"))
+    R.comprobar("la caja recibe las teclas y el texto", recibido == [{"o": "arriba"}, {"o": "ok"}, {"texto": "barça"}], recibido)
+    R.sin_errores(a, "mando")
+    a.cerrar()
+
+
+@prueba
+def novedades(nav, srv):
+    print("Capítulos nuevos")
+    import os, shutil
+    from arnes import DATOS
+    lista = os.path.join(DATOS, "lista.m3u")
+    copia = lista + ".orig"
+    shutil.copy(lista, copia)
+    try:
+        a = preparado(nav)
+        serie = a.js("Catalogo.items.find(i => i.n === 'Serie 0').c")
+        a.js(f"Perfil.alternarFav({json.dumps(serie)})")
+        with open(lista, "a") as f:
+            f.write('\n#EXTINF:-1 tvg-name="Serie 0 S09 E01" group-title="SERIES NETFLIX",Serie 0 S09 E01\nhttp://srv/series/u/p/99999.mkv\n')
+        a.js("Lista.actualizarSiToca(true)"); a.esperar(2.0)
+        a.ir("#/inicio")
+        R.comprobar("fila «Capítulos nuevos» en Inicio", a.js("document.querySelector('.fila-titulo')?.textContent") == "Capítulos nuevos")
+        a.ir("#/ficha/" + a.js(f"encodeURIComponent({json.dumps(serie)})")); a.js("history.back()"); a.esperar(0.8)
+        R.comprobar("desaparece al abrir la serie", a.js("document.querySelector('.fila-titulo')?.textContent") != "Capítulos nuevos")
+        R.sin_errores(a, "novedades")
+        a.cerrar()
+    finally:
+        shutil.move(copia, lista)
+
+
+CABECERA_BIEN = """(() => {
+  const h = document.querySelector('#titulo'), cab = document.querySelector('.cabecera').getBoundingClientRect();
+  const enteroTitulo = h.scrollWidth <= h.clientWidth + 1;
+  const dentro = [...document.querySelectorAll('.cabecera > *')].filter(e => e.offsetParent)
+    .every(e => { const r = e.getBoundingClientRect(); return r.left >= cab.left - 1 && r.right <= cab.right + 1; });
+  return [enteroTitulo, dentro, h.textContent];
+})()"""
+
+
+@prueba
+def avatares(nav, srv):
+    print("Avatares de los perfiles")
+    a = Aparato(nav, nombre="Móvil A")
+    a.cargar_lista()
+    a.crear_perfil("Iván", avatar="balon")
+    R.comprobar("tras crear el perfil se llega a Inicio", a.js("location.hash") == "#/inicio")
+    R.comprobar("el avatar elegido se guarda", a.js("Perfil.ficha.avatar") == "balon")
+    R.comprobar("y sale en la cabecera", a.js("!!document.querySelector('#cambiar2 .avatar svg')"))
+    a.ir("#/ajustes")
+    a.js("document.querySelector('[data-accion=avatar]').click()"); a.esperar(0.5)
+    a.js("document.querySelector('[data-av=gato]').click(); document.querySelectorAll('[data-color]')[2].click()")
+    a.js("document.querySelector('.dialogo [data-si]').click()"); a.esperar(3.5)
+    R.comprobar("cambiarlo desde Ajustes", a.js("Perfil.ficha.avatar") == "gato" and a.js("location.hash") == "#/ajustes")
+    b = preparado(nav, nombre="Móvil B")
+    b.esperar(0.5)
+    R.comprobar("el avatar llega al otro móvil", b.js("Perfil.ficha && Perfil.ficha.avatar") == "gato", b.js("JSON.stringify(Perfil.ficha)"))
+    b.js("salirDelPerfil()"); b.esperar(0.6)
+    R.comprobar("y se ve en «¿Quién está viendo?»", b.js("!!document.querySelector('.perfil[data-id] .avatar svg')"))
+    R.sin_errores(a, "móvil A"); R.sin_errores(b, "móvil B")
+    a.cerrar(); b.cerrar()
+
+
+@prueba
+def cuenta(nav, srv):
+    print("Cuenta protegida: usuario y contraseña fuera de lo guardado")
+    a = preparado(nav)
+    guardado = a.js("BD.leer('paquete').then(g => JSON.stringify(g.datos))")
+    R.comprobar("el catálogo guardado ya no lleva usuario/contraseña", "/usr/pwd/" not in guardado and "{U}/{P}" in guardado)
+    R.comprobar("se le han dado a Android para guardarlos cifrados", a.js("JSON.stringify(window.__cuenta)") == '{"u":"usr","p":"pwd"}')
+    R.comprobar("la lista descargada se borra tras leerla", a.js("!!window.__listaBorrada"))
+    a.js("void reproducir(Catalogo.items.find(i => i.t === 'TV').c, 0)"); a.esperar(0.3)
+    urls = a.js("window.__reproducido.urls")
+    R.comprobar("al reproducir, Android recibe {U}/{P} (los pone él)", all("{U}/{P}" in u for u in urls), urls)
+    R.comprobar("y en «Tu lista» no se ve nada", "usr" not in a.js("(ir('#/lista'), document.body.innerText)"))
+    # Versión anterior: catálogo y dirección con la contraseña a la vista
+    a.js("""(async () => {
+      const g = await BD.leer('paquete');
+      const s = JSON.stringify(g.datos).replaceAll('{U}/{P}', 'usr/pwd');
+      await BD.guardar('paquete', { version: g.version, datos: JSON.parse(s) });
+      localStorage.removeItem('cuenta-revisada');
+      localStorage.setItem('lista-fuente', JSON.stringify({ tipo: 'url', url: 'http://srv:8080/get.php?username=usr&password=pwd&type=m3u_plus' }));
+    })()"""); a.esperar(0.5)
+    a.pag.reload(); a.esperar(2.0)
+    guardado = a.js("BD.leer('paquete').then(g => JSON.stringify(g.datos))")
+    R.comprobar("al abrir la versión nueva, lo de antes se protege solo", "/usr/pwd/" not in guardado)
+    R.comprobar("también la dirección de la lista", a.js("Lista.fuente.url") == "http://srv:8080/get.php?username={U}&password={P}&type=m3u_plus", a.js("Lista.fuente.url"))
+    R.sin_errores(a, "cuenta")
+    a.cerrar()
+
+
+@prueba
+def conexion(nav, srv):
+    print("Conexión en uso (proveedor) y quién está viendo en casa")
+    a = preparado(nav, nombre="Móvil A")
+    linea = lambda: a.js("document.querySelector('#estado-cuenta')?.textContent || ''")
+    a.js("window.__proveedor = { enUso: 0, maximo: 1, caduca: Math.floor(Date.now() / 1000) + 3 * 86400 }; Proveedor.disponible = null")
+    a.js("Conexion.refrescar()"); a.esperar(0.3)
+    R.comprobar("«Conexión libre» bajo la cabecera", "Conexión libre" in linea(), linea())
+    a.ir("#/s/Películas", 0.5)
+    R.comprobar("también en las demás secciones", "Conexión libre" in linea(), linea())
+    # Otro aparato de casa está viendo algo
+    a.js("fetch('http://127.0.0.1:8738/viendo', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ aparato: 'Tele salón', que: 'DAZN 1' }) })")
+    a.js("window.__proveedor.enUso = 1; Conexion.ultimoMio = 0"); a.esperar(0.3)
+    a.js("Conexion.refrescar()"); a.esperar(0.3)
+    R.comprobar("se actualiza sola: «En uso: Tele salón · DAZN 1»", "Tele salón · DAZN 1" in linea(), linea())
+    t0 = a.js("Date.now()")
+    a.js("window.__reproducido = null; void reproducir(Catalogo.items.find(i => i.t === 'TV' && !Abierto.urlDe(i.c)).c, 0)"); a.esperar(0.3)
+    R.comprobar("avisa al momento (sin esperar a preguntar)", "Tele salón" in a.js("document.querySelector('.dialogo')?.textContent || ''"))
+    a.js("document.querySelector('.dialogo [data-no]').click()"); a.esperar(1.2)
+    R.comprobar("«Cancelar» no reproduce", a.js("window.__reproducido") is None)
+    a.js("void reproducir(Catalogo.items.find(i => i.t === 'TV' && !Abierto.urlDe(i.c)).c, 0)"); a.esperar(0.4)
+    a.js("document.querySelector('.dialogo [data-si]').click()"); a.esperar(1.2)
+    R.comprobar("«Ver igualmente» reproduce", a.js("!!window.__reproducido"))
+    viendo = json.loads(a.pag.evaluate("fetch('http://127.0.0.1:8738/viendo').then(r => r.text())"))
+    R.comprobar("y apunta en la caja qué ve este móvil", any(v["aparato"] == "Móvil A" for v in viendo), viendo)
+    a.js("alSalirDelReproductor('x', 0, 0, false, null)"); a.esperar(0.3)
+    # Libre: reproducir es inmediato
+    a.js("fetch('http://127.0.0.1:8738/viendo', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ aparato: 'Tele salón', que: '' }) })")
+    a.js("window.__proveedor.enUso = 0"); a.esperar(0.2); a.js("Conexion.refrescar()"); a.esperar(0.3)
+    a.js("window.__reproducido = null; window.__t = performance.now(); Nativo.reproducir = j => { window.__reproducido = JSON.parse(j); window.__tarda = performance.now() - window.__t; }")
+    a.js("void reproducir(Catalogo.items.find(i => i.t === 'TV' && !Abierto.urlDe(i.c)).c, 0)"); a.esperar(0.5)
+    R.comprobar("con la conexión libre, el canal se abre al momento", (a.js("window.__tarda") or 9999) < 200, a.js("window.__tarda"))
+    a.js("alSalirDelReproductor('x', 0, 0, false, null)"); a.esperar(0.2)
+    # En casa nadie ve nada pero la cuenta está en uso -> fuera de casa
+    a.js("window.__proveedor.enUso = 1; Conexion.ultimoMio = 0"); a.esperar(0.2); a.js("Conexion.refrescar()"); a.esperar(0.3)
+    R.comprobar("«En uso: fuera de casa» si en casa nadie ve nada", "fuera de casa" in linea(), linea())
+    a.ir("#/ajustes", 1.2)
+    R.comprobar("Ajustes → Tu cuenta: caducidad", "en 3 días" in a.js("document.querySelector('#aj-caduca').textContent"), a.js("document.querySelector('#aj-caduca')?.textContent"))
+    # Sin proveedor que lo dé: nada de esto aparece y se reproduce sin preguntar
+    a.js("window.__proveedor = null; Proveedor.disponible = null; Proveedor._estado = null; Proveedor._hora = 0; Conexion.medido = null; window.__reproducido = null")
+    a.js("Conexion.refrescar()"); a.esperar(0.4)
+    R.comprobar("si el proveedor no lo da, no sale la línea", linea() == "", linea())
+    a.js("void reproducir(Catalogo.items.find(i => i.t === 'TV' && !Abierto.urlDe(i.c)).c, 0)"); a.esperar(0.5)
+    R.comprobar("y se ve sin preguntar", a.js("!!window.__reproducido && !document.querySelector('.dialogo')"))
+    R.sin_errores(a, "conexión")
+    a.cerrar()
+
+
+@prueba
+def capitulos(nav, srv):
+    print("Títulos y resúmenes de los capítulos (del proveedor)")
+    a = preparado(nav)
+    a.js("window.__proveedor = { enUso: 0, maximo: 1, caduca: 0 }; Proveedor.disponible = null")
+    a.ir("#/ficha/" + a.js("encodeURIComponent(Catalogo.items.find(i => i.n === 'Serie 0').c)"), 1.5)
+    t = a.js("[...document.querySelectorAll('.episodio')].slice(0, 2).map(e => e.innerText)")
+    R.comprobar("el capítulo 1 trae su título y su resumen", "El principio" in t[0] and "pueblo pequeño" in t[0], t)
+    R.comprobar("el capítulo 2 (sin datos buenos) se queda como estaba", "·" not in t[1].split("\n")[1] if len(t[1].split("\n")) > 1 else True, t)
+    R.sin_errores(a, "capítulos")
+    a.cerrar()
+
+
+@prueba
+def grabaciones(nav, srv):
+    print("Grabar programas (móvil)")
+    a = preparado(nav)
+    a.js(GUIA_FALSA)
+    canal = a.js("Catalogo.items.find(i => i.d && i.t === 'TV').c")
+    a.ir("#/guia/" + a.js(f"encodeURIComponent({json.dumps(canal)})"), 0.8)
+    R.comprobar("la programación de un canal tiene el botón de grabar", a.js("document.querySelectorAll('[data-grabar]').length") > 0)
+    a.js("document.querySelectorAll('[data-grabar]')[1].click()"); a.esperar(0.5)
+    R.comprobar("pregunta antes, con lo que ocupará", "Ocupará" in a.js("document.querySelector('.dialogo').textContent"))
+    a.js("document.querySelector('.dialogo [data-si]').click()"); a.esperar(1.2)
+    g = a.js("window.__grabaciones[0]")
+    R.comprobar("se manda a Android con su hora de inicio y fin", g and g["fin"] > g["ini"], g)
+    R.comprobar("con la dirección original primero y sin la contraseña", g["urls"][0].endswith("/{U}/{P}/1000") or "{U}/{P}" in g["urls"][0], g["urls"])
+    R.comprobar("y con la caja para avisar de que está grabando", g["cajas"] == ["http://127.0.0.1:8738"] and g["aparato"] == "Móvil")
+    R.comprobar("el botón queda marcado", a.js("!!document.querySelector('[data-grabar].marcada')"))
+    a.ir("#/grabaciones", 0.6)
+    R.comprobar("sale en «Grabaciones»", "Programada" in a.js("document.querySelector('#contenido').textContent"))
+    # Mientras graba, ver otra cosa avisa de que se parará la grabación
+    a.js("window.__grabaciones[0].estado = 'grabando'; window.__reproducido = null"); a.esperar(0.2)
+    a.js("void reproducir(Catalogo.items.find(i => i.t === 'Películas').c, 0)"); a.esperar(0.8)
+    R.comprobar("ver otra cosa mientras graba: avisa", "grabando" in a.js("document.querySelector('.dialogo')?.textContent || ''"))
+    a.js("document.querySelector('.dialogo [data-no]').click()"); a.esperar(1.0)
+    R.comprobar("y «Cancelar» no lo abre", a.js("window.__reproducido") is None)
+    R.sin_errores(a, "grabaciones")
+    a.cerrar()
+    t = preparado(nav, tele=True)
+    t.js(GUIA_FALSA)
+    canal = t.js("Catalogo.items.find(i => i.d && i.t === 'TV').c")
+    t.ir("#/guia/" + t.js(f"encodeURIComponent({json.dumps(canal)})"), 0.8)
+    R.comprobar("en la tele no se graba", t.js("document.querySelectorAll('[data-grabar]').length") == 0)
+    t.cerrar()
+
+
+@prueba
+def qr(nav, srv):
+    print("QR en la tele para mandar la lista")
+    t = Aparato(nav, tele=True)
+    R.comprobar("la tele, la primera vez, enseña un QR", t.js("!!document.querySelector('#qr-lista svg')"))
+    R.comprobar("con su dirección en la Wi‑Fi", "192.168.1.20:8738" in t.js("document.querySelector('#qr-direccion').textContent"))
+    R.sin_errores(t, "qr")
+    t.cerrar()
+
+
+@prueba
+def cabecera(nav, srv):
+    print("Cabecera: ningún texto tapa el título ni se sale")
+    for tele in (False, True):
+        a = preparado(nav, tele=tele)
+        donde = "tele" if tele else "móvil"
+        for ruta in ["#/s/Películas", "#/s/Series", "#/s/TV", "#/inicio"]:
+            a.ir(ruta, 0.5)
+            a.js("const q = document.querySelector('#q'); q.readOnly = false; q.value = 'pelicual 5'; q.dispatchEvent(new Event('input'))"); a.esperar(0.8)
+            entero, dentro, titulo = a.js(CABECERA_BIEN)
+            R.comprobar(f"{donde} {ruta} buscando con faltas: título «{titulo}» entero y todo dentro", entero and dentro, (entero, dentro))
+            a.js("document.querySelector('#contador').textContent = 'un texto larguísimo que antes empujaba el título fuera de la pantalla y lo tapaba'"); a.esperar(0.2)
+            entero, dentro, _ = a.js(CABECERA_BIEN)
+            R.comprobar(f"{donde} {ruta} con un contador larguísimo", entero and dentro, (entero, dentro))
+            a.js("history.back()"); a.esperar(0.5)
+        a.ir("#/s/Películas", 0.5)
+        a.js("const q = document.querySelector('#q'); q.readOnly = false; q.value = 'pelicual 5'; q.dispatchEvent(new Event('input'))"); a.esperar(0.8)
+        R.comprobar(f"{donde}: el aviso de «más parecidos» sale encima de los resultados", "más parecidos" in a.js("document.querySelector('#aviso-busqueda').textContent"))
+        R.sin_errores(a, donde)
+        a.cerrar()
+
+
+@prueba
+def abierto(nav, srv):
+    print("Canales en abierto: emisión gratuita oficial sin gastar la conexión")
+    a = preparado(nav, nombre="Móvil A")
+    a.esperar(0.5)
+    R.comprobar("descarga la lista de TDTChannels al abrir", a.js("Abierto.cuantos()") == 2, a.js("Abierto.canales"))
+    R.comprobar("sin YouTube ni duplicados (vale la nacional)", a.js("Abierto.canales.la1") == "https://rtve.falso/la1/main.m3u8" and a.js("!Abierto.canales.antena3"))
+    R.comprobar("«ES: LA 1 HD», «TVE La 1» y «La 1 HD» son el mismo canal",
+                a.js("['ES: LA 1 HD', 'TVE La 1', 'La 1 HD'].every(n => canonCanal(n) === 'la1')") and a.js("canonCanal('La 2') !== 'la1'"))
+    la1 = a.js("Catalogo.items.find(i => i.n === 'La 1 HD').c")
+    dazn = a.js("Catalogo.items.find(i => i.n === 'DAZN 1').c")
+    R.comprobar("La 1 de la lista tiene emisión gratuita; DAZN no", a.js(f"!!Abierto.urlDe({json.dumps(la1)}) && !Abierto.urlDe({json.dumps(dazn)})"))
+    # Cuenta libre: se usa la de la cuenta (como siempre)
+    a.js("window.__proveedor = { enUso: 0, maximo: 1, caduca: 0 }; Proveedor.disponible = null"); a.js("Conexion.refrescar()"); a.esperar(0.3)
+    a.js(f"window.__reproducido = null; void reproducir({json.dumps(la1)}, 0)"); a.esperar(0.5)
+    r = a.js("window.__reproducido")
+    R.comprobar("con la cuenta libre se ve por la cuenta", r and not r["gratis"] and "rtve.falso" not in r["urls"][0], r and r["urls"])
+    a.js("alSalirDelReproductor('x', 0, 0, false, null)"); a.esperar(0.3)
+    # Cuenta ocupada en otro sitio: emisión gratuita, sin preguntar, sin apuntarse en la caja
+    a.js("window.__proveedor.enUso = 1; Conexion.ultimoMio = 0"); a.esperar(0.2); a.js("Conexion.refrescar()"); a.esperar(0.3)
+    canales = a.js("Catalogo.items.filter(i => i.d && i.g === Catalogo.porClave.get(" + json.dumps(la1) + ").g).map(i => i.c)")
+    a.js(f"window.__reproducido = null; void reproducir({json.dumps(la1)}, 0, {json.dumps(canales)})"); a.esperar(0.5)
+    r = a.js("window.__reproducido")
+    R.comprobar("cuenta ocupada: se abre la emisión gratuita sin preguntar", r and r["gratis"] and r["urls"] == ["https://rtve.falso/la1/main.m3u8"] and not a.js("!!document.querySelector('.dialogo')"), r and r["urls"])
+    R.comprobar("para cambiar con ▲ ▼ solo los canales gratuitos (no quitarle la cuenta a nadie)",
+                r and all(c["g"] for c in r["canales"]) and len(r["canales"]) < len(canales), r and [c["n"] for c in r["canales"]])
+    viendo = json.loads(a.pag.evaluate("fetch('http://127.0.0.1:8738/viendo').then(r => r.text())"))
+    R.comprobar("y no cuenta como «usando la cuenta» en la caja", not any(v["aparato"] == "Móvil A" and v["que"] for v in viendo), viendo)
+    a.js("alSalirDelReproductor('x', 0, 0, false, null)"); a.esperar(0.3)
+    # Un canal sin emisión gratuita sigue preguntando
+    a.js(f"window.__reproducido = null; void reproducir({json.dumps(dazn)}, 0)"); a.esperar(0.4)
+    R.comprobar("un canal de pago con la cuenta ocupada sigue avisando", "La conexión está en uso" in a.js("document.querySelector('.dialogo')?.textContent || ''"))
+    a.js("document.querySelector('.dialogo [data-no]').click()"); a.esperar(1.0)
+    # Ajuste «Siempre»: gratuita primero aunque la cuenta esté libre, y la de la cuenta de reserva
+    a.js("Ajustes.poner('abierto', 'siempre'); window.__proveedor.enUso = 0"); a.js("Conexion.refrescar()"); a.esperar(0.3)
+    a.js(f"window.__reproducido = null; void reproducir({json.dumps(la1)}, 0)"); a.esperar(0.5)
+    r = a.js("window.__reproducido")
+    R.comprobar("«Siempre»: primero la gratuita y luego la de la cuenta", r and r["gratis"] and r["urls"][0].startswith("https://rtve.falso") and len(r["urls"]) > 1, r and r["urls"])
+    a.js("alSalirDelReproductor('x', 0, 0, false, null)"); a.esperar(0.3)
+    a.js("Ajustes.poner('abierto', 'nunca'); Abierto._porClave.clear()")
+    R.comprobar("«Nunca»: no se usa", a.js(f"!Abierto.urlDe({json.dumps(la1)})"))
+    a.ir("#/ajustes", 0.8)
+    R.comprobar("está en Ajustes → Directo", "Canales en abierto" in a.js("document.querySelector('#contenido').textContent"))
+    R.sin_errores(a, "abierto")
+    a.cerrar()
+
+
+@prueba
+def vigilancia(nav, srv):
+    print("Vigilancia de la cuenta: avisos opcionales (desactivados por defecto) e historial")
+    a = preparado(nav, nombre="Móvil A")
+    a.js("window.__proveedor = { enUso: 0, maximo: 1, caduca: 0 }; Proveedor.disponible = null; Proveedor.estado()"); a.esperar(0.4)
+    R.comprobar("por defecto desactivado (y Android lo sabe)", a.js("Ajustes.valores.vigilarCuenta") is False and a.js("window.__vigila && window.__vigila.activa") is False, a.js("window.__vigila"))
+    a.ir("#/ajustes", 1.0)
+    fila = "[data-elegir=\"vigilarCuenta\"]"
+    R.comprobar("está en Ajustes → Tu cuenta", a.js(f"!!document.querySelector('{fila}')"))
+    R.comprobar("sin activar no sale el historial", a.js("!document.querySelector('[data-accion=\"historial-cuenta\"]')"))
+    a.js(f"document.querySelector('{fila}').click()"); a.esperar(0.4)
+    a.js("document.querySelector('.dialogo [data-v=\"true\"]').click()"); a.esperar(1.0)
+    v = a.js("window.__vigila")
+    R.comprobar("al activarlo se pasa a Android con la dirección del proveedor (sin contraseña) y la caja",
+                v["activa"] and "player_api.php?username={U}&password={P}" in v["api"] and v["cajas"] == ["http://127.0.0.1:8738"] and v["nombre"] == "Móvil A", v)
+    ahora = a.js("Date.now()")
+    a.js(f"window.__historial = [{{ desde: {ahora} - 7200e3, hasta: {ahora} - 3600e3, donde: 'Tele salón · La 1', fuera: false }}, {{ desde: {ahora} - 600e3, hasta: 0, donde: 'Fuera de casa', fuera: true }}]")
+    a.ir("#/ajustes", 0.8)
+    a.js("document.querySelector('[data-accion=\"historial-cuenta\"]').click()"); a.esperar(0.5)
+    t = a.js("document.querySelector('.dialogo').innerText")
+    R.comprobar("el historial enseña lo último arriba, marcado si fue fuera de casa", t.index("Fuera de casa") < t.index("Tele salón") and "ahora" in t, t)
+    a.js("document.querySelector('.dialogo [data-borrar]').click()"); a.esperar(1.0)
+    R.comprobar("se puede borrar", a.js("window.__historial.length") == 0)
+    R.sin_errores(a, "vigilancia")
+    a.cerrar()
+    t = preparado(nav, tele=True)
+    t.ir("#/ajustes", 0.8)
+    R.comprobar("en la tele no aparece", t.js("!document.querySelector('[data-elegir=\"vigilarCuenta\"]')"))
+    t.cerrar()
+
+
+@prueba
+def deportes(nav, srv):
+    print("Deportes (ESPN): equipos favoritos y carátulas de partidos")
+    a = preparado(nav, nombre="Móvil A")
+    a.js(GUIA_FALSA); a.esperar(0.2)
+    casos = a.js("""[
+      equipoEnTexto('Atletico Madrid', normalizar('Atlético de Madrid - Getafe')),
+      equipoEnTexto('Celta Vigo', normalizar('RC Celta - Osasuna')),
+      equipoEnTexto('Real Madrid', normalizar('Real Sociedad - Elche')),
+      equipoEnTexto('Manchester City', normalizar('Manchester United - Chelsea')),
+      equipoEnTexto('Rayo Vallecano', normalizar('Rayo - Betis')),
+      equipoEnTexto('Barcelona', normalizar('FC Barcelona - Girona'))]""")
+    R.comprobar("reconoce los equipos en la guía sin confundirlos", casos == [True, True, False, False, True, True], casos)
+    a.js("Deportes.actualizar()"); a.esperar(1.0)
+    R.comprobar("sin clave: los datos de fútbol funcionan desde el principio", a.js("Deportes.activo()") and a.js("Deportes.partidos.length") == 1)
+    a.ir("#/ajustes", 0.8)
+    R.comprobar("solo partidos de las competiciones que se siguen", a.js("Deportes.partidos.map(p => p.id)") == [1001], a.js("Deportes.partidos"))
+    llamadas = a.js("window.__apiLlamadas")
+    # Favoritos
+    a.js("document.querySelector('[data-accion=\"deportes-favoritos\"]').click()"); a.esperar(0.8)
+    R.comprobar("equipos de Primera y Segunda para elegir", a.js("document.querySelectorAll('.equipo-fila').length") == 9)
+    a.pag.fill(".buscar-equipo", "burg"); a.esperar(0.2)
+    filtro = a.js("[...document.querySelectorAll('.equipo-fila')].map(b => b.querySelector('span').firstChild.textContent)")
+    R.comprobar("el buscador filtra", filtro == ["Burgos"], filtro)
+    a.js("document.querySelector('.equipo-fila').click()"); a.esperar(0.2)
+    a.pag.fill(".buscar-equipo", "barc"); a.esperar(0.2); a.js("document.querySelector('.equipo-fila').click()"); a.esperar(0.2)
+    a.js("document.querySelector('.dialogo [data-no]').click()"); a.esperar(1.0)
+    t = a.js("document.querySelector('[data-accion=\"deportes-favoritos\"]').textContent")
+    R.comprobar("los favoritos se ven en Ajustes y van en el perfil", "Burgos" in t and "Barcelona" in t and a.js("!!Perfil.D['e:7001'][0]"), t)
+    llamadas = a.js("window.__apiLlamadas")
+    a.js("document.querySelector('[data-accion=\"deportes-favoritos\"]').click()"); a.esperar(0.8)
+    R.comprobar("la lista de equipos no se vuelve a pedir", a.js("window.__apiLlamadas") == llamadas and a.js("document.querySelectorAll('.equipo-fila').length") == 9)
+    a.js("document.querySelector('.dialogo [data-no]').click()"); a.esperar(1.0)
+    # Carátula del partido en el canal
+    a.ir("#/s/Deportes", 1.0)
+    caja = a.js("""(() => { const b = document.querySelector('.tarjeta.con-partido'); return b && {
+      titulo: b.querySelector('.titulo').textContent, escudos: [...b.querySelectorAll('.escudo')].map(i => i.getAttribute('src')),
+      comp: b.querySelector('.comp')?.getAttribute('src'), canal: b.querySelector('.logo-canal')?.getAttribute('src'),
+      fav: !!b.querySelector('.fav'), meta: b.querySelector('.meta').textContent } })()""")
+    R.comprobar("el canal que echa el partido sale con los escudos y la competición",
+                caja and caja["titulo"] == "Barcelona – Real Madrid" and caja["escudos"][0].endswith("/teamlogos/soccer/500/529.png") and caja["escudos"][1].endswith("/teamlogos/soccer/500/541.png") and caja["comp"].endswith("/leaguelogos/soccer/500/esp.1.png"), caja)
+    R.comprobar("con el logo del canal y ★ por ser de un equipo favorito", caja and caja["canal"] == "http://logo/4.png" and caja["fav"] and "M+ LaLiga TV" in caja["meta"], caja)
+    a.ir("#/", 1.0)
+    p = a.js("(() => { const b = document.querySelector('.partido'); return b && { esc: b.querySelectorAll('.escudos-fila img').length, fav: b.classList.contains('favorito'), txt: b.textContent } })()")
+    R.comprobar("en «Partidos de hoy», con escudos y el favorito primero", p and p["esc"] == 3 and p["fav"] and "Barcelona" in p["txt"], p)
+    # Otro aparato de casa: lo coge de la caja, sin gastar consultas
+    b = preparado(nav, nombre="Móvil B", perfil="Otra")
+    b.js(GUIA_FALSA); b.js("window.__apiLlamadas = 0; Deportes.actualizar()"); b.esperar(1.2)
+    R.comprobar("otro aparato usa lo que ya tiene la caja (sin pedir nada a ESPN)", b.js("Deportes.partidos.length") == 1 and not b.js("window.__apiLlamadas"), b.js("window.__apiLlamadas"))
+    # Sin red: lo último guardado
+    a.js("Deportes.pedirJson = () => Promise.reject(new Error('sin red')); Deportes._mem = {}; Object.keys(localStorage).filter(k => k.startsWith('dep:dia:')).forEach(k => { const x = JSON.parse(localStorage.getItem(k)); x.t = 1; localStorage.setItem(k, JSON.stringify(x)); })")
+    a.js("Deportes.actualizar()"); a.esperar(3.5)
+    R.comprobar("sin red: se sigue viendo lo último guardado", a.js("Deportes.partidos.length") == 1)
+    # Desactivar los datos de fútbol: nada de escudos ni peticiones
+    a.js("Ajustes.poner('deportes', false); Deportes.actualizar()"); a.esperar(0.3)
+    R.comprobar("se pueden desactivar en Ajustes", a.js("Deportes.partidos.length") == 0 and a.js("!Deportes.enCanal(Catalogo.items.find(i => i.n === 'M+ LaLiga TV').c)"))
+    R.sin_errores(a, "deportes"); R.sin_errores(b, "deportes (B)")
+    a.cerrar(); b.cerrar()
+
+
+@prueba
+def ficha_partido(nav, srv):
+    print("Ficha del partido y competiciones que sigues")
+    a = preparado(nav, nombre="Móvil A")
+    a.js(GUIA_FALSA)
+    a.js("Deportes.actualizar()"); a.esperar(1.0)
+    # Competiciones: por defecto, y la Premier no sale
+    R.comprobar("por defecto: LaLiga, Champions…, y no la Premier", a.js("Deportes.sigue('esp.1') && Deportes.sigue('uefa.champions') && !Deportes.sigue('eng.1')") and a.js("Deportes.partidos.length") == 1)
+    a.ir("#/ajustes", 0.8)
+    a.js("document.querySelector('[data-accion=\"deportes-competiciones\"]').click()"); a.esperar(0.6)
+    R.comprobar("lista por grupos con las que sigues marcadas", a.js("document.querySelectorAll('.comp-fila.elegido').length") == 7 and "Premier League" in a.js("document.querySelector('.lista-equipos').textContent"))
+    a.pag.fill(".buscar-comp input", "premier"); a.esperar(0.3)
+    R.comprobar("el buscador filtra la lista", a.js("[...document.querySelectorAll('.comp-fila')].map(b => b.dataset.id)") == ["eng.1", "sco.1"])
+    a.js("document.querySelector('.comp-fila[data-id=\"eng.1\"]').click()"); a.esperar(0.3)
+    a.js("document.querySelector('.dialogo [data-no]').click()"); a.esperar(1.2)
+    R.comprobar("seguir la Premier: sus partidos aparecen", a.js("Deportes.sigue('eng.1')") and a.js("Deportes.partidos.length") == 2 and a.js("Perfil.D['c:eng.1'][0]") == 1)
+    R.comprobar("en Ajustes se ven las que sigues", "Premier League" in a.js("document.querySelector('[data-accion=\"deportes-competiciones\"]').textContent"))
+    a.js("Deportes.alternarCompeticion('eng.1')"); a.esperar(0.2)
+    # Lo elegido con la 3.8 (ids de API-Football) se mantiene
+    m = a.js("""(() => { const D = Perfil.D; for (const k of Object.keys(D)) if (k.startsWith('c:')) delete D[k];
+      D['c:140'] = [1, { n: 'LaLiga', tabla: true }, 1]; D['c:39'] = [1, { n: 'Premier League', tabla: true }, 1]; D['c:2'] = [0, { n: 'Champions League' }, 1];
+      return Object.keys(Deportes.competiciones()).sort(); })()""")
+    R.comprobar("lo elegido en la versión anterior se pasa solo a ESPN", m == ["eng.1", "esp.1"], m)
+    a.js("for (const k of Object.keys(Perfil.D)) if (k.startsWith('c:')) delete Perfil.D[k]; Deportes.repartir()")
+    # Ficha desde «Partidos de hoy»
+    a.ir("#/", 1.0)
+    a.js("document.querySelector('.partido').click()"); a.esperar(1.5)
+    R.comprobar("«Partidos de hoy» abre la ficha del partido", a.js("location.hash") == "#/partido/1001", a.js("location.hash"))
+    t = a.js("document.querySelector('.ficha-partido').innerText")
+    R.comprobar("cabecera: equipos, competición y jornada; sin resultado", "Barcelona" in t and "Real Madrid" in t and "LaLiga" in t, t[:300])
+    R.comprobar("botón para verlo en su canal", "en M+ LaLiga TV" in t)
+    R.comprobar("puesto y puntos bajo cada escudo", "1.º · 40 pts" in t and "2.º · 38 pts" in t)
+    R.comprobar("qué se juegan, con números de verdad", "Líder con 2 pts de ventaja" in t and "A 2 pts del líder" in t and "Saca 8 pts al 5.º (fuera de puestos de Champions)" in t, t)
+    R.comprobar("racha de cada uno (de ESPN, la más reciente a la derecha)", a.js("document.querySelectorAll('#fp-racha i').length") == 10 and a.js("document.querySelectorAll('#fp-racha i.r-W').length") == 8 and "a la derecha" in t)
+    R.comprobar("clasificación con los dos marcados y zonas", a.js("document.querySelectorAll('#fp-tabla tr.marcado').length") == 2 and a.js("!!document.querySelector('#fp-tabla tr.zona-descenso')"))
+    R.comprobar("últimos enfrentamientos", "Real Madrid 2 – 3 Barcelona" in t, t)
+    R.comprobar("alineaciones: aún no, y dice cuándo", "Salen unos 40 minutos antes" in t)
+    # Qué se juegan en otras zonas
+    ctx = a.js("Deportes.clasificacion('esp.1').then(t => [contextoEquipo(t, t[5]), contextoEquipo(t, t[6]), contextoEquipo(t, t[4])])")
+    R.comprobar("zona media / descenso / Europa", ctx[0][1] == "A 5 pts de puestos de Europa League" and ctx[0][2] == "Saca 10 pts al descenso"
+                and ctx[1][1] == "A 10 pts de salir del descenso" and ctx[2][2] == "Saca 5 pts al 6.º (fuera de puestos de Europa League)", ctx)
+    R.comprobar("rondas en español", a.js("[textoRonda('round-of-16'), textoRonda('regular-season'), textoRonda('semifinals'), textoRonda('round-of-32')]") == ["Octavos de final", "", "Semifinales", "Dieciseisavos"])
+    # Alineaciones cuando ya están
+    a.js("""window.__alineaciones = [{ team: { id: '529' }, formation: '4-3-3', coach: [{ displayName: 'Míster' }],
+        roster: [{ starter: true, jersey: '1', athlete: { displayName: 'Portero Uno' }, position: { abbreviation: 'G' } }, { starter: false, jersey: '13', athlete: { displayName: 'Suplente' } }] }];
+      Deportes.partidos[0].ini = Math.floor(Date.now() / 1000) + 1800; localStorage.removeItem('dep:resumen:1001'); delete Deportes._mem['resumen:1001'];
+      pedir('http://127.0.0.1:8738/deportes', { k: 'resumen:1001', t: 0, datos: {} })"""); a.esperar(0.3)
+    a.ir("#/", 0.5); a.ir("#/partido/1001", 1.5)
+    t = a.js("document.querySelector('#fp-alin').innerText")
+    R.comprobar("alineaciones con formación y entrenador (sin los suplentes)", "4-3-3" in t and "Portero Uno" in t and "Míster" in t and "Suplente" not in t, t)
+    # Desde la guía (programa futuro): opción «Ficha del partido»
+    canal = a.js("Catalogo.items.find(i => i.n === 'M+ LaLiga TV')")
+    a.js(f"dialogoProgramaFuturo(Catalogo.porClave.get({json.dumps(canal['c'])}), Catalogo.epg.base + 200 * 60, 'Barcelona - Real Madrid', () => {{}})"); a.esperar(0.5)
+    R.comprobar("en la guía: «Ficha del partido»", a.js("!!document.querySelector('[data-a=\"partido\"]')"))
+    R.sin_errores(a, "ficha del partido")
+    a.cerrar()
+    t = preparado(nav, tele=True, nombre="Tele")
+    t.js(GUIA_FALSA); t.js("Deportes.actualizar()"); t.esperar(1.0)
+    t.ir("#/partido/1001", 1.5)
+    R.comprobar("en la tele: el foco empieza en «Ir en…»", "M+ LaLiga TV" in t.js("document.activeElement.textContent"))
+    R.sin_errores(t, "ficha del partido (tele)")
+    t.cerrar()
+
+
+@prueba
+def datos_partido(nav, srv):
+    print("«Datos del partido» en el reproductor: tabla en directo y goles que afectan, sin spoilers")
+    a = preparado(nav, nombre="Móvil A")
+    a.js(GUIA_FALSA)
+    # El Barcelona - Real Madrid empezó hace 10 minutos en M+ LaLiga TV
+    a.js("""(() => { const b = Catalogo.epg.base, x = Math.floor((Date.now() / 1000 - b) / 60) - 10;
+      const c = Catalogo.items.find(i => i.n === 'M+ LaLiga TV').c;
+      Catalogo.epg.canales[c] = [[0, x, 'Otro'], [x, x + 120, 'DIRECTO LaLiga EA Sports: Barcelona - Real Madrid · LaLiga EA Sports']];
+      window.__iniPartido = b + x * 60; })()""")
+    a.js("Deportes.actualizar()"); a.esperar(1.0)
+    a.js("Deportes.alternarFavorito({ id: 533, n: 'Villarreal' })")
+    a.js("""window.__vivo = [[1001, [529, 'Barcelona'], [541, 'Real Madrid'], 0, 0, 10], [1003, [533, 'Villarreal'], [543, 'Real Betis'], 0, 0, 10]]""")
+    canal = a.js("Catalogo.items.find(i => i.n === 'M+ LaLiga TV').c")
+    a.js(f"void reproducir({json.dumps(canal)}, 0)"); a.esperar(1.5)
+    p = a.js("window.__panel")
+    R.comprobar("al poner el canal del partido se prepara el panel", p and p["c"] == canal and "Barcelona – Real Madrid" in p["h"], p and p["h"][:200])
+    R.comprobar("con otros partidos en juego y la clasificación en directo", "Otros partidos en juego" in p["h"] and "Villarreal <b>0-0</b> Real Betis" in p["h"] and "Clasificación en directo" in p["h"])
+    R.comprobar("el resultado del partido que ves aún no entra (margen de 2 min)", a.js("Vivo.tabla.find(r => r.id === 529).pts") == 40)
+    R.comprobar("Android sabe qué partido es (para no avisar de sus goles)", p["p"] == "1001", p)
+    viendo = json.loads(a.pag.evaluate("fetch('http://127.0.0.1:8738/viendo').then(r => r.text())"))
+    R.comprobar("y la caja también: los otros móviles de casa no lo destripan", any(v["aparato"] == "Móvil A" and v.get("partido") == 1001 for v in viendo), viendo)
+    nuevo_tick = """(async () => { delete Deportes._mem['vivo:esp.1']; localStorage.removeItem('dep:vivo:esp.1');
+      await pedir('http://127.0.0.1:8738/deportes', { k: 'vivo:esp.1', t: 0, datos: [] }); await Vivo.tick(); })()"""
+    # Gol en el partido que se ve: ni aviso ni cambio en la tabla todavía
+    a.js("window.__vivo[0][3] = 1"); a.js(nuevo_tick); a.esperar(0.5)
+    R.comprobar("un gol del partido que ves no se avisa", not a.js("window.__avisosGol"))
+    R.comprobar("ni entra en la tabla antes de tiempo", a.js("Vivo.tabla.find(r => r.id === 529).pts") == 40)
+    # Gol del Betis en Villarreal (favorito): le saca de Champions → aviso
+    a.js("window.__vivo[1][4] = 1"); a.js(nuevo_tick); a.esperar(0.5)
+    av = a.js("window.__avisosGol || []")
+    R.comprobar("gol de otro partido que cambia el puesto de un favorito: aviso claro", len(av) == 1 and "Gol del Real Betis" in av[0] and "Villarreal baja al 5.º y sale de puestos de Champions" in av[0], av)
+    # Gol que no cambia nada: sin aviso
+    a.js("window.__vivo.push([1004, [548, 'Real Sociedad'], [546, 'Getafe'], 0, 0, 5])"); a.js(nuevo_tick); a.esperar(0.3)
+    a.js("window.__vivo[2][3] = 1"); a.js(nuevo_tick); a.esperar(0.3)
+    R.comprobar("un gol que no cambia nada a los tuyos no avisa", len(a.js("window.__avisosGol")) == 1, a.js("window.__avisosGol"))
+    # Pasado el margen, el resultado propio entra en la tabla
+    a.js("Vivo.RETRASO = 0"); a.js(nuevo_tick); a.esperar(0.3)
+    R.comprobar("pasado el margen, el resultado propio cuenta en la tabla", a.js("Vivo.tabla.find(r => r.id === 529).pts") == 43)
+    R.comprobar("la zona va con el puesto (el 4.º es Champions sea quien sea)", a.js("Vivo.tabla.find(r => r.id === 543).pos === 4 && zonaCorta(Vivo.tabla.find(r => r.id === 543).zona) === 'Champions'"))
+    # Cambio de canal dentro del reproductor a uno sin partido: panel vacío y se deja de consultar
+    otro = a.js("Catalogo.items.find(i => i.n === 'DAZN 1').c")
+    a.js(f"alCanalReproductor({json.dumps(otro)})"); a.esperar(0.3)
+    R.comprobar("cambiar a un canal sin partido: sin panel ni consultas", a.js("window.__panel.c") == otro and a.js("window.__panel.h") == "" and a.js("Vivo.f") is None)
+    a.js(f"alCanalReproductor({json.dumps(canal)})"); a.esperar(0.8)
+    R.comprobar("volver al del partido: vuelve el panel", a.js("Vivo.f && Vivo.f.id") == 1001)
+    # Retraso medido por el reproductor: el margen es ese retraso + 30 s, y el panel lo dice
+    a.js("alRetrasoMedido(45000)"); a.js(nuevo_tick); a.esperar(0.4)
+    R.comprobar("con el retraso medido, el margen es ese retraso + 30 s", a.js("Vivo.margen()") == 75000)
+    R.comprobar("y el panel dice cuánto va por detrás tu emisión", "va 45 s por detrás de la realidad" in a.js("window.__panel.h"))
+    a.js("alSalirDelReproductor('x', 0, 0, false, null)"); a.esperar(0.5)
+    R.comprobar("al cerrar el reproductor se para todo", a.js("Vivo.f") is None and a.js("Vivo._t") is None)
+    viendo = json.loads(a.pag.evaluate("fetch('http://127.0.0.1:8738/viendo').then(r => r.text())"))
+    R.comprobar("y la caja ya no lo cuenta como visto", not any(v.get("partido") for v in viendo), viendo)
+    # Avisos de gol (Android): desactivados por defecto; al activarlos, con la clave y los favoritos
+    R.comprobar("avisos de gol: desactivados por defecto", a.js("window.__goles && window.__goles.activo") is False, a.js("window.__goles"))
+    a.ir("#/ajustes", 0.8)
+    a.js("document.querySelector('[data-elegir=\"avisosGol\"]').click()"); a.esperar(0.4)
+    a.js("document.querySelector('.dialogo [data-v=\"true\"]').click()"); a.esperar(1.0)
+    g = a.js("window.__goles")
+    R.comprobar("al activarlos, Android recibe los favoritos y las competiciones", g["activo"] and [e["id"] for e in g["favoritos"]] == [533]
+                and {"slug": "esp.1", "tabla": True, "dep": "soccer"} in g["ligas"] and g["cajas"] == ["http://127.0.0.1:8738"], g)
+    a.js("Deportes.alternarFavorito({ id: 7001, n: 'Burgos' })"); a.esperar(0.2)
+    R.comprobar("y se entera al cambiar de favoritos", sorted(e["id"] for e in a.js("window.__goles.favoritos")) == [533, 7001])
+    R.sin_errores(a, "datos del partido")
+    a.cerrar()
+
+
+@prueba
+def otros_deportes(nav, srv):
+    print("Otros deportes (NBA…) y logos de todas las competiciones")
+    a = preparado(nav, nombre="Móvil A")
+    a.js(GUIA_FALSA)
+    a.js("""(() => { const dep = Catalogo.items.filter(i => i.d && i.t === 'Deportes');
+      Catalogo.epg.canales[dep[2].c] = [[0, 200, 'Otro'], [200, 330, 'DIRECTO NBA: Los Angeles Lakers - Boston Celtics']];
+      window.__iniNba = Catalogo.epg.base + 200 * 60; })()""")
+    a.js("Deportes.alternarCompeticion('nba'); Deportes.actualizar()"); a.esperar(1.2)
+    R.comprobar("la NBA se sigue como cualquier competición", a.js("Deportes.partidos.some(p => p.id === 2001 && p.deporte === 'basketball')"))
+    canal = a.js("Catalogo.items.filter(i => i.d && i.t === 'Deportes')[2].c")
+    R.comprobar("y su partido sale en el canal de la guía", a.js(f"Deportes.enCanal({json.dumps(canal)})?.id") == 2001)
+    a.ir("#/partido/2001", 1.5)
+    t = a.js("document.querySelector('.ficha-partido').innerText")
+    R.comprobar("ficha: puesto en su conferencia y victorias-derrotas", "1.º West · 21-8" in t and "2.º East · 20-9" in t, t[:400])
+    R.comprobar("sin «qué se juegan» (no hay puntos ni zonas)", a.js("document.querySelector('#fp-juegan').hidden"))
+    R.comprobar("clasificación por conferencias, con G, P y %", a.js("document.querySelectorAll('#fp-tabla .fp-grupo').length") == 2 and ".724" in a.js("document.querySelector('#fp-tabla').innerText"))
+    # Favoritos de otro deporte: no se confunden con los de fútbol aunque el id coincida
+    a.ir("#/ajustes", 0.8)
+    a.js("document.querySelector('[data-accion=\"deportes-favoritos\"]').click()"); a.esperar(0.8)
+    a.pag.fill(".buscar-equipo", "lakers"); a.esperar(0.2); a.js("document.querySelector('.equipo-fila').click()"); a.esperar(0.2)
+    a.js("document.querySelector('.dialogo [data-no]').click()"); a.esperar(1.0)
+    R.comprobar("favorito de la NBA guardado aparte del fútbol", a.js("!!Perfil.D['e:basketball:13'][0] && !Deportes.esFavorito(13) && Deportes.esFavorito(13, 'basketball')"))
+    R.comprobar("el partido de tu equipo de la NBA sale con ★", a.js(f"(Deportes._porCanal = null, Deportes.enCanal({json.dumps(canal)}).fav)") is True)
+    # Logos de todas las competiciones al abrir la lista; la que ESPN no tiene, fuera
+    a.js("localStorage.removeItem('dep-logos'); localStorage.removeItem('dep-noexiste')")
+    a.js("document.querySelector('[data-accion=\"deportes-competiciones\"]').click()"); a.esperar(2.0)
+    sin = a.js("[...document.querySelectorAll('.comp-fila')].filter(b => !b.querySelector('img')).map(b => b.dataset.id)")
+    R.comprobar("todas las competiciones con su logo", sin == [], sin)
+    R.comprobar("las que ESPN no tiene no salen", a.js("!document.querySelector('.comp-fila[data-id=\"esp.w.1\"]')") and "Baloncesto" in a.js("document.querySelector('.lista-equipos').textContent"))
+    R.sin_errores(a, "otros deportes")
+    a.cerrar()
+
+
+@prueba
+def navegador(nav, srv):
+    print("En un navegador sin la app (base de la tele LG)")
+    a = Aparato(nav, sin_app=True)
+    R.comprobar("pide la lista", a.js("!!document.querySelector('#url-lista')"))
+    a.pag.set_input_files("#archivo-lista", __import__("arnes").DATOS + "/lista.m3u"); a.esperar(2.0)
+    a.crear_perfil()
+    R.comprobar("llega a Inicio", a.js("location.hash") == "#/inicio")
+    a.js("void reproducir(Catalogo.items.find(i => i.t === 'Películas').c, 0)"); a.esperar(1.0)
+    R.comprobar("abre el reproductor web", a.js("reproductorAbierto()"))
+    a.js("history.back()"); a.esperar(0.8)
+    R.comprobar("Atrás lo cierra", not a.js("reproductorAbierto()"))
+    R.sin_errores(a, "navegador")
+    a.cerrar()
+
+
+# =====================================================================
+if __name__ == "__main__":
+    elegidas = sys.argv[1:] or list(PRUEBAS)
+    with Servidores() as srv, sync_playwright() as p:
+        nav = p.chromium.launch()
+        for n in elegidas:
+            try:
+                srv.reiniciar_caja()                # cada prueba con la caja vacía
+                PRUEBAS[n](nav, srv)
+            except Exception as e:
+                R.comprobar(f"{n}: terminó sin fallar", False, repr(e)[:300])
+        nav.close()
+    print(f"\n{R.bien} bien · {R.mal} mal")
+    sys.exit(1 if R.mal else 0)

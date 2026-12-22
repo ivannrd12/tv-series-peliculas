@@ -1,0 +1,174 @@
+/* =============================================================================
+   datos/catalogo.js — El catálogo (canales, pelis y series de TU lista) en memoria.
+
+   Catalogo   cargar el "paquete" que hace lista.js, buscar (también con faltas),
+              filtrar, ordenar, categorías, géneros, episodios y direcciones HLS.
+   Caidos     lo que falla al reproducir (para ocultarlo o marcarlo).
+   iniciarDatos()  al abrir la app: catálogo, carátulas, novedades y guía guardados.
+
+   Formato de cada elemento (tras cargar):
+     c clave · t tipo (TV/Deportes/Películas/Series) · n nombre · l logo/carátula
+     a año · cat categoría · g grupo de la lista · u dirección · o orden en la lista
+     gen géneros · r nota · sin sinopsis · d ¿directo? · b texto para buscar
+     (series) eps · temps · s ("2T · 12 ep")
+   ============================================================================= */
+
+const Catalogo = {
+  version: "", items: [], porClave: new Map(), episodios: new Map(), epg: { base: 0, canales: {} },
+
+  cargar(paquete) {
+    this.items = paquete.items.map(f => {
+      const [c, t, n, l, a, cat, g, u, o, gen, r, sin] = f;
+      const tipo = TIPOS[t];
+      return { c, t: tipo, n, l, a, cat, g, u, o, gen: gen ? gen.split(",") : [], r, sin,
+        d: tipo === "TV" || tipo === "Deportes", b: normalizar(`${n} ${a} ${g}`) };
+    });
+    this.porClave = new Map(this.items.map(i => [i.c, i]));
+    this.episodios = new Map();                         // clave de episodio -> {serie, ep}
+    for (const [clave, eps] of Object.entries(paquete.eps)) {
+      const serie = this.porClave.get(clave), nombre = clave.slice(4);
+      serie.eps = eps.map(([t, n, u]) => ({ c: `ep:${nombre}|${t}|${n}`, temp: t, n, u,
+        t: `S${String(t).padStart(2, "0")} E${String(n).padStart(2, "0")}` }));
+      serie.temps = [...new Set(serie.eps.map(e => e.temp))];
+      serie.s = `${serie.temps.length}T · ${serie.eps.length} ep`;
+      serie.eps.forEach((e, i) => this.episodios.set(e.c, { serie, ep: e, i }));
+    }
+    this.epg = paquete.epg || { base: 0, canales: {} };
+  },
+
+  imagen(l, tam = "w342") { return l && l[0] === "~" ? `https://image.tmdb.org/t/p/${tam}/${l.slice(1)}` : l; },
+
+  // Programa actual y siguiente de un canal (la guía viene en minutos desde "base")
+  ahora(clave) {
+    const lista = this.epg.canales[clave];
+    if (!lista) return [null, null];
+    const min = (Date.now() / 1000 - this.epg.base) / 60;
+    const i = lista.findIndex(p => p[0] <= min && p[1] > min);
+    if (i < 0) return [null, lista.find(p => p[0] > min) || null];
+    return [lista[i], lista.slice(i + 1).find(p => p[0] >= lista[i][1] - 1) || null];
+  },
+
+  filtrar(tipo = "Todo", q = "", cat = "", genero = "") {
+    const palabras = normalizar(q.trim()).split(/\s+/).filter(Boolean);
+    const ocultar = typeof Ajustes !== "undefined" && Ajustes.valores.ocultarCaidos;
+    const base = i => (tipo === "Todo" || i.t === tipo) && (!cat || i.cat === cat) && !(ocultar && Caidos.es(i.c)) &&
+      (!genero || i.gen.includes(genero));
+    this.aproximada = false;
+    const exactos = this.items.filter(i => base(i) && palabras.every(p => i.b.includes(p)));
+    // Casi nada con lo escrito tal cual: probar con faltas ("piratas del caribre", "barselona")
+    if (exactos.length >= 3 || !palabras.some(p => p.length >= 4)) return exactos;
+    const ya = new Set(exactos.map(i => i.c));
+    const parecidos = this.items.filter(i => !ya.has(i.c) && base(i) && palabras.every(p => i.b.includes(p) || this.palabraParecida(p, i)));
+    if (parecidos.length) this.aproximada = true;
+    return exactos.concat(parecidos);
+  },
+
+  /** ¿Alguna palabra del título se parece a esta (1 letra mal; 2 si es larga)? */
+  palabraParecida(p, i) {
+    if (p.length < 4) return false;
+    const max = p.length >= 7 ? 2 : 1;
+    i.tk ||= i.b.split(/[^a-z0-9]+/).filter(x => x.length >= 3);
+    return i.tk.some(t => Math.abs(t.length - p.length) <= max && distancia(p, t, max) <= max);
+  },
+
+  ordenar(items, criterio) {
+    const anio = i => parseInt(i.a) || 0, l = [...items];
+    if (criterio === "recientes") return l.sort((x, y) => y.o - x.o);
+    if (criterio === "nuevas") return l.sort((x, y) => anio(y) - anio(x) || y.o - x.o);
+    if (criterio === "antiguas") return l.sort((x, y) => (!anio(x)) - (!anio(y)) || anio(x) - anio(y) || y.o - x.o);
+    if (criterio === "valoradas") return l.sort((x, y) => (y.r || 0) - (x.r || 0));
+    if (criterio === "az") return l.sort((x, y) => x.b.localeCompare(y.b));
+    return l;
+  },
+
+  /** Ordena por parecido al texto buscado: igual > empieza igual > alguna palabra empieza igual > resto. */
+  porRelevancia(items, q) {
+    const b = normalizar(q.trim());
+    const nota = i => {
+      const n = normalizar(i.n);
+      if (n === b) return 0;
+      if (n.startsWith(b)) return n.length === b.length || !/[a-z0-9]/.test(n[b.length]) ? 1 : 2;
+      if ((" " + n).includes(" " + b)) return 3;
+      return 4;
+    };
+    return items.map((i, k) => [nota(i), k, i]).sort((x, y) => x[0] - y[0] || x[1] - y[1]).map(x => x[2]);
+  },
+
+  categorias(tipo) {
+    const cuenta = new Map();
+    for (const i of this.items) if (i.t === tipo && i.cat) cuenta.set(i.cat, (cuenta.get(i.cat) || 0) + 1);
+    const orden = [...cuenta].sort((a, b) => b[1] - a[1]);
+    return orden.filter(c => c[0] !== "Otros").concat(orden.filter(c => c[0] === "Otros"));
+  },
+
+  generos(tipo) {
+    const cuenta = new Map();
+    for (const i of this.items) if (i.t === tipo) for (const g of i.gen) cuenta.set(g, (cuenta.get(g) || 0) + 1);
+    return [...cuenta].sort((a, b) => b[1] - a[1]).map(c => c[0]);
+  },
+
+  siguiente(claveEp) {
+    const x = this.episodios.get(claveEp);
+    return x && x.serie.eps[x.i + 1] ? x.serie.eps[x.i + 1] : null;
+  },
+
+  // Direcciones HLS del mismo canal en servidores tipo Xtream (igual que en el PC)
+  candidatosHLS(url) {
+    const [base, consulta] = url.split("?");
+    const q = consulta ? "?" + consulta : "";
+    const m = base.match(/^(https?:\/\/[^/]+)\/(?:live\/)?([^/]+)\/([^/]+)\/(\d+)(?:\.\w+)?$/);
+    if (!m) return extension(url) === "m3u8" ? [url] : [];
+    const [, host, usuario, clave, id] = m;
+    return [`${host}/live/${usuario}/${clave}/${id}.m3u8${q}`, `${host}/${usuario}/${clave}/${id}.m3u8${q}`];
+  },
+};
+
+// ---------------------------------------------------------------------
+// Lo que no funciona (canales, pelis y series caídos)
+//
+// Cada vez que algo no se puede reproducir se apunta un fallo; si se ve bien,
+// se borra. Con 2 fallos se considera "caído" (se oculta o se marca, según
+// Ajustes). A los 7 días se olvida solo, por si ha vuelto a funcionar.
+// Para las series cuenta cualquier episodio: si fallan varios, la serie entera.
+// ---------------------------------------------------------------------
+const Caidos = {
+  DIAS: 7, VECES: 2,
+  lista: JSON.parse(localStorage.getItem("caidos") || "{}"),     // clave -> [fallos, último fallo (s)]
+  guardar() { localStorage.setItem("caidos", JSON.stringify(this.lista)); },
+  limpiar() {
+    const limite = Date.now() / 1000 - this.DIAS * 86400;
+    for (const [k, [, t]] of Object.entries(this.lista)) if (t < limite) delete this.lista[k];
+  },
+  claves(c) {                                    // el episodio y también su serie
+    const x = Catalogo.episodios.get(c);
+    return x ? [c, x.serie.c] : [c];
+  },
+  fallo(c) {
+    for (const k of this.claves(c)) {
+      const [n] = this.lista[k] || [0];
+      this.lista[k] = [n + 1, Date.now() / 1000];
+    }
+    this.guardar();
+  },
+  bien(c) {
+    let cambio = false;
+    for (const k of this.claves(c)) if (this.lista[k]) { delete this.lista[k]; cambio = true; }
+    if (cambio) this.guardar();
+  },
+  es(c) { const e = this.lista[c]; return !!e && e[0] >= this.VECES && e[1] > Date.now() / 1000 - this.DIAS * 86400; },
+  cuantos() { this.limpiar(); return Object.keys(this.lista).filter(k => this.es(k)).length; },
+  olvidar() { this.lista = {}; this.guardar(); },
+};
+
+/** Al abrir la app: lo guardado en el aparato, al instante. Devuelve false si aún no hay lista. */
+async function iniciarDatos() {
+  await Lista.protegerGuardada();                  // versiones anteriores: tapar la contraseña
+  const guardado = await BD.leer("paquete").catch(() => null);
+  if (!guardado) return false;
+  Catalogo.cargar(guardado.datos);
+  Catalogo.version = guardado.version;
+  await Meta.cargar();
+  await Novedades.cargar();
+  await Guia.cargarGuardada();
+  return true;
+}

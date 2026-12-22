@@ -1,0 +1,139 @@
+# Cómo está hecha
+
+Una sola interfaz web (`web/`) para todos los aparatos. Cada app la mete dentro y le añade lo que una web
+no puede hacer (reproductor, avisos, grabar, descargas, servidor de casa…) con el mismo objeto `window.Nativo`:
+
+```
+web/            la interfaz (HTML + CSS + JavaScript sin frameworks)
+android/        app Android (móviles y teles), en Java: MainActivity.Puente es window.Nativo
+escritorio/     app de Windows y Linux (Electron): puente.js es window.Nativo, nativo/ lo implementa
+                y el vídeo lo reproduce mpv, controlado por su conexión JSON (nativo/reproductor.js)
+pruebas/        pruebas automáticas (móvil, tele y navegador simulados)
+herramientas/   preparar-web.sh: crea web/js/nucleo/claves.js con la clave de TMDB
+.github/        compila y publica todo en GitHub (construir.yml)
+```
+
+**Claves fuera del código**: el repositorio es público. La clave de TMDB llega al compilar (variable
+`TMDB_CLAVE`, en GitHub un secreto) y se escribe en `web/js/nucleo/claves.js`, que no se sube. La firma de
+Android tampoco está aquí (ver «Publicar una versión»).
+
+## La web (`web/js/`)
+
+Se carga en este orden (lo pone `index.html`); cada archivo explica lo suyo al principio.
+
+| Carpeta | Qué hay | Regla |
+|---|---|---|
+| `nucleo/` | base (dónde corre, BD, utilidades, eventos, ajustes) e iconos | no depende de nada |
+| `datos/` | catálogo, perfil, sincronización, teles, cuenta (contraseña protegida), guía, lista M3U, TMDB, proveedor (player_api), conexión en uso, canales en abierto (TDTChannels), vigilancia de la cuenta, carátulas, avisos, grabaciones, capítulos nuevos | **sin pantallas**: no pinta nada |
+| `pantallas/` | lo que se ve: inicio, secciones, ficha, guía, ajustes, avisos, mando… + navegación y teclado | usa `datos/` |
+| `terceros/` | código de otros (qrcode.js, licencia MIT) | se carga solo cuando hace falta |
+| `reproduccion/` | abrir vídeos (en Android los abre la app; `web.js` para navegadores/LG) | |
+| `puente.js` | lo que Android llama en la web (`window.al…`) y lista de `Nativo.*` | |
+| `arranque.js` | pone todo en marcha | el último |
+
+**Eventos** (`nucleo/base.js`): cuando pasa algo en `datos/` se lanza un evento y quien le interese lo escucha, sin que `datos/` sepa de pantallas: `perfil`, `sincronizado`, `catalogo`, `guia`, `meta`, `teles`, `cuenta`.
+
+**Contraseña IPTV**: nunca se guarda a la vista. Todo lo guardado lleva `{U}`/`{P}` y Android
+los pone justo antes de usarlos (`Cuenta.java`). Para pedir algo al proveedor desde la web:
+`pedirSinNavegador(url)` (lo hace Android, sin el límite del navegador).
+
+**Canales en abierto** (`datos/abierto.js`): la lista pública de TDTChannels (emisiones oficiales
+gratuitas) se baja una vez al día; `Abierto.urlsCanal()` decide si un directo se abre gratis (cuenta
+ocupada o ajuste «Siempre»). Lo gratuito no se apunta como «viendo» ni para la grabación.
+
+**Vigilancia de la cuenta** (`datos/vigilancia.js` + `VigilaCuenta.java`): opcional, solo móviles.
+Cada 15 min compara las conexiones abiertas del proveedor con lo que se ve en casa (caja `/viendo`).
+
+**Diagnóstico de cortes** (`DiagnosticoCortes.java`): Wi‑Fi, internet (3 MB de Cloudflare), servidor del
+proveedor y lo que llega del canal frente a lo que necesita (`Grabador.bitrate()`). Se lanza solo tras
+2 cortes en 5 min, al fallar el canal y desde el reproductor: ajustes → «¿Por qué se corta?».
+
+**Deportes** (`datos/deportes.js`): datos públicos de ESPN, sin clave ni límite (el plan gratis de
+API-Football no daba la temporada en curso). Lo que sabe cómo responde ESPN está junto, al final
+(`espnPartido`, `espnTabla`, `espnResumen`; en Android, `Goles.partido` y `Goles.tabla`): si ESPN cambia,
+se arregla ahí. Favoritos y competiciones (códigos de ESPN: `esp.1`, `uefa.champions`…) van en el perfil,
+parte `D`. Cada dato: aparato → caja (`/deportes`) → ESPN. Otros deportes de ESPN (NBA, NFL, NHL…) llevan
+su deporte en `COMPETICIONES` (`deporteDe`): clasificación por conferencias y victorias, sin «qué se juegan»
+ni avisos de cada punto (solo el resultado final de tus favoritos). Favoritos: `e:<id>` (fútbol) o
+`e:<deporte>:<id>`. Los partidos de la guía se emparejan con los de la API por equipos y hora
+(`equipoEnTexto`) → carátula con escudos en el canal (`cajaPartido`, comun.js) y en «Partidos de hoy».
+Los partidos del día se guardan de TODAS las competiciones (en corto) y cada perfil filtra las que sigue
+(`c:<id>` en la parte `D`; sin elegir nada, `POR_DEFECTO`). Ficha del partido: `pantallas/partido.js`
+(`#/partido/<id>`): qué se juegan (`contextoEquipo`), racha, clasificación, enfrentamientos y alineaciones.
+En el reproductor: `datos/vivo.js` (cada minuto, partidos en juego de esa competición, `tablaEnVivo`, goles de
+otros partidos que cambian el puesto/zona de los equipos que ves o de tus favoritos; el resultado del partido
+propio entra con `RETRASO`) y `reproduccion/panel.js` (HTML sencillo → `Nativo.panelPartido`, lo pinta
+`ReproductorActivity`; avisos con `Nativo.avisoPartido`). Cambio de canal dentro del reproductor →
+`MainActivity.ejecutarEnWeb("alCanalReproductor(…)")`.
+
+**Avisos de gol** (móvil, `Goles.java` + `GolesServicio.java`): la web solo pasa la configuración
+(`Deportes.configurarAvisosGol`). Android prepara el día (partidos + clasificación de las ligas de tus
+favoritos), y mientras hay partidos que interesan mira cada 1–2 min con un servicio con notificación.
+Nunca avisa de un partido que se ve en ese móvil (`ReproductorActivity.partidoActual`) o en casa
+(caja `/viendo` → `partido`). Retraso real de la emisión: TDT del .ts (`Grabador.retrasoEmision`) o
+hora de programa del HLS → `alRetrasoMedido` → `Vivo.margen()`.
+
+### Recetas
+
+- **Pantalla nueva**: un archivo en `pantallas/` con `mostrarX()` (llama a `marco("Título", true)` y rellena el contenido), una línea en `RUTAS` (`navegacion.js`) y su `<script>` en `index.html`.
+- **Ajuste nuevo**: valor por defecto en `Ajustes` (`base.js`), opciones en `OPCIONES_AJUSTES` y una fila `elegir(…)` (`ajustes.js`).
+- **Guardar algo nuevo en el perfil (y que se sincronice)**: una letra más en `PARTES_PERFIL` (`perfil.js`) con el formato `{ clave: [..., hora] }`.
+- **Algo que solo va en el móvil / en la tele**: `ES_MOVIL` / `ES_TELE`. `ES_MOVIL` es «aparato personal»:
+  también es verdad en el ordenador (`EN_ESCRITORIO`). Para textos, `ESTE_APARATO` («este móvil» / «este ordenador»).
+- **Algo nativo**: un método `@JavascriptInterface` en `MainActivity.Puente` (Android) y la misma función en
+  `escritorio/nativo/` (apuntada en `FUNCIONES` de `nativo/index.js` y en `puente.js`: `SINCRONAS` si devuelve
+  algo al momento, `ASINCRONAS` si contesta llamando a `window.al…`). En la web, comprobar que existe antes de
+  usarlo (`if (Nativo.x)`), porque no todos los aparatos lo tienen.
+
+## Pruebas
+
+```
+herramientas/preparar-web.sh                  # una vez (crea claves.js, aunque sea sin clave)
+cd pruebas && python3 pruebas.py              # todas (unos 3 minutos; pip install playwright)
+python3 pruebas.py sincronizar avisos         # solo algunas
+```
+
+Simulan un móvil, una tele y un navegador con una lista de ejemplo, una caja falsa
+(sincronización y mando) y TMDB falso. **Pasarlas antes de cada versión.**
+
+Pruebas de Android en el PC (lógica de goles y hora de emisión):
+
+```
+cd android && gradle testReleaseUnitTest
+```
+
+App de escritorio (abre la app sin pantalla, comprueba `window.Nativo` y reproduce dos canales de prueba
+con mpv; necesita mpv, ffmpeg y, en Linux, xvfb):
+
+```
+cd escritorio && npm ci && pruebas/humo.sh
+```
+
+GitHub pasa todas estas pruebas en cada cambio (también en Windows) antes de compilar.
+
+## Compilar
+
+```
+cd android && ./construir.sh                  # APK en app/build/outputs/apk/release/ (Android SDK + Gradle 8.14)
+cd escritorio && npm ci && npm run empezar   # probar la app de escritorio sin compilar
+cd escritorio && ./construir.sh               # Linux: .deb y AppImage en dist/
+cd escritorio && ./construir.sh --win         # Windows: instalador .exe (necesita mpv/mpv.exe)
+```
+
+## Publicar una versión
+
+1. Pasar las pruebas y apuntar los cambios en `docs/NOVEDADES.md` (es el texto de la versión).
+2. `git tag v3.12 && git push origin v3.12`. GitHub compila Android, Windows y Linux y lo publica en
+   Releases. El número sale de la etiqueta (Android: versión 3.12, código 3120).
+
+Secretos de GitHub (*Settings → Secrets and variables → Actions*), una sola vez:
+
+| Secreto | Qué es |
+|---|---|
+| `TMDB_CLAVE` | clave de themoviedb.org |
+| `TVSP_FIRMA_B64` | el `.jks` de la firma de Android en base64: `base64 -w0 tvsp.jks` |
+| `TVSP_FIRMA_CLAVE` | contraseña del `.jks` |
+| `TVSP_FIRMA_ALIAS` | alias de la clave (`tvsp`) |
+
+Sin la firma, el APK sale firmado de prueba y **no se instala encima** de la versión oficial. Guarda el
+`.jks` y su contraseña fuera del repositorio: si se pierden, nadie podrá actualizar la app sin desinstalarla.

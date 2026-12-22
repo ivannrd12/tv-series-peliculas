@@ -1,0 +1,30 @@
+/* =============================================================================
+   pantallas/descargas.js — Descargas (móvil): películas y episodios para verlos
+   sin conexión. Las hace la app (Android: Descargas.java; escritorio: nativo/descargas.js).
+   ============================================================================= */
+const puedeBajar = () => ES_MOVIL && typeof Nativo.descargar === "function";
+
+const bajadas = () => {
+  if (!puedeBajar()) return {};
+  try {
+    const l = JSON.parse(Nativo.descargas() || "[]");
+    return Array.isArray(l) ? Object.fromEntries(l.map(d => [d.clave, d])) : {};
+  } catch (e) { return {}; }
+};
+
+/** Texto del botón según el estado de la descarga. */
+function textoBajada(d) {
+  if (!d) return `${icono("bajar")}Descargar`;
+  if (d.estado === "lista") return `✓ Descargada (${d.mb} MB)`;
+  if (d.estado === "bajando") return `Descargando ${Math.round((d.progreso || 0) * 100)} %`;
+  if (d.estado === "pausada") return `En espera · ${Math.round((d.progreso || 0) * 100)} %`;
+  return "Error · reintentar";
+}
+
+/** Tocar el botón: descargar, cancelar o borrar. */
+function accionBajada(datos, d) {
+  if (!d) return Nativo.descargar(JSON.stringify(datos));
+  if (d.estado === "error") { Nativo.borrarDescarga(datos.clave); return Nativo.descargar(JSON.stringify(datos)); }
+  const pregunta = d.estado === "lista" ? `¿Borrar la descarga de ${ESTE_APARATO}?` : "¿Cancelar la descarga?";
+  if (confirm(pregunta)) Nativo.borrarDescarga(datos.clave);
+}

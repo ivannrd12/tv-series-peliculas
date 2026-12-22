@@ -1,0 +1,89 @@
+/* =============================================================================
+   pantallas/secciones.js — TV, Deportes, Películas, Series, Favoritos y los
+   resultados de buscar en Inicio: filtros (categoría, género, orden) y una
+   rejilla que se va cargando a trozos según se baja.
+   ============================================================================= */
+
+/** Filtros elegidos en cada sección (mientras la app esté abierta). */
+const FILTROS = JSON.parse(sessionStorage.getItem("filtros") || "{}");
+
+function recordarFiltros(seccion) {
+  FILTROS[seccion] = { cat: estado.filtros.cat, genero: estado.filtros.genero };
+  sessionStorage.setItem("filtros", JSON.stringify(FILTROS));
+}
+
+async function mostrarSeccion(nombre, busquedaGlobal = false) {
+  if (!busquedaGlobal) { estado.seccion = nombre; }
+  estado.tipo = nombre;
+  const c = marco(busquedaGlobal ? "Resultados" : nombre, busquedaGlobal);
+  if (busquedaGlobal) { const q = $("#q"); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
+  const vod = ["Películas", "Series"].includes(nombre), directo = ["TV", "Deportes"].includes(nombre);
+  let filtros = { categorias: [], generos: [] };
+  if (vod || directo) filtros = { categorias: Catalogo.categorias(nombre), generos: vod ? Catalogo.generos(nombre) : [] };
+  const guardado = localStorage.getItem("orden:" + nombre);
+  // El filtro elegido (chip y género) se recuerda: al volver de un canal o una ficha sigue puesto
+  const previo = FILTROS[nombre] || {};
+  if (previo.cat && !filtros.categorias.some(([n]) => n === previo.cat)) previo.cat = "";
+  estado.filtros = { cat: previo.cat || "", genero: previo.genero || "", orden: guardado || "" };
+  const ordenes = vod ? ORDENES_VOD : directo ? ORDENES_DIRECTO : [];
+  c.innerHTML = `${busquedaGlobal ? `<div id="persona"></div><div id="donde"></div>` : ""}<div class="filtros">
+      ${filtros.categorias.length > 1 ? `<div class="chips">${[["", "Todos"]].concat(filtros.categorias.map(([n, k]) => [n, n, k]))
+        .map(([v, t, k]) => `<button class="chip ${v === estado.filtros.cat ? "activo" : ""}" data-cat="${esc(v)}">${esc(t)}${k ? `<small>${k}</small>` : ""}</button>`).join("")}</div>` : ""}
+      ${filtros.generos.length ? `<select id="genero"><option value="">Todos los géneros</option>${filtros.generos.map(g => `<option ${g === estado.filtros.genero ? "selected" : ""}>${esc(g)}</option>`).join("")}</select>` : ""}
+      ${ordenes.length ? `<select id="orden">${ordenes.map(([v, t]) => `<option value="${v}" ${v === guardado ? "selected" : ""}>${t}</option>`).join("")}</select>` : ""}
+    </div><div class="aviso-resultados" id="aviso-busqueda"></div><div class="rejilla ${directo ? "canales" : ""}" id="rejilla"></div>
+    <div class="cargando" id="mas"></div>`;
+  c.querySelectorAll(".chip").forEach(b => b.onclick = () => {
+    c.querySelectorAll(".chip").forEach(x => x.classList.toggle("activo", x === b));
+    estado.filtros.cat = b.dataset.cat; recordarFiltros(nombre); cargarItems(true);
+  });
+  const g = $("#genero"), o = $("#orden");
+  if (g) g.onchange = () => { estado.filtros.genero = g.value; recordarFiltros(nombre); cargarItems(true); };
+  c.querySelector(".chip.activo")?.scrollIntoView({ block: "nearest", inline: "center" });
+  if (o) o.onchange = () => { estado.filtros.orden = o.value; localStorage.setItem("orden:" + nombre, o.value); cargarItems(true); };
+  // Cargar más al llegar al final (scroll infinito)
+  estado.vigia = new IntersectionObserver(e => { if (e[0].isIntersecting) cargarItems(false); },
+    { root: modoTele() ? null : c, rootMargin: "800px" });   // en la tele se desplaza la página entera
+  estado.vigia.observe($("#mas"));
+  await cargarItems(true);
+  if (busquedaGlobal && estado.q) pintarDonde(estado.q);
+}
+
+async function cargarItems(reiniciar) {
+  if (estado.cargandoMas && !reiniciar) return;
+  if (!reiniciar && estado.items.length >= estado.total) return;
+  estado.cargandoMas = true;
+  const desde = reiniciar ? 0 : estado.items.length;
+  if (reiniciar) {                       // filtrar y ordenar aquí mismo, en el dispositivo
+    let lista;
+    if (estado.tipo === "Favoritos") {
+      lista = Perfil.fav.map(c => Catalogo.porClave.get(c)).filter(Boolean);
+      if (estado.q) { const ok = new Set(Catalogo.filtrar("Todo", estado.q).map(i => i.c)); lista = lista.filter(i => ok.has(i.c)); }
+    } else {
+      lista = Catalogo.filtrar(estado.tipo, estado.q, estado.filtros.cat, estado.filtros.genero);
+      lista = Catalogo.ordenar(lista, estado.filtros.orden || (["TV", "Deportes"].includes(estado.tipo) ? "lista" : "recientes"));
+      // Al buscar, primero lo que se llama justo así o empieza así ("peli 1" antes que "peli 31")
+      if (estado.q && !estado.filtros.orden) lista = Catalogo.porRelevancia(lista, estado.q);
+    }
+    estado.lista = lista;
+  }
+  const r = { total: estado.lista.length, items: estado.lista.slice(desde, desde + 90).map(i => vista(i)) };
+  const rejilla = $("#rejilla");
+  if (!rejilla) { estado.cargandoMas = false; return; }
+  if (reiniciar) { estado.items = []; rejilla.innerHTML = ""; $("#contenido").scrollTop = 0; if (modoTele()) scrollTo(0, 0); }
+  estado.items = estado.items.concat(r.items); estado.total = r.total;
+  const tmp = document.createElement("div"); tmp.innerHTML = r.items.map(tarjeta).join("");
+  activarTarjetas(tmp, estado.items);
+  rejilla.append(...tmp.children);
+  $("#contador").textContent = `${r.total.toLocaleString("es-ES")} títulos`;
+  // Búsqueda con faltas: se dice encima de los resultados (en la cabecera taparía el título)
+  const aviso = $("#aviso-busqueda");
+  if (aviso) aviso.innerHTML = estado.q && Catalogo.aproximada
+    ? `No hay nada exacto con <b>«${esc(estado.q)}»</b>: estos son los más parecidos.` : "";
+  const mas = $("#mas");
+  mas.textContent = estado.items.length < r.total ? "Cargando más…" : (r.total ? "" : "Nada por aquí.");
+  estado.cargandoMas = false;
+  // Si el final sigue a la vista (pantalla grande o scroll rápido), volver a vigilarlo
+  // para que salte otra vez y cargue el siguiente bloque (antes se quedaba "pensando").
+  if (estado.vigia && estado.items.length < r.total) { estado.vigia.unobserve(mas); estado.vigia.observe(mas); }
+}

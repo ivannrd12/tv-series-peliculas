@@ -1,0 +1,154 @@
+/* =============================================================================
+   pantallas/teclado.js — Manejar la app con el mando de la tele (o un teclado).
+
+   Las flechas mueven una "selección" de botón en botón (como en Netflix): se busca
+   el elemento más cercano en esa dirección (vecino). OK lo pulsa. Atrás es el del
+   navegador (navegacion.js). Al volver a una pantalla se selecciona lo último
+   elegido en ella (focoPorRuta / restaurarFoco).
+   ============================================================================= */
+const TECLAS_ATRAS = ["Escape", "GoBack", "BrowserBack", "Back"];
+
+const DIRECCIONES = { ArrowUp: "arriba", ArrowDown: "abajo", ArrowLeft: "izq", ArrowRight: "der" };
+
+const ENFOCABLES = "button, a[href], input, select, pre.diag";
+
+const reproductorAbierto = () => !!$(".reproductor:not(.oculto)");
+
+/** Elementos que se pueden seleccionar ahora mismo (visibles y de la capa de arriba). */
+function seleccionables() {
+  const raiz = $(".dialogo-capa") || (reproductorAbierto() ? $(".reproductor") : app);
+  return [...raiz.querySelectorAll(ENFOCABLES)].filter(e => {
+    if (e.disabled || e.closest(".oculto") || e.type === "range") return false;
+    const r = e.getBoundingClientRect();
+    return r.width > 0 && r.height > 0;
+  });
+}
+
+/** Busca el elemento más cercano en una dirección (lo que hacen las teles). */
+/** estricto (solo ◀ ▶): únicamente lo que está a la misma altura (se solapan en vertical). */
+function vecino(actual, dir, lista, estricto = false) {
+  const a = actual.getBoundingClientRect();
+  const ax = a.left + a.width / 2, ay = a.top + a.height / 2;
+  let mejor = null, puntos = Infinity;
+  for (const e of lista) {
+    if (e === actual || actual.contains(e)) continue;
+    const r = e.getBoundingClientRect();
+    if (estricto && Math.min(a.bottom, r.bottom) - Math.max(a.top, r.top) <= 4) continue;
+    const x = r.left + r.width / 2, y = r.top + r.height / 2;
+    let lejos, lado;
+    // En horizontal, "de lado" = cuánto NO se solapan en altura (0 si están a la misma altura,
+    // aunque uno sea más alto que el otro)
+    const solapeV = Math.max(0, Math.max(r.top - a.bottom, a.top - r.bottom));
+    if (dir === "der")   { if (x <= ax + 2) continue; lejos = Math.max(0, r.left - a.right); lado = solapeV; }
+    if (dir === "izq")   { if (x >= ax - 2) continue; lejos = Math.max(0, a.left - r.right); lado = solapeV; }
+    if (dir === "abajo") { if (y <= ay + 2) continue; lejos = Math.max(0, r.top - a.bottom); lado = Math.abs(x - ax); }
+    if (dir === "arriba"){ if (y >= ay - 2) continue; lejos = Math.max(0, a.top - r.bottom); lado = Math.abs(x - ax); }
+    // En horizontal se prefiere quedarse en la misma fila; en vertical, en la misma columna
+    const p = lejos + lado * (dir === "der" || dir === "izq" ? 4 : 1.5);
+    if (p < puntos) { puntos = p; mejor = e; }
+  }
+  return mejor;
+}
+
+function seleccionar(e) {
+  if (!e) return;
+  e.focus({ preventScroll: true });
+  e.scrollIntoView({ block: "nearest", inline: "nearest" });
+  // En la tele la página entera se desplaza: al llegar al primer o al último elemento,
+  // llevarla del todo arriba / abajo (si no, se quedan títulos o filas a medio ver)
+  if (modoTele() && !e.closest(".lateral, .dialogo-capa, .reproductor")) {
+    const lista = seleccionables().filter(x => x.closest("#contenido"));
+    if (lista[0] === e) scrollTo({ top: 0 });
+    else if (lista[lista.length - 1] === e) scrollTo({ top: document.documentElement.scrollHeight });
+  }
+}
+
+/** Lo último que se eligió en la pantalla actual (si sigue en ella). */
+function elegidoEnRuta() {
+  const c = focoPorRuta[location.hash];
+  return c ? [...app.querySelectorAll("[data-clave],[data-c]")].find(e => (e.dataset.clave || e.dataset.c) === c) : null;
+}
+
+/** Qué se selecciona al llegar a una pantalla: lo último que se eligió en ella, o lo principal. */
+const focoPorRuta = {};
+
+document.addEventListener("focusin", e => {
+  const c = e.target.dataset?.clave || e.target.dataset?.c;
+  if (c) focoPorRuta[location.hash] = c;
+});
+
+/** forzar: al volver atrás, ir a lo que se eligió en esa pantalla aunque haya algo seleccionado arriba. */
+function restaurarFoco(forzar = false) {
+  const ya = document.activeElement;
+  const valido = ya && ya !== document.body && document.contains(ya) && seleccionables().includes(ya);
+  if (reproductorAbierto() || $(".dialogo-capa") || (valido && !forzar)) return;
+  const c = focoPorRuta[location.hash];
+  const guardado = c && [...app.querySelectorAll("[data-clave],[data-c]")]
+    .find(e => (e.dataset.clave || e.dataset.c) === c);
+  seleccionar(guardado || $("#play") || $("#contenido .tarjeta") || $(".perfil")
+    || seleccionables().find(e => e.matches("[data-s].activo")));
+}
+
+document.addEventListener("keydown", e => {
+  if (reproductorAbierto()) return;                // el reproductor tiene sus propias teclas
+  const dir = DIRECCIONES[e.key], ya = document.activeElement;
+  const escribiendo = ya && ya.tagName === "INPUT" && !ya.readOnly;
+  if (dir) {
+    if (escribiendo && (dir === "izq" || dir === "der")) return;  // mover el cursor del texto
+    e.preventDefault();
+    document.documentElement.classList.add("tele");
+    const lista = seleccionables();
+    if (!ya || ya === document.body || !lista.includes(ya)) return restaurarFoco();
+    if (escribiendo) ya.readOnly = true;
+    if (dir === "izq" && ya.closest(".lateral")) return;        // el menú ya está a la izquierda del todo
+    // Diagnóstico: ▲ ▼ desplazan el texto; al llegar al principio o al final, se sale
+    if (ya.matches("pre.diag") && (dir === "arriba" || dir === "abajo")) {
+      const antes = ya.scrollTop;
+      ya.scrollTop += dir === "abajo" ? 240 : -240;
+      if (ya.scrollTop !== antes) return;
+    }
+    const horizontal = dir === "izq" || dir === "der";
+    const enDialogo = !!$(".dialogo-capa");
+    let destino = null;
+    // Del menú lateral al contenido: a lo último elegido en esta pantalla (o lo de al lado)
+    if (dir === "der" && ya.closest(".lateral")) {
+      destino = elegidoEnRuta() || vecino(ya, dir, lista.filter(e => !e.closest(".lateral")), true)
+        || lista.find(e => e.closest("#contenido"));
+      return seleccionar(destino);
+    }
+    // ◀ ▶ dentro de una fila (Inicio, guía): quedarse en esa fila mientras haya algo a ese lado
+    const fila = ya.closest(".fila, .guia-fila");
+    if (fila && horizontal) destino = vecino(ya, dir, lista.filter(e => fila.contains(e)));
+    // ▲ ▼ no cambian de zona: en el menú se queda en el menú, y en el contenido no se cae al menú
+    const enMenu = !!ya.closest(".lateral");
+    const zona = horizontal ? lista : lista.filter(e => !!e.closest(".lateral") === enMenu);
+    // ◀ ▶ solo a algo que esté a la misma altura: si no hay nada a ese lado, NO se baja ni se sube
+    if (!destino) destino = vecino(ya, dir, zona, horizontal);
+    // ◀ hacia el menú (o sin nada a la izquierda): siempre a la sección activa, esté donde esté
+    if (dir === "izq" && !enDialogo && !enMenu && (!destino || destino.closest(".lateral")))
+      destino = $(".lateral .nav.activo") || $(".lateral .nav") || destino;
+    if (destino) seleccionar(destino);
+    return;
+  }
+  if (e.key === "Enter" && modoTele()) {
+    if (ya?.tagName === "SELECT") { e.preventDefault(); abrirDesplegable(ya); }
+    else if (ya?.id === "q" && ya.readOnly) {       // el buscador solo saca el teclado al pulsar OK
+      e.preventDefault(); ya.blur(); ya.dataset.abrir = "1"; ya.readOnly = false; ya.focus();
+    }
+    return;
+  }
+  // Atrás con un teclado (en la tele lo hace el propio botón Atrás del mando)
+  if ((TECLAS_ATRAS.includes(e.key) || (e.key === "Backspace" && !escribiendo)) && modoTele() && !ES_TELE) {
+    if (escribiendo) { e.preventDefault(); ya.readOnly = true; return; }
+    e.preventDefault();
+    reproductorAbierto() ? cerrarReproductor() : history.back();
+  }
+});
+
+// En la tele, pasar por el buscador no debe sacar el teclado: solo al pulsar OK en él
+document.addEventListener("focusin", e => {
+  if (e.target.id !== "q" || !modoTele()) return;
+  if (e.target.dataset.abrir) delete e.target.dataset.abrir; else e.target.readOnly = true;
+});
+
+document.addEventListener("focusout", e => { if (e.target.id === "q" && modoTele()) e.target.readOnly = true; });

@@ -1,0 +1,128 @@
+// =============================================================================
+// datos/meta.js — Carátula, sinopsis, nota, año y géneros de pelis y series (TMDB)
+//
+//   - En segundo plano va buscando en TMDB, de uno en uno (unos pocos por segundo,
+//     sin molestar), los títulos que aún no tienen datos. Primero los más nuevos.
+//   - Lo encontrado se guarda en el aparato: cada título se busca UNA sola vez.
+//   - No usa conexiones de la cuenta IPTV (TMDB es otro servidor).
+//   - Si la ficha de algo sin datos se abre, ese título se busca en el momento.
+// =============================================================================
+
+const Meta = {
+  VERSION: 1,                      // súbela si mejora la búsqueda: reintenta los no encontrados
+  datos: new Map(),                // clave -> [id, géneros "A,B", año, nota, sinopsis, póster] | 0 (no encontrado)
+  generos: null,
+  trabajando: false,
+  pendienteGuardar: false,
+
+  RE_LIMPIAR: /\(.*?\)|\[.*?\]|\(\d{2,3}$|\bby\s+\w+\b|\b(4k|uhd|hdr|fhd|hd|1080p?|720p?|2160p?|vose|vos|dual|cast|castellano|latino|lat|esp|spanish|subs?|extended|remastered|x264|x265|hevc)\b/gi,
+
+  async cargar() {
+    const g = await BD.leer("meta").catch(() => null);
+    if (g && g.version === this.VERSION) this.datos = new Map(g.datos);
+    this.aplicarTodo();
+  },
+
+  /** Pone los datos guardados en los títulos del catálogo. */
+  aplicarTodo() {
+    for (const i of Catalogo.items) if (i.t === "Películas" || i.t === "Series") this.aplicar(i);
+  },
+
+  aplicar(i) {
+    const m = this.datos.get(i.c);
+    if (!m) return;
+    const [, gen, anio, nota, sin, poster] = m;
+    if (gen && !i.gen.length) i.gen = gen.split(",");
+    if (anio && !i.a) { i.a = anio; i.b = normalizar(`${i.n} ${i.a} ${i.g}`); }
+    if (nota && !i.r) i.r = nota;
+    if (sin && !i.sin) i.sin = sin;
+    if (poster && !i.l) i.l = "~" + poster.replace(/^\//, "");
+  },
+
+  async nombresGeneros() {
+    if (this.generos) return this.generos;
+    const g = new Map();
+    for (const tipo of ["movie", "tv"])
+      for (const x of (await Tmdb.pedir(`/genre/${tipo}/list`)).genres || []) g.set(x.id, x.name);
+    return (this.generos = g);
+  },
+
+  /** Busca un título en TMDB y guarda lo encontrado. */
+  async buscar(i) {
+    const serie = i.t === "Series";
+    const q = i.n.replace(this.RE_LIMPIAR, " ").replace(/\s+/g, " ").trim().replace(/^[-:·\s]+|[-:·\s]+$/g, "");
+    const intentos = i.a ? [{ [serie ? "first_air_date_year" : "year"]: i.a }, {}] : [{}];
+    let r = null;
+    for (const extra of intentos) {
+      const res = (await Tmdb.pedir(serie ? "/search/tv" : "/search/movie", { query: q, include_adult: "false", ...extra })).results || [];
+      if (res.length) { r = res[0]; break; }
+    }
+    if (!r) { this.datos.set(i.c, 0); return; }
+    const nombres = await this.nombresGeneros();
+    const fecha = r.release_date || r.first_air_date || "";
+    this.datos.set(i.c, [r.id, (r.genre_ids || []).map(g => nombres.get(g)).filter(Boolean).join(","),
+      fecha.slice(0, 4), Math.round((r.vote_average || 0) * 10) / 10, (r.overview || "").slice(0, 450), r.poster_path || ""]);
+    this.aplicar(i);
+  },
+
+  /** Ficha abierta de algo sin datos: buscarlo ya. Devuelve true si ha encontrado algo nuevo. */
+  async ahora(i) {
+    if (!claveTmdb() || this.datos.has(i.c) || !(i.t === "Películas" || i.t === "Series")) return false;
+    try { await this.buscar(i); this.guardarPronto(); return !!this.datos.get(i.c); } catch (e) { return false; }
+  },
+
+  /** En segundo plano: todo lo que falta, de lo más nuevo a lo más viejo. */
+  async empezar() {
+    if (this.trabajando || !claveTmdb() || !Ajustes.valores.caratulas) return;
+    this.trabajando = true;
+    try {
+      const faltan = Catalogo.items.filter(i => (i.t === "Películas" || i.t === "Series") && !this.datos.has(i.c))
+        .sort((a, b) => (b.o || 0) - (a.o || 0));
+      let hechos = 0, errores = 0;
+      for (const i of faltan) {
+        if (!Catalogo.porClave.has(i.c)) continue;            // la lista ha cambiado mientras tanto
+        if (document.hidden) await new Promise(ok => setTimeout(ok, 5000));   // app en segundo plano: más despacio
+        try { await this.buscar(i); errores = 0; }
+        catch (e) { if (++errores > 20) break; await new Promise(ok => setTimeout(ok, 2000)); continue; }
+        hechos++;
+        if (hechos % 50 === 0) this.alNuevos();
+        if (hechos % 400 === 0) await this.guardar();       // guardar a menudo con listas enormes pesaría mucho
+        await new Promise(ok => setTimeout(ok, 100));          // unos 6-8 por segundo (TMDB admite bastante más)
+      }
+      await this.guardar(); this.alNuevos();
+    } finally { this.trabajando = false; }
+  },
+
+  guardarPronto() { clearTimeout(this._t); this._t = setTimeout(() => this.guardar(), 3000); },
+  guardar() { return BD.guardar("meta", { version: this.VERSION, datos: [...this.datos] }).catch(() => {}); },
+
+  /** Hay datos nuevos: repintar si se está en una pantalla que los usa (sin perder el sitio). */
+  alNuevos() { Eventos.lanzar("meta"); },
+
+  /** Enlace directo al tráiler en YouTube (español si lo hay); si no, la búsqueda. */
+  async trailer(i) {
+    const busqueda = "https://www.youtube.com/results?search_query=" + encodeURIComponent(`${i.n} ${i.a || ""} tráiler español`);
+    try {
+      await this.ahora(i);
+      const m = this.datos.get(i.c);
+      if (!m) return busqueda;
+      const ruta = `/${i.t === "Series" ? "tv" : "movie"}/${m[0]}/videos`;
+      for (const idioma of ["es-ES", "en-US"]) {
+        const v = ((await Tmdb.pedir(ruta, { language: idioma })).results || [])
+          .filter(x => x.site === "YouTube" && /Trailer|Teaser/.test(x.type))
+          .sort((a, b) => (b.type === "Trailer") - (a.type === "Trailer") || (b.official - a.official));
+        if (v.length) return "https://www.youtube.com/watch?v=" + v[0].key;
+      }
+    } catch (e) { }
+    return busqueda;
+  },
+
+  /** Cuántos títulos tienen ya datos (para Ajustes). */
+  progreso() {
+    const total = Catalogo.items.filter(i => i.t === "Películas" || i.t === "Series").length;
+    return { hechos: Math.min(this.datos.size, total), total };
+  },
+};
+
+// Lista nueva: cargar lo que ya se sabía y buscar lo que falte
+Eventos.escuchar("catalogo", () => Meta.empezar());

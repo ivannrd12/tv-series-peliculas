@@ -1,0 +1,1097 @@
+#EXTM3U url-tvg="http://ejemplo/epg.xml"
+#EXTINF:-1 tvg-id="" tvg-name="La 1 HD" tvg-logo="http://logo/0.png" group-title="[ES] TDT",La 1 HD
+http://srv:8080/usr/pwd/1000
+#EXTINF:-1 tvg-id="" tvg-name="La 2" tvg-logo="http://logo/1.png" group-title="[ES] TDT",La 2
+http://srv:8080/usr/pwd/1001
+#EXTINF:-1 tvg-id="" tvg-name="Antena 3" tvg-logo="http://logo/2.png" group-title="[ES] TDT",Antena 3
+http://srv:8080/usr/pwd/1002
+#EXTINF:-1 tvg-id="" tvg-name="Cuatro" tvg-logo="http://logo/3.png" group-title="[ES] TDT",Cuatro
+http://srv:8080/usr/pwd/1003
+#EXTINF:-1 tvg-id="" tvg-name="M+ LaLiga TV" tvg-logo="http://logo/4.png" group-title="[ES] SPORT",M+ LaLiga TV
+http://srv:8080/usr/pwd/1004
+#EXTINF:-1 tvg-id="" tvg-name="DAZN 1" tvg-logo="http://logo/5.png" group-title="[ES] SPORT",DAZN 1
+http://srv:8080/usr/pwd/1005
+#EXTINF:-1 tvg-id="" tvg-name="Eurosport 1" tvg-logo="http://logo/6.png" group-title="[ES] SPORT",Eurosport 1
+http://srv:8080/usr/pwd/1006
+#EXTINF:-1 tvg-id="" tvg-name="Clan" tvg-logo="http://logo/7.png" group-title="[ES] NIÑOS",Clan
+http://srv:8080/usr/pwd/1007
+#EXTINF:-1 tvg-name="Película 0 (2000)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p0.jpg" group-title="CINE ACCION",Película 0 (2000)
+http://srv:8080/movie/usr/pwd/5000.mkv
+#EXTINF:-1 tvg-name="Película 1 (2001)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p1.jpg" group-title="CINE ACCION",Película 1 (2001)
+http://srv:8080/movie/usr/pwd/5001.mkv
+#EXTINF:-1 tvg-name="Película 2 (2002)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p2.jpg" group-title="CINE ACCION",Película 2 (2002)
+http://srv:8080/movie/usr/pwd/5002.mkv
+#EXTINF:-1 tvg-name="Película 3 (2003)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p3.jpg" group-title="CINE ACCION",Película 3 (2003)
+http://srv:8080/movie/usr/pwd/5003.mkv
+#EXTINF:-1 tvg-name="Película 4 (2004)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p4.jpg" group-title="CINE ACCION",Película 4 (2004)
+http://srv:8080/movie/usr/pwd/5004.mkv
+#EXTINF:-1 tvg-name="Película 5 (2005)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p5.jpg" group-title="CINE ACCION",Película 5 (2005)
+http://srv:8080/movie/usr/pwd/5005.mkv
+#EXTINF:-1 tvg-name="Película 6 (2006)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p6.jpg" group-title="CINE ACCION",Película 6 (2006)
+http://srv:8080/movie/usr/pwd/5006.mkv
+#EXTINF:-1 tvg-name="Película 7 (2007)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p7.jpg" group-title="CINE ACCION",Película 7 (2007)
+http://srv:8080/movie/usr/pwd/5007.mkv
+#EXTINF:-1 tvg-name="Película 8 (2008)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p8.jpg" group-title="CINE ACCION",Película 8 (2008)
+http://srv:8080/movie/usr/pwd/5008.mkv
+#EXTINF:-1 tvg-name="Película 9 (2009)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p9.jpg" group-title="CINE ACCION",Película 9 (2009)
+http://srv:8080/movie/usr/pwd/5009.mkv
+#EXTINF:-1 tvg-name="Película 10 (2010)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p10.jpg" group-title="CINE ACCION",Película 10 (2010)
+http://srv:8080/movie/usr/pwd/5010.mkv
+#EXTINF:-1 tvg-name="Película 11 (2011)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p11.jpg" group-title="CINE ACCION",Película 11 (2011)
+http://srv:8080/movie/usr/pwd/5011.mkv
+#EXTINF:-1 tvg-name="Película 12 (2012)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p12.jpg" group-title="CINE ACCION",Película 12 (2012)
+http://srv:8080/movie/usr/pwd/5012.mkv
+#EXTINF:-1 tvg-name="Película 13 (2013)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p13.jpg" group-title="CINE ACCION",Película 13 (2013)
+http://srv:8080/movie/usr/pwd/5013.mkv
+#EXTINF:-1 tvg-name="Película 14 (2014)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p14.jpg" group-title="CINE ACCION",Película 14 (2014)
+http://srv:8080/movie/usr/pwd/5014.mkv
+#EXTINF:-1 tvg-name="Película 15 (2015)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p15.jpg" group-title="CINE ACCION",Película 15 (2015)
+http://srv:8080/movie/usr/pwd/5015.mkv
+#EXTINF:-1 tvg-name="Película 16 (2016)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p16.jpg" group-title="CINE ACCION",Película 16 (2016)
+http://srv:8080/movie/usr/pwd/5016.mkv
+#EXTINF:-1 tvg-name="Película 17 (2017)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p17.jpg" group-title="CINE ACCION",Película 17 (2017)
+http://srv:8080/movie/usr/pwd/5017.mkv
+#EXTINF:-1 tvg-name="Película 18 (2018)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p18.jpg" group-title="CINE ACCION",Película 18 (2018)
+http://srv:8080/movie/usr/pwd/5018.mkv
+#EXTINF:-1 tvg-name="Película 19 (2019)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p19.jpg" group-title="CINE ACCION",Película 19 (2019)
+http://srv:8080/movie/usr/pwd/5019.mkv
+#EXTINF:-1 tvg-name="Película 20 (2020)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p20.jpg" group-title="CINE ACCION",Película 20 (2020)
+http://srv:8080/movie/usr/pwd/5020.mkv
+#EXTINF:-1 tvg-name="Película 21 (2021)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p21.jpg" group-title="CINE ACCION",Película 21 (2021)
+http://srv:8080/movie/usr/pwd/5021.mkv
+#EXTINF:-1 tvg-name="Película 22 (2022)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p22.jpg" group-title="CINE ACCION",Película 22 (2022)
+http://srv:8080/movie/usr/pwd/5022.mkv
+#EXTINF:-1 tvg-name="Película 23 (2023)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p23.jpg" group-title="CINE ACCION",Película 23 (2023)
+http://srv:8080/movie/usr/pwd/5023.mkv
+#EXTINF:-1 tvg-name="Película 24 (2000)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p24.jpg" group-title="CINE ACCION",Película 24 (2000)
+http://srv:8080/movie/usr/pwd/5024.mkv
+#EXTINF:-1 tvg-name="Película 25 (2001)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p25.jpg" group-title="CINE ACCION",Película 25 (2001)
+http://srv:8080/movie/usr/pwd/5025.mkv
+#EXTINF:-1 tvg-name="Película 26 (2002)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p26.jpg" group-title="CINE ACCION",Película 26 (2002)
+http://srv:8080/movie/usr/pwd/5026.mkv
+#EXTINF:-1 tvg-name="Película 27 (2003)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p27.jpg" group-title="CINE ACCION",Película 27 (2003)
+http://srv:8080/movie/usr/pwd/5027.mkv
+#EXTINF:-1 tvg-name="Película 28 (2004)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p28.jpg" group-title="CINE ACCION",Película 28 (2004)
+http://srv:8080/movie/usr/pwd/5028.mkv
+#EXTINF:-1 tvg-name="Película 29 (2005)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p29.jpg" group-title="CINE ACCION",Película 29 (2005)
+http://srv:8080/movie/usr/pwd/5029.mkv
+#EXTINF:-1 tvg-name="Película 30 (2006)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p30.jpg" group-title="CINE ACCION",Película 30 (2006)
+http://srv:8080/movie/usr/pwd/5030.mkv
+#EXTINF:-1 tvg-name="Película 31 (2007)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p31.jpg" group-title="CINE ACCION",Película 31 (2007)
+http://srv:8080/movie/usr/pwd/5031.mkv
+#EXTINF:-1 tvg-name="Película 32 (2008)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p32.jpg" group-title="CINE ACCION",Película 32 (2008)
+http://srv:8080/movie/usr/pwd/5032.mkv
+#EXTINF:-1 tvg-name="Película 33 (2009)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p33.jpg" group-title="CINE ACCION",Película 33 (2009)
+http://srv:8080/movie/usr/pwd/5033.mkv
+#EXTINF:-1 tvg-name="Película 34 (2010)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p34.jpg" group-title="CINE ACCION",Película 34 (2010)
+http://srv:8080/movie/usr/pwd/5034.mkv
+#EXTINF:-1 tvg-name="Película 35 (2011)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p35.jpg" group-title="CINE ACCION",Película 35 (2011)
+http://srv:8080/movie/usr/pwd/5035.mkv
+#EXTINF:-1 tvg-name="Película 36 (2012)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p36.jpg" group-title="CINE ACCION",Película 36 (2012)
+http://srv:8080/movie/usr/pwd/5036.mkv
+#EXTINF:-1 tvg-name="Película 37 (2013)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p37.jpg" group-title="CINE ACCION",Película 37 (2013)
+http://srv:8080/movie/usr/pwd/5037.mkv
+#EXTINF:-1 tvg-name="Película 38 (2014)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p38.jpg" group-title="CINE ACCION",Película 38 (2014)
+http://srv:8080/movie/usr/pwd/5038.mkv
+#EXTINF:-1 tvg-name="Película 39 (2015)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p39.jpg" group-title="CINE ACCION",Película 39 (2015)
+http://srv:8080/movie/usr/pwd/5039.mkv
+#EXTINF:-1 tvg-name="Película 40 (2016)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p40.jpg" group-title="CINE ACCION",Película 40 (2016)
+http://srv:8080/movie/usr/pwd/5040.mkv
+#EXTINF:-1 tvg-name="Película 41 (2017)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p41.jpg" group-title="CINE ACCION",Película 41 (2017)
+http://srv:8080/movie/usr/pwd/5041.mkv
+#EXTINF:-1 tvg-name="Película 42 (2018)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p42.jpg" group-title="CINE ACCION",Película 42 (2018)
+http://srv:8080/movie/usr/pwd/5042.mkv
+#EXTINF:-1 tvg-name="Película 43 (2019)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p43.jpg" group-title="CINE ACCION",Película 43 (2019)
+http://srv:8080/movie/usr/pwd/5043.mkv
+#EXTINF:-1 tvg-name="Película 44 (2020)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p44.jpg" group-title="CINE ACCION",Película 44 (2020)
+http://srv:8080/movie/usr/pwd/5044.mkv
+#EXTINF:-1 tvg-name="Película 45 (2021)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p45.jpg" group-title="CINE ACCION",Película 45 (2021)
+http://srv:8080/movie/usr/pwd/5045.mkv
+#EXTINF:-1 tvg-name="Película 46 (2022)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p46.jpg" group-title="CINE ACCION",Película 46 (2022)
+http://srv:8080/movie/usr/pwd/5046.mkv
+#EXTINF:-1 tvg-name="Película 47 (2023)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p47.jpg" group-title="CINE ACCION",Película 47 (2023)
+http://srv:8080/movie/usr/pwd/5047.mkv
+#EXTINF:-1 tvg-name="Película 48 (2000)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p48.jpg" group-title="CINE ACCION",Película 48 (2000)
+http://srv:8080/movie/usr/pwd/5048.mkv
+#EXTINF:-1 tvg-name="Película 49 (2001)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p49.jpg" group-title="CINE ACCION",Película 49 (2001)
+http://srv:8080/movie/usr/pwd/5049.mkv
+#EXTINF:-1 tvg-name="Película 50 (2002)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p50.jpg" group-title="CINE ACCION",Película 50 (2002)
+http://srv:8080/movie/usr/pwd/5050.mkv
+#EXTINF:-1 tvg-name="Película 51 (2003)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p51.jpg" group-title="CINE ACCION",Película 51 (2003)
+http://srv:8080/movie/usr/pwd/5051.mkv
+#EXTINF:-1 tvg-name="Película 52 (2004)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p52.jpg" group-title="CINE ACCION",Película 52 (2004)
+http://srv:8080/movie/usr/pwd/5052.mkv
+#EXTINF:-1 tvg-name="Película 53 (2005)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p53.jpg" group-title="CINE ACCION",Película 53 (2005)
+http://srv:8080/movie/usr/pwd/5053.mkv
+#EXTINF:-1 tvg-name="Película 54 (2006)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p54.jpg" group-title="CINE ACCION",Película 54 (2006)
+http://srv:8080/movie/usr/pwd/5054.mkv
+#EXTINF:-1 tvg-name="Película 55 (2007)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p55.jpg" group-title="CINE ACCION",Película 55 (2007)
+http://srv:8080/movie/usr/pwd/5055.mkv
+#EXTINF:-1 tvg-name="Película 56 (2008)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p56.jpg" group-title="CINE ACCION",Película 56 (2008)
+http://srv:8080/movie/usr/pwd/5056.mkv
+#EXTINF:-1 tvg-name="Película 57 (2009)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p57.jpg" group-title="CINE ACCION",Película 57 (2009)
+http://srv:8080/movie/usr/pwd/5057.mkv
+#EXTINF:-1 tvg-name="Película 58 (2010)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p58.jpg" group-title="CINE ACCION",Película 58 (2010)
+http://srv:8080/movie/usr/pwd/5058.mkv
+#EXTINF:-1 tvg-name="Película 59 (2011)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p59.jpg" group-title="CINE ACCION",Película 59 (2011)
+http://srv:8080/movie/usr/pwd/5059.mkv
+#EXTINF:-1 tvg-name="Película 60 (2012)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p60.jpg" group-title="CINE ACCION",Película 60 (2012)
+http://srv:8080/movie/usr/pwd/5060.mkv
+#EXTINF:-1 tvg-name="Película 61 (2013)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p61.jpg" group-title="CINE ACCION",Película 61 (2013)
+http://srv:8080/movie/usr/pwd/5061.mkv
+#EXTINF:-1 tvg-name="Película 62 (2014)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p62.jpg" group-title="CINE ACCION",Película 62 (2014)
+http://srv:8080/movie/usr/pwd/5062.mkv
+#EXTINF:-1 tvg-name="Película 63 (2015)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p63.jpg" group-title="CINE ACCION",Película 63 (2015)
+http://srv:8080/movie/usr/pwd/5063.mkv
+#EXTINF:-1 tvg-name="Película 64 (2016)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p64.jpg" group-title="CINE ACCION",Película 64 (2016)
+http://srv:8080/movie/usr/pwd/5064.mkv
+#EXTINF:-1 tvg-name="Película 65 (2017)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p65.jpg" group-title="CINE ACCION",Película 65 (2017)
+http://srv:8080/movie/usr/pwd/5065.mkv
+#EXTINF:-1 tvg-name="Película 66 (2018)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p66.jpg" group-title="CINE ACCION",Película 66 (2018)
+http://srv:8080/movie/usr/pwd/5066.mkv
+#EXTINF:-1 tvg-name="Película 67 (2019)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p67.jpg" group-title="CINE ACCION",Película 67 (2019)
+http://srv:8080/movie/usr/pwd/5067.mkv
+#EXTINF:-1 tvg-name="Película 68 (2020)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p68.jpg" group-title="CINE ACCION",Película 68 (2020)
+http://srv:8080/movie/usr/pwd/5068.mkv
+#EXTINF:-1 tvg-name="Película 69 (2021)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p69.jpg" group-title="CINE ACCION",Película 69 (2021)
+http://srv:8080/movie/usr/pwd/5069.mkv
+#EXTINF:-1 tvg-name="Película 70 (2022)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p70.jpg" group-title="CINE ACCION",Película 70 (2022)
+http://srv:8080/movie/usr/pwd/5070.mkv
+#EXTINF:-1 tvg-name="Película 71 (2023)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p71.jpg" group-title="CINE ACCION",Película 71 (2023)
+http://srv:8080/movie/usr/pwd/5071.mkv
+#EXTINF:-1 tvg-name="Película 72 (2000)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p72.jpg" group-title="CINE ACCION",Película 72 (2000)
+http://srv:8080/movie/usr/pwd/5072.mkv
+#EXTINF:-1 tvg-name="Película 73 (2001)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p73.jpg" group-title="CINE ACCION",Película 73 (2001)
+http://srv:8080/movie/usr/pwd/5073.mkv
+#EXTINF:-1 tvg-name="Película 74 (2002)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p74.jpg" group-title="CINE ACCION",Película 74 (2002)
+http://srv:8080/movie/usr/pwd/5074.mkv
+#EXTINF:-1 tvg-name="Película 75 (2003)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p75.jpg" group-title="CINE ACCION",Película 75 (2003)
+http://srv:8080/movie/usr/pwd/5075.mkv
+#EXTINF:-1 tvg-name="Película 76 (2004)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p76.jpg" group-title="CINE ACCION",Película 76 (2004)
+http://srv:8080/movie/usr/pwd/5076.mkv
+#EXTINF:-1 tvg-name="Película 77 (2005)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p77.jpg" group-title="CINE ACCION",Película 77 (2005)
+http://srv:8080/movie/usr/pwd/5077.mkv
+#EXTINF:-1 tvg-name="Película 78 (2006)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p78.jpg" group-title="CINE ACCION",Película 78 (2006)
+http://srv:8080/movie/usr/pwd/5078.mkv
+#EXTINF:-1 tvg-name="Película 79 (2007)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p79.jpg" group-title="CINE ACCION",Película 79 (2007)
+http://srv:8080/movie/usr/pwd/5079.mkv
+#EXTINF:-1 tvg-name="Película 80 (2008)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p80.jpg" group-title="CINE ACCION",Película 80 (2008)
+http://srv:8080/movie/usr/pwd/5080.mkv
+#EXTINF:-1 tvg-name="Película 81 (2009)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p81.jpg" group-title="CINE ACCION",Película 81 (2009)
+http://srv:8080/movie/usr/pwd/5081.mkv
+#EXTINF:-1 tvg-name="Película 82 (2010)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p82.jpg" group-title="CINE ACCION",Película 82 (2010)
+http://srv:8080/movie/usr/pwd/5082.mkv
+#EXTINF:-1 tvg-name="Película 83 (2011)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p83.jpg" group-title="CINE ACCION",Película 83 (2011)
+http://srv:8080/movie/usr/pwd/5083.mkv
+#EXTINF:-1 tvg-name="Película 84 (2012)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p84.jpg" group-title="CINE ACCION",Película 84 (2012)
+http://srv:8080/movie/usr/pwd/5084.mkv
+#EXTINF:-1 tvg-name="Película 85 (2013)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p85.jpg" group-title="CINE ACCION",Película 85 (2013)
+http://srv:8080/movie/usr/pwd/5085.mkv
+#EXTINF:-1 tvg-name="Película 86 (2014)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p86.jpg" group-title="CINE ACCION",Película 86 (2014)
+http://srv:8080/movie/usr/pwd/5086.mkv
+#EXTINF:-1 tvg-name="Película 87 (2015)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p87.jpg" group-title="CINE ACCION",Película 87 (2015)
+http://srv:8080/movie/usr/pwd/5087.mkv
+#EXTINF:-1 tvg-name="Película 88 (2016)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p88.jpg" group-title="CINE ACCION",Película 88 (2016)
+http://srv:8080/movie/usr/pwd/5088.mkv
+#EXTINF:-1 tvg-name="Película 89 (2017)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p89.jpg" group-title="CINE ACCION",Película 89 (2017)
+http://srv:8080/movie/usr/pwd/5089.mkv
+#EXTINF:-1 tvg-name="Película 90 (2018)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p90.jpg" group-title="CINE ACCION",Película 90 (2018)
+http://srv:8080/movie/usr/pwd/5090.mkv
+#EXTINF:-1 tvg-name="Película 91 (2019)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p91.jpg" group-title="CINE ACCION",Película 91 (2019)
+http://srv:8080/movie/usr/pwd/5091.mkv
+#EXTINF:-1 tvg-name="Película 92 (2020)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p92.jpg" group-title="CINE ACCION",Película 92 (2020)
+http://srv:8080/movie/usr/pwd/5092.mkv
+#EXTINF:-1 tvg-name="Película 93 (2021)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p93.jpg" group-title="CINE ACCION",Película 93 (2021)
+http://srv:8080/movie/usr/pwd/5093.mkv
+#EXTINF:-1 tvg-name="Película 94 (2022)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p94.jpg" group-title="CINE ACCION",Película 94 (2022)
+http://srv:8080/movie/usr/pwd/5094.mkv
+#EXTINF:-1 tvg-name="Película 95 (2023)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p95.jpg" group-title="CINE ACCION",Película 95 (2023)
+http://srv:8080/movie/usr/pwd/5095.mkv
+#EXTINF:-1 tvg-name="Película 96 (2000)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p96.jpg" group-title="CINE ACCION",Película 96 (2000)
+http://srv:8080/movie/usr/pwd/5096.mkv
+#EXTINF:-1 tvg-name="Película 97 (2001)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p97.jpg" group-title="CINE ACCION",Película 97 (2001)
+http://srv:8080/movie/usr/pwd/5097.mkv
+#EXTINF:-1 tvg-name="Película 98 (2002)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p98.jpg" group-title="CINE ACCION",Película 98 (2002)
+http://srv:8080/movie/usr/pwd/5098.mkv
+#EXTINF:-1 tvg-name="Película 99 (2003)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p99.jpg" group-title="CINE ACCION",Película 99 (2003)
+http://srv:8080/movie/usr/pwd/5099.mkv
+#EXTINF:-1 tvg-name="Película 100 (2004)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p100.jpg" group-title="CINE ACCION",Película 100 (2004)
+http://srv:8080/movie/usr/pwd/5100.mkv
+#EXTINF:-1 tvg-name="Película 101 (2005)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p101.jpg" group-title="CINE ACCION",Película 101 (2005)
+http://srv:8080/movie/usr/pwd/5101.mkv
+#EXTINF:-1 tvg-name="Película 102 (2006)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p102.jpg" group-title="CINE ACCION",Película 102 (2006)
+http://srv:8080/movie/usr/pwd/5102.mkv
+#EXTINF:-1 tvg-name="Película 103 (2007)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p103.jpg" group-title="CINE ACCION",Película 103 (2007)
+http://srv:8080/movie/usr/pwd/5103.mkv
+#EXTINF:-1 tvg-name="Película 104 (2008)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p104.jpg" group-title="CINE ACCION",Película 104 (2008)
+http://srv:8080/movie/usr/pwd/5104.mkv
+#EXTINF:-1 tvg-name="Película 105 (2009)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p105.jpg" group-title="CINE ACCION",Película 105 (2009)
+http://srv:8080/movie/usr/pwd/5105.mkv
+#EXTINF:-1 tvg-name="Película 106 (2010)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p106.jpg" group-title="CINE ACCION",Película 106 (2010)
+http://srv:8080/movie/usr/pwd/5106.mkv
+#EXTINF:-1 tvg-name="Película 107 (2011)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p107.jpg" group-title="CINE ACCION",Película 107 (2011)
+http://srv:8080/movie/usr/pwd/5107.mkv
+#EXTINF:-1 tvg-name="Película 108 (2012)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p108.jpg" group-title="CINE ACCION",Película 108 (2012)
+http://srv:8080/movie/usr/pwd/5108.mkv
+#EXTINF:-1 tvg-name="Película 109 (2013)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p109.jpg" group-title="CINE ACCION",Película 109 (2013)
+http://srv:8080/movie/usr/pwd/5109.mkv
+#EXTINF:-1 tvg-name="Película 110 (2014)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p110.jpg" group-title="CINE ACCION",Película 110 (2014)
+http://srv:8080/movie/usr/pwd/5110.mkv
+#EXTINF:-1 tvg-name="Película 111 (2015)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p111.jpg" group-title="CINE ACCION",Película 111 (2015)
+http://srv:8080/movie/usr/pwd/5111.mkv
+#EXTINF:-1 tvg-name="Película 112 (2016)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p112.jpg" group-title="CINE ACCION",Película 112 (2016)
+http://srv:8080/movie/usr/pwd/5112.mkv
+#EXTINF:-1 tvg-name="Película 113 (2017)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p113.jpg" group-title="CINE ACCION",Película 113 (2017)
+http://srv:8080/movie/usr/pwd/5113.mkv
+#EXTINF:-1 tvg-name="Película 114 (2018)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p114.jpg" group-title="CINE ACCION",Película 114 (2018)
+http://srv:8080/movie/usr/pwd/5114.mkv
+#EXTINF:-1 tvg-name="Película 115 (2019)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p115.jpg" group-title="CINE ACCION",Película 115 (2019)
+http://srv:8080/movie/usr/pwd/5115.mkv
+#EXTINF:-1 tvg-name="Película 116 (2020)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p116.jpg" group-title="CINE ACCION",Película 116 (2020)
+http://srv:8080/movie/usr/pwd/5116.mkv
+#EXTINF:-1 tvg-name="Película 117 (2021)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p117.jpg" group-title="CINE ACCION",Película 117 (2021)
+http://srv:8080/movie/usr/pwd/5117.mkv
+#EXTINF:-1 tvg-name="Película 118 (2022)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p118.jpg" group-title="CINE ACCION",Película 118 (2022)
+http://srv:8080/movie/usr/pwd/5118.mkv
+#EXTINF:-1 tvg-name="Película 119 (2023)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p119.jpg" group-title="CINE ACCION",Película 119 (2023)
+http://srv:8080/movie/usr/pwd/5119.mkv
+#EXTINF:-1 tvg-name="Película 120 (2000)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p120.jpg" group-title="CINE ACCION",Película 120 (2000)
+http://srv:8080/movie/usr/pwd/5120.mkv
+#EXTINF:-1 tvg-name="Película 121 (2001)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p121.jpg" group-title="CINE ACCION",Película 121 (2001)
+http://srv:8080/movie/usr/pwd/5121.mkv
+#EXTINF:-1 tvg-name="Película 122 (2002)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p122.jpg" group-title="CINE ACCION",Película 122 (2002)
+http://srv:8080/movie/usr/pwd/5122.mkv
+#EXTINF:-1 tvg-name="Película 123 (2003)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p123.jpg" group-title="CINE ACCION",Película 123 (2003)
+http://srv:8080/movie/usr/pwd/5123.mkv
+#EXTINF:-1 tvg-name="Película 124 (2004)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p124.jpg" group-title="CINE ACCION",Película 124 (2004)
+http://srv:8080/movie/usr/pwd/5124.mkv
+#EXTINF:-1 tvg-name="Película 125 (2005)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p125.jpg" group-title="CINE ACCION",Película 125 (2005)
+http://srv:8080/movie/usr/pwd/5125.mkv
+#EXTINF:-1 tvg-name="Película 126 (2006)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p126.jpg" group-title="CINE ACCION",Película 126 (2006)
+http://srv:8080/movie/usr/pwd/5126.mkv
+#EXTINF:-1 tvg-name="Película 127 (2007)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p127.jpg" group-title="CINE ACCION",Película 127 (2007)
+http://srv:8080/movie/usr/pwd/5127.mkv
+#EXTINF:-1 tvg-name="Película 128 (2008)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p128.jpg" group-title="CINE ACCION",Película 128 (2008)
+http://srv:8080/movie/usr/pwd/5128.mkv
+#EXTINF:-1 tvg-name="Película 129 (2009)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p129.jpg" group-title="CINE ACCION",Película 129 (2009)
+http://srv:8080/movie/usr/pwd/5129.mkv
+#EXTINF:-1 tvg-name="Película 130 (2010)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p130.jpg" group-title="CINE ACCION",Película 130 (2010)
+http://srv:8080/movie/usr/pwd/5130.mkv
+#EXTINF:-1 tvg-name="Película 131 (2011)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p131.jpg" group-title="CINE ACCION",Película 131 (2011)
+http://srv:8080/movie/usr/pwd/5131.mkv
+#EXTINF:-1 tvg-name="Película 132 (2012)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p132.jpg" group-title="CINE ACCION",Película 132 (2012)
+http://srv:8080/movie/usr/pwd/5132.mkv
+#EXTINF:-1 tvg-name="Película 133 (2013)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p133.jpg" group-title="CINE ACCION",Película 133 (2013)
+http://srv:8080/movie/usr/pwd/5133.mkv
+#EXTINF:-1 tvg-name="Película 134 (2014)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p134.jpg" group-title="CINE ACCION",Película 134 (2014)
+http://srv:8080/movie/usr/pwd/5134.mkv
+#EXTINF:-1 tvg-name="Película 135 (2015)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p135.jpg" group-title="CINE ACCION",Película 135 (2015)
+http://srv:8080/movie/usr/pwd/5135.mkv
+#EXTINF:-1 tvg-name="Película 136 (2016)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p136.jpg" group-title="CINE ACCION",Película 136 (2016)
+http://srv:8080/movie/usr/pwd/5136.mkv
+#EXTINF:-1 tvg-name="Película 137 (2017)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p137.jpg" group-title="CINE ACCION",Película 137 (2017)
+http://srv:8080/movie/usr/pwd/5137.mkv
+#EXTINF:-1 tvg-name="Película 138 (2018)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p138.jpg" group-title="CINE ACCION",Película 138 (2018)
+http://srv:8080/movie/usr/pwd/5138.mkv
+#EXTINF:-1 tvg-name="Película 139 (2019)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p139.jpg" group-title="CINE ACCION",Película 139 (2019)
+http://srv:8080/movie/usr/pwd/5139.mkv
+#EXTINF:-1 tvg-name="Película 140 (2020)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p140.jpg" group-title="CINE ACCION",Película 140 (2020)
+http://srv:8080/movie/usr/pwd/5140.mkv
+#EXTINF:-1 tvg-name="Película 141 (2021)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p141.jpg" group-title="CINE ACCION",Película 141 (2021)
+http://srv:8080/movie/usr/pwd/5141.mkv
+#EXTINF:-1 tvg-name="Película 142 (2022)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p142.jpg" group-title="CINE ACCION",Película 142 (2022)
+http://srv:8080/movie/usr/pwd/5142.mkv
+#EXTINF:-1 tvg-name="Película 143 (2023)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p143.jpg" group-title="CINE ACCION",Película 143 (2023)
+http://srv:8080/movie/usr/pwd/5143.mkv
+#EXTINF:-1 tvg-name="Película 144 (2000)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p144.jpg" group-title="CINE ACCION",Película 144 (2000)
+http://srv:8080/movie/usr/pwd/5144.mkv
+#EXTINF:-1 tvg-name="Película 145 (2001)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p145.jpg" group-title="CINE ACCION",Película 145 (2001)
+http://srv:8080/movie/usr/pwd/5145.mkv
+#EXTINF:-1 tvg-name="Película 146 (2002)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p146.jpg" group-title="CINE ACCION",Película 146 (2002)
+http://srv:8080/movie/usr/pwd/5146.mkv
+#EXTINF:-1 tvg-name="Película 147 (2003)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p147.jpg" group-title="CINE ACCION",Película 147 (2003)
+http://srv:8080/movie/usr/pwd/5147.mkv
+#EXTINF:-1 tvg-name="Película 148 (2004)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p148.jpg" group-title="CINE ACCION",Película 148 (2004)
+http://srv:8080/movie/usr/pwd/5148.mkv
+#EXTINF:-1 tvg-name="Película 149 (2005)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p149.jpg" group-title="CINE ACCION",Película 149 (2005)
+http://srv:8080/movie/usr/pwd/5149.mkv
+#EXTINF:-1 tvg-name="Película 150 (2006)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p150.jpg" group-title="CINE ACCION",Película 150 (2006)
+http://srv:8080/movie/usr/pwd/5150.mkv
+#EXTINF:-1 tvg-name="Película 151 (2007)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p151.jpg" group-title="CINE ACCION",Película 151 (2007)
+http://srv:8080/movie/usr/pwd/5151.mkv
+#EXTINF:-1 tvg-name="Película 152 (2008)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p152.jpg" group-title="CINE ACCION",Película 152 (2008)
+http://srv:8080/movie/usr/pwd/5152.mkv
+#EXTINF:-1 tvg-name="Película 153 (2009)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p153.jpg" group-title="CINE ACCION",Película 153 (2009)
+http://srv:8080/movie/usr/pwd/5153.mkv
+#EXTINF:-1 tvg-name="Película 154 (2010)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p154.jpg" group-title="CINE ACCION",Película 154 (2010)
+http://srv:8080/movie/usr/pwd/5154.mkv
+#EXTINF:-1 tvg-name="Película 155 (2011)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p155.jpg" group-title="CINE ACCION",Película 155 (2011)
+http://srv:8080/movie/usr/pwd/5155.mkv
+#EXTINF:-1 tvg-name="Película 156 (2012)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p156.jpg" group-title="CINE ACCION",Película 156 (2012)
+http://srv:8080/movie/usr/pwd/5156.mkv
+#EXTINF:-1 tvg-name="Película 157 (2013)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p157.jpg" group-title="CINE ACCION",Película 157 (2013)
+http://srv:8080/movie/usr/pwd/5157.mkv
+#EXTINF:-1 tvg-name="Película 158 (2014)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p158.jpg" group-title="CINE ACCION",Película 158 (2014)
+http://srv:8080/movie/usr/pwd/5158.mkv
+#EXTINF:-1 tvg-name="Película 159 (2015)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p159.jpg" group-title="CINE ACCION",Película 159 (2015)
+http://srv:8080/movie/usr/pwd/5159.mkv
+#EXTINF:-1 tvg-name="Película 160 (2016)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p160.jpg" group-title="CINE ACCION",Película 160 (2016)
+http://srv:8080/movie/usr/pwd/5160.mkv
+#EXTINF:-1 tvg-name="Película 161 (2017)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p161.jpg" group-title="CINE ACCION",Película 161 (2017)
+http://srv:8080/movie/usr/pwd/5161.mkv
+#EXTINF:-1 tvg-name="Película 162 (2018)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p162.jpg" group-title="CINE ACCION",Película 162 (2018)
+http://srv:8080/movie/usr/pwd/5162.mkv
+#EXTINF:-1 tvg-name="Película 163 (2019)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p163.jpg" group-title="CINE ACCION",Película 163 (2019)
+http://srv:8080/movie/usr/pwd/5163.mkv
+#EXTINF:-1 tvg-name="Película 164 (2020)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p164.jpg" group-title="CINE ACCION",Película 164 (2020)
+http://srv:8080/movie/usr/pwd/5164.mkv
+#EXTINF:-1 tvg-name="Película 165 (2021)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p165.jpg" group-title="CINE ACCION",Película 165 (2021)
+http://srv:8080/movie/usr/pwd/5165.mkv
+#EXTINF:-1 tvg-name="Película 166 (2022)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p166.jpg" group-title="CINE ACCION",Película 166 (2022)
+http://srv:8080/movie/usr/pwd/5166.mkv
+#EXTINF:-1 tvg-name="Película 167 (2023)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p167.jpg" group-title="CINE ACCION",Película 167 (2023)
+http://srv:8080/movie/usr/pwd/5167.mkv
+#EXTINF:-1 tvg-name="Película 168 (2000)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p168.jpg" group-title="CINE ACCION",Película 168 (2000)
+http://srv:8080/movie/usr/pwd/5168.mkv
+#EXTINF:-1 tvg-name="Película 169 (2001)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p169.jpg" group-title="CINE ACCION",Película 169 (2001)
+http://srv:8080/movie/usr/pwd/5169.mkv
+#EXTINF:-1 tvg-name="Película 170 (2002)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p170.jpg" group-title="CINE ACCION",Película 170 (2002)
+http://srv:8080/movie/usr/pwd/5170.mkv
+#EXTINF:-1 tvg-name="Película 171 (2003)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p171.jpg" group-title="CINE ACCION",Película 171 (2003)
+http://srv:8080/movie/usr/pwd/5171.mkv
+#EXTINF:-1 tvg-name="Película 172 (2004)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p172.jpg" group-title="CINE ACCION",Película 172 (2004)
+http://srv:8080/movie/usr/pwd/5172.mkv
+#EXTINF:-1 tvg-name="Película 173 (2005)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p173.jpg" group-title="CINE ACCION",Película 173 (2005)
+http://srv:8080/movie/usr/pwd/5173.mkv
+#EXTINF:-1 tvg-name="Película 174 (2006)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p174.jpg" group-title="CINE ACCION",Película 174 (2006)
+http://srv:8080/movie/usr/pwd/5174.mkv
+#EXTINF:-1 tvg-name="Película 175 (2007)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p175.jpg" group-title="CINE ACCION",Película 175 (2007)
+http://srv:8080/movie/usr/pwd/5175.mkv
+#EXTINF:-1 tvg-name="Película 176 (2008)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p176.jpg" group-title="CINE ACCION",Película 176 (2008)
+http://srv:8080/movie/usr/pwd/5176.mkv
+#EXTINF:-1 tvg-name="Película 177 (2009)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p177.jpg" group-title="CINE ACCION",Película 177 (2009)
+http://srv:8080/movie/usr/pwd/5177.mkv
+#EXTINF:-1 tvg-name="Película 178 (2010)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p178.jpg" group-title="CINE ACCION",Película 178 (2010)
+http://srv:8080/movie/usr/pwd/5178.mkv
+#EXTINF:-1 tvg-name="Película 179 (2011)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p179.jpg" group-title="CINE ACCION",Película 179 (2011)
+http://srv:8080/movie/usr/pwd/5179.mkv
+#EXTINF:-1 tvg-name="Película 180 (2012)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p180.jpg" group-title="CINE ACCION",Película 180 (2012)
+http://srv:8080/movie/usr/pwd/5180.mkv
+#EXTINF:-1 tvg-name="Película 181 (2013)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p181.jpg" group-title="CINE ACCION",Película 181 (2013)
+http://srv:8080/movie/usr/pwd/5181.mkv
+#EXTINF:-1 tvg-name="Película 182 (2014)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p182.jpg" group-title="CINE ACCION",Película 182 (2014)
+http://srv:8080/movie/usr/pwd/5182.mkv
+#EXTINF:-1 tvg-name="Película 183 (2015)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p183.jpg" group-title="CINE ACCION",Película 183 (2015)
+http://srv:8080/movie/usr/pwd/5183.mkv
+#EXTINF:-1 tvg-name="Película 184 (2016)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p184.jpg" group-title="CINE ACCION",Película 184 (2016)
+http://srv:8080/movie/usr/pwd/5184.mkv
+#EXTINF:-1 tvg-name="Película 185 (2017)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p185.jpg" group-title="CINE ACCION",Película 185 (2017)
+http://srv:8080/movie/usr/pwd/5185.mkv
+#EXTINF:-1 tvg-name="Película 186 (2018)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p186.jpg" group-title="CINE ACCION",Película 186 (2018)
+http://srv:8080/movie/usr/pwd/5186.mkv
+#EXTINF:-1 tvg-name="Película 187 (2019)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p187.jpg" group-title="CINE ACCION",Película 187 (2019)
+http://srv:8080/movie/usr/pwd/5187.mkv
+#EXTINF:-1 tvg-name="Película 188 (2020)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p188.jpg" group-title="CINE ACCION",Película 188 (2020)
+http://srv:8080/movie/usr/pwd/5188.mkv
+#EXTINF:-1 tvg-name="Película 189 (2021)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p189.jpg" group-title="CINE ACCION",Película 189 (2021)
+http://srv:8080/movie/usr/pwd/5189.mkv
+#EXTINF:-1 tvg-name="Película 190 (2022)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p190.jpg" group-title="CINE ACCION",Película 190 (2022)
+http://srv:8080/movie/usr/pwd/5190.mkv
+#EXTINF:-1 tvg-name="Película 191 (2023)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p191.jpg" group-title="CINE ACCION",Película 191 (2023)
+http://srv:8080/movie/usr/pwd/5191.mkv
+#EXTINF:-1 tvg-name="Película 192 (2000)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p192.jpg" group-title="CINE ACCION",Película 192 (2000)
+http://srv:8080/movie/usr/pwd/5192.mkv
+#EXTINF:-1 tvg-name="Película 193 (2001)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p193.jpg" group-title="CINE ACCION",Película 193 (2001)
+http://srv:8080/movie/usr/pwd/5193.mkv
+#EXTINF:-1 tvg-name="Película 194 (2002)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p194.jpg" group-title="CINE ACCION",Película 194 (2002)
+http://srv:8080/movie/usr/pwd/5194.mkv
+#EXTINF:-1 tvg-name="Película 195 (2003)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p195.jpg" group-title="CINE ACCION",Película 195 (2003)
+http://srv:8080/movie/usr/pwd/5195.mkv
+#EXTINF:-1 tvg-name="Película 196 (2004)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p196.jpg" group-title="CINE ACCION",Película 196 (2004)
+http://srv:8080/movie/usr/pwd/5196.mkv
+#EXTINF:-1 tvg-name="Película 197 (2005)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p197.jpg" group-title="CINE ACCION",Película 197 (2005)
+http://srv:8080/movie/usr/pwd/5197.mkv
+#EXTINF:-1 tvg-name="Película 198 (2006)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p198.jpg" group-title="CINE ACCION",Película 198 (2006)
+http://srv:8080/movie/usr/pwd/5198.mkv
+#EXTINF:-1 tvg-name="Película 199 (2007)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p199.jpg" group-title="CINE ACCION",Película 199 (2007)
+http://srv:8080/movie/usr/pwd/5199.mkv
+#EXTINF:-1 tvg-name="Película 200 (2008)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p200.jpg" group-title="CINE ACCION",Película 200 (2008)
+http://srv:8080/movie/usr/pwd/5200.mkv
+#EXTINF:-1 tvg-name="Película 201 (2009)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p201.jpg" group-title="CINE ACCION",Película 201 (2009)
+http://srv:8080/movie/usr/pwd/5201.mkv
+#EXTINF:-1 tvg-name="Película 202 (2010)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p202.jpg" group-title="CINE ACCION",Película 202 (2010)
+http://srv:8080/movie/usr/pwd/5202.mkv
+#EXTINF:-1 tvg-name="Película 203 (2011)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p203.jpg" group-title="CINE ACCION",Película 203 (2011)
+http://srv:8080/movie/usr/pwd/5203.mkv
+#EXTINF:-1 tvg-name="Película 204 (2012)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p204.jpg" group-title="CINE ACCION",Película 204 (2012)
+http://srv:8080/movie/usr/pwd/5204.mkv
+#EXTINF:-1 tvg-name="Película 205 (2013)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p205.jpg" group-title="CINE ACCION",Película 205 (2013)
+http://srv:8080/movie/usr/pwd/5205.mkv
+#EXTINF:-1 tvg-name="Película 206 (2014)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p206.jpg" group-title="CINE ACCION",Película 206 (2014)
+http://srv:8080/movie/usr/pwd/5206.mkv
+#EXTINF:-1 tvg-name="Película 207 (2015)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p207.jpg" group-title="CINE ACCION",Película 207 (2015)
+http://srv:8080/movie/usr/pwd/5207.mkv
+#EXTINF:-1 tvg-name="Película 208 (2016)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p208.jpg" group-title="CINE ACCION",Película 208 (2016)
+http://srv:8080/movie/usr/pwd/5208.mkv
+#EXTINF:-1 tvg-name="Película 209 (2017)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p209.jpg" group-title="CINE ACCION",Película 209 (2017)
+http://srv:8080/movie/usr/pwd/5209.mkv
+#EXTINF:-1 tvg-name="Película 210 (2018)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p210.jpg" group-title="CINE ACCION",Película 210 (2018)
+http://srv:8080/movie/usr/pwd/5210.mkv
+#EXTINF:-1 tvg-name="Película 211 (2019)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p211.jpg" group-title="CINE ACCION",Película 211 (2019)
+http://srv:8080/movie/usr/pwd/5211.mkv
+#EXTINF:-1 tvg-name="Película 212 (2020)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p212.jpg" group-title="CINE ACCION",Película 212 (2020)
+http://srv:8080/movie/usr/pwd/5212.mkv
+#EXTINF:-1 tvg-name="Película 213 (2021)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p213.jpg" group-title="CINE ACCION",Película 213 (2021)
+http://srv:8080/movie/usr/pwd/5213.mkv
+#EXTINF:-1 tvg-name="Película 214 (2022)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p214.jpg" group-title="CINE ACCION",Película 214 (2022)
+http://srv:8080/movie/usr/pwd/5214.mkv
+#EXTINF:-1 tvg-name="Película 215 (2023)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p215.jpg" group-title="CINE ACCION",Película 215 (2023)
+http://srv:8080/movie/usr/pwd/5215.mkv
+#EXTINF:-1 tvg-name="Película 216 (2000)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p216.jpg" group-title="CINE ACCION",Película 216 (2000)
+http://srv:8080/movie/usr/pwd/5216.mkv
+#EXTINF:-1 tvg-name="Película 217 (2001)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p217.jpg" group-title="CINE ACCION",Película 217 (2001)
+http://srv:8080/movie/usr/pwd/5217.mkv
+#EXTINF:-1 tvg-name="Película 218 (2002)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p218.jpg" group-title="CINE ACCION",Película 218 (2002)
+http://srv:8080/movie/usr/pwd/5218.mkv
+#EXTINF:-1 tvg-name="Película 219 (2003)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p219.jpg" group-title="CINE ACCION",Película 219 (2003)
+http://srv:8080/movie/usr/pwd/5219.mkv
+#EXTINF:-1 tvg-name="Película 220 (2004)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p220.jpg" group-title="CINE ACCION",Película 220 (2004)
+http://srv:8080/movie/usr/pwd/5220.mkv
+#EXTINF:-1 tvg-name="Película 221 (2005)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p221.jpg" group-title="CINE ACCION",Película 221 (2005)
+http://srv:8080/movie/usr/pwd/5221.mkv
+#EXTINF:-1 tvg-name="Película 222 (2006)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p222.jpg" group-title="CINE ACCION",Película 222 (2006)
+http://srv:8080/movie/usr/pwd/5222.mkv
+#EXTINF:-1 tvg-name="Película 223 (2007)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p223.jpg" group-title="CINE ACCION",Película 223 (2007)
+http://srv:8080/movie/usr/pwd/5223.mkv
+#EXTINF:-1 tvg-name="Película 224 (2008)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p224.jpg" group-title="CINE ACCION",Película 224 (2008)
+http://srv:8080/movie/usr/pwd/5224.mkv
+#EXTINF:-1 tvg-name="Película 225 (2009)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p225.jpg" group-title="CINE ACCION",Película 225 (2009)
+http://srv:8080/movie/usr/pwd/5225.mkv
+#EXTINF:-1 tvg-name="Película 226 (2010)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p226.jpg" group-title="CINE ACCION",Película 226 (2010)
+http://srv:8080/movie/usr/pwd/5226.mkv
+#EXTINF:-1 tvg-name="Película 227 (2011)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p227.jpg" group-title="CINE ACCION",Película 227 (2011)
+http://srv:8080/movie/usr/pwd/5227.mkv
+#EXTINF:-1 tvg-name="Película 228 (2012)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p228.jpg" group-title="CINE ACCION",Película 228 (2012)
+http://srv:8080/movie/usr/pwd/5228.mkv
+#EXTINF:-1 tvg-name="Película 229 (2013)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p229.jpg" group-title="CINE ACCION",Película 229 (2013)
+http://srv:8080/movie/usr/pwd/5229.mkv
+#EXTINF:-1 tvg-name="Película 230 (2014)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p230.jpg" group-title="CINE ACCION",Película 230 (2014)
+http://srv:8080/movie/usr/pwd/5230.mkv
+#EXTINF:-1 tvg-name="Película 231 (2015)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p231.jpg" group-title="CINE ACCION",Película 231 (2015)
+http://srv:8080/movie/usr/pwd/5231.mkv
+#EXTINF:-1 tvg-name="Película 232 (2016)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p232.jpg" group-title="CINE ACCION",Película 232 (2016)
+http://srv:8080/movie/usr/pwd/5232.mkv
+#EXTINF:-1 tvg-name="Película 233 (2017)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p233.jpg" group-title="CINE ACCION",Película 233 (2017)
+http://srv:8080/movie/usr/pwd/5233.mkv
+#EXTINF:-1 tvg-name="Película 234 (2018)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p234.jpg" group-title="CINE ACCION",Película 234 (2018)
+http://srv:8080/movie/usr/pwd/5234.mkv
+#EXTINF:-1 tvg-name="Película 235 (2019)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p235.jpg" group-title="CINE ACCION",Película 235 (2019)
+http://srv:8080/movie/usr/pwd/5235.mkv
+#EXTINF:-1 tvg-name="Película 236 (2020)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p236.jpg" group-title="CINE ACCION",Película 236 (2020)
+http://srv:8080/movie/usr/pwd/5236.mkv
+#EXTINF:-1 tvg-name="Película 237 (2021)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p237.jpg" group-title="CINE ACCION",Película 237 (2021)
+http://srv:8080/movie/usr/pwd/5237.mkv
+#EXTINF:-1 tvg-name="Película 238 (2022)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p238.jpg" group-title="CINE ACCION",Película 238 (2022)
+http://srv:8080/movie/usr/pwd/5238.mkv
+#EXTINF:-1 tvg-name="Película 239 (2023)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p239.jpg" group-title="CINE ACCION",Película 239 (2023)
+http://srv:8080/movie/usr/pwd/5239.mkv
+#EXTINF:-1 tvg-name="Película 240 (2000)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p240.jpg" group-title="CINE ACCION",Película 240 (2000)
+http://srv:8080/movie/usr/pwd/5240.mkv
+#EXTINF:-1 tvg-name="Película 241 (2001)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p241.jpg" group-title="CINE ACCION",Película 241 (2001)
+http://srv:8080/movie/usr/pwd/5241.mkv
+#EXTINF:-1 tvg-name="Película 242 (2002)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p242.jpg" group-title="CINE ACCION",Película 242 (2002)
+http://srv:8080/movie/usr/pwd/5242.mkv
+#EXTINF:-1 tvg-name="Película 243 (2003)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p243.jpg" group-title="CINE ACCION",Película 243 (2003)
+http://srv:8080/movie/usr/pwd/5243.mkv
+#EXTINF:-1 tvg-name="Película 244 (2004)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p244.jpg" group-title="CINE ACCION",Película 244 (2004)
+http://srv:8080/movie/usr/pwd/5244.mkv
+#EXTINF:-1 tvg-name="Película 245 (2005)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p245.jpg" group-title="CINE ACCION",Película 245 (2005)
+http://srv:8080/movie/usr/pwd/5245.mkv
+#EXTINF:-1 tvg-name="Película 246 (2006)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p246.jpg" group-title="CINE ACCION",Película 246 (2006)
+http://srv:8080/movie/usr/pwd/5246.mkv
+#EXTINF:-1 tvg-name="Película 247 (2007)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p247.jpg" group-title="CINE ACCION",Película 247 (2007)
+http://srv:8080/movie/usr/pwd/5247.mkv
+#EXTINF:-1 tvg-name="Película 248 (2008)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p248.jpg" group-title="CINE ACCION",Película 248 (2008)
+http://srv:8080/movie/usr/pwd/5248.mkv
+#EXTINF:-1 tvg-name="Película 249 (2009)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p249.jpg" group-title="CINE ACCION",Película 249 (2009)
+http://srv:8080/movie/usr/pwd/5249.mkv
+#EXTINF:-1 tvg-name="Película 250 (2010)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p250.jpg" group-title="CINE ACCION",Película 250 (2010)
+http://srv:8080/movie/usr/pwd/5250.mkv
+#EXTINF:-1 tvg-name="Película 251 (2011)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p251.jpg" group-title="CINE ACCION",Película 251 (2011)
+http://srv:8080/movie/usr/pwd/5251.mkv
+#EXTINF:-1 tvg-name="Película 252 (2012)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p252.jpg" group-title="CINE ACCION",Película 252 (2012)
+http://srv:8080/movie/usr/pwd/5252.mkv
+#EXTINF:-1 tvg-name="Película 253 (2013)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p253.jpg" group-title="CINE ACCION",Película 253 (2013)
+http://srv:8080/movie/usr/pwd/5253.mkv
+#EXTINF:-1 tvg-name="Película 254 (2014)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p254.jpg" group-title="CINE ACCION",Película 254 (2014)
+http://srv:8080/movie/usr/pwd/5254.mkv
+#EXTINF:-1 tvg-name="Película 255 (2015)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p255.jpg" group-title="CINE ACCION",Película 255 (2015)
+http://srv:8080/movie/usr/pwd/5255.mkv
+#EXTINF:-1 tvg-name="Película 256 (2016)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p256.jpg" group-title="CINE ACCION",Película 256 (2016)
+http://srv:8080/movie/usr/pwd/5256.mkv
+#EXTINF:-1 tvg-name="Película 257 (2017)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p257.jpg" group-title="CINE ACCION",Película 257 (2017)
+http://srv:8080/movie/usr/pwd/5257.mkv
+#EXTINF:-1 tvg-name="Película 258 (2018)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p258.jpg" group-title="CINE ACCION",Película 258 (2018)
+http://srv:8080/movie/usr/pwd/5258.mkv
+#EXTINF:-1 tvg-name="Película 259 (2019)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p259.jpg" group-title="CINE ACCION",Película 259 (2019)
+http://srv:8080/movie/usr/pwd/5259.mkv
+#EXTINF:-1 tvg-name="Película 260 (2020)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p260.jpg" group-title="CINE ACCION",Película 260 (2020)
+http://srv:8080/movie/usr/pwd/5260.mkv
+#EXTINF:-1 tvg-name="Película 261 (2021)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p261.jpg" group-title="CINE ACCION",Película 261 (2021)
+http://srv:8080/movie/usr/pwd/5261.mkv
+#EXTINF:-1 tvg-name="Película 262 (2022)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p262.jpg" group-title="CINE ACCION",Película 262 (2022)
+http://srv:8080/movie/usr/pwd/5262.mkv
+#EXTINF:-1 tvg-name="Película 263 (2023)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p263.jpg" group-title="CINE ACCION",Película 263 (2023)
+http://srv:8080/movie/usr/pwd/5263.mkv
+#EXTINF:-1 tvg-name="Película 264 (2000)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p264.jpg" group-title="CINE ACCION",Película 264 (2000)
+http://srv:8080/movie/usr/pwd/5264.mkv
+#EXTINF:-1 tvg-name="Película 265 (2001)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p265.jpg" group-title="CINE ACCION",Película 265 (2001)
+http://srv:8080/movie/usr/pwd/5265.mkv
+#EXTINF:-1 tvg-name="Película 266 (2002)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p266.jpg" group-title="CINE ACCION",Película 266 (2002)
+http://srv:8080/movie/usr/pwd/5266.mkv
+#EXTINF:-1 tvg-name="Película 267 (2003)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p267.jpg" group-title="CINE ACCION",Película 267 (2003)
+http://srv:8080/movie/usr/pwd/5267.mkv
+#EXTINF:-1 tvg-name="Película 268 (2004)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p268.jpg" group-title="CINE ACCION",Película 268 (2004)
+http://srv:8080/movie/usr/pwd/5268.mkv
+#EXTINF:-1 tvg-name="Película 269 (2005)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p269.jpg" group-title="CINE ACCION",Película 269 (2005)
+http://srv:8080/movie/usr/pwd/5269.mkv
+#EXTINF:-1 tvg-name="Película 270 (2006)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p270.jpg" group-title="CINE ACCION",Película 270 (2006)
+http://srv:8080/movie/usr/pwd/5270.mkv
+#EXTINF:-1 tvg-name="Película 271 (2007)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p271.jpg" group-title="CINE ACCION",Película 271 (2007)
+http://srv:8080/movie/usr/pwd/5271.mkv
+#EXTINF:-1 tvg-name="Película 272 (2008)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p272.jpg" group-title="CINE ACCION",Película 272 (2008)
+http://srv:8080/movie/usr/pwd/5272.mkv
+#EXTINF:-1 tvg-name="Película 273 (2009)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p273.jpg" group-title="CINE ACCION",Película 273 (2009)
+http://srv:8080/movie/usr/pwd/5273.mkv
+#EXTINF:-1 tvg-name="Película 274 (2010)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p274.jpg" group-title="CINE ACCION",Película 274 (2010)
+http://srv:8080/movie/usr/pwd/5274.mkv
+#EXTINF:-1 tvg-name="Película 275 (2011)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p275.jpg" group-title="CINE ACCION",Película 275 (2011)
+http://srv:8080/movie/usr/pwd/5275.mkv
+#EXTINF:-1 tvg-name="Película 276 (2012)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p276.jpg" group-title="CINE ACCION",Película 276 (2012)
+http://srv:8080/movie/usr/pwd/5276.mkv
+#EXTINF:-1 tvg-name="Película 277 (2013)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p277.jpg" group-title="CINE ACCION",Película 277 (2013)
+http://srv:8080/movie/usr/pwd/5277.mkv
+#EXTINF:-1 tvg-name="Película 278 (2014)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p278.jpg" group-title="CINE ACCION",Película 278 (2014)
+http://srv:8080/movie/usr/pwd/5278.mkv
+#EXTINF:-1 tvg-name="Película 279 (2015)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p279.jpg" group-title="CINE ACCION",Película 279 (2015)
+http://srv:8080/movie/usr/pwd/5279.mkv
+#EXTINF:-1 tvg-name="Película 280 (2016)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p280.jpg" group-title="CINE ACCION",Película 280 (2016)
+http://srv:8080/movie/usr/pwd/5280.mkv
+#EXTINF:-1 tvg-name="Película 281 (2017)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p281.jpg" group-title="CINE ACCION",Película 281 (2017)
+http://srv:8080/movie/usr/pwd/5281.mkv
+#EXTINF:-1 tvg-name="Película 282 (2018)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p282.jpg" group-title="CINE ACCION",Película 282 (2018)
+http://srv:8080/movie/usr/pwd/5282.mkv
+#EXTINF:-1 tvg-name="Película 283 (2019)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p283.jpg" group-title="CINE ACCION",Película 283 (2019)
+http://srv:8080/movie/usr/pwd/5283.mkv
+#EXTINF:-1 tvg-name="Película 284 (2020)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p284.jpg" group-title="CINE ACCION",Película 284 (2020)
+http://srv:8080/movie/usr/pwd/5284.mkv
+#EXTINF:-1 tvg-name="Película 285 (2021)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p285.jpg" group-title="CINE ACCION",Película 285 (2021)
+http://srv:8080/movie/usr/pwd/5285.mkv
+#EXTINF:-1 tvg-name="Película 286 (2022)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p286.jpg" group-title="CINE ACCION",Película 286 (2022)
+http://srv:8080/movie/usr/pwd/5286.mkv
+#EXTINF:-1 tvg-name="Película 287 (2023)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p287.jpg" group-title="CINE ACCION",Película 287 (2023)
+http://srv:8080/movie/usr/pwd/5287.mkv
+#EXTINF:-1 tvg-name="Película 288 (2000)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p288.jpg" group-title="CINE ACCION",Película 288 (2000)
+http://srv:8080/movie/usr/pwd/5288.mkv
+#EXTINF:-1 tvg-name="Película 289 (2001)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p289.jpg" group-title="CINE ACCION",Película 289 (2001)
+http://srv:8080/movie/usr/pwd/5289.mkv
+#EXTINF:-1 tvg-name="Película 290 (2002)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p290.jpg" group-title="CINE ACCION",Película 290 (2002)
+http://srv:8080/movie/usr/pwd/5290.mkv
+#EXTINF:-1 tvg-name="Película 291 (2003)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p291.jpg" group-title="CINE ACCION",Película 291 (2003)
+http://srv:8080/movie/usr/pwd/5291.mkv
+#EXTINF:-1 tvg-name="Película 292 (2004)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p292.jpg" group-title="CINE ACCION",Película 292 (2004)
+http://srv:8080/movie/usr/pwd/5292.mkv
+#EXTINF:-1 tvg-name="Película 293 (2005)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p293.jpg" group-title="CINE ACCION",Película 293 (2005)
+http://srv:8080/movie/usr/pwd/5293.mkv
+#EXTINF:-1 tvg-name="Película 294 (2006)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p294.jpg" group-title="CINE ACCION",Película 294 (2006)
+http://srv:8080/movie/usr/pwd/5294.mkv
+#EXTINF:-1 tvg-name="Película 295 (2007)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p295.jpg" group-title="CINE ACCION",Película 295 (2007)
+http://srv:8080/movie/usr/pwd/5295.mkv
+#EXTINF:-1 tvg-name="Película 296 (2008)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p296.jpg" group-title="CINE ACCION",Película 296 (2008)
+http://srv:8080/movie/usr/pwd/5296.mkv
+#EXTINF:-1 tvg-name="Película 297 (2009)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p297.jpg" group-title="CINE ACCION",Película 297 (2009)
+http://srv:8080/movie/usr/pwd/5297.mkv
+#EXTINF:-1 tvg-name="Película 298 (2010)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p298.jpg" group-title="CINE ACCION",Película 298 (2010)
+http://srv:8080/movie/usr/pwd/5298.mkv
+#EXTINF:-1 tvg-name="Película 299 (2011)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/p299.jpg" group-title="CINE ACCION",Película 299 (2011)
+http://srv:8080/movie/usr/pwd/5299.mkv
+#EXTINF:-1 tvg-name="Serie 0 S01 E01" tvg-logo="http://logo/s0.jpg" group-title="SERIES NETFLIX",Serie 0 S01 E01
+http://srv:8080/series/usr/pwd/9011.mkv
+#EXTINF:-1 tvg-name="Serie 0 S01 E02" tvg-logo="http://logo/s0.jpg" group-title="SERIES NETFLIX",Serie 0 S01 E02
+http://srv:8080/series/usr/pwd/9012.mkv
+#EXTINF:-1 tvg-name="Serie 0 S01 E03" tvg-logo="http://logo/s0.jpg" group-title="SERIES NETFLIX",Serie 0 S01 E03
+http://srv:8080/series/usr/pwd/9013.mkv
+#EXTINF:-1 tvg-name="Serie 0 S01 E04" tvg-logo="http://logo/s0.jpg" group-title="SERIES NETFLIX",Serie 0 S01 E04
+http://srv:8080/series/usr/pwd/9014.mkv
+#EXTINF:-1 tvg-name="Serie 0 S01 E05" tvg-logo="http://logo/s0.jpg" group-title="SERIES NETFLIX",Serie 0 S01 E05
+http://srv:8080/series/usr/pwd/9015.mkv
+#EXTINF:-1 tvg-name="Serie 0 S01 E06" tvg-logo="http://logo/s0.jpg" group-title="SERIES NETFLIX",Serie 0 S01 E06
+http://srv:8080/series/usr/pwd/9016.mkv
+#EXTINF:-1 tvg-name="Serie 0 S02 E01" tvg-logo="http://logo/s0.jpg" group-title="SERIES NETFLIX",Serie 0 S02 E01
+http://srv:8080/series/usr/pwd/9021.mkv
+#EXTINF:-1 tvg-name="Serie 0 S02 E02" tvg-logo="http://logo/s0.jpg" group-title="SERIES NETFLIX",Serie 0 S02 E02
+http://srv:8080/series/usr/pwd/9022.mkv
+#EXTINF:-1 tvg-name="Serie 0 S02 E03" tvg-logo="http://logo/s0.jpg" group-title="SERIES NETFLIX",Serie 0 S02 E03
+http://srv:8080/series/usr/pwd/9023.mkv
+#EXTINF:-1 tvg-name="Serie 0 S02 E04" tvg-logo="http://logo/s0.jpg" group-title="SERIES NETFLIX",Serie 0 S02 E04
+http://srv:8080/series/usr/pwd/9024.mkv
+#EXTINF:-1 tvg-name="Serie 0 S02 E05" tvg-logo="http://logo/s0.jpg" group-title="SERIES NETFLIX",Serie 0 S02 E05
+http://srv:8080/series/usr/pwd/9025.mkv
+#EXTINF:-1 tvg-name="Serie 0 S02 E06" tvg-logo="http://logo/s0.jpg" group-title="SERIES NETFLIX",Serie 0 S02 E06
+http://srv:8080/series/usr/pwd/9026.mkv
+#EXTINF:-1 tvg-name="Serie 1 S01 E01" tvg-logo="http://logo/s1.jpg" group-title="SERIES NETFLIX",Serie 1 S01 E01
+http://srv:8080/series/usr/pwd/9111.mkv
+#EXTINF:-1 tvg-name="Serie 1 S01 E02" tvg-logo="http://logo/s1.jpg" group-title="SERIES NETFLIX",Serie 1 S01 E02
+http://srv:8080/series/usr/pwd/9112.mkv
+#EXTINF:-1 tvg-name="Serie 1 S01 E03" tvg-logo="http://logo/s1.jpg" group-title="SERIES NETFLIX",Serie 1 S01 E03
+http://srv:8080/series/usr/pwd/9113.mkv
+#EXTINF:-1 tvg-name="Serie 1 S01 E04" tvg-logo="http://logo/s1.jpg" group-title="SERIES NETFLIX",Serie 1 S01 E04
+http://srv:8080/series/usr/pwd/9114.mkv
+#EXTINF:-1 tvg-name="Serie 1 S01 E05" tvg-logo="http://logo/s1.jpg" group-title="SERIES NETFLIX",Serie 1 S01 E05
+http://srv:8080/series/usr/pwd/9115.mkv
+#EXTINF:-1 tvg-name="Serie 1 S01 E06" tvg-logo="http://logo/s1.jpg" group-title="SERIES NETFLIX",Serie 1 S01 E06
+http://srv:8080/series/usr/pwd/9116.mkv
+#EXTINF:-1 tvg-name="Serie 1 S02 E01" tvg-logo="http://logo/s1.jpg" group-title="SERIES NETFLIX",Serie 1 S02 E01
+http://srv:8080/series/usr/pwd/9121.mkv
+#EXTINF:-1 tvg-name="Serie 1 S02 E02" tvg-logo="http://logo/s1.jpg" group-title="SERIES NETFLIX",Serie 1 S02 E02
+http://srv:8080/series/usr/pwd/9122.mkv
+#EXTINF:-1 tvg-name="Serie 1 S02 E03" tvg-logo="http://logo/s1.jpg" group-title="SERIES NETFLIX",Serie 1 S02 E03
+http://srv:8080/series/usr/pwd/9123.mkv
+#EXTINF:-1 tvg-name="Serie 1 S02 E04" tvg-logo="http://logo/s1.jpg" group-title="SERIES NETFLIX",Serie 1 S02 E04
+http://srv:8080/series/usr/pwd/9124.mkv
+#EXTINF:-1 tvg-name="Serie 1 S02 E05" tvg-logo="http://logo/s1.jpg" group-title="SERIES NETFLIX",Serie 1 S02 E05
+http://srv:8080/series/usr/pwd/9125.mkv
+#EXTINF:-1 tvg-name="Serie 1 S02 E06" tvg-logo="http://logo/s1.jpg" group-title="SERIES NETFLIX",Serie 1 S02 E06
+http://srv:8080/series/usr/pwd/9126.mkv
+#EXTINF:-1 tvg-name="Serie 2 S01 E01" tvg-logo="http://logo/s2.jpg" group-title="SERIES NETFLIX",Serie 2 S01 E01
+http://srv:8080/series/usr/pwd/9211.mkv
+#EXTINF:-1 tvg-name="Serie 2 S01 E02" tvg-logo="http://logo/s2.jpg" group-title="SERIES NETFLIX",Serie 2 S01 E02
+http://srv:8080/series/usr/pwd/9212.mkv
+#EXTINF:-1 tvg-name="Serie 2 S01 E03" tvg-logo="http://logo/s2.jpg" group-title="SERIES NETFLIX",Serie 2 S01 E03
+http://srv:8080/series/usr/pwd/9213.mkv
+#EXTINF:-1 tvg-name="Serie 2 S01 E04" tvg-logo="http://logo/s2.jpg" group-title="SERIES NETFLIX",Serie 2 S01 E04
+http://srv:8080/series/usr/pwd/9214.mkv
+#EXTINF:-1 tvg-name="Serie 2 S01 E05" tvg-logo="http://logo/s2.jpg" group-title="SERIES NETFLIX",Serie 2 S01 E05
+http://srv:8080/series/usr/pwd/9215.mkv
+#EXTINF:-1 tvg-name="Serie 2 S01 E06" tvg-logo="http://logo/s2.jpg" group-title="SERIES NETFLIX",Serie 2 S01 E06
+http://srv:8080/series/usr/pwd/9216.mkv
+#EXTINF:-1 tvg-name="Serie 2 S02 E01" tvg-logo="http://logo/s2.jpg" group-title="SERIES NETFLIX",Serie 2 S02 E01
+http://srv:8080/series/usr/pwd/9221.mkv
+#EXTINF:-1 tvg-name="Serie 2 S02 E02" tvg-logo="http://logo/s2.jpg" group-title="SERIES NETFLIX",Serie 2 S02 E02
+http://srv:8080/series/usr/pwd/9222.mkv
+#EXTINF:-1 tvg-name="Serie 2 S02 E03" tvg-logo="http://logo/s2.jpg" group-title="SERIES NETFLIX",Serie 2 S02 E03
+http://srv:8080/series/usr/pwd/9223.mkv
+#EXTINF:-1 tvg-name="Serie 2 S02 E04" tvg-logo="http://logo/s2.jpg" group-title="SERIES NETFLIX",Serie 2 S02 E04
+http://srv:8080/series/usr/pwd/9224.mkv
+#EXTINF:-1 tvg-name="Serie 2 S02 E05" tvg-logo="http://logo/s2.jpg" group-title="SERIES NETFLIX",Serie 2 S02 E05
+http://srv:8080/series/usr/pwd/9225.mkv
+#EXTINF:-1 tvg-name="Serie 2 S02 E06" tvg-logo="http://logo/s2.jpg" group-title="SERIES NETFLIX",Serie 2 S02 E06
+http://srv:8080/series/usr/pwd/9226.mkv
+#EXTINF:-1 tvg-name="Serie 3 S01 E01" tvg-logo="http://logo/s3.jpg" group-title="SERIES NETFLIX",Serie 3 S01 E01
+http://srv:8080/series/usr/pwd/9311.mkv
+#EXTINF:-1 tvg-name="Serie 3 S01 E02" tvg-logo="http://logo/s3.jpg" group-title="SERIES NETFLIX",Serie 3 S01 E02
+http://srv:8080/series/usr/pwd/9312.mkv
+#EXTINF:-1 tvg-name="Serie 3 S01 E03" tvg-logo="http://logo/s3.jpg" group-title="SERIES NETFLIX",Serie 3 S01 E03
+http://srv:8080/series/usr/pwd/9313.mkv
+#EXTINF:-1 tvg-name="Serie 3 S01 E04" tvg-logo="http://logo/s3.jpg" group-title="SERIES NETFLIX",Serie 3 S01 E04
+http://srv:8080/series/usr/pwd/9314.mkv
+#EXTINF:-1 tvg-name="Serie 3 S01 E05" tvg-logo="http://logo/s3.jpg" group-title="SERIES NETFLIX",Serie 3 S01 E05
+http://srv:8080/series/usr/pwd/9315.mkv
+#EXTINF:-1 tvg-name="Serie 3 S01 E06" tvg-logo="http://logo/s3.jpg" group-title="SERIES NETFLIX",Serie 3 S01 E06
+http://srv:8080/series/usr/pwd/9316.mkv
+#EXTINF:-1 tvg-name="Serie 3 S02 E01" tvg-logo="http://logo/s3.jpg" group-title="SERIES NETFLIX",Serie 3 S02 E01
+http://srv:8080/series/usr/pwd/9321.mkv
+#EXTINF:-1 tvg-name="Serie 3 S02 E02" tvg-logo="http://logo/s3.jpg" group-title="SERIES NETFLIX",Serie 3 S02 E02
+http://srv:8080/series/usr/pwd/9322.mkv
+#EXTINF:-1 tvg-name="Serie 3 S02 E03" tvg-logo="http://logo/s3.jpg" group-title="SERIES NETFLIX",Serie 3 S02 E03
+http://srv:8080/series/usr/pwd/9323.mkv
+#EXTINF:-1 tvg-name="Serie 3 S02 E04" tvg-logo="http://logo/s3.jpg" group-title="SERIES NETFLIX",Serie 3 S02 E04
+http://srv:8080/series/usr/pwd/9324.mkv
+#EXTINF:-1 tvg-name="Serie 3 S02 E05" tvg-logo="http://logo/s3.jpg" group-title="SERIES NETFLIX",Serie 3 S02 E05
+http://srv:8080/series/usr/pwd/9325.mkv
+#EXTINF:-1 tvg-name="Serie 3 S02 E06" tvg-logo="http://logo/s3.jpg" group-title="SERIES NETFLIX",Serie 3 S02 E06
+http://srv:8080/series/usr/pwd/9326.mkv
+#EXTINF:-1 tvg-name="Serie 4 S01 E01" tvg-logo="http://logo/s4.jpg" group-title="SERIES NETFLIX",Serie 4 S01 E01
+http://srv:8080/series/usr/pwd/9411.mkv
+#EXTINF:-1 tvg-name="Serie 4 S01 E02" tvg-logo="http://logo/s4.jpg" group-title="SERIES NETFLIX",Serie 4 S01 E02
+http://srv:8080/series/usr/pwd/9412.mkv
+#EXTINF:-1 tvg-name="Serie 4 S01 E03" tvg-logo="http://logo/s4.jpg" group-title="SERIES NETFLIX",Serie 4 S01 E03
+http://srv:8080/series/usr/pwd/9413.mkv
+#EXTINF:-1 tvg-name="Serie 4 S01 E04" tvg-logo="http://logo/s4.jpg" group-title="SERIES NETFLIX",Serie 4 S01 E04
+http://srv:8080/series/usr/pwd/9414.mkv
+#EXTINF:-1 tvg-name="Serie 4 S01 E05" tvg-logo="http://logo/s4.jpg" group-title="SERIES NETFLIX",Serie 4 S01 E05
+http://srv:8080/series/usr/pwd/9415.mkv
+#EXTINF:-1 tvg-name="Serie 4 S01 E06" tvg-logo="http://logo/s4.jpg" group-title="SERIES NETFLIX",Serie 4 S01 E06
+http://srv:8080/series/usr/pwd/9416.mkv
+#EXTINF:-1 tvg-name="Serie 4 S02 E01" tvg-logo="http://logo/s4.jpg" group-title="SERIES NETFLIX",Serie 4 S02 E01
+http://srv:8080/series/usr/pwd/9421.mkv
+#EXTINF:-1 tvg-name="Serie 4 S02 E02" tvg-logo="http://logo/s4.jpg" group-title="SERIES NETFLIX",Serie 4 S02 E02
+http://srv:8080/series/usr/pwd/9422.mkv
+#EXTINF:-1 tvg-name="Serie 4 S02 E03" tvg-logo="http://logo/s4.jpg" group-title="SERIES NETFLIX",Serie 4 S02 E03
+http://srv:8080/series/usr/pwd/9423.mkv
+#EXTINF:-1 tvg-name="Serie 4 S02 E04" tvg-logo="http://logo/s4.jpg" group-title="SERIES NETFLIX",Serie 4 S02 E04
+http://srv:8080/series/usr/pwd/9424.mkv
+#EXTINF:-1 tvg-name="Serie 4 S02 E05" tvg-logo="http://logo/s4.jpg" group-title="SERIES NETFLIX",Serie 4 S02 E05
+http://srv:8080/series/usr/pwd/9425.mkv
+#EXTINF:-1 tvg-name="Serie 4 S02 E06" tvg-logo="http://logo/s4.jpg" group-title="SERIES NETFLIX",Serie 4 S02 E06
+http://srv:8080/series/usr/pwd/9426.mkv
+#EXTINF:-1 tvg-name="Serie 5 S01 E01" tvg-logo="http://logo/s5.jpg" group-title="SERIES NETFLIX",Serie 5 S01 E01
+http://srv:8080/series/usr/pwd/9511.mkv
+#EXTINF:-1 tvg-name="Serie 5 S01 E02" tvg-logo="http://logo/s5.jpg" group-title="SERIES NETFLIX",Serie 5 S01 E02
+http://srv:8080/series/usr/pwd/9512.mkv
+#EXTINF:-1 tvg-name="Serie 5 S01 E03" tvg-logo="http://logo/s5.jpg" group-title="SERIES NETFLIX",Serie 5 S01 E03
+http://srv:8080/series/usr/pwd/9513.mkv
+#EXTINF:-1 tvg-name="Serie 5 S01 E04" tvg-logo="http://logo/s5.jpg" group-title="SERIES NETFLIX",Serie 5 S01 E04
+http://srv:8080/series/usr/pwd/9514.mkv
+#EXTINF:-1 tvg-name="Serie 5 S01 E05" tvg-logo="http://logo/s5.jpg" group-title="SERIES NETFLIX",Serie 5 S01 E05
+http://srv:8080/series/usr/pwd/9515.mkv
+#EXTINF:-1 tvg-name="Serie 5 S01 E06" tvg-logo="http://logo/s5.jpg" group-title="SERIES NETFLIX",Serie 5 S01 E06
+http://srv:8080/series/usr/pwd/9516.mkv
+#EXTINF:-1 tvg-name="Serie 5 S02 E01" tvg-logo="http://logo/s5.jpg" group-title="SERIES NETFLIX",Serie 5 S02 E01
+http://srv:8080/series/usr/pwd/9521.mkv
+#EXTINF:-1 tvg-name="Serie 5 S02 E02" tvg-logo="http://logo/s5.jpg" group-title="SERIES NETFLIX",Serie 5 S02 E02
+http://srv:8080/series/usr/pwd/9522.mkv
+#EXTINF:-1 tvg-name="Serie 5 S02 E03" tvg-logo="http://logo/s5.jpg" group-title="SERIES NETFLIX",Serie 5 S02 E03
+http://srv:8080/series/usr/pwd/9523.mkv
+#EXTINF:-1 tvg-name="Serie 5 S02 E04" tvg-logo="http://logo/s5.jpg" group-title="SERIES NETFLIX",Serie 5 S02 E04
+http://srv:8080/series/usr/pwd/9524.mkv
+#EXTINF:-1 tvg-name="Serie 5 S02 E05" tvg-logo="http://logo/s5.jpg" group-title="SERIES NETFLIX",Serie 5 S02 E05
+http://srv:8080/series/usr/pwd/9525.mkv
+#EXTINF:-1 tvg-name="Serie 5 S02 E06" tvg-logo="http://logo/s5.jpg" group-title="SERIES NETFLIX",Serie 5 S02 E06
+http://srv:8080/series/usr/pwd/9526.mkv
+#EXTINF:-1 tvg-name="Serie 6 S01 E01" tvg-logo="http://logo/s6.jpg" group-title="SERIES NETFLIX",Serie 6 S01 E01
+http://srv:8080/series/usr/pwd/9611.mkv
+#EXTINF:-1 tvg-name="Serie 6 S01 E02" tvg-logo="http://logo/s6.jpg" group-title="SERIES NETFLIX",Serie 6 S01 E02
+http://srv:8080/series/usr/pwd/9612.mkv
+#EXTINF:-1 tvg-name="Serie 6 S01 E03" tvg-logo="http://logo/s6.jpg" group-title="SERIES NETFLIX",Serie 6 S01 E03
+http://srv:8080/series/usr/pwd/9613.mkv
+#EXTINF:-1 tvg-name="Serie 6 S01 E04" tvg-logo="http://logo/s6.jpg" group-title="SERIES NETFLIX",Serie 6 S01 E04
+http://srv:8080/series/usr/pwd/9614.mkv
+#EXTINF:-1 tvg-name="Serie 6 S01 E05" tvg-logo="http://logo/s6.jpg" group-title="SERIES NETFLIX",Serie 6 S01 E05
+http://srv:8080/series/usr/pwd/9615.mkv
+#EXTINF:-1 tvg-name="Serie 6 S01 E06" tvg-logo="http://logo/s6.jpg" group-title="SERIES NETFLIX",Serie 6 S01 E06
+http://srv:8080/series/usr/pwd/9616.mkv
+#EXTINF:-1 tvg-name="Serie 6 S02 E01" tvg-logo="http://logo/s6.jpg" group-title="SERIES NETFLIX",Serie 6 S02 E01
+http://srv:8080/series/usr/pwd/9621.mkv
+#EXTINF:-1 tvg-name="Serie 6 S02 E02" tvg-logo="http://logo/s6.jpg" group-title="SERIES NETFLIX",Serie 6 S02 E02
+http://srv:8080/series/usr/pwd/9622.mkv
+#EXTINF:-1 tvg-name="Serie 6 S02 E03" tvg-logo="http://logo/s6.jpg" group-title="SERIES NETFLIX",Serie 6 S02 E03
+http://srv:8080/series/usr/pwd/9623.mkv
+#EXTINF:-1 tvg-name="Serie 6 S02 E04" tvg-logo="http://logo/s6.jpg" group-title="SERIES NETFLIX",Serie 6 S02 E04
+http://srv:8080/series/usr/pwd/9624.mkv
+#EXTINF:-1 tvg-name="Serie 6 S02 E05" tvg-logo="http://logo/s6.jpg" group-title="SERIES NETFLIX",Serie 6 S02 E05
+http://srv:8080/series/usr/pwd/9625.mkv
+#EXTINF:-1 tvg-name="Serie 6 S02 E06" tvg-logo="http://logo/s6.jpg" group-title="SERIES NETFLIX",Serie 6 S02 E06
+http://srv:8080/series/usr/pwd/9626.mkv
+#EXTINF:-1 tvg-name="Serie 7 S01 E01" tvg-logo="http://logo/s7.jpg" group-title="SERIES NETFLIX",Serie 7 S01 E01
+http://srv:8080/series/usr/pwd/9711.mkv
+#EXTINF:-1 tvg-name="Serie 7 S01 E02" tvg-logo="http://logo/s7.jpg" group-title="SERIES NETFLIX",Serie 7 S01 E02
+http://srv:8080/series/usr/pwd/9712.mkv
+#EXTINF:-1 tvg-name="Serie 7 S01 E03" tvg-logo="http://logo/s7.jpg" group-title="SERIES NETFLIX",Serie 7 S01 E03
+http://srv:8080/series/usr/pwd/9713.mkv
+#EXTINF:-1 tvg-name="Serie 7 S01 E04" tvg-logo="http://logo/s7.jpg" group-title="SERIES NETFLIX",Serie 7 S01 E04
+http://srv:8080/series/usr/pwd/9714.mkv
+#EXTINF:-1 tvg-name="Serie 7 S01 E05" tvg-logo="http://logo/s7.jpg" group-title="SERIES NETFLIX",Serie 7 S01 E05
+http://srv:8080/series/usr/pwd/9715.mkv
+#EXTINF:-1 tvg-name="Serie 7 S01 E06" tvg-logo="http://logo/s7.jpg" group-title="SERIES NETFLIX",Serie 7 S01 E06
+http://srv:8080/series/usr/pwd/9716.mkv
+#EXTINF:-1 tvg-name="Serie 7 S02 E01" tvg-logo="http://logo/s7.jpg" group-title="SERIES NETFLIX",Serie 7 S02 E01
+http://srv:8080/series/usr/pwd/9721.mkv
+#EXTINF:-1 tvg-name="Serie 7 S02 E02" tvg-logo="http://logo/s7.jpg" group-title="SERIES NETFLIX",Serie 7 S02 E02
+http://srv:8080/series/usr/pwd/9722.mkv
+#EXTINF:-1 tvg-name="Serie 7 S02 E03" tvg-logo="http://logo/s7.jpg" group-title="SERIES NETFLIX",Serie 7 S02 E03
+http://srv:8080/series/usr/pwd/9723.mkv
+#EXTINF:-1 tvg-name="Serie 7 S02 E04" tvg-logo="http://logo/s7.jpg" group-title="SERIES NETFLIX",Serie 7 S02 E04
+http://srv:8080/series/usr/pwd/9724.mkv
+#EXTINF:-1 tvg-name="Serie 7 S02 E05" tvg-logo="http://logo/s7.jpg" group-title="SERIES NETFLIX",Serie 7 S02 E05
+http://srv:8080/series/usr/pwd/9725.mkv
+#EXTINF:-1 tvg-name="Serie 7 S02 E06" tvg-logo="http://logo/s7.jpg" group-title="SERIES NETFLIX",Serie 7 S02 E06
+http://srv:8080/series/usr/pwd/9726.mkv
+#EXTINF:-1 tvg-name="Serie 8 S01 E01" tvg-logo="http://logo/s8.jpg" group-title="SERIES NETFLIX",Serie 8 S01 E01
+http://srv:8080/series/usr/pwd/9811.mkv
+#EXTINF:-1 tvg-name="Serie 8 S01 E02" tvg-logo="http://logo/s8.jpg" group-title="SERIES NETFLIX",Serie 8 S01 E02
+http://srv:8080/series/usr/pwd/9812.mkv
+#EXTINF:-1 tvg-name="Serie 8 S01 E03" tvg-logo="http://logo/s8.jpg" group-title="SERIES NETFLIX",Serie 8 S01 E03
+http://srv:8080/series/usr/pwd/9813.mkv
+#EXTINF:-1 tvg-name="Serie 8 S01 E04" tvg-logo="http://logo/s8.jpg" group-title="SERIES NETFLIX",Serie 8 S01 E04
+http://srv:8080/series/usr/pwd/9814.mkv
+#EXTINF:-1 tvg-name="Serie 8 S01 E05" tvg-logo="http://logo/s8.jpg" group-title="SERIES NETFLIX",Serie 8 S01 E05
+http://srv:8080/series/usr/pwd/9815.mkv
+#EXTINF:-1 tvg-name="Serie 8 S01 E06" tvg-logo="http://logo/s8.jpg" group-title="SERIES NETFLIX",Serie 8 S01 E06
+http://srv:8080/series/usr/pwd/9816.mkv
+#EXTINF:-1 tvg-name="Serie 8 S02 E01" tvg-logo="http://logo/s8.jpg" group-title="SERIES NETFLIX",Serie 8 S02 E01
+http://srv:8080/series/usr/pwd/9821.mkv
+#EXTINF:-1 tvg-name="Serie 8 S02 E02" tvg-logo="http://logo/s8.jpg" group-title="SERIES NETFLIX",Serie 8 S02 E02
+http://srv:8080/series/usr/pwd/9822.mkv
+#EXTINF:-1 tvg-name="Serie 8 S02 E03" tvg-logo="http://logo/s8.jpg" group-title="SERIES NETFLIX",Serie 8 S02 E03
+http://srv:8080/series/usr/pwd/9823.mkv
+#EXTINF:-1 tvg-name="Serie 8 S02 E04" tvg-logo="http://logo/s8.jpg" group-title="SERIES NETFLIX",Serie 8 S02 E04
+http://srv:8080/series/usr/pwd/9824.mkv
+#EXTINF:-1 tvg-name="Serie 8 S02 E05" tvg-logo="http://logo/s8.jpg" group-title="SERIES NETFLIX",Serie 8 S02 E05
+http://srv:8080/series/usr/pwd/9825.mkv
+#EXTINF:-1 tvg-name="Serie 8 S02 E06" tvg-logo="http://logo/s8.jpg" group-title="SERIES NETFLIX",Serie 8 S02 E06
+http://srv:8080/series/usr/pwd/9826.mkv
+#EXTINF:-1 tvg-name="Serie 9 S01 E01" tvg-logo="http://logo/s9.jpg" group-title="SERIES NETFLIX",Serie 9 S01 E01
+http://srv:8080/series/usr/pwd/9911.mkv
+#EXTINF:-1 tvg-name="Serie 9 S01 E02" tvg-logo="http://logo/s9.jpg" group-title="SERIES NETFLIX",Serie 9 S01 E02
+http://srv:8080/series/usr/pwd/9912.mkv
+#EXTINF:-1 tvg-name="Serie 9 S01 E03" tvg-logo="http://logo/s9.jpg" group-title="SERIES NETFLIX",Serie 9 S01 E03
+http://srv:8080/series/usr/pwd/9913.mkv
+#EXTINF:-1 tvg-name="Serie 9 S01 E04" tvg-logo="http://logo/s9.jpg" group-title="SERIES NETFLIX",Serie 9 S01 E04
+http://srv:8080/series/usr/pwd/9914.mkv
+#EXTINF:-1 tvg-name="Serie 9 S01 E05" tvg-logo="http://logo/s9.jpg" group-title="SERIES NETFLIX",Serie 9 S01 E05
+http://srv:8080/series/usr/pwd/9915.mkv
+#EXTINF:-1 tvg-name="Serie 9 S01 E06" tvg-logo="http://logo/s9.jpg" group-title="SERIES NETFLIX",Serie 9 S01 E06
+http://srv:8080/series/usr/pwd/9916.mkv
+#EXTINF:-1 tvg-name="Serie 9 S02 E01" tvg-logo="http://logo/s9.jpg" group-title="SERIES NETFLIX",Serie 9 S02 E01
+http://srv:8080/series/usr/pwd/9921.mkv
+#EXTINF:-1 tvg-name="Serie 9 S02 E02" tvg-logo="http://logo/s9.jpg" group-title="SERIES NETFLIX",Serie 9 S02 E02
+http://srv:8080/series/usr/pwd/9922.mkv
+#EXTINF:-1 tvg-name="Serie 9 S02 E03" tvg-logo="http://logo/s9.jpg" group-title="SERIES NETFLIX",Serie 9 S02 E03
+http://srv:8080/series/usr/pwd/9923.mkv
+#EXTINF:-1 tvg-name="Serie 9 S02 E04" tvg-logo="http://logo/s9.jpg" group-title="SERIES NETFLIX",Serie 9 S02 E04
+http://srv:8080/series/usr/pwd/9924.mkv
+#EXTINF:-1 tvg-name="Serie 9 S02 E05" tvg-logo="http://logo/s9.jpg" group-title="SERIES NETFLIX",Serie 9 S02 E05
+http://srv:8080/series/usr/pwd/9925.mkv
+#EXTINF:-1 tvg-name="Serie 9 S02 E06" tvg-logo="http://logo/s9.jpg" group-title="SERIES NETFLIX",Serie 9 S02 E06
+http://srv:8080/series/usr/pwd/9926.mkv
+#EXTINF:-1 tvg-name="Serie 10 S01 E01" tvg-logo="http://logo/s10.jpg" group-title="SERIES NETFLIX",Serie 10 S01 E01
+http://srv:8080/series/usr/pwd/10011.mkv
+#EXTINF:-1 tvg-name="Serie 10 S01 E02" tvg-logo="http://logo/s10.jpg" group-title="SERIES NETFLIX",Serie 10 S01 E02
+http://srv:8080/series/usr/pwd/10012.mkv
+#EXTINF:-1 tvg-name="Serie 10 S01 E03" tvg-logo="http://logo/s10.jpg" group-title="SERIES NETFLIX",Serie 10 S01 E03
+http://srv:8080/series/usr/pwd/10013.mkv
+#EXTINF:-1 tvg-name="Serie 10 S01 E04" tvg-logo="http://logo/s10.jpg" group-title="SERIES NETFLIX",Serie 10 S01 E04
+http://srv:8080/series/usr/pwd/10014.mkv
+#EXTINF:-1 tvg-name="Serie 10 S01 E05" tvg-logo="http://logo/s10.jpg" group-title="SERIES NETFLIX",Serie 10 S01 E05
+http://srv:8080/series/usr/pwd/10015.mkv
+#EXTINF:-1 tvg-name="Serie 10 S01 E06" tvg-logo="http://logo/s10.jpg" group-title="SERIES NETFLIX",Serie 10 S01 E06
+http://srv:8080/series/usr/pwd/10016.mkv
+#EXTINF:-1 tvg-name="Serie 10 S02 E01" tvg-logo="http://logo/s10.jpg" group-title="SERIES NETFLIX",Serie 10 S02 E01
+http://srv:8080/series/usr/pwd/10021.mkv
+#EXTINF:-1 tvg-name="Serie 10 S02 E02" tvg-logo="http://logo/s10.jpg" group-title="SERIES NETFLIX",Serie 10 S02 E02
+http://srv:8080/series/usr/pwd/10022.mkv
+#EXTINF:-1 tvg-name="Serie 10 S02 E03" tvg-logo="http://logo/s10.jpg" group-title="SERIES NETFLIX",Serie 10 S02 E03
+http://srv:8080/series/usr/pwd/10023.mkv
+#EXTINF:-1 tvg-name="Serie 10 S02 E04" tvg-logo="http://logo/s10.jpg" group-title="SERIES NETFLIX",Serie 10 S02 E04
+http://srv:8080/series/usr/pwd/10024.mkv
+#EXTINF:-1 tvg-name="Serie 10 S02 E05" tvg-logo="http://logo/s10.jpg" group-title="SERIES NETFLIX",Serie 10 S02 E05
+http://srv:8080/series/usr/pwd/10025.mkv
+#EXTINF:-1 tvg-name="Serie 10 S02 E06" tvg-logo="http://logo/s10.jpg" group-title="SERIES NETFLIX",Serie 10 S02 E06
+http://srv:8080/series/usr/pwd/10026.mkv
+#EXTINF:-1 tvg-name="Serie 11 S01 E01" tvg-logo="http://logo/s11.jpg" group-title="SERIES NETFLIX",Serie 11 S01 E01
+http://srv:8080/series/usr/pwd/10111.mkv
+#EXTINF:-1 tvg-name="Serie 11 S01 E02" tvg-logo="http://logo/s11.jpg" group-title="SERIES NETFLIX",Serie 11 S01 E02
+http://srv:8080/series/usr/pwd/10112.mkv
+#EXTINF:-1 tvg-name="Serie 11 S01 E03" tvg-logo="http://logo/s11.jpg" group-title="SERIES NETFLIX",Serie 11 S01 E03
+http://srv:8080/series/usr/pwd/10113.mkv
+#EXTINF:-1 tvg-name="Serie 11 S01 E04" tvg-logo="http://logo/s11.jpg" group-title="SERIES NETFLIX",Serie 11 S01 E04
+http://srv:8080/series/usr/pwd/10114.mkv
+#EXTINF:-1 tvg-name="Serie 11 S01 E05" tvg-logo="http://logo/s11.jpg" group-title="SERIES NETFLIX",Serie 11 S01 E05
+http://srv:8080/series/usr/pwd/10115.mkv
+#EXTINF:-1 tvg-name="Serie 11 S01 E06" tvg-logo="http://logo/s11.jpg" group-title="SERIES NETFLIX",Serie 11 S01 E06
+http://srv:8080/series/usr/pwd/10116.mkv
+#EXTINF:-1 tvg-name="Serie 11 S02 E01" tvg-logo="http://logo/s11.jpg" group-title="SERIES NETFLIX",Serie 11 S02 E01
+http://srv:8080/series/usr/pwd/10121.mkv
+#EXTINF:-1 tvg-name="Serie 11 S02 E02" tvg-logo="http://logo/s11.jpg" group-title="SERIES NETFLIX",Serie 11 S02 E02
+http://srv:8080/series/usr/pwd/10122.mkv
+#EXTINF:-1 tvg-name="Serie 11 S02 E03" tvg-logo="http://logo/s11.jpg" group-title="SERIES NETFLIX",Serie 11 S02 E03
+http://srv:8080/series/usr/pwd/10123.mkv
+#EXTINF:-1 tvg-name="Serie 11 S02 E04" tvg-logo="http://logo/s11.jpg" group-title="SERIES NETFLIX",Serie 11 S02 E04
+http://srv:8080/series/usr/pwd/10124.mkv
+#EXTINF:-1 tvg-name="Serie 11 S02 E05" tvg-logo="http://logo/s11.jpg" group-title="SERIES NETFLIX",Serie 11 S02 E05
+http://srv:8080/series/usr/pwd/10125.mkv
+#EXTINF:-1 tvg-name="Serie 11 S02 E06" tvg-logo="http://logo/s11.jpg" group-title="SERIES NETFLIX",Serie 11 S02 E06
+http://srv:8080/series/usr/pwd/10126.mkv
+#EXTINF:-1 tvg-name="Serie 12 S01 E01" tvg-logo="http://logo/s12.jpg" group-title="SERIES NETFLIX",Serie 12 S01 E01
+http://srv:8080/series/usr/pwd/10211.mkv
+#EXTINF:-1 tvg-name="Serie 12 S01 E02" tvg-logo="http://logo/s12.jpg" group-title="SERIES NETFLIX",Serie 12 S01 E02
+http://srv:8080/series/usr/pwd/10212.mkv
+#EXTINF:-1 tvg-name="Serie 12 S01 E03" tvg-logo="http://logo/s12.jpg" group-title="SERIES NETFLIX",Serie 12 S01 E03
+http://srv:8080/series/usr/pwd/10213.mkv
+#EXTINF:-1 tvg-name="Serie 12 S01 E04" tvg-logo="http://logo/s12.jpg" group-title="SERIES NETFLIX",Serie 12 S01 E04
+http://srv:8080/series/usr/pwd/10214.mkv
+#EXTINF:-1 tvg-name="Serie 12 S01 E05" tvg-logo="http://logo/s12.jpg" group-title="SERIES NETFLIX",Serie 12 S01 E05
+http://srv:8080/series/usr/pwd/10215.mkv
+#EXTINF:-1 tvg-name="Serie 12 S01 E06" tvg-logo="http://logo/s12.jpg" group-title="SERIES NETFLIX",Serie 12 S01 E06
+http://srv:8080/series/usr/pwd/10216.mkv
+#EXTINF:-1 tvg-name="Serie 12 S02 E01" tvg-logo="http://logo/s12.jpg" group-title="SERIES NETFLIX",Serie 12 S02 E01
+http://srv:8080/series/usr/pwd/10221.mkv
+#EXTINF:-1 tvg-name="Serie 12 S02 E02" tvg-logo="http://logo/s12.jpg" group-title="SERIES NETFLIX",Serie 12 S02 E02
+http://srv:8080/series/usr/pwd/10222.mkv
+#EXTINF:-1 tvg-name="Serie 12 S02 E03" tvg-logo="http://logo/s12.jpg" group-title="SERIES NETFLIX",Serie 12 S02 E03
+http://srv:8080/series/usr/pwd/10223.mkv
+#EXTINF:-1 tvg-name="Serie 12 S02 E04" tvg-logo="http://logo/s12.jpg" group-title="SERIES NETFLIX",Serie 12 S02 E04
+http://srv:8080/series/usr/pwd/10224.mkv
+#EXTINF:-1 tvg-name="Serie 12 S02 E05" tvg-logo="http://logo/s12.jpg" group-title="SERIES NETFLIX",Serie 12 S02 E05
+http://srv:8080/series/usr/pwd/10225.mkv
+#EXTINF:-1 tvg-name="Serie 12 S02 E06" tvg-logo="http://logo/s12.jpg" group-title="SERIES NETFLIX",Serie 12 S02 E06
+http://srv:8080/series/usr/pwd/10226.mkv
+#EXTINF:-1 tvg-name="Serie 13 S01 E01" tvg-logo="http://logo/s13.jpg" group-title="SERIES NETFLIX",Serie 13 S01 E01
+http://srv:8080/series/usr/pwd/10311.mkv
+#EXTINF:-1 tvg-name="Serie 13 S01 E02" tvg-logo="http://logo/s13.jpg" group-title="SERIES NETFLIX",Serie 13 S01 E02
+http://srv:8080/series/usr/pwd/10312.mkv
+#EXTINF:-1 tvg-name="Serie 13 S01 E03" tvg-logo="http://logo/s13.jpg" group-title="SERIES NETFLIX",Serie 13 S01 E03
+http://srv:8080/series/usr/pwd/10313.mkv
+#EXTINF:-1 tvg-name="Serie 13 S01 E04" tvg-logo="http://logo/s13.jpg" group-title="SERIES NETFLIX",Serie 13 S01 E04
+http://srv:8080/series/usr/pwd/10314.mkv
+#EXTINF:-1 tvg-name="Serie 13 S01 E05" tvg-logo="http://logo/s13.jpg" group-title="SERIES NETFLIX",Serie 13 S01 E05
+http://srv:8080/series/usr/pwd/10315.mkv
+#EXTINF:-1 tvg-name="Serie 13 S01 E06" tvg-logo="http://logo/s13.jpg" group-title="SERIES NETFLIX",Serie 13 S01 E06
+http://srv:8080/series/usr/pwd/10316.mkv
+#EXTINF:-1 tvg-name="Serie 13 S02 E01" tvg-logo="http://logo/s13.jpg" group-title="SERIES NETFLIX",Serie 13 S02 E01
+http://srv:8080/series/usr/pwd/10321.mkv
+#EXTINF:-1 tvg-name="Serie 13 S02 E02" tvg-logo="http://logo/s13.jpg" group-title="SERIES NETFLIX",Serie 13 S02 E02
+http://srv:8080/series/usr/pwd/10322.mkv
+#EXTINF:-1 tvg-name="Serie 13 S02 E03" tvg-logo="http://logo/s13.jpg" group-title="SERIES NETFLIX",Serie 13 S02 E03
+http://srv:8080/series/usr/pwd/10323.mkv
+#EXTINF:-1 tvg-name="Serie 13 S02 E04" tvg-logo="http://logo/s13.jpg" group-title="SERIES NETFLIX",Serie 13 S02 E04
+http://srv:8080/series/usr/pwd/10324.mkv
+#EXTINF:-1 tvg-name="Serie 13 S02 E05" tvg-logo="http://logo/s13.jpg" group-title="SERIES NETFLIX",Serie 13 S02 E05
+http://srv:8080/series/usr/pwd/10325.mkv
+#EXTINF:-1 tvg-name="Serie 13 S02 E06" tvg-logo="http://logo/s13.jpg" group-title="SERIES NETFLIX",Serie 13 S02 E06
+http://srv:8080/series/usr/pwd/10326.mkv
+#EXTINF:-1 tvg-name="Serie 14 S01 E01" tvg-logo="http://logo/s14.jpg" group-title="SERIES NETFLIX",Serie 14 S01 E01
+http://srv:8080/series/usr/pwd/10411.mkv
+#EXTINF:-1 tvg-name="Serie 14 S01 E02" tvg-logo="http://logo/s14.jpg" group-title="SERIES NETFLIX",Serie 14 S01 E02
+http://srv:8080/series/usr/pwd/10412.mkv
+#EXTINF:-1 tvg-name="Serie 14 S01 E03" tvg-logo="http://logo/s14.jpg" group-title="SERIES NETFLIX",Serie 14 S01 E03
+http://srv:8080/series/usr/pwd/10413.mkv
+#EXTINF:-1 tvg-name="Serie 14 S01 E04" tvg-logo="http://logo/s14.jpg" group-title="SERIES NETFLIX",Serie 14 S01 E04
+http://srv:8080/series/usr/pwd/10414.mkv
+#EXTINF:-1 tvg-name="Serie 14 S01 E05" tvg-logo="http://logo/s14.jpg" group-title="SERIES NETFLIX",Serie 14 S01 E05
+http://srv:8080/series/usr/pwd/10415.mkv
+#EXTINF:-1 tvg-name="Serie 14 S01 E06" tvg-logo="http://logo/s14.jpg" group-title="SERIES NETFLIX",Serie 14 S01 E06
+http://srv:8080/series/usr/pwd/10416.mkv
+#EXTINF:-1 tvg-name="Serie 14 S02 E01" tvg-logo="http://logo/s14.jpg" group-title="SERIES NETFLIX",Serie 14 S02 E01
+http://srv:8080/series/usr/pwd/10421.mkv
+#EXTINF:-1 tvg-name="Serie 14 S02 E02" tvg-logo="http://logo/s14.jpg" group-title="SERIES NETFLIX",Serie 14 S02 E02
+http://srv:8080/series/usr/pwd/10422.mkv
+#EXTINF:-1 tvg-name="Serie 14 S02 E03" tvg-logo="http://logo/s14.jpg" group-title="SERIES NETFLIX",Serie 14 S02 E03
+http://srv:8080/series/usr/pwd/10423.mkv
+#EXTINF:-1 tvg-name="Serie 14 S02 E04" tvg-logo="http://logo/s14.jpg" group-title="SERIES NETFLIX",Serie 14 S02 E04
+http://srv:8080/series/usr/pwd/10424.mkv
+#EXTINF:-1 tvg-name="Serie 14 S02 E05" tvg-logo="http://logo/s14.jpg" group-title="SERIES NETFLIX",Serie 14 S02 E05
+http://srv:8080/series/usr/pwd/10425.mkv
+#EXTINF:-1 tvg-name="Serie 14 S02 E06" tvg-logo="http://logo/s14.jpg" group-title="SERIES NETFLIX",Serie 14 S02 E06
+http://srv:8080/series/usr/pwd/10426.mkv
+#EXTINF:-1 tvg-name="Serie 15 S01 E01" tvg-logo="http://logo/s15.jpg" group-title="SERIES NETFLIX",Serie 15 S01 E01
+http://srv:8080/series/usr/pwd/10511.mkv
+#EXTINF:-1 tvg-name="Serie 15 S01 E02" tvg-logo="http://logo/s15.jpg" group-title="SERIES NETFLIX",Serie 15 S01 E02
+http://srv:8080/series/usr/pwd/10512.mkv
+#EXTINF:-1 tvg-name="Serie 15 S01 E03" tvg-logo="http://logo/s15.jpg" group-title="SERIES NETFLIX",Serie 15 S01 E03
+http://srv:8080/series/usr/pwd/10513.mkv
+#EXTINF:-1 tvg-name="Serie 15 S01 E04" tvg-logo="http://logo/s15.jpg" group-title="SERIES NETFLIX",Serie 15 S01 E04
+http://srv:8080/series/usr/pwd/10514.mkv
+#EXTINF:-1 tvg-name="Serie 15 S01 E05" tvg-logo="http://logo/s15.jpg" group-title="SERIES NETFLIX",Serie 15 S01 E05
+http://srv:8080/series/usr/pwd/10515.mkv
+#EXTINF:-1 tvg-name="Serie 15 S01 E06" tvg-logo="http://logo/s15.jpg" group-title="SERIES NETFLIX",Serie 15 S01 E06
+http://srv:8080/series/usr/pwd/10516.mkv
+#EXTINF:-1 tvg-name="Serie 15 S02 E01" tvg-logo="http://logo/s15.jpg" group-title="SERIES NETFLIX",Serie 15 S02 E01
+http://srv:8080/series/usr/pwd/10521.mkv
+#EXTINF:-1 tvg-name="Serie 15 S02 E02" tvg-logo="http://logo/s15.jpg" group-title="SERIES NETFLIX",Serie 15 S02 E02
+http://srv:8080/series/usr/pwd/10522.mkv
+#EXTINF:-1 tvg-name="Serie 15 S02 E03" tvg-logo="http://logo/s15.jpg" group-title="SERIES NETFLIX",Serie 15 S02 E03
+http://srv:8080/series/usr/pwd/10523.mkv
+#EXTINF:-1 tvg-name="Serie 15 S02 E04" tvg-logo="http://logo/s15.jpg" group-title="SERIES NETFLIX",Serie 15 S02 E04
+http://srv:8080/series/usr/pwd/10524.mkv
+#EXTINF:-1 tvg-name="Serie 15 S02 E05" tvg-logo="http://logo/s15.jpg" group-title="SERIES NETFLIX",Serie 15 S02 E05
+http://srv:8080/series/usr/pwd/10525.mkv
+#EXTINF:-1 tvg-name="Serie 15 S02 E06" tvg-logo="http://logo/s15.jpg" group-title="SERIES NETFLIX",Serie 15 S02 E06
+http://srv:8080/series/usr/pwd/10526.mkv
+#EXTINF:-1 tvg-name="Serie 16 S01 E01" tvg-logo="http://logo/s16.jpg" group-title="SERIES NETFLIX",Serie 16 S01 E01
+http://srv:8080/series/usr/pwd/10611.mkv
+#EXTINF:-1 tvg-name="Serie 16 S01 E02" tvg-logo="http://logo/s16.jpg" group-title="SERIES NETFLIX",Serie 16 S01 E02
+http://srv:8080/series/usr/pwd/10612.mkv
+#EXTINF:-1 tvg-name="Serie 16 S01 E03" tvg-logo="http://logo/s16.jpg" group-title="SERIES NETFLIX",Serie 16 S01 E03
+http://srv:8080/series/usr/pwd/10613.mkv
+#EXTINF:-1 tvg-name="Serie 16 S01 E04" tvg-logo="http://logo/s16.jpg" group-title="SERIES NETFLIX",Serie 16 S01 E04
+http://srv:8080/series/usr/pwd/10614.mkv
+#EXTINF:-1 tvg-name="Serie 16 S01 E05" tvg-logo="http://logo/s16.jpg" group-title="SERIES NETFLIX",Serie 16 S01 E05
+http://srv:8080/series/usr/pwd/10615.mkv
+#EXTINF:-1 tvg-name="Serie 16 S01 E06" tvg-logo="http://logo/s16.jpg" group-title="SERIES NETFLIX",Serie 16 S01 E06
+http://srv:8080/series/usr/pwd/10616.mkv
+#EXTINF:-1 tvg-name="Serie 16 S02 E01" tvg-logo="http://logo/s16.jpg" group-title="SERIES NETFLIX",Serie 16 S02 E01
+http://srv:8080/series/usr/pwd/10621.mkv
+#EXTINF:-1 tvg-name="Serie 16 S02 E02" tvg-logo="http://logo/s16.jpg" group-title="SERIES NETFLIX",Serie 16 S02 E02
+http://srv:8080/series/usr/pwd/10622.mkv
+#EXTINF:-1 tvg-name="Serie 16 S02 E03" tvg-logo="http://logo/s16.jpg" group-title="SERIES NETFLIX",Serie 16 S02 E03
+http://srv:8080/series/usr/pwd/10623.mkv
+#EXTINF:-1 tvg-name="Serie 16 S02 E04" tvg-logo="http://logo/s16.jpg" group-title="SERIES NETFLIX",Serie 16 S02 E04
+http://srv:8080/series/usr/pwd/10624.mkv
+#EXTINF:-1 tvg-name="Serie 16 S02 E05" tvg-logo="http://logo/s16.jpg" group-title="SERIES NETFLIX",Serie 16 S02 E05
+http://srv:8080/series/usr/pwd/10625.mkv
+#EXTINF:-1 tvg-name="Serie 16 S02 E06" tvg-logo="http://logo/s16.jpg" group-title="SERIES NETFLIX",Serie 16 S02 E06
+http://srv:8080/series/usr/pwd/10626.mkv
+#EXTINF:-1 tvg-name="Serie 17 S01 E01" tvg-logo="http://logo/s17.jpg" group-title="SERIES NETFLIX",Serie 17 S01 E01
+http://srv:8080/series/usr/pwd/10711.mkv
+#EXTINF:-1 tvg-name="Serie 17 S01 E02" tvg-logo="http://logo/s17.jpg" group-title="SERIES NETFLIX",Serie 17 S01 E02
+http://srv:8080/series/usr/pwd/10712.mkv
+#EXTINF:-1 tvg-name="Serie 17 S01 E03" tvg-logo="http://logo/s17.jpg" group-title="SERIES NETFLIX",Serie 17 S01 E03
+http://srv:8080/series/usr/pwd/10713.mkv
+#EXTINF:-1 tvg-name="Serie 17 S01 E04" tvg-logo="http://logo/s17.jpg" group-title="SERIES NETFLIX",Serie 17 S01 E04
+http://srv:8080/series/usr/pwd/10714.mkv
+#EXTINF:-1 tvg-name="Serie 17 S01 E05" tvg-logo="http://logo/s17.jpg" group-title="SERIES NETFLIX",Serie 17 S01 E05
+http://srv:8080/series/usr/pwd/10715.mkv
+#EXTINF:-1 tvg-name="Serie 17 S01 E06" tvg-logo="http://logo/s17.jpg" group-title="SERIES NETFLIX",Serie 17 S01 E06
+http://srv:8080/series/usr/pwd/10716.mkv
+#EXTINF:-1 tvg-name="Serie 17 S02 E01" tvg-logo="http://logo/s17.jpg" group-title="SERIES NETFLIX",Serie 17 S02 E01
+http://srv:8080/series/usr/pwd/10721.mkv
+#EXTINF:-1 tvg-name="Serie 17 S02 E02" tvg-logo="http://logo/s17.jpg" group-title="SERIES NETFLIX",Serie 17 S02 E02
+http://srv:8080/series/usr/pwd/10722.mkv
+#EXTINF:-1 tvg-name="Serie 17 S02 E03" tvg-logo="http://logo/s17.jpg" group-title="SERIES NETFLIX",Serie 17 S02 E03
+http://srv:8080/series/usr/pwd/10723.mkv
+#EXTINF:-1 tvg-name="Serie 17 S02 E04" tvg-logo="http://logo/s17.jpg" group-title="SERIES NETFLIX",Serie 17 S02 E04
+http://srv:8080/series/usr/pwd/10724.mkv
+#EXTINF:-1 tvg-name="Serie 17 S02 E05" tvg-logo="http://logo/s17.jpg" group-title="SERIES NETFLIX",Serie 17 S02 E05
+http://srv:8080/series/usr/pwd/10725.mkv
+#EXTINF:-1 tvg-name="Serie 17 S02 E06" tvg-logo="http://logo/s17.jpg" group-title="SERIES NETFLIX",Serie 17 S02 E06
+http://srv:8080/series/usr/pwd/10726.mkv
+#EXTINF:-1 tvg-name="Serie 18 S01 E01" tvg-logo="http://logo/s18.jpg" group-title="SERIES NETFLIX",Serie 18 S01 E01
+http://srv:8080/series/usr/pwd/10811.mkv
+#EXTINF:-1 tvg-name="Serie 18 S01 E02" tvg-logo="http://logo/s18.jpg" group-title="SERIES NETFLIX",Serie 18 S01 E02
+http://srv:8080/series/usr/pwd/10812.mkv
+#EXTINF:-1 tvg-name="Serie 18 S01 E03" tvg-logo="http://logo/s18.jpg" group-title="SERIES NETFLIX",Serie 18 S01 E03
+http://srv:8080/series/usr/pwd/10813.mkv
+#EXTINF:-1 tvg-name="Serie 18 S01 E04" tvg-logo="http://logo/s18.jpg" group-title="SERIES NETFLIX",Serie 18 S01 E04
+http://srv:8080/series/usr/pwd/10814.mkv
+#EXTINF:-1 tvg-name="Serie 18 S01 E05" tvg-logo="http://logo/s18.jpg" group-title="SERIES NETFLIX",Serie 18 S01 E05
+http://srv:8080/series/usr/pwd/10815.mkv
+#EXTINF:-1 tvg-name="Serie 18 S01 E06" tvg-logo="http://logo/s18.jpg" group-title="SERIES NETFLIX",Serie 18 S01 E06
+http://srv:8080/series/usr/pwd/10816.mkv
+#EXTINF:-1 tvg-name="Serie 18 S02 E01" tvg-logo="http://logo/s18.jpg" group-title="SERIES NETFLIX",Serie 18 S02 E01
+http://srv:8080/series/usr/pwd/10821.mkv
+#EXTINF:-1 tvg-name="Serie 18 S02 E02" tvg-logo="http://logo/s18.jpg" group-title="SERIES NETFLIX",Serie 18 S02 E02
+http://srv:8080/series/usr/pwd/10822.mkv
+#EXTINF:-1 tvg-name="Serie 18 S02 E03" tvg-logo="http://logo/s18.jpg" group-title="SERIES NETFLIX",Serie 18 S02 E03
+http://srv:8080/series/usr/pwd/10823.mkv
+#EXTINF:-1 tvg-name="Serie 18 S02 E04" tvg-logo="http://logo/s18.jpg" group-title="SERIES NETFLIX",Serie 18 S02 E04
+http://srv:8080/series/usr/pwd/10824.mkv
+#EXTINF:-1 tvg-name="Serie 18 S02 E05" tvg-logo="http://logo/s18.jpg" group-title="SERIES NETFLIX",Serie 18 S02 E05
+http://srv:8080/series/usr/pwd/10825.mkv
+#EXTINF:-1 tvg-name="Serie 18 S02 E06" tvg-logo="http://logo/s18.jpg" group-title="SERIES NETFLIX",Serie 18 S02 E06
+http://srv:8080/series/usr/pwd/10826.mkv
+#EXTINF:-1 tvg-name="Serie 19 S01 E01" tvg-logo="http://logo/s19.jpg" group-title="SERIES NETFLIX",Serie 19 S01 E01
+http://srv:8080/series/usr/pwd/10911.mkv
+#EXTINF:-1 tvg-name="Serie 19 S01 E02" tvg-logo="http://logo/s19.jpg" group-title="SERIES NETFLIX",Serie 19 S01 E02
+http://srv:8080/series/usr/pwd/10912.mkv
+#EXTINF:-1 tvg-name="Serie 19 S01 E03" tvg-logo="http://logo/s19.jpg" group-title="SERIES NETFLIX",Serie 19 S01 E03
+http://srv:8080/series/usr/pwd/10913.mkv
+#EXTINF:-1 tvg-name="Serie 19 S01 E04" tvg-logo="http://logo/s19.jpg" group-title="SERIES NETFLIX",Serie 19 S01 E04
+http://srv:8080/series/usr/pwd/10914.mkv
+#EXTINF:-1 tvg-name="Serie 19 S01 E05" tvg-logo="http://logo/s19.jpg" group-title="SERIES NETFLIX",Serie 19 S01 E05
+http://srv:8080/series/usr/pwd/10915.mkv
+#EXTINF:-1 tvg-name="Serie 19 S01 E06" tvg-logo="http://logo/s19.jpg" group-title="SERIES NETFLIX",Serie 19 S01 E06
+http://srv:8080/series/usr/pwd/10916.mkv
+#EXTINF:-1 tvg-name="Serie 19 S02 E01" tvg-logo="http://logo/s19.jpg" group-title="SERIES NETFLIX",Serie 19 S02 E01
+http://srv:8080/series/usr/pwd/10921.mkv
+#EXTINF:-1 tvg-name="Serie 19 S02 E02" tvg-logo="http://logo/s19.jpg" group-title="SERIES NETFLIX",Serie 19 S02 E02
+http://srv:8080/series/usr/pwd/10922.mkv
+#EXTINF:-1 tvg-name="Serie 19 S02 E03" tvg-logo="http://logo/s19.jpg" group-title="SERIES NETFLIX",Serie 19 S02 E03
+http://srv:8080/series/usr/pwd/10923.mkv
+#EXTINF:-1 tvg-name="Serie 19 S02 E04" tvg-logo="http://logo/s19.jpg" group-title="SERIES NETFLIX",Serie 19 S02 E04
+http://srv:8080/series/usr/pwd/10924.mkv
+#EXTINF:-1 tvg-name="Serie 19 S02 E05" tvg-logo="http://logo/s19.jpg" group-title="SERIES NETFLIX",Serie 19 S02 E05
+http://srv:8080/series/usr/pwd/10925.mkv
+#EXTINF:-1 tvg-name="Serie 19 S02 E06" tvg-logo="http://logo/s19.jpg" group-title="SERIES NETFLIX",Serie 19 S02 E06
+http://srv:8080/series/usr/pwd/10926.mkv

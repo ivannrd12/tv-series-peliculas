@@ -1,0 +1,138 @@
+/* =============================================================================
+   reproduccion/reproducir.js — Abrir un canal, película o episodio.
+
+   reproducir(clave, inicio, canales) decide dónde:
+     · una tele elegida en «¿Dónde lo quieres ver?» → se le manda (pantallas/teles.js)
+     · dentro de la app Android → lo reproduce Android (ExoPlayer: abre MKV, Dolby,
+       directos con pausa…). Aquí solo se le pasan los datos (reproducirNativo).
+     · en un navegador (tele LG, más adelante) → reproductor web (web.js)
+   inicio: segundos; -1 = "donde lo dejé". canales: para cambiar de canal con ▲ ▼.
+   ============================================================================= */
+
+/** Lo que se está reproduciendo (y lo que usa el reproductor web). */
+const rep = { datos: null, hls: null, canales: [], guardar: null, ocultar: null };
+
+async function reproducir(clave, inicio = 0, canales = null) {
+  if (ES_MOVIL && Teles.elegida()) return enviarATele(clave, inicio);
+  // Canal en abierto con emisión gratuita oficial (datos/abierto.js): si la cuenta está ocupada
+  // (u ocupada grabando), se ve gratis sin preguntar nada y sin quitarle la conexión a nadie
+  if (EN_APP && Abierto.urlDe(clave)) {
+    const c = Conexion.yaSabido();
+    Conexion.refrescar();
+    const ocupada = !reproductorAbierto() && (!!Grabaciones.enCurso() || !!(c && !c.libre));
+    if (ocupada) nota("Tu cuenta está en uso: se ve la emisión gratuita oficial");
+    return reproducirNativo(clave, inicio, canales, ocupada);
+  }
+  if (!(await permitirConexion())) return;                         // ¿la conexión está libre? (pantallas/cuenta.js)
+  if (EN_APP) return reproducirNativo(clave, inicio, canales);
+  return reproducirWeb(clave, inicio, canales);
+}
+
+/** Direcciones a probar para un canal: primero las HLS (.m3u8), luego la original. */
+const urlsDe = (url, directo) => directo ? [...Catalogo.candidatosHLS(url), url] : [url];
+
+/**
+ * ocupada: la cuenta está en uso en otro sitio. Entonces solo se ven (y se pasan para ▲ ▼)
+ * los canales con emisión gratuita: cambiar a otro le quitaría la conexión a quien la usa.
+ */
+function reproducirNativo(clave, inicio = 0, canales = null, ocupada = false) {
+  const d = datosReproduccion(clave);
+  if (!d) return;
+  if (inicio === -1) inicio = d.pos || 0;
+  rep.datos = Object.assign(d, { clave });
+  // Directos: se pasa también la lista de canales de la sección para cambiar con ▲ ▼
+  const lista = d.directo ? (canales || rep.canales || [clave]).map(c => {
+    const it = Catalogo.porClave.get(c);
+    if (!it || !it.u) return null;
+    const { urls, gratis } = Abierto.urlsCanal(c, it.u, ocupada);
+    if (ocupada && !gratis && c !== clave) return null;
+    return { c, n: it.n, u: urls, a: textoAhora(c), g: gratis };
+  }).filter(Boolean) : [];
+  if (canales) rep.canales = canales;
+  const bajada = puedeBajar() && Nativo.descargada(clave);
+  const { urls, gratis } = bajada ? { urls: [bajada], gratis: false }
+    : d.directo ? Abierto.urlsCanal(clave, d.url, ocupada) : { urls: urlsDe(d.url, false), gratis: false };
+  // Lo gratuito no ocupa la cuenta: no se apunta como «viendo» (no cuenta para la conexión)
+  if (!gratis) Conexion.avisarViendo(d.sub && !d.directo ? `${d.titulo} · ${d.sub}` : d.titulo);
+  Nativo.reproducir(JSON.stringify({
+    clave, titulo: d.titulo, sub: d.sub || "", directo: d.directo, gratis,
+    urls,
+    inicio, canales: lista, ahora: d.directo ? textoAhora(clave) : "",
+    teles: ES_MOVIL ? Teles.lista : [],          // móvil: botón "mandar a la tele" en el reproductor
+    ajustes: Ajustes.valores,                    // idioma de audio, subtítulos, minutos de directo
+  }));
+  if (d.directo) Vivo.empezar(clave);            // «Datos del partido» (panel.js)
+}
+
+/** "Ahora: Telediario (hasta 21:30) · Después: El tiempo" para el rótulo del canal. */
+function textoAhora(clave) {
+  const [a, s] = Catalogo.ahora(clave), b = Catalogo.epg.base;
+  if (!a && !s) return "";
+  return (a ? `Ahora: ${a[2]} (hasta ${hora(b + a[1] * 60)})` : "") + (s ? `${a ? "\n" : ""}Después: ${hora(b + s[0] * 60)} ${s[2]}` : "");
+}
+
+/** Todo lo necesario para reproducir algo del catálogo (y lo apunta como visto). */
+function datosReproduccion(clave) {
+  const x = Catalogo.episodios.get(clave);
+  if (x) {
+    Perfil.visto(x.serie.c); Perfil.ultimoEp(x.serie.c, clave);
+    const sig = Catalogo.siguiente(clave), p = Perfil.progreso(clave);
+    return { url: x.ep.u, ext: extension(x.ep.u), directo: false, hls: [], pos: p ? p.pos : 0,
+      titulo: x.serie.n, sub: x.ep.t, siguiente: sig ? sig.c : null,
+      fav: Perfil.esFav(x.serie.c), clave_fav: x.serie.c };
+  }
+  const it = Catalogo.porClave.get(clave);
+  if (!it || !it.u) return null;
+  Perfil.visto(clave);
+  const [ahora, despues] = it.d ? Catalogo.ahora(clave) : [null, null], p = Perfil.progreso(clave);
+  return { url: it.u, ext: extension(it.u), directo: it.d, hls: it.d ? Catalogo.candidatosHLS(it.u) : [],
+    pos: p ? p.pos : 0, titulo: it.n, sub: it.g, ahora: ahora && ahora[2], despues: despues && despues[2],
+    siguiente: null, fav: Perfil.esFav(clave), clave_fav: clave };
+}
+
+/** Tele: poner "Seguir viendo" en la pantalla de inicio de Google TV. */
+function publicarSeguirViendo() {
+  if (!ES_TELE || !EN_APP || !Nativo.seguirViendo) return;
+  const items = Perfil.seguirViendo().map(([clave, [pos, dur, ts]]) => {
+    const x = Catalogo.episodios.get(clave), it = x ? x.serie : Catalogo.porClave.get(clave);
+    if (!it) return null;
+    const img = Catalogo.imagen(it.l);
+    return { clave, titulo: it.n, episodio: x ? x.ep.t : "", pos, dur, ts: ts || Date.now() / 1000,
+      imagen: img && img.startsWith("http") ? img : "" };
+  }).filter(Boolean);
+  Nativo.seguirViendo(JSON.stringify(items));
+}
+
+/** Android avisa al cerrar el vídeo: se guarda por dónde ibas, se apunta qué funcionó
+ *  y, si acabó un episodio, se pone el siguiente. */
+window.alSalirDelReproductor = (clave, pos, dur, terminado, resultado) => {
+  Vivo.parar();
+  const d = rep.datos;
+  // Apuntar qué ha funcionado y qué no (para ocultar o marcar lo caído)
+  if (resultado) { (resultado.bien || []).forEach(c => Caidos.bien(c)); (resultado.fallos || []).forEach(c => Caidos.fallo(c)); }
+  if (d && !d.directo && dur > 0) Perfil.guardarProgreso(clave, pos, dur);
+  if (Conexion.viendoAqui) Conexion.avisarViendo("");    // (lo gratuito no se apuntó: no hay nada que soltar)
+  publicarSeguirViendo();
+  if (terminado && d?.siguiente && Ajustes.valores.siguiente) return reproducirNativo(d.siguiente, 0);
+  if (location.hash.startsWith("#/s/")) return;      // en las secciones todo sigue igual (filtro, sitio, selección)
+  repintarSinMover();                                // repintar "Seguir viendo", etc., en el mismo sitio
+};
+
+/** Tele: si un móvil mandó algo (su lista o un vídeo), atenderlo. Lo entrega la app Android. */
+window.revisarPendiente = async () => {
+  if (!EN_APP) return;
+  const l = Nativo.listaPendiente ? Nativo.listaPendiente() : "";
+  if (l) return recibirLista(JSON.parse(l));
+  const p = Nativo.pendiente();
+  if (!p) return;
+  const { clave, inicio } = JSON.parse(p);
+  if (!Perfil.id) {                           // sin perfil abierto: el último usado o el primero
+    const perfiles = await perfilesDisponibles();
+    const id = perfiles.find(x => x.id === estado.perfil)?.id || perfiles[0]?.id;
+    if (id) { estado.perfil = id; await Perfil.abrir(id); }
+  }
+  // Directos: los canales del mismo grupo, para poder cambiar con ▲ ▼
+  const it = Catalogo.porClave.get(clave);
+  const canales = it?.d ? Catalogo.items.filter(i => i.d && i.g === it.g).map(i => i.c) : null;
+  reproducirNativo(clave, inicio, canales);
+};

@@ -1,0 +1,38 @@
+/* =============================================================================
+   arranque.js — Se carga el último y pone la app en marcha.
+
+   1. Lo guardado en el aparato (lista, carátulas, guía): al instante.
+   2. Si es la primera vez, elegir la lista.
+   3. En segundo plano: sincronizar perfiles, carátulas que falten, guía y lista
+      al día, avisos. Todo con temporizadores largos (la tele puede estar días abierta).
+   ============================================================================= */
+
+async function arrancar() {
+  // Perfiles al día con los demás aparatos (también la primera vez: así salen los que
+  // ya hay en la tele). El móvil antes busca las teles; al encontrarlas, sincroniza.
+  if (ES_TELE) Sync.ahora(); else Teles.buscar();
+
+  const pendiente = EN_APP && Nativo.listaPendiente ? Nativo.listaPendiente() : "";
+  if (pendiente) { await iniciarDatos(); return recibirLista(JSON.parse(pendiente)); }   // un móvil mandó su lista
+  if (!(await iniciarDatos())) return pantallaLista(true);                               // primera vez
+
+  if (estado.perfil) await Perfil.abrir(estado.perfil);
+  await enrutar();
+
+  Meta.empezar();                                   // carátulas, sinopsis y notas que falten
+  if (EN_APP) Abierto.empezar();                    // canales en abierto: su emisión gratuita oficial (1 vez al día)
+  Vigilancia.configurar();
+  Deportes.actualizar().catch(() => {});            // fútbol: partidos de hoy y mañana (escudos en los canales)                          // móvil: avisos si usan la cuenta fuera de casa (si está activado)
+  Avisos.vigilar();                                 // avisos con la app abierta (móvil)
+  publicarSeguirViendo();
+  Lista.actualizarSiToca();                         // la lista, si es una dirección, cada 12 h
+  Guia.actualizar();                                // la guía, como mucho cada 12 h
+
+  Proveedor.estado();                               // ¿el proveedor dice cómo está la cuenta? (caducidad…)
+  setInterval(() => { if (!document.hidden) Sync.ahora(); }, ES_TELE ? 60_000 : 120_000);
+  Conexion.vigilar();                               // móvil: ¿la conexión está libre? (cada 30 s, en segundo plano)
+  setInterval(() => { Guia.actualizar(); Lista.actualizarSiToca(); if (EN_APP) Abierto.empezar(); Deportes.actualizar().catch(() => {}); }, 3 * 3600_000);
+  window.revisarPendiente();                        // tele: ¿llegó algo desde un móvil?
+}
+
+arrancar();

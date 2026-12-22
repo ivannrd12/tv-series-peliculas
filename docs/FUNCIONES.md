@@ -1,0 +1,99 @@
+# Todo lo que puede hacer la app
+
+La interfaz es la misma en todos los aparatos. Lo que solo existe en algunos está marcado:
+📱 móvil Android · 📺 tele (Google TV / Android TV) · 💻 ordenador (Windows y Linux).
+
+> La app no incluye contenido: reproduce la lista M3U que le des (de tu proveedor).
+
+## Empezar
+
+- **Tu lista M3U**: pegando su dirección o eligiendo el archivo. También listas con usuario y contraseña
+  del proveedor (formato *player_api* / Xtream): la app saca de ahí la guía, las carátulas y los capítulos.
+- **En la tele, sin teclear**: la tele muestra un **código QR**; lo escaneas con el móvil y le mandas la lista
+  desde allí. También puedes mandarla desde el ordenador o desde la página que abre la tele en tu red. 📺
+- **Perfiles** con nombre y **avatar**: cada uno con sus favoritos, vistos, «seguir viendo» y equipos.
+
+## Ver la tele, películas y series
+
+- **Secciones** ordenadas como en tu lista (sin duplicados), con **carátulas, sinopsis, notas y reparto** de
+  TMDB y **«Dónde ver»** (en qué plataformas está una peli o serie).
+- **Ficha de serie** con temporadas y capítulos, con títulos y resúmenes del proveedor; aviso de
+  **capítulos nuevos** de las series que sigues.
+- **Seguir viendo**: vuelve justo donde lo dejaste, en cualquier aparato de casa.
+  En 📺 Google TV también aparece en la pantalla de inicio de la tele.
+- **Siguiente episodio automático** al acabar un capítulo.
+- **Idioma del audio y subtítulos** elegidos una vez (español, inglés u original) y cambiables durante el vídeo.
+- **Directo con pausa y retroceso** de hasta 30 minutos (configurable, o desactivado si un canal va mal).
+- **Zapping dentro del vídeo**: canal arriba/abajo, número de canal y «canal anterior».
+- **Datos técnicos en pantalla** (velocidad, reserva y reconexiones), si los quieres.
+- **Sonido Dolby/AC‑3** también en móviles que no lo traen. 📱
+- **Buscar** al instante en canales, películas, series y programas de la guía; con la **voz** en 📱 y 📺.
+- 💻 Pantalla completa o ventana (F, F11 o doble clic), teclas de mando: ↑/↓ canal, números, Retroceso
+  (canal anterior), I (datos del partido), Espacio (pausa), ←/→ (10 s), A (audio), S (subtítulos), Esc (salir).
+
+## Guía de programación
+
+- **Guía por canales** en cuadrícula, con las mismas categorías que las secciones.
+- **Qué echan ahora y después** en cada canal y **buscador de programas**.
+- **Avisos de programas**: marcas un programa y te avisa a la hora o unos minutos antes; tocando el aviso se
+  abre el canal. 📱 💻
+
+## Fútbol y otros deportes (gratis, datos públicos de ESPN)
+
+- **Elige tus competiciones y equipos favoritos** en Ajustes: LaLiga, Segunda, Copa, Champions, Europa League,
+  Conference, Premier, Serie A, Bundesliga, Ligue 1… y también NBA, WNBA, NCAA, NFL y NHL.
+- **Partidos de hoy** con escudos, logo de la competición y el canal que lo emite.
+- **Carátulas de partido en los canales**: en la guía y en las secciones ves qué partido echan en cada canal.
+- **Ficha del partido**: qué se juega cada equipo, racha, clasificación, enfrentamientos y alineaciones.
+- **Datos del partido mientras lo ves** (botón o tecla I): clasificación en directo y goles de otros partidos
+  que afectan a tus equipos. Respeta los rótulos del canal: no pone marcador encima de la imagen.
+- **Avisos de gol sin spoilers** 📱 💻: solo de tus favoritos o de goles que afectan a tu equipo; la app mide
+  el retraso real de tu emisión para no adelantarte el gol, y no avisa del partido que ya estás viendo
+  (en ese aparato ni en la tele de casa). Desactivados por defecto.
+
+## Grabar y descargar
+
+- **Grabar programas** 📱 💻: graba justo el programa de la guía (con un margen al principio y al final), nunca
+  sin fin y con un máximo de 4 horas; comprueba el espacio libre, no deja grabar dos cosas a la vez y se
+  reintenta solo si se corta. Si abres otro vídeo en ese aparato, la grabación se para (para no gastar una
+  segunda conexión de tu cuenta).
+  En 💻 la app tiene que estar abierta (puede quedarse junto al reloj, en la bandeja).
+- **Descargas** 📱 💻 de películas y capítulos para verlos sin internet; se pausan mientras se graba y
+  continúan donde iban. En 💻 se guardan en *Vídeos/TV, series y películas*.
+
+## Casa conectada
+
+- **Sincronización** de perfiles, favoritos, vistos y «seguir viendo» con la tele de casa, sola y rápida.
+- **Enviar a la tele** 📱: eliges algo en el móvil y se abre en la tele (o en el ordenador). También puedes
+  mandarlo a teles por **DLNA**.
+- **Móvil como mando** 📱 de la tele 📺 o del ordenador 💻, con teclado para escribir.
+- **Datos compartidos**: la tele guarda los datos de fútbol y los demás aparatos los piden ahí primero.
+- Fuera de casa todo sigue funcionando, sin la tele.
+
+## Tu cuenta y la conexión
+
+- **Contraseña protegida**: nunca se guarda a la vista ni se envía a nadie más que a tu proveedor.
+- **Conexión en uso**: si tu cuenta solo permite una conexión, la app sabe qué aparato la está usando
+  (también fuera de casa) y te lo dice antes de que se corte otro.
+- **Canales en abierto gratis**: las emisiones oficiales gratuitas (TDTChannels) se ven sin gastar tu
+  conexión: solo cuando la cuenta está ocupada, siempre que se pueda o nunca.
+- **Aviso si usan tu cuenta fuera de casa** 📱 💻 (opcional): mira cada 15 minutos las conexiones abiertas y
+  guarda un historial.
+- **¿Por qué se corta?**: diagnóstico claro de cortes (Wi‑Fi, internet, servidor del proveedor o el propio
+  canal), automático tras varios cortes seguidos o desde el reproductor. 📱 📺
+- **Lo que no funciona**: canales, pelis y series que han fallado varias veces se ocultan o se marcan.
+
+## Diferencias entre aparatos
+
+| Función | 📱 Móvil | 📺 Tele | 💻 Ordenador |
+|---|:-:|:-:|:-:|
+| Ver directos, pelis y series, guía, deportes | ✓ | ✓ | ✓ |
+| Grabar programas | ✓ | — (para no llenarla) | ✓ |
+| Descargas | ✓ | — | ✓ |
+| Avisos de programas y de gol | ✓ | — (no molesta en la tele) | ✓ |
+| Enviar a otra tele / DLNA | ✓ | — | — |
+| Recibir lo que mandas desde el móvil | — | ✓ | ✓ |
+| Manejarlo con el móvil como mando | — | ✓ | ✓ |
+| Buscar con la voz | ✓ | ✓ | — |
+| Aviso si usan tu cuenta | ✓ | — | ✓ |
+| Diagnóstico de cortes | ✓ | ✓ | — |

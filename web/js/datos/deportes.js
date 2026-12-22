@@ -1,0 +1,408 @@
+/* =============================================================================
+   datos/deportes.js — Datos de fútbol: partidos, escudos, clasificación, alineaciones,
+   equipos favoritos y competiciones que sigue cada perfil.
+
+   Fuente: los datos públicos de ESPN (los que usan su web y su app): gratis, sin clave
+   y sin límite de consultas. No es una API oficial: si un día cambia, se arregla solo
+   en la parte «Fuente» de este archivo (espnPartido, espnTabla, espnResumen…).
+
+   Cada dato pasa por tres sitios, en este orden (para ir rápido y no repetir):
+     1. lo guardado en este aparato, si aún vale;
+     2. lo que ya tenga la caja de casa (GET /deportes?k=…), si se alcanza;
+     3. ESPN (y entonces se guarda aquí y se deja en la caja para los demás).
+   Fuera de casa no hay caja: se salta el paso 2 y todo sigue funcionando.
+
+   Emparejar: los partidos de la guía (partidosDeHoy, guia.js) se cruzan con los de ESPN
+   por los nombres de los equipos y la hora → escudos, competición e id del partido.
+   ============================================================================= */
+
+/**
+ * Competiciones conocidas (código de ESPN): [nombre, grupo, ¿tiene clasificación?, deporte].
+ * Sin deporte = fútbol ("soccer" en ESPN). Los demás deportes: avisos solo del resultado final
+ * y clasificación por victorias (no hay puntos ni «qué se juegan»).
+ * Cada perfil elige cuáles sigue (Ajustes → Deportes → Competiciones); si no ha elegido
+ * nada, se siguen las de POR_DEFECTO.
+ */
+const COMPETICIONES = {
+  "esp.1": ["LaLiga", "España", 1], "esp.2": ["LaLiga Hypermotion", "España", 1],
+  "esp.copa_del_rey": ["Copa del Rey", "España", 0], "esp.super_cup": ["Supercopa de España", "España", 0],
+  "esp.w.1": ["Liga F", "España", 1],
+  "uefa.champions": ["Champions League", "Europa", 1], "uefa.europa": ["Europa League", "Europa", 1],
+  "uefa.europa.conf": ["Conference League", "Europa", 1], "uefa.super_cup": ["Supercopa de Europa", "Europa", 0],
+  "uefa.wchampions": ["Champions femenina", "Europa", 1],
+  "eng.1": ["Premier League", "Otras ligas", 1], "eng.2": ["Championship", "Otras ligas", 1], "eng.fa": ["FA Cup", "Otras ligas", 0],
+  "ita.1": ["Serie A", "Otras ligas", 1], "ger.1": ["Bundesliga", "Otras ligas", 1], "fra.1": ["Ligue 1", "Otras ligas", 1],
+  "por.1": ["Primeira Liga", "Otras ligas", 1], "ned.1": ["Eredivisie", "Otras ligas", 1], "bel.1": ["Liga belga", "Otras ligas", 1],
+  "sco.1": ["Premiership escocesa", "Otras ligas", 1], "tur.1": ["Superliga turca", "Otras ligas", 1],
+  "ksa.1": ["Liga saudí", "Otras ligas", 1], "usa.1": ["MLS", "Otras ligas", 1], "mex.1": ["Liga MX", "Otras ligas", 1],
+  "arg.1": ["Liga argentina", "Otras ligas", 1], "bra.1": ["Brasileirão", "Otras ligas", 1],
+  "conmebol.libertadores": ["Copa Libertadores", "Otras ligas", 0],
+  "fifa.world": ["Mundial", "Selecciones", 0], "uefa.euro": ["Eurocopa", "Selecciones", 0],
+  "uefa.nations": ["Nations League", "Selecciones", 0], "fifa.cwc": ["Mundial de Clubes", "Selecciones", 0],
+  "fifa.worldq.uefa": ["Clasificación Mundial (Europa)", "Selecciones", 1], "fifa.friendly": ["Amistosos de selecciones", "Selecciones", 0],
+  // Otros deportes
+  "nba": ["NBA", "Baloncesto", 1, "basketball"], "wnba": ["WNBA", "Baloncesto", 1, "basketball"],
+  "mens-college-basketball": ["NCAA (universitario)", "Baloncesto", 0, "basketball"],
+  "nfl": ["NFL", "Fútbol americano", 1, "football"], "nhl": ["NHL", "Hockey hielo", 1, "hockey"],
+};
+/** Deporte de una competición, como lo llama ESPN en sus direcciones. */
+const deporteDe = slug => COMPETICIONES[slug]?.[3] || "soccer";
+const esFutbol = slug => deporteDe(slug) === "soccer";
+const POR_DEFECTO = ["esp.1", "esp.2", "esp.copa_del_rey", "esp.super_cup", "uefa.champions", "uefa.europa", "uefa.europa.conf"];
+/** De los ids de antes (API-Football) a los códigos de ESPN, para no perder lo ya elegido. */
+const DE_API_FOOTBALL = { 140: "esp.1", 141: "esp.2", 143: "esp.copa_del_rey", 556: "esp.super_cup", 142: "esp.w.1",
+  2: "uefa.champions", 3: "uefa.europa", 848: "uefa.europa.conf", 531: "uefa.super_cup", 39: "eng.1", 135: "ita.1",
+  78: "ger.1", 61: "fra.1", 94: "por.1", 88: "ned.1", 1: "fifa.world", 4: "uefa.euro", 5: "uefa.nations", 15: "fifa.cwc" };
+
+/** Escudo de un equipo: el que dio ESPN ({id, l}) o, en fútbol, el de siempre por su id. */
+const logoEquipo = e => (e && typeof e === "object" ? e.l || (e.id ? `https://a.espncdn.com/i/teamlogos/soccer/500/${e.id}.png` : "")
+  : e ? `https://a.espncdn.com/i/teamlogos/soccer/500/${e}.png` : "");
+/** El logo de cada competición lo dice ESPN al pedir sus partidos; se recuerda aquí. */
+const logoLiga = slug => { try { return JSON.parse(localStorage.getItem("dep-logos") || "{}")[slug] || ""; } catch (e) { return ""; } };
+function recordarLogoLiga(slug, url) {
+  if (!url || logoLiga(slug) === url) return;
+  try { const l = JSON.parse(localStorage.getItem("dep-logos") || "{}"); l[slug] = url; localStorage.setItem("dep-logos", JSON.stringify(l)); } catch (e) { /* da igual */ }
+}
+
+const Deportes = {
+  ESPN: "https://site.api.espn.com/apis",
+  _mem: {},                                     // caché en memoria (además de localStorage)
+  _pidiendo: {},                                // misma consulta a la vez: una sola
+
+  /** Datos de fútbol encendidos (Ajustes → Deportes). Sin clave: siempre se puede. */
+  activo() { return Ajustes.valores.deportes !== false; },
+
+  /**
+   * [{id, dep, n, l}] equipos favoritos del perfil abierto. En el perfil: "e:<id>" (fútbol)
+   * o "e:<deporte>:<id>" (los ids de ESPN se repiten entre deportes).
+   */
+  favoritos() {
+    return Object.entries(Perfil.D).filter(([k, v]) => k.startsWith("e:") && v[0]).map(([k, v]) => {
+      const [dep, id] = k.slice(2).includes(":") ? k.slice(2).split(":") : ["soccer", k.slice(2)];
+      return { id: +id, dep, ...v[1] };
+    });
+  },
+  claveEquipo: (id, dep = "soccer") => "e:" + (dep && dep !== "soccer" ? dep + ":" : "") + id,
+  esFavorito(id, dep = "soccer") { const v = Perfil.D[this.claveEquipo(id, dep)]; return !!(v && v[0]); },
+  alternarFavorito(equipo) {
+    const dep = equipo.dep || "soccer";
+    const on = !this.esFavorito(equipo.id, dep);
+    Perfil.D[this.claveEquipo(equipo.id, dep)] = [on ? 1 : 0, { n: equipo.n, l: equipo.l || "" }, Date.now()];
+    Perfil.guardar();
+    this._porCanal = null;
+    this.configurarAvisosGol();
+    Eventos.lanzar("deportes");
+    return on;
+  },
+
+  // ------------------------------------------------------------- avisos de gol (móvil, Goles.java)
+  /** Pasar a Android si se avisa de goles en este móvil, de qué equipos y qué competiciones mirar. */
+  configurarAvisosGol() {
+    if (!EN_APP || !ES_MOVIL || !Nativo.avisosGol) return;
+    Nativo.avisosGol(JSON.stringify({
+      activo: !!Ajustes.valores.avisosGol && this.activo() && this.favoritos().length > 0,
+      favoritos: this.favoritos().map(e => ({ id: e.id, n: e.n, dep: e.dep })),
+      ligas: Object.entries(this.competiciones()).map(([slug, c]) => ({ slug, tabla: !!c.tabla, dep: deporteDe(slug) })),
+      cajas: Conexion.cajas(), nombre: Conexion.miNombre(),
+    }));
+  },
+
+  // ------------------------------------------------------------- competiciones que se siguen
+  /** {slug: {n, tabla}} de las competiciones del perfil (o las de por defecto). */
+  competiciones() {
+    this.migrarCompeticiones();
+    const elegidas = Object.entries(Perfil.D).filter(([k]) => k.startsWith("c:") && !/^c:\d+$/.test(k));
+    if (!elegidas.length) return Object.fromEntries(POR_DEFECTO.map(id => [id, { n: COMPETICIONES[id][0], tabla: !!COMPETICIONES[id][2] }]));
+    return Object.fromEntries(elegidas.filter(([, v]) => v[0]).map(([k, v]) => [k.slice(2), v[1]]));
+  },
+  /** Lo elegido con la versión anterior (ids de API-Football) pasa a códigos de ESPN, una vez. */
+  migrarCompeticiones() {
+    const viejas = Object.entries(Perfil.D).filter(([k]) => /^c:\d+$/.test(k));
+    if (!viejas.length || Object.keys(Perfil.D).some(k => k.startsWith("c:") && !/^c:\d+$/.test(k))) return;
+    const t = Date.now();
+    for (const [k, v] of viejas) {
+      const slug = DE_API_FOOTBALL[k.slice(2)];
+      if (slug) Perfil.D["c:" + slug] = [v[0], { n: COMPETICIONES[slug][0], tabla: !!COMPETICIONES[slug][2] }, t];
+    }
+    if (!Object.keys(Perfil.D).some(k => k.startsWith("c:") && !/^c:\d+$/.test(k))) return;
+    Perfil.guardar();
+  },
+  sigue(id) { return !!this.competiciones()[id]; },
+  alternarCompeticion(id) {
+    // La primera vez que se toca, se apuntan las de por defecto (para que no desaparezcan)
+    if (!Object.keys(Perfil.D).some(k => k.startsWith("c:") && !/^c:\d+$/.test(k))) {
+      const t = Date.now() - 1;
+      for (const d of POR_DEFECTO) Perfil.D["c:" + d] = [1, { n: COMPETICIONES[d][0], tabla: !!COMPETICIONES[d][2] }, t];
+    }
+    const on = !this.sigue(id);
+    Perfil.D["c:" + id] = [on ? 1 : 0, { n: COMPETICIONES[id]?.[0] || id, tabla: !!COMPETICIONES[id]?.[2] }, Date.now()];
+    Perfil.guardar();
+    this.repartir();
+    this.configurarAvisosGol();
+    return on;
+  },
+
+  // ------------------------------------------------------------- consultas
+  /** Pedir un JSON a ESPN (por Android si se puede: sin límites del navegador). */
+  async pedirJson(ruta) {
+    let texto;
+    try { texto = await pedirSinNavegador(this.ESPN + ruta); }
+    catch (e) { throw new Error("sin conexión con los datos de fútbol"); }
+    try { return JSON.parse(texto); } catch (e) { throw new Error("los datos de fútbol han llegado mal"); }
+  },
+
+  /**
+   * Un dato con nombre: aparato → caja → ESPN. "vale" = cuánto tiempo sirve (ms).
+   * hacer() lo pide a ESPN y devuelve ya el dato simplificado (lo que se guarda).
+   */
+  async dato(nombre, vale, hacer) {
+    const fresco = x => x && Date.now() - x.t < vale;
+    let x = this._mem[nombre];
+    if (!fresco(x)) { try { x = JSON.parse(localStorage.getItem("dep:" + nombre) || "null"); } catch (e) { x = null; } }
+    if (fresco(x)) return (this._mem[nombre] = x).datos;
+    if (this._pidiendo[nombre]) return this._pidiendo[nombre];
+    return (this._pidiendo[nombre] = (async () => {
+      try {
+        for (const c of Conexion.cajas()) {                      // ¿lo tiene ya la caja?
+          try { const y = await pedir(`${c}/deportes?k=${encodeURIComponent(nombre)}`, null, 1500); if (fresco(y)) return this.guardarDato(nombre, y).datos; break; }
+          catch (e) { /* no hay o no responde: siguiente */ }
+        }
+        const y = { t: Date.now(), datos: await hacer() };
+        this.guardarDato(nombre, y);
+        for (const c of Conexion.cajas()) pedir(`${c}/deportes`, { k: nombre, ...y }, 2000).catch(() => {});
+        return y.datos;
+      } catch (e) {
+        if (x) return x.datos;                                    // sin red o sin consultas: lo último que hubiera
+        throw e;
+      } finally { delete this._pidiendo[nombre]; }
+    })());
+  },
+  guardarDato(nombre, y) {
+    this._mem[nombre] = y;
+    try { localStorage.setItem("dep:" + nombre, JSON.stringify(y)); } catch (e) { /* lleno: solo en memoria */ }
+    return y;
+  },
+
+  // ------------------------------------------------------------- datos
+  /** Partidos de una competición un día (YYYY-MM-DD). Hoy: 30 min (horarios que cambian); otros días: 12 h. */
+  partidosDia(slug, dia) {
+    return this.dato(`dia:${slug}:${dia}`, dia === hoyTexto() ? 30 * 60e3 : 12 * 3600e3, async () => {
+      const j = await this.pedirJson(`/site/v2/sports/${deporteDe(slug)}/${slug}/scoreboard?dates=${dia.replace(/-/g, "")}`);
+      recordarLogoLiga(slug, j.leagues?.[0]?.logos?.[0]?.href);
+      return (j.events || []).map(e => espnPartido(e, slug));
+    });
+  },
+  /** Un partido ya descargado (hoy o mañana) por su id. */
+  partido(id) { return this.partidos.find(p => p.id === +id) || null; },
+
+  /** Clasificación: [{pos, id, n, pts, pj, g, e, p, dg, zona}] (el primer grupo). Vale 1 h. */
+  clasificacion(slug) {
+    return this.dato("tabla:" + slug, 3600e3, async () => espnTabla(await this.pedirJson(`/v2/sports/${deporteDe(slug)}/${slug}/standings`), slug));
+  },
+
+  /**
+   * Todo lo de un partido que no viene en la lista: racha de los dos, enfrentamientos
+   * anteriores y alineaciones. Con alineaciones vale un día; sin ellas, 10 minutos.
+   */
+  async resumen(f) {
+    const nombre = "resumen:" + f.id;
+    const guardado = this._mem[nombre] || JSON.parse(localStorage.getItem("dep:" + nombre) || "null");
+    const vale = guardado && guardado.datos.alineaciones.length ? 864e5 : 10 * 60e3;
+    return this.dato(nombre, vale, async () => espnResumen(await this.pedirJson(`/site/v2/sports/${deporteDe(f.liga)}/${f.liga}/summary?event=${f.id}`), f));
+  },
+  async enfrentamientos(f) { return (await this.resumen(f)).h2h; },
+  async alineaciones(f) {
+    if (f.ini - Date.now() / 1000 > 75 * 60) return [];           // demasiado pronto: ni preguntar
+    return (await this.resumen(f)).alineaciones;
+  },
+  async racha(f) { return (await this.resumen(f)).racha; },
+
+  /** Equipos para elegir favoritos: los de las ligas con clasificación que se siguen. */
+  async equipos() {
+    const res = [], vistos = new Set(), ligas = Object.entries(this.competiciones()).filter(([, c]) => c.tabla);
+    let error = null;
+    await Promise.all(ligas.map(async ([slug, c]) => {
+      try {
+        for (const e of await this.clasificacion(slug)) if (!vistos.has(slug + e.id)) { vistos.add(slug + e.id); res.push({ id: e.id, n: e.n, l: e.l, liga: c.n, dep: deporteDe(slug) }); }
+      } catch (e) { error = e; }
+    }));
+    if (!res.length && error) throw error;
+    return res.sort((a, b) => a.n.localeCompare(b.n, "es"));
+  },
+
+  /**
+   * Logos de las competiciones de la lista (para elegirlas): ESPN los da al pedir sus partidos.
+   * Las que ESPN no tenga se apuntan como "no existe" y se quitan de la lista. Una vez por semana.
+   */
+  async cargarLogos(alLlegar) {
+    let noHay = {};
+    try { noHay = JSON.parse(localStorage.getItem("dep-noexiste") || "{}"); } catch (e) { /* vacío */ }
+    const faltan = Object.keys(COMPETICIONES).filter(s => !logoLiga(s) && !(noHay[s] && Date.now() - noHay[s] < 7 * 864e5));
+    await Promise.all(faltan.map(async slug => {
+      try {
+        const j = await this.pedirJson(`/site/v2/sports/${deporteDe(slug)}/${slug}/scoreboard`);
+        const url = j.leagues?.[0]?.logos?.[0]?.href;
+        if (url) recordarLogoLiga(slug, url); else if (!j.leagues?.length) noHay[slug] = Date.now();
+        alLlegar?.(slug);
+      } catch (e) { /* sin red: otra vez será */ }
+    }));
+    try { localStorage.setItem("dep-noexiste", JSON.stringify(noHay)); } catch (e) { /* da igual */ }
+  },
+  /** ¿ESPN no tiene esta competición? (se comprobó hace menos de una semana) */
+  noExiste(slug) {
+    try { const t = JSON.parse(localStorage.getItem("dep-noexiste") || "{}")[slug]; return !!t && Date.now() - t < 7 * 864e5; } catch (e) { return false; }
+  },
+
+  /** Partidos de hoy de una competición con su resultado al momento (vale 1 min). */
+  enVivo(slug) {
+    return this.dato("vivo:" + slug, 60e3, async () => {
+      const j = await this.pedirJson(`/site/v2/sports/${deporteDe(slug)}/${slug}/scoreboard`);
+      return (j.events || []).map(e => espnPartido(e, slug)).filter(p => p.estado === "in");
+    });
+  },
+
+  // ------------------------------------------------------------- emparejar con la guía
+  partidos: [],                                  // hoy y mañana, ya descargados
+  async actualizar() {
+    if (!this.activo()) { this._todos = []; return this.repartir(); }
+    const dias = [hoyTexto(), hoyTexto(new Date(Date.now() + 864e5))];
+    const listas = await Promise.all(Object.keys(this.competiciones()).flatMap(slug =>
+      dias.map(d => this.partidosDia(slug, d).catch(() => []))));
+    const vistos = new Set();
+    this._todos = listas.flat().filter(p => !vistos.has(p.id) && vistos.add(p.id));
+    this.repartir();
+  },
+  /** Quedarse con los partidos de las competiciones que sigue el perfil (sin consultar nada). */
+  repartir() {
+    const sigo = this.competiciones();
+    this.partidos = (this._todos || []).filter(p => sigo[p.liga]);
+    this._emparejados = new Map(); this._porCanal = null;
+    Eventos.lanzar("deportes");
+  },
+
+  /** El partido de la API que corresponde a uno de la guía ({equipos, ini}), o null. */
+  emparejar(p) {
+    if (!this.partidos.length) return null;
+    if (this._emparejados.has(p.equipos + p.ini)) return this._emparejados.get(p.equipos + p.ini);
+    const texto = normalizar(p.equipos);
+    const f = this.partidos.find(x => Math.abs(x.ini - p.ini) <= 75 * 60
+      && equipoEnTexto(x.local.n, texto) && equipoEnTexto(x.visit.n, texto)) || null;
+    this._emparejados.set(p.equipos + p.ini, f);
+    return f;
+  },
+
+  /** Canales de la guía que echan un partido (por su id). */
+  canalesDe(id) { const p = partidosDeHoy().find(x => this.emparejar(x)?.id === +id); return p ? p.canales : []; },
+  /** Hora de inicio en la guía (para avisos y grabaciones, que van por la guía). */
+  inicioEnGuia(id) { const p = partidosDeHoy().find(x => this.emparejar(x)?.id === +id); return p ? p.ini : 0; },
+
+  /** Partido (de la API) que echa un canal ahora o en las próximas 3 h, o null. */
+  enCanal(clave) { return this.porCanal().get(clave) || null; },
+
+  /** Mapa canal → partido (se rehace como mucho una vez por minuto: la guía es grande). */
+  porCanal() {
+    if (this._porCanal && Date.now() - this._porCanalT < 60e3) return this._porCanal;
+    const m = new Map(), ahora = Date.now() / 1000;
+    if (this.partidos.length) for (const p of partidosDeHoy()) {
+      if (p.ini > ahora + 3 * 3600) continue;
+      const f = this.emparejar(p);
+      if (!f) continue;
+      const x = { ...f, enJuego: p.ini <= ahora, fav: this.esFavorito(f.local.id, f.deporte) || this.esFavorito(f.visit.id, f.deporte) };
+      for (const c of p.canales) if (!m.has(c.c)) m.set(c.c, x);
+    }
+    this._porCanal = m; this._porCanalT = Date.now();
+    return m;
+  },
+  _emparejados: new Map(),
+};
+
+// ============================================================================= Fuente (ESPN)
+// Lo único que sabe cómo responde ESPN. Si cambian algo, se arregla aquí.
+
+/** Un partido de ESPN → { id, ini, estado ("pre" | "in" | "post"), liga, comp, ronda, local, visit, goles, min } */
+function espnPartido(e, slug) {
+  const c = e.competitions?.[0] || {};
+  const eq = lado => { const x = (c.competitors || []).find(k => k.homeAway === lado) || {};
+    return { id: +x.team?.id || 0, n: x.team?.shortDisplayName || x.team?.displayName || "?", l: x.team?.logo || "", g: +x.score || 0 }; };
+  const l = eq("home"), v = eq("away");
+  return { id: +e.id, ini: Math.round(new Date(e.date) / 1000), estado: e.status?.type?.state || "pre",
+    liga: slug, deporte: deporteDe(slug), comp: COMPETICIONES[slug]?.[0] || e.season?.name || slug, ronda: e.season?.slug || "",
+    local: { id: l.id, n: l.n, l: l.l }, visit: { id: v.id, n: v.n, l: v.l }, goles: [l.g, v.g], min: e.status?.displayClock || "" };
+}
+
+/**
+ * Clasificación de ESPN → [{pos, id, n, l, pts, pj, g, e, p, dg, pct, grupo, zona}].
+ * Fútbol: la tabla de la liga. Otros deportes: todas las conferencias/divisiones juntas,
+ * cada equipo con su puesto dentro de la suya (grupo) y ordenadas por grupo.
+ */
+function espnTabla(j, slug = "") {
+  const futbol = !slug || esFutbol(slug);
+  const grupos = futbol ? [j.children?.[0] || j] : (j.children?.length ? j.children : [j]);
+  const filas = [];
+  for (const gr of grupos) {
+    const lista = (gr.standings?.entries || []).map(x => {
+      const st = Object.fromEntries((x.stats || []).map(k => [k.name || k.type, +k.value || 0]));
+      return { pos: st.rank || st.playoffSeed || 0, id: +x.team?.id || 0, n: x.team?.shortDisplayName || x.team?.displayName || "?",
+        l: x.team?.logos?.[0]?.href || "", pts: futbol ? st.points || 0 : st.wins || 0,
+        pj: st.gamesPlayed || (st.wins || 0) + (st.losses || 0) + (st.ties || 0), g: st.wins || 0, e: st.ties || 0, p: st.losses || 0,
+        dg: st.pointDifferential || 0, pct: st.winPercent || 0, grupo: futbol ? "" : gr.abbreviation || gr.name || "",
+        zona: x.note?.description || "" };
+    });
+    // Sin puesto (algunas tablas): por victorias
+    if (lista.some(r => !r.pos)) lista.sort((a, b) => b.pct - a.pct || b.g - a.g).forEach((r, i) => { r.pos = i + 1; });
+    filas.push(...lista.sort((a, b) => a.pos - b.pos));
+  }
+  return filas;
+}
+
+/** Resumen de un partido de ESPN → { racha: {idEquipo: "VVEDV" (el más reciente al final)}, h2h, alineaciones } */
+function espnResumen(j, f) {
+  const racha = {};
+  for (const t of j.lastFiveGames || []) {
+    const evs = [...(t.events || [])].sort((a, b) => new Date(a.gameDate) - new Date(b.gameDate));
+    racha[+t.team?.id] = evs.map(x => ({ W: "W", D: "D", L: "L" })[x.gameResult] || "").join("");
+  }
+  const serie = (j.seasonseries || []).find(x => /head/i.test(x.type || "")) || (j.seasonseries || [])[0];
+  const h2h = (serie?.events || []).map(x => {
+    const eq = lado => (x.competitors || []).find(k => k.homeAway === lado) || {};
+    const l = eq("home"), v = eq("away");
+    return { ini: Math.round(new Date(x.date) / 1000), comp: x.competitionName || "",
+      local: { id: +l.team?.id || 0, n: l.team?.shortDisplayName || l.team?.displayName || "?", l: l.team?.logo || "" },
+      visit: { id: +v.team?.id || 0, n: v.team?.shortDisplayName || v.team?.displayName || "?", l: v.team?.logo || "" },
+      goles: [l.score ?? "-", v.score ?? "-"] };
+  }).sort((a, b) => b.ini - a.ini).slice(0, 5);
+  const alineaciones = (j.rosters || []).filter(r => (r.roster || []).length).map(r => ({
+    equipo: +r.team?.id || 0, formacion: r.formation || "", entrenador: r.coach?.[0]?.displayName || "",
+    titulares: r.roster.filter(p => p.starter).map(p => [p.jersey || "", p.athlete?.displayName || "?", p.position?.abbreviation || ""]),
+    suplentes: r.roster.filter(p => !p.starter).map(p => [p.jersey || "", p.athlete?.displayName || "?", p.position?.abbreviation || ""]) }));
+  return { racha, h2h, alineaciones };
+}
+
+const hoyTexto = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
+/**
+ * ¿Sale este equipo en el texto de la guía? (ya normalizado)
+ * "Atletico Madrid" ↔ "Atlético de Madrid"; "Celta Vigo" ↔ "RC Celta"; "Real Madrid" ≠ "Real Sociedad".
+ */
+const PALABRAS_GENERICAS = new Set(["fc", "cf", "club", "de", "del", "la", "el", "ud", "cd", "sd", "sad", "cp", "rcd", "ad", "rc", "ca", "sc", "ac", "afc", "real", "city", "united", "madrid", "sporting", "deportivo", "athletic", "atletico", "racing", "union", "manchester"]);
+const ALIAS_API_EQUIPOS = { "atletico madrid": ["atleti"], "athletic club": ["athletic"], "rayo vallecano": ["rayo"],
+  "paris saint germain": ["psg"], "bayern munchen": ["bayern"], "internazionale": ["inter"], "inter": ["internazionale"],
+  "deportivo la coruna": ["deportivo", "depor"], "sporting gijon": ["sporting"], "racing santander": ["racing"],
+  "real sociedad": ["la real"], "manchester united": ["man united", "man utd"], "manchester city": ["man city"] };
+function equipoEnTexto(nombre, texto) {
+  const n = normalizar(nombre).replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
+  const t = " " + texto.replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ") + " ";
+  const esta = palabra => t.includes(" " + palabra + " ");
+  const palabras = n.split(" ");
+  if (palabras.every(esta)) return true;                                         // todas sus palabras
+  if ((ALIAS_API_EQUIPOS[n] || []).some(a => t.includes(" " + a + " "))) return true;
+  // Si no, su palabra más distintiva (la más larga que no sea genérica): "Celta Vigo" → "celta"
+  const propia = palabras.filter(p => p.length >= 4 && !PALABRAS_GENERICAS.has(p)).sort((a, b) => b.length - a.length)[0];
+  return !!propia && esta(propia);
+}
+
+// Avisos de gol: con el perfil abierto (sus favoritos) y cuando se conocen las teles de casa
+Eventos.escuchar("perfil", () => Deportes.configurarAvisosGol());
+Eventos.escuchar("teles", () => Deportes.configurarAvisosGol());
+// Al cambiar de día o con guía nueva: partidos de hoy y mañana
+Eventos.escuchar("guia", () => Deportes.actualizar().catch(() => {}));

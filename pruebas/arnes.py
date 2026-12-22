@@ -1,0 +1,256 @@
+"""
+arnes.py — Lo común a todas las pruebas: servidor de la web, caja falsa, TMDB simulado
+y un "aparato" (móvil o tele) con la app abierta en Chromium.
+
+La web corre igual que dentro de la app Android: se simula el puente "Nativo"
+(lo que en el aparato hace Java) con lo justo para cada prueba.
+"""
+import http.server
+import json
+import os
+import socket
+import subprocess
+import sys
+import threading
+import time
+
+AQUI = os.path.dirname(os.path.abspath(__file__))
+WEB = os.path.join(os.path.dirname(AQUI), "web")
+DATOS = os.path.join(AQUI, "datos")
+PUERTO_WEB = 9330
+PUERTO_CAJA = 8738
+
+
+# --------------------------------------------------------------------- servidores
+class _Web(http.server.SimpleHTTPRequestHandler):
+    """/web/… -> carpeta web · /datos/lista.m3u -> la lista de pruebas (como el asset loader de Android)."""
+    def translate_path(self, path):
+        p = path.split("?")[0]
+        if p.startswith("/web/"):
+            return os.path.join(WEB, p[5:])
+        if p.startswith("/datos/"):
+            return os.path.join(DATOS, os.path.basename(p))
+        return os.path.join(DATOS, "nada")
+
+    def end_headers(self):
+        self.send_header("Cache-Control", "no-store")
+        super().end_headers()
+
+    def log_message(self, *a):
+        pass
+
+
+def _libre(puerto):
+    with socket.socket() as s:
+        return s.connect_ex(("127.0.0.1", puerto)) != 0
+
+
+class Servidores:
+    def __enter__(self):
+        if not _libre(PUERTO_WEB) or not _libre(PUERTO_CAJA):
+            sys.exit(f"Los puertos {PUERTO_WEB} o {PUERTO_CAJA} están ocupados (¿otra prueba a medias?)")
+        self.web = http.server.ThreadingHTTPServer(("127.0.0.1", PUERTO_WEB), _Web)
+        threading.Thread(target=self.web.serve_forever, daemon=True).start()
+        self.caja = subprocess.Popen([sys.executable, os.path.join(AQUI, "caja_falsa.py"), str(PUERTO_CAJA)])
+        time.sleep(0.6)
+        return self
+
+    def reiniciar_caja(self):
+        self.caja.kill(); self.caja.wait()
+        self.caja = subprocess.Popen([sys.executable, os.path.join(AQUI, "caja_falsa.py"), str(PUERTO_CAJA)])
+        time.sleep(0.5)
+
+    def __exit__(self, *a):
+        self.web.shutdown()
+        self.caja.kill()
+
+
+# --------------------------------------------------------------------- TMDB simulado
+GENEROS = {"genres": [{"id": 28, "name": "Acción"}, {"id": 878, "name": "Ciencia ficción"}, {"id": 18, "name": "Drama"}]}
+
+
+def tmdb_simulado(route):
+    u = route.request.url
+    if "/genre/" in u:
+        cuerpo = GENEROS
+    elif "/videos" in u:
+        cuerpo = {"results": [{"site": "YouTube", "type": "Trailer", "key": "abc123", "official": True}]}
+    elif "/search/person" in u:
+        cuerpo = {"results": [{"id": 287, "name": "Brad Pitt", "popularity": 30, "known_for_department": "Acting"}]}
+    elif "combined_credits" in u:
+        cuerpo = {"cast": [{"id": 1, "media_type": "movie", "title": "Película 5", "popularity": 9}], "crew": []}
+    elif "/search/multi" in u or "watch/providers" in u:
+        cuerpo = {"results": []}
+    elif "/search/" in u:
+        cuerpo = {"results": [{"id": 603, "title": "X", "release_date": "1999-03-31", "genre_ids": [28, 878],
+                               "vote_average": 8.2, "overview": "Sinopsis de prueba", "poster_path": "/abc.jpg"}]}
+    else:
+        cuerpo = {}
+    route.fulfill(status=200, content_type="application/json", body=json.dumps(cuerpo),
+                  headers={"Access-Control-Allow-Origin": "*"})
+
+
+# --------------------------------------------------------------------- aparatos
+NATIVO = """
+window.__ordenes = [];
+const NATIVO_PEDIR_WEB = (id, url) => window.Nativo._pedirWebViejo(id, url);
+window.Nativo = {
+  esTele: () => %(tele)s, listaPendiente: () => '', pendiente: () => '', nombre: () => %(nombre)s,
+  version: () => 'pruebas', diagnostico: () => '', descargas: () => '[]', descargada: () => '',
+  reproducir: j => { window.__reproducido = JSON.parse(j); },
+  seguirViendo: j => { window.__seguir = JSON.parse(j); },
+  programarAvisos: j => { window.__avisos = JSON.parse(j); },
+  buscarTeles: () => setTimeout(() => alEncontrarTeles([{ nombre: 'Caja', ip: '127.0.0.1', puerto: %(caja)d }]), 200),
+  bajarLista: u => setTimeout(() => alListaBajada(!u.includes('mal'), 'El servidor de la lista respondió con un error (404)'), 150),
+  salir: () => {}, enviarDlna: () => {}, teleDlnaPorIp: () => {},
+  guardarCuenta: (u, p) => { window.__cuenta = { u, p }; return true; }, hayCuenta: () => !!window.__cuenta,
+  completar: t => window.__cuenta ? t.replaceAll('{U}', window.__cuenta.u).replaceAll('{P}', window.__cuenta.p) : t,
+  borrarListaLeida: () => { window.__listaBorrada = true; },
+  miDireccion: () => 'http://192.168.1.20:8738/',
+  // Grabaciones (la lógica de verdad está en Grabaciones.java): aquí solo se apuntan
+  programarGrabacion: j => { const g = JSON.parse(j); window.__grabaciones = (window.__grabaciones || []).concat([{ ...g, ini: g.ini * 1000, fin: g.fin * 1000, estado: 'programada', bytes: 0, archivo: '/m/' + g.id + '.ts' }]); return ''; },
+  grabaciones: () => JSON.stringify(window.__grabaciones || []),
+  borrarGrabacion: id => { window.__grabaciones = (window.__grabaciones || []).filter(g => g.id !== id); },
+  pararGrabacion: () => {}, espacioLibre: () => 50e9,
+  // Vigilancia de la cuenta (la de verdad es VigilaCuenta.java)
+  vigilarCuenta: j => { window.__vigila = JSON.parse(j); },
+  panelPartido: (c, h, p) => { window.__panel = { c, h, p }; },
+  avisosGol: j => { window.__goles = JSON.parse(j); },
+  avisoPartido: t => { (window.__avisosGol = window.__avisosGol || []).push(t); },
+  historialCuenta: () => JSON.stringify(window.__historial || []),
+  borrarHistorialCuenta: () => { window.__historial = []; },
+  // Proveedor IPTV falso (player_api.php): window.__proveedor = { enUso, maximo, caduca (s) } o null = no lo ofrece
+  // ESPN simulado (deportes.js): window.__apiLlamadas cuenta las peticiones
+  pedirWeb: (id, url) => url.includes('site.api.espn.com') ? setTimeout(() => {
+    window.__apiLlamadas = (window.__apiLlamadas || 0) + 1;
+    const eq = (id, n) => ({ id: String(id), displayName: n, shortDisplayName: n });
+    const ev = (id, ini, l, v, estado = 'pre', gl = 0, gv = 0, min = '') => ({ id: String(id), date: new Date(ini * 1000).toISOString(),
+      season: { slug: 'regular-season' }, status: { displayClock: min, type: { state: estado } },
+      competitions: [{ competitors: [{ homeAway: 'home', team: eq(l[0], l[1]), score: String(gl) }, { homeAway: 'away', team: eq(v[0], v[1]), score: String(gv) }] }] });
+    const fila = (rank, id, n, pts, desc) => ({ team: eq(id, n), note: desc ? { description: desc } : undefined,
+      stats: [['rank', rank], ['points', pts], ['gamesPlayed', 17], ['wins', 10], ['ties', 3], ['losses', 4], ['pointDifferential', 0]].map(([name, value]) => ({ name, value })) });
+    const slug = (url.match(/sports\/[a-z]+\/([^/]+)\//) || [])[1];
+    const liga = { leagues: [{ logos: [{ href: 'https://a.espncdn.com/i/leaguelogos/soccer/500/' + slug + '.png' }] }] };
+    if (slug === 'esp.w.1') return alRespuestaWeb(id, true, '{}');            // una que ESPN «no tiene»
+    const ini = window.__iniPartido || Catalogo.epg.base + 200 * 60, d = new Date(ini * 1000);
+    const dia = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
+    let r = {};
+    if (url.includes('/scoreboard?dates=')) {
+      const pide = url.match(/dates=(\d+)/)[1];
+      r = { ...liga, events: pide !== dia ? [] : slug === 'esp.1' ? [ev(1001, ini, [529, 'Barcelona'], [541, 'Real Madrid'])]
+          : slug === 'eng.1' ? [ev(1002, ini, [33, 'Manchester United'], [40, 'Liverpool'])]
+          : slug === 'nba' ? [ev(2001, window.__iniNba || ini, [13, 'Lakers'], [2, 'Celtics'])] : [] };
+    } else if (url.includes('/scoreboard')) {
+      r = { ...liga, events: slug === 'esp.1' ? (window.__vivo || []).map(([id, l, v, gl, gv, min]) => ev(id, ini, l, v, 'in', gl, gv, min + "'")) : [] };
+    } else if (url.includes('/standings')) {
+      const e = slug === 'esp.1' ? [fila(1, 529, 'Barcelona', 40, 'Champions League'), fila(2, 541, 'Real Madrid', 38, 'Champions League'),
+        fila(3, 530, 'Atletico Madrid', 35, 'Champions League'), fila(4, 533, 'Villarreal', 33, 'Champions League'),
+        fila(5, 543, 'Real Betis', 30, 'Europa League'), fila(6, 548, 'Real Sociedad', 25, ''), fila(7, 546, 'Getafe', 15, 'Relegation')]
+        : slug === 'esp.2' ? [fila(1, 7001, 'Burgos', 35, 'Promotion'), fila(2, 7002, 'Racing Santander', 33, 'Promotion')] : [];
+      r = { children: [{ standings: { entries: e } }] };
+      if (slug === 'nba') {
+        const nba = (seed, id, n, w, l) => ({ team: { id: String(id), shortDisplayName: n, logos: [{ href: 'https://a.espncdn.com/i/teamlogos/nba/500/' + n.toLowerCase() + '.png' }] },
+          stats: [['playoffSeed', seed], ['wins', w], ['losses', l], ['winPercent', w / (w + l)]].map(([name, value]) => ({ name, value })) });
+        r = { children: [{ abbreviation: 'East', standings: { entries: [nba(2, 2, 'Celtics', 20, 9), nba(1, 15, 'Bucks', 22, 7)] } },
+                         { abbreviation: 'West', standings: { entries: [nba(1, 13, 'Lakers', 21, 8)] } }] };
+      }
+    } else if (url.includes('/summary')) {
+      const juegos = (id, res) => ({ team: { id: String(id) }, events: [...res].map((g, k) => ({ gameDate: `2026-11-0${k + 1}T20:00Z`, gameResult: g })) });
+      r = { lastFiveGames: [juegos(529, 'WWDWW'), juegos(541, 'WWWLW')],
+        seasonseries: [{ type: 'head-to-head', events: [{ date: '2026-04-20T19:00Z', competitionName: 'LaLiga',
+          competitors: [{ homeAway: 'home', team: eq(541, 'Real Madrid'), score: '2' }, { homeAway: 'away', team: eq(529, 'Barcelona'), score: '3' }] }] }],
+        rosters: window.__alineaciones || [] };
+    }
+    alRespuestaWeb(id, true, JSON.stringify(r));
+  }, 30) : NATIVO_PEDIR_WEB(id, url),
+  _pedirWebViejo: (id, url) => setTimeout(() => {
+    if (url.includes('tdtchannels.com')) return alRespuestaWeb(id, true, [
+      '#EXTM3U', '#EXTINF:-1 tvg-name="La 1" group-title="Generalistas",La 1', 'https://rtve.falso/la1/main.m3u8',
+      '#EXTINF:-1 tvg-name="La 1" group-title="Autonómicas",La 1 Cataluña', 'https://rtve.falso/la1-cat/main.m3u8',
+      '#EXTINF:-1 tvg-name="Antena 3" group-title="Generalistas",Antena 3', 'https://www.youtube.com/watch?v=xx',
+      '#EXTINF:-1 tvg-name="Clan" group-title="Infantiles",Clan', 'https://rtve.falso/clan/main.m3u8?t=1',
+    ].join('\\n'));
+    const pv = window.__proveedor;
+    if (!pv || !url.includes('player_api.php')) return alRespuestaWeb(id, false, 'HTTP 404');
+    const q = new URL(url).searchParams, accion = q.get('action');
+    let r = { user_info: { auth: 1, status: 'Active', exp_date: String(pv.caduca), active_cons: String(pv.enUso), max_connections: String(pv.maximo), is_trial: '0' } };
+    if (accion === 'get_series_categories') r = [{ category_id: '7', category_name: 'SERIES NETFLIX' }];
+    if (accion === 'get_series') r = [{ series_id: 55, name: 'Serie 0' }];
+    if (accion === 'get_series_info') r = { episodes: { '1': [
+      { season: 1, episode_num: 1, title: 'Serie 0 S01E01 - El principio', info: { plot: 'Todo empieza en un pueblo pequeño donde nadie se conoce.' } },
+      { season: 1, episode_num: 2, title: 'Serie 0 S01E02', info: { plot: '' } } ] } };
+    alRespuestaWeb(id, true, JSON.stringify(r));
+  }, 50),
+};
+"""
+
+
+class Aparato:
+    """Un móvil o una tele con la app. Recoge los errores de JavaScript de la página."""
+
+    def __init__(self, navegador, tele=False, nombre="Móvil", sin_app=False):
+        tam = {"width": 1280, "height": 720} if tele else {"width": 390, "height": 844}
+        self.ctx = navegador.new_context(viewport=tam)
+        self.ctx.route("https://api.themoviedb.org/**", tmdb_simulado)
+        self.ctx.route("https://image.tmdb.org/**", lambda r: r.fulfill(status=404))
+        self.ctx.route("https://raw.githubusercontent.com/**", lambda r: r.fulfill(status=404))
+        self.ctx.route("http://logo/**", lambda r: r.fulfill(status=404))
+        # Escudos y logos de ESPN: un dibujo cualquiera (sin red en las pruebas)
+        self.ctx.route("https://a.espncdn.com/**", lambda r: r.fulfill(status=200, content_type="image/svg+xml",
+                       body='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><circle cx="5" cy="5" r="5" fill="#888"/></svg>'))
+        self.pag = self.ctx.new_page()
+        self.errores = []
+        self.pag.on("pageerror", lambda e: self.errores.append(str(e)))
+        if not sin_app:                     # sin_app: como un navegador normal (sin window.Nativo)
+            self.pag.add_init_script(NATIVO % {"tele": "true" if tele else "false",
+                                               "nombre": json.dumps(nombre), "caja": PUERTO_CAJA})
+        self.pag.goto(f"http://127.0.0.1:{PUERTO_WEB}/web/index.html")
+        self.esperar(1.0)
+
+    # atajos
+    def js(self, codigo):
+        return self.pag.evaluate(codigo)
+
+    def esperar(self, s=0.4):
+        time.sleep(s)
+
+    def cargar_lista(self):
+        self.pag.fill("#url-lista", "http://srv/get.php?usuario=prueba")
+        self.pag.click("#cargar-url")
+        self.esperar(2.0)
+
+    def crear_perfil(self, nombre="Iván", avatar=None):
+        self.pag.click("#nuevo")
+        self.esperar(0.3)
+        self.pag.fill(".dlg-texto", nombre)
+        self.pag.keyboard.press("Enter")
+        self.esperar(0.6)
+        if self.js("!!document.querySelector('.av-rejilla')"):      # después del nombre, elegir avatar
+            if avatar:
+                self.pag.click(f"[data-av='{avatar}']")
+            self.pag.click(".dialogo [data-si]")
+        self.esperar(1.0)
+
+    def ir(self, ruta, s=0.7):
+        self.js(f"ir({json.dumps(ruta)})")
+        self.esperar(s)
+
+    def cerrar(self):
+        self.ctx.close()
+
+
+# --------------------------------------------------------------------- resultados
+class Resultados:
+    def __init__(self):
+        self.bien = self.mal = 0
+
+    def comprobar(self, nombre, condicion, detalle=""):
+        if condicion:
+            self.bien += 1
+            print(f"  ✓ {nombre}")
+        else:
+            self.mal += 1
+            print(f"  ✗ {nombre}  {detalle}")
+
+    def sin_errores(self, aparato, donde):
+        self.comprobar(f"sin errores de JavaScript ({donde})", not aparato.errores, "; ".join(aparato.errores[:3]))

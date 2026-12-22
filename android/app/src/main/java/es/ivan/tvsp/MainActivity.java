@@ -1,0 +1,607 @@
+package es.ivan.tvsp;
+
+import java.util.List;
+
+import java.util.ArrayList;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.app.UiModeManager;
+import android.content.Context;
+import android.content.pm.PackageManager;
+import android.content.res.Configuration;
+import android.net.Uri;
+import android.os.Build;
+import android.provider.Settings;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.os.Bundle;
+import android.view.KeyEvent;
+import android.webkit.JavascriptInterface;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+
+import androidx.webkit.WebViewAssetLoader;
+
+import org.json.JSONObject;
+import org.json.JSONArray;
+
+/**
+ * Pantalla principal: la interfaz web (carpeta assets/web, ver web/js/nucleo/base.js)
+ * dentro de un WebView, servida como https://appassets.androidplatform.net/web/.
+ *
+ * La web llama a Android con "window.Nativo" (clase Puente, aquí abajo) y Android
+ * le contesta llamando a funciones "window.al…" (lista completa en web/js/puente.js).
+ * Para ver algo, la web llama a Nativo.reproducir y se abre ReproductorActivity.
+ * En la tele, además, arranca ReceptorService (lo que mandan los móviles, el
+ * mando desde el móvil y el punto de encuentro de la sincronización).
+ */
+public class MainActivity extends Activity {
+
+    /** Dirección "falsa" con la que Android sirve los archivos de la app como una web https. */
+    private static final String ORIGEN = "https://appassets.androidplatform.net";
+    private static final int PEDIR_VIDEO = 1;
+    private static final int PEDIR_VOZ = 2;
+    private static final int PEDIR_ARCHIVO = 3;
+    private android.webkit.ValueCallback<Uri[]> alElegirArchivo;
+    private volatile String listaPendiente;
+
+    private WebView web;
+    /** La pantalla principal abierta (para que el reproductor le diga cosas a la web), o null. */
+    private static MainActivity viva;
+
+    /** Ejecutar JavaScript en la web (desde el reproductor u otras partes). Si no está abierta, nada. */
+    static void ejecutarEnWeb(String js) {
+        MainActivity m = viva;
+        if (m != null && m.web != null) m.runOnUiThread(() -> m.web.evaluateJavascript(js, null));
+    }
+    private SharedPreferences ajustes;
+    /** Lo que ha mandado un móvil y falta por reproducir (JSON), o null. */
+    private volatile String pendiente;
+    private Descargas descargas;
+
+    @Override
+    protected void onCreate(Bundle guardado) {
+        super.onCreate(guardado);
+        viva = this;
+        ajustes = getSharedPreferences("ajustes", MODE_PRIVATE);
+        descargas = new Descargas(this);
+        if (!esTele(this)) {
+            try { descargas.reanudar(); } catch (Exception ignorado) { }
+        }
+
+        web = new WebView(this);
+        web.setBackgroundColor(0xFF0D0E12);          // mismo fondo oscuro que la web: sin destello blanco
+        // La web va dentro de un marco: el marco deja el hueco de las barras del sistema
+        android.widget.FrameLayout marco = new android.widget.FrameLayout(this);
+        marco.setBackgroundColor(0xFF0D0E12);
+        marco.addView(web);
+        setContentView(marco);
+        // Android 15 dibuja la app debajo de la barra de estado y de la de botones:
+        // se deja ese hueco libre para que no tapen el menú de abajo ni la cabecera.
+        marco.setOnApplyWindowInsetsListener((v, ins) -> {
+            int izq, arr, der, aba;
+            if (Build.VERSION.SDK_INT >= 30) {
+                android.graphics.Insets i = ins.getInsets(android.view.WindowInsets.Type.systemBars()
+                        | android.view.WindowInsets.Type.displayCutout());
+                izq = i.left; arr = i.top; der = i.right; aba = i.bottom;
+            } else {
+                izq = ins.getSystemWindowInsetLeft(); arr = ins.getSystemWindowInsetTop();
+                der = ins.getSystemWindowInsetRight(); aba = ins.getSystemWindowInsetBottom();
+            }
+            v.setPadding(izq, arr, der, aba);
+            return ins;
+        });
+
+        WebSettings w = web.getSettings();
+        w.setJavaScriptEnabled(true);
+        w.setDomStorageEnabled(true);                // localStorage e IndexedDB: lista, perfiles, carátulas…
+        w.setDatabaseEnabled(true);
+        w.setMediaPlaybackRequiresUserGesture(false);
+        // La web es "https" (la de la app) pero la caja, las teles y muchas carátulas van por "http": permitirlo
+        w.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
+        w.setUserAgentString(w.getUserAgentString() + " TVSPApp/1");
+        // Tamaño de letra fijo: si no, el tamaño de letra del sistema agranda toda la web y no cabe
+        w.setTextZoom(100);
+        if (esTele(this)) {
+            // En la tele la web elige su ancho (Ajustes → Tamaño de la interfaz) y se ajusta a la pantalla
+            w.setUseWideViewPort(true);
+            w.setLoadWithOverviewMode(true);
+        }
+
+        // Los archivos de assets/web se sirven en https://appassets.androidplatform.net/web/...
+        // y la lista M3U guardada en https://appassets.androidplatform.net/datos/lista.m3u
+        WebViewAssetLoader cargador = new WebViewAssetLoader.Builder()
+                .addPathHandler("/datos/", new WebViewAssetLoader.InternalStoragePathHandler(this, ListaM3u.carpeta(this)))
+                .addPathHandler("/", new WebViewAssetLoader.AssetsPathHandler(this))
+                .build();
+        web.setWebViewClient(new WebViewClient() {
+            @Override
+            public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest pet) {
+                return cargador.shouldInterceptRequest(pet.getUrl());
+            }
+
+            /**
+             * Enlaces que salen de la app (tráiler de YouTube, "intent://", etc.): se abren con
+             * la app que corresponda del sistema, no dentro de la pantalla de la app.
+             * Así nunca aparece "ERR_UNKNOWN_URL_SCHEME".
+             */
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest pet) {
+                Uri u = pet.getUrl();
+                if (ORIGEN.contains(String.valueOf(u.getHost()))) return false;   // páginas de la propia app
+                try {
+                    Intent i = "intent".equals(u.getScheme())
+                            ? Intent.parseUri(u.toString(), Intent.URI_INTENT_SCHEME)
+                            : new Intent(Intent.ACTION_VIEW, u);
+                    i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    startActivity(i);
+                } catch (Exception e) {
+                    android.widget.Toast.makeText(MainActivity.this,
+                            "No hay ninguna app para abrir esto", android.widget.Toast.LENGTH_SHORT).show();
+                }
+                return true;
+            }
+        });
+        // alert()/confirm() y elegir un archivo (la lista M3U) desde la web
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onShowFileChooser(WebView v, android.webkit.ValueCallback<Uri[]> cb, FileChooserParams p) {
+                if (alElegirArchivo != null) alElegirArchivo.onReceiveValue(null);
+                alElegirArchivo = cb;
+                Intent i = new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*");
+                try { startActivityForResult(Intent.createChooser(i, "Elige tu lista M3U"), PEDIR_ARCHIVO); }
+                catch (Exception e) {
+                    alElegirArchivo = null;
+                    android.widget.Toast.makeText(MainActivity.this, "Este aparato no tiene explorador de archivos",
+                            android.widget.Toast.LENGTH_LONG).show();
+                    return false;
+                }
+                return true;
+            }
+        });
+
+        // "Nativo" es el puente: desde JavaScript se llama Nativo.reproducir(...), etc.
+        web.addJavascriptInterface(new Puente(), "Nativo");
+
+        // En el móvil se ve la barra de estado (hora, batería) sobre el fondo oscuro de la app,
+        // en vez de dejar una franja negra vacía arriba
+        if (!esTele(this)) {
+            getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_FULLSCREEN);
+            getWindow().setStatusBarColor(0xFF0D0E12);
+            getWindow().setNavigationBarColor(0xFF0D0E12);
+        }
+                guardarPendiente(getIntent());
+        if (esTele(this)) {
+            ReceptorService.arrancar(this);       // para recibir lo que manden los móviles
+            ReceptorService.alCambiarPerfiles = () -> runOnUiThread(() -> { if (web != null)
+                web.evaluateJavascript("window.alCambioRemoto && window.alCambioRemoto()", null); });
+            pedirPermisoAbrirSola();
+        }
+        cargarWeb();
+    }
+
+    /** ¿Estamos en una tele (Google TV / Android TV) o en un móvil? */
+    static boolean esTele(Context c) {
+        UiModeManager ui = (UiModeManager) c.getSystemService(Context.UI_MODE_SERVICE);
+        return (ui != null && ui.getCurrentModeType() == Configuration.UI_MODE_TYPE_TELEVISION)
+                || c.getPackageManager().hasSystemFeature(PackageManager.FEATURE_LEANBACK);
+    }
+
+    // ------------------------------------------------------------------
+    // Lo que llega desde un móvil ("Ver en la tele")
+    // ------------------------------------------------------------------
+
+    /** Si la app se abrió (o volvió delante) porque un móvil mandó algo, se apunta. */
+    private void guardarPendiente(Intent i) {
+        if (i != null && i.hasExtra("lista")) { listaPendiente = i.getStringExtra("lista"); i.removeExtra("lista"); }
+        if (i == null || !i.hasExtra("clave")) return;
+        try {
+            pendiente = new JSONObject().put("clave", i.getStringExtra("clave"))
+                    .put("inicio", i.getDoubleExtra("inicio", 0)).toString();
+        } catch (Exception ignorado) { }
+        i.removeExtra("clave");
+    }
+
+    @Override
+    protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        guardarPendiente(i);
+        // Si la web ya está cargada, que lo reproduzca ya; si no, lo pedirá ella al arrancar
+        web.evaluateJavascript("window.revisarPendiente && window.revisarPendiente()", null);
+    }
+
+    /**
+     * Para que la tele pueda abrir la app SOLA cuando un móvil le manda algo (con la app
+     * cerrada), Android pide el permiso "Mostrar sobre otras apps". Se pide una sola vez.
+     */
+    private void pedirPermisoAbrirSola() {
+        if (Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(this)
+                || ajustes.getBoolean("permiso-pedido", false)) return;
+        ajustes.edit().putBoolean("permiso-pedido", true).apply();
+        new AlertDialog.Builder(this)
+                .setTitle("Recibir desde el móvil")
+                .setMessage("Para que, al mandar algo desde el móvil, la app se abra sola en la tele "
+                        + "aunque esté cerrada, activa «Mostrar sobre otras apps» en la siguiente pantalla.\n\n"
+                        + "Si no lo activas, solo funcionará con la app abierta.")
+                .setPositiveButton("Activar", (d, b) -> {
+                    try {
+                        startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                Uri.parse("package:" + getPackageName())));
+                    } catch (Exception e) {      // algunas teles no tienen esa pantalla
+                        new AlertDialog.Builder(this).setMessage("Esta tele no permite activarlo. "
+                                + "Para recibir desde el móvil, deja la app abierta.").setPositiveButton("Vale", null).show();
+                    }
+                })
+                .setNegativeButton("Ahora no", null)
+                .show();
+    }
+
+    private void cargarWeb() {
+        web.loadUrl(ORIGEN + "/web/index.html");
+    }
+
+    // ------------------------------------------------------------------
+    // Puente JavaScript <-> Android
+    // (estos métodos se ejecutan en otro hilo: lo que toca la pantalla va con runOnUiThread)
+    // ------------------------------------------------------------------
+
+    private class Puente {
+        /** La web pide reproducir algo: se abre el reproductor de Android con esos datos (JSON). */
+        @JavascriptInterface
+        public void reproducir(String datosJson) {
+            runOnUiThread(() -> {
+                Intent i = new Intent(MainActivity.this, ReproductorActivity.class);
+                i.putExtra("datos", Cuenta.completar(MainActivity.this, datosJson));
+                startActivityForResult(i, PEDIR_VIDEO);
+            });
+        }
+
+        /** Descargar la lista M3U de una dirección. Contesta en window.alListaBajada(ok, error). */
+        @JavascriptInterface
+        public void bajarLista(String url) {
+            new Thread(() -> {
+                String error = null;
+                try { ListaM3u.descargar(MainActivity.this, Cuenta.completar(MainActivity.this, url)); }
+                catch (Exception e) { error = e.getMessage() != null ? e.getMessage() : "No se pudo descargar la lista"; }
+                final String js = "window.alListaBajada && window.alListaBajada(" + (error == null) + ","
+                        + JSONObject.quote(error == null ? "" : error) + ")";
+                runOnUiThread(() -> web.evaluateJavascript(js, null));
+            }).start();
+        }
+
+        // --- Cuenta IPTV, cifrada (Cuenta.java). La web solo ve "{U}" y "{P}".
+        @JavascriptInterface
+        public boolean guardarCuenta(String usuario, String clave) {
+            try { Cuenta.guardar(MainActivity.this, usuario, clave); return true; } catch (Exception e) { return false; }
+        }
+        // --- Grabaciones (móvil): Grabaciones.java y GrabacionServicio.java
+        @JavascriptInterface
+        public String programarGrabacion(String json) {
+            try { return Grabaciones.programar(MainActivity.this, new JSONObject(json)); }
+            catch (Exception e) { return "No se pudo programar la grabación"; }
+        }
+        @JavascriptInterface
+        public String grabaciones() { return Grabaciones.lista(MainActivity.this); }
+        @JavascriptInterface
+        public void borrarGrabacion(String id) { Grabaciones.borrar(MainActivity.this, id); }
+        @JavascriptInterface
+        public void pararGrabacion() { GrabacionServicio.parar(MainActivity.this, "parada"); }
+        @JavascriptInterface
+        public long espacioLibre() { return Grabaciones.carpeta(MainActivity.this).getUsableSpace(); }
+
+        /** Tele: su dirección en la Wi‑Fi, para el QR de «mandar la lista desde el móvil». */
+        @JavascriptInterface
+        public String miDireccion() { return ReceptorService.miDireccion(); }
+
+        @JavascriptInterface
+        public boolean hayCuenta() { return Cuenta.hay(MainActivity.this); }
+
+        // --- «Datos del partido» en el reproductor (lo prepara reproduccion/panel.js) ---
+        @JavascriptInterface
+        public void panelPartido(String clave, String html, String partido) {
+            long id = 0; try { id = Long.parseLong(partido); } catch (Exception ignorado) { }
+            ReproductorActivity.ponerPanel(clave, html == null ? "" : html, id);
+        }
+        /** Avisos de gol en este móvil (Goles.java): {activo, clave, via, favoritos, cajas, nombre}. */
+        @JavascriptInterface
+        public void avisosGol(String json) {
+            try {
+                if (new JSONObject(json).optBoolean("activo") && Build.VERSION.SDK_INT >= 33
+                        && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED)
+                    runOnUiThread(() -> requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 80));
+            } catch (Exception ignorado) { }
+            Goles.configurar(MainActivity.this, json);
+        }
+        @JavascriptInterface
+        public void avisoPartido(String texto) { ReproductorActivity.avisoPartido(texto); }
+
+        // --- Vigilancia de la cuenta (móviles, opcional): VigilaCuenta.java ---
+        @JavascriptInterface
+        public void vigilarCuenta(String json) {
+            try {
+                if (new JSONObject(json).optBoolean("activa") && Build.VERSION.SDK_INT >= 33
+                        && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED)
+                    runOnUiThread(() -> requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 79));
+            } catch (Exception ignorado) { }
+            VigilaCuenta.configurar(MainActivity.this, json);
+        }
+        @JavascriptInterface
+        public String historialCuenta() { return VigilaCuenta.historial(MainActivity.this); }
+        @JavascriptInterface
+        public void borrarHistorialCuenta() { VigilaCuenta.borrarHistorial(MainActivity.this); }
+        /**
+         * Petición web sin las limitaciones del navegador (los servidores IPTV no dejan a una web
+         * pedirles nada directamente). Pone el usuario y la contraseña ({U}/{P}).
+         * Contesta en window.alRespuestaWeb(id, ok, texto).
+         */
+        @JavascriptInterface
+        public void pedirWeb(String id, String url) { pedirWebCon(id, url, "{}"); }
+
+        /** Igual, con cabeceras (p. ej. la clave de API-Football va en "x-apisports-key"). */
+        @JavascriptInterface
+        public void pedirWebCon(String id, String url, String cabeceras) {
+            new Thread(() -> {
+                boolean ok = false; String texto = "";
+                try {
+                    java.net.HttpURLConnection c = (java.net.HttpURLConnection)
+                            new java.net.URL(Cuenta.completar(MainActivity.this, url)).openConnection();
+                    c.setConnectTimeout(5000); c.setReadTimeout(8000);
+                    JSONObject cab = new JSONObject(cabeceras == null || cabeceras.isEmpty() ? "{}" : cabeceras);
+                    // Las APIs con clave (fútbol) quieren solo sus cabeceras: sin el "soy VLC" de los canales
+                    if (cab.length() == 0) c.setRequestProperty("User-Agent", "VLC/3.0.20 LibVLC/3.0.20");
+                    try {
+                        for (java.util.Iterator<String> it = cab.keys(); it.hasNext(); ) { String k = it.next(); c.setRequestProperty(k, cab.getString(k)); }
+                    } catch (Exception ignorado) { }
+                    c.setInstanceFollowRedirects(true);
+                    ok = c.getResponseCode() == 200;
+                    try (java.io.InputStream in = ok ? c.getInputStream() : c.getErrorStream()) {
+                        if (in != null) {
+                            java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream();
+                            byte[] t = new byte[16384]; int n;
+                            while ((n = in.read(t)) > 0 && b.size() < 10_000_000) b.write(t, 0, n);   // un día entero de partidos ocupa varios MB
+                            texto = b.toString("UTF-8");
+                        }
+                    }
+                    c.disconnect();
+                } catch (Exception e) { texto = e.getMessage() != null ? e.getMessage() : "error"; }
+                final String js = "window.alRespuestaWeb && window.alRespuestaWeb(" + JSONObject.quote(id) + "," + ok + "," + JSONObject.quote(texto) + ")";
+                runOnUiThread(() -> web.evaluateJavascript(js, null));
+            }).start();
+        }
+
+        /** Ya leída la lista descargada: borrar el archivo (lleva el usuario y la contraseña dentro). */
+        @JavascriptInterface
+        public void borrarListaLeida() { //noinspection ResultOfMethodCallIgnored
+            ListaM3u.archivo(MainActivity.this).delete(); }
+        /** Solo para lo que tiene que salir del aparato tal cual (mandar la lista a una tele de casa). */
+        @JavascriptInterface
+        public String completar(String texto) { return Cuenta.completar(MainActivity.this, texto); }
+
+        /** Tele: lista que ha mandado un móvil y falta por cargar ({tipo, url|nombre}) o "". */
+        @JavascriptInterface
+        public String listaPendiente() {
+            String l = listaPendiente;
+            listaPendiente = null;
+            return l == null ? "" : l;
+        }
+
+        /** Nombre de este aparato (el que verán los móviles al mandar algo a esta tele). */
+        @JavascriptInterface
+        public String nombre() { return ReceptorService.nombreTele(MainActivity.this); }
+
+        /** true en la tele (mando), false en un móvil (táctil). */
+        @JavascriptInterface
+        public boolean esTele() {
+            return MainActivity.esTele(MainActivity.this);
+        }
+
+        /** Lo que mandó un móvil y falta por reproducir (se entrega una sola vez). */
+        @JavascriptInterface
+        public String pendiente() {
+            String p = pendiente;
+            pendiente = null;
+            return p == null ? "" : p;
+        }
+
+        // --- Avisos de partidos y programas ---
+        @JavascriptInterface
+        public void programarAvisos(String json) {
+            if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
+                    != android.content.pm.PackageManager.PERMISSION_GRANTED && !json.equals("[]"))
+                runOnUiThread(() -> requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 78));
+            Avisos.programar(MainActivity.this, json);
+        }
+
+        // --- Descargas (móviles) ---
+        @JavascriptInterface
+        public void descargar(String datosJson) {
+            try {
+                // Android 13+: permiso para mostrar la notificación con el progreso
+                if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
+                        != android.content.pm.PackageManager.PERMISSION_GRANTED)
+                    runOnUiThread(() -> requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 77));
+                descargas.descargar(new JSONObject(Cuenta.completar(MainActivity.this, datosJson)));
+                runOnUiThread(() -> android.widget.Toast.makeText(MainActivity.this,
+                        "Descargando (solo con Wi-Fi). Lo verás en la barra de notificaciones.",
+                        android.widget.Toast.LENGTH_LONG).show());
+            } catch (Exception e) {
+                runOnUiThread(() -> android.widget.Toast.makeText(MainActivity.this,
+                        "No se pudo descargar", android.widget.Toast.LENGTH_SHORT).show());
+            }
+        }
+
+        /** Lista de descargas con su estado (JSON). */
+        @JavascriptInterface
+        public String descargas() { return descargas.lista().toString(); }
+
+        /** Archivo ya descargado de esa película/episodio ("" si no hay). */
+        @JavascriptInterface
+        public String descargada(String clave) { return descargas.archivo(clave); }
+
+        @JavascriptInterface
+        public void borrarDescarga(String clave) { descargas.borrar(clave); }
+
+        /** Botón del micrófono del buscador: escuchar y devolver el texto a la web. */
+        @JavascriptInterface
+        public void voz() {
+            runOnUiThread(MainActivity.this::escucharVoz);
+        }
+
+        /** Botón "Salir de la app" del menú: cerrarla del todo (no dejarla en segundo plano). */
+        /** Tele: poner nuestro "Seguir viendo" en la pantalla de inicio de Google TV. */
+        @JavascriptInterface
+        public void seguirViendo(String json) {
+            new Thread(() -> {
+                try { SeguirViendo.publicar(MainActivity.this, new JSONArray(json)); } catch (Exception ignorado) { }
+            }).start();
+        }
+
+        /** Ajustes → Diagnóstico de reproducción. */
+        @JavascriptInterface
+        public String diagnostico() { return Diagnostico.texto(); }
+
+        /** Versión de la app (Ajustes → Versión). */
+        @JavascriptInterface
+        public String version() {
+            try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionName; }
+            catch (Exception e) { return ""; }
+        }
+
+        /** "Ver en la tele": buscar teles DLNA de casa (la Samsung). Contesta en window.alEncontrarTeles. */
+        @JavascriptInterface
+        public void buscarTeles() {
+            new Thread(() -> {
+                // A la vez: teles con nuestra app (se anuncian en la Wi‑Fi) y teles DLNA (Samsung…)
+                final JSONArray[] nuestras = {new JSONArray()};
+                Thread t = new Thread(() -> nuestras[0] = Descubridor.buscar(MainActivity.this, 3000));
+                t.start();
+                JSONArray todas = Dlna.buscar(MainActivity.this, 4000);
+                try { t.join(8000); } catch (InterruptedException ignorado) { }
+                for (int i = 0; i < nuestras[0].length(); i++) todas.put(nuestras[0].opt(i));
+                String r = todas.toString();
+                runOnUiThread(() -> web.evaluateJavascript(
+                        "window.alEncontrarTeles && window.alEncontrarTeles(" + r + ")", null));
+            }).start();
+        }
+
+        /** Añadir una tele DLNA escribiendo su IP. Contesta en window.alAnadirTele(tele o null, ip). */
+        @JavascriptInterface
+        public void teleDlnaPorIp(String ip) {
+            new Thread(() -> {
+                JSONObject t = Dlna.porIp(ip.trim());
+                final String js = "window.alAnadirTele && window.alAnadirTele(" + (t != null ? t.toString() : "null")
+                        + "," + JSONObject.quote(ip.trim()) + ")";
+                runOnUiThread(() -> web.evaluateJavascript(js, null));
+            }).start();
+        }
+
+        /** Mandar un vídeo a una tele DLNA. Contesta en window.alEnviarDlna(ok, nombre). */
+        @JavascriptInterface
+        public void enviarDlna(String datosJson) {
+            new Thread(() -> {
+                boolean ok = false;
+                String nombre = "";
+                try {
+                    JSONObject d = new JSONObject(Cuenta.completar(MainActivity.this, datosJson));
+                    nombre = d.optString("nombre");
+                    List<String> urls = new ArrayList<>();
+                    JSONArray u = d.getJSONArray("urls");
+                    for (int i = 0; i < u.length(); i++) urls.add(u.getString(i));
+                    List<String> relevos = new ArrayList<>();
+                    JSONArray r = d.optJSONArray("relevos");
+                    for (int i = 0; r != null && i < r.length(); i++) relevos.add(r.getString(i));
+                    ok = Dlna.enviar(d.getString("dlna"), urls, d.optString("titulo"),
+                            d.optDouble("inicio", 0), d.optBoolean("directo"), relevos);
+                } catch (Exception ignorado) { }
+                final String js = "window.alEnviarDlna && window.alEnviarDlna(" + ok + "," + JSONObject.quote(nombre) + ")";
+                runOnUiThread(() -> web.evaluateJavascript(js, null));
+            }).start();
+        }
+
+        @JavascriptInterface
+        public void salir() {
+            runOnUiThread(MainActivity.this::finishAndRemoveTask);
+        }
+    }
+
+    /** Reconocimiento de voz de Google (en la tele, el mismo que usa el mando). */
+    private void escucharVoz() {
+        Intent i = new Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL,
+                        android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, "es-ES")
+                .putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT, "¿Qué quieres ver?");
+        try { startActivityForResult(i, PEDIR_VOZ); }
+        catch (Exception e) {
+            android.widget.Toast.makeText(this, "Este aparato no tiene reconocimiento de voz",
+                    android.widget.Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    /** Al cerrar el vídeo: se avisa a la web de por dónde ibas (para "Seguir viendo"). */
+    @Override
+    protected void onActivityResult(int peticion, int resultado, Intent datos) {
+        super.onActivityResult(peticion, resultado, datos);
+        if (peticion == PEDIR_ARCHIVO) {                   // archivo elegido -> a la web
+            if (alElegirArchivo != null) {
+                Uri u = datos == null || resultado != RESULT_OK ? null : datos.getData();
+                alElegirArchivo.onReceiveValue(u == null ? null : new Uri[]{u});
+                alElegirArchivo = null;
+            }
+            return;
+        }
+        if (peticion == PEDIR_VOZ) {                       // lo que se ha dicho -> al buscador
+            java.util.ArrayList<String> oido = datos == null ? null
+                    : datos.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS);
+            if (oido != null && !oido.isEmpty())
+                web.evaluateJavascript("window.alOirVoz && window.alOirVoz(" + JSONObject.quote(oido.get(0)) + ")", null);
+            return;
+        }
+        if (peticion != PEDIR_VIDEO || datos == null) return;
+        String js = "window.alSalirDelReproductor && window.alSalirDelReproductor("
+                + JSONObject.quote(datos.getStringExtra("clave")) + ","
+                + datos.getLongExtra("pos", 0) + ","
+                + datos.getLongExtra("dur", 0) + ","
+                + datos.getBooleanExtra("terminado", false) + ","
+                + (datos.getStringExtra("estado") != null ? datos.getStringExtra("estado") : "null") + ")";
+        web.evaluateJavascript(js, null);
+    }
+
+    /** El móvil (como mando) escribe algo: va a la búsqueda de la pantalla en la que se esté. */
+    void escribirDesdeMando(String texto) {
+        web.evaluateJavascript("window.alEscribirDesdeMando && window.alEscribirDesdeMando(" + JSONObject.quote(texto) + ")", null);
+    }
+
+    /** Botón Atrás del mando: primero dentro de la web (pantalla anterior); si no hay, salir. */
+    @Override
+    public boolean onKeyDown(int tecla, KeyEvent evento) {
+        // Botón de búsqueda del mando (si lo manda a la app): buscar con la voz
+        if (tecla == KeyEvent.KEYCODE_SEARCH) { escucharVoz(); return true; }
+        if (tecla == KeyEvent.KEYCODE_BACK && web.canGoBack()) {
+            web.goBack();
+            return true;
+        }
+        return super.onKeyDown(tecla, evento);
+    }
+
+    @Override protected void onDestroy() { if (viva == this) viva = null; super.onDestroy(); }
+    @Override protected void onPause()  { super.onPause();  web.onPause(); Mando.yaNoEstaDelante(this); Avisos.alSonar = null; }
+    @Override protected void onResume() {
+        super.onResume();
+        Mando.estaDelante(this);
+        Avisos.alSonar = () -> runOnUiThread(() -> web.evaluateJavascript("window.alSonarAviso && window.alSonarAviso()", null));
+        web.onResume();
+        // Al volver del reproductor, a veces la pantalla se quedaba en negro hasta pulsar
+        // una tecla: el WebView no se repintaba. Forzar el repintado y darle el foco.
+        web.postDelayed(() -> {
+            web.requestFocus();
+            web.invalidate();
+            web.evaluateJavascript("window.alVolverALaApp && window.alVolverALaApp()", null);
+        }, 150);
+    }
+}

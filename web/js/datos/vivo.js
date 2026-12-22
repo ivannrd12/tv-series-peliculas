@@ -1,0 +1,145 @@
+/* =============================================================================
+   datos/vivo.js — Datos del partido que se está viendo (botón «Datos del partido»
+   del reproductor). Sin pantallas: lo pinta reproduccion/panel.js.
+
+   Mientras el reproductor tiene puesto un canal con partido (Deportes.enCanal):
+     · cada minuto mira qué partidos de esa competición van en juego (compartido con
+       la caja; desde 15 min antes del inicio);
+     · rehace la clasificación con esos resultados (tablaEnVivo);
+     · si un gol de OTRO partido cambia el puesto o la zona de alguno de los
+       equipos que ves (o de tus favoritos de esa liga), avisa dentro del reproductor;
+     · los goles del partido que estás viendo NUNCA se avisan, y su resultado entra
+       en la clasificación con RETRASO de margen, para que no te adelante nada.
+   Al cerrar el reproductor se para todo (ni una consulta más).
+   ============================================================================= */
+
+const Vivo = {
+  RETRASO: 120e3,                 // margen para el resultado del partido que ves si no se puede medir el retraso
+  medido: -1,                     // retraso real de la emisión (ms), medido por el reproductor (-1 = no se sabe)
+  CADA: 60e3,                     // cada minuto (ESPN no tiene límite de consultas)
+  clave: null, f: null, _t: null,
+  vistos: new Map(),              // id → {local, visit, goles} de los partidos vistos en juego (los otros)
+  propio: [],                     // [[hora en que se vio, goles]] del partido que se ve
+  tabla: null, tablaBase: null, otros: [], hora: 0, resumen: null,
+
+  empezar(clave) {
+    if (clave === this.clave && this.f) return;
+    this.parar();
+    const f = Deportes.activo() ? Deportes.enCanal(clave) : null;
+    if (!f) return;
+    Object.assign(this, { clave, f, vistos: new Map(), propio: [], tabla: null, tablaBase: null, otros: [], hora: 0, medido: -1, resumen: null });
+    Conexion.apuntarPartido(f.id);                             // la caja sabe qué partido se ve (los avisos de gol lo callan)
+    this.tick();
+    this._t = setInterval(() => this.tick(), this.CADA);
+  },
+  parar() {
+    if (this.f) Conexion.apuntarPartido(0);
+    clearInterval(this._t); this._t = null; this.clave = null; this.f = null;
+  },
+
+  /**
+   * Margen para que el resultado del partido que ves entre en la tabla: el retraso medido
+   * de la emisión + 30 s (lo que tarda la API en enterarse no cuenta a favor). Sin medir: 2 min.
+   */
+  margen() { return this.medido >= 0 ? this.medido + 30e3 : this.RETRASO; },
+
+  /** ¿Tiene clasificación su competición? */
+  conTabla() { return !!(Deportes.competiciones()[this.f.liga]?.tabla ?? COMPETICIONES[this.f.liga]?.[2]); },
+
+  /** Lo que ya se ve en pantalla del partido propio: el último resultado con más de RETRASO. */
+  golesPropios(ahora = Date.now()) {
+    const ya = this.propio.filter(([t]) => ahora - t >= this.margen());
+    return ya.length ? ya.at(-1)[1] : null;
+  },
+
+  async tick() {
+    const f = this.f;
+    if (!f) return;
+    try {
+      if (this.conTabla() && !this.tablaBase) this.tablaBase = await Deportes.clasificacion(f.liga).catch(() => null);
+      const ahora = Date.now();
+      const avisos = [];
+      if (ahora / 1000 >= f.ini - 15 * 60 && this.f === f) {
+        const vivos = await Deportes.enVivo(f.liga);
+        if (this.f !== f) return;                                  // se cambió de canal mientras tanto
+        for (const x of vivos) {
+          if (x.id === f.id) {                                     // el que se ve: solo para la tabla, con retraso
+            const k = x.goles.join("-");
+            if (!this.propio.length || this.propio.at(-1)[1].join("-") !== k) this.propio.push([ahora, x.goles]);
+            continue;
+          }
+          const antes = this.vistos.get(x.id);
+          // (solo en fútbol: en baloncesto el marcador cambia cada pocos segundos)
+          if (antes && antes.goles.join("-") !== x.goles.join("-") && this.tablaBase && esFutbol(f.liga)) {
+            const aviso = this.golQueAfecta(antes, x);
+            if (aviso) avisos.push(aviso);
+          }
+          this.vistos.set(x.id, x);
+        }
+        this.otros = vivos.filter(x => x.id !== f.id);
+      }
+      if (this.f === f) this.resumen = await Deportes.resumen(f).catch(() => this.resumen);   // racha y alineaciones
+      // En fútbol, la tabla con los resultados en juego; en otros deportes, la de siempre
+      this.tabla = !this.tablaBase ? null : esFutbol(f.liga) ? tablaEnVivo(this.tablaBase, this.resultados()) : this.tablaBase;
+      this.hora = ahora;
+      Eventos.lanzar("vivo", { avisos });
+    } catch (e) { /* sin red o sin consultas: se queda lo último */ }
+  },
+
+  /** Resultados que entran en la tabla: los otros partidos tal cual y el propio con retraso. */
+  resultados(cambiar = null) {
+    const r = [...this.vistos.values()].map(x => cambiar && x.id === cambiar.id ? cambiar : x);
+    const g = this.golesPropios();
+    if (g) r.push({ ...this.f, goles: g });
+    return r;
+  },
+
+  /** Equipos a vigilar: los dos que se ven y los favoritos que están en esta tabla. */
+  vigilados() {
+    const ids = new Set([this.f.local.id, this.f.visit.id]);
+    for (const e of Deportes.favoritos()) if (e.dep === deporteDe(this.f.liga) && this.tablaBase.some(r => r.id === e.id)) ids.add(e.id);
+    return [...ids];
+  },
+
+  /** Si el gol (antes → ahora) cambia el puesto o la zona de algún vigilado: el texto del aviso. */
+  golQueAfecta(antes, ahora) {
+    const t1 = tablaEnVivo(this.tablaBase, this.resultados(antes)), t2 = tablaEnVivo(this.tablaBase, this.resultados(ahora));
+    const marco = ahora.goles[0] > antes.goles[0] ? ahora.local : ahora.visit;
+    const cambios = [];
+    for (const id of this.vigilados()) {
+      const a = t1.find(r => r.id === id), b = t2.find(r => r.id === id);
+      if (!a || !b || a.pos === b.pos) continue;
+      const za = zonaCorta(a.zona), zb = zonaCorta(b.zona);
+      const sube = b.pos < a.pos;
+      // Bajando importa de dónde sale (Champions); subiendo, adónde entra. Si no hay zona, lo otro.
+      const zona = za === zb ? "" : sube ? (zb ? ` y entra en ${zonaTexto(zb)}` : ` y sale ${deZona(zonaTexto(za))}`)
+        : (za ? ` y sale ${deZona(zonaTexto(za))}` : ` y entra en ${zonaTexto(zb)}`);
+      cambios.push(`${b.n} ${sube ? "sube" : "baja"} al ${b.pos}.º${zona}`);
+    }
+    if (!cambios.length) return null;
+    return `⚽ Gol del ${marco.n} (${ahora.local.n} ${ahora.goles[0]}-${ahora.goles[1]} ${ahora.visit.n}): ${cambios.join("; ")}`;
+  },
+};
+
+/**
+ * Clasificación con resultados en juego encima: a cada equipo se le suman el partido,
+ * los puntos y la diferencia de goles; se reordena (puntos, diferencia, puesto de antes)
+ * y la zona va con el PUESTO, no con el equipo (el 4.º es Champions sea quien sea).
+ */
+function tablaEnVivo(tabla, resultados) {
+  const filas = tabla.map(r => ({ ...r, antes: r.pos }));
+  const por = new Map(filas.map(r => [r.id, r]));
+  for (const x of resultados) {
+    const l = por.get(x.local.id), v = por.get(x.visit.id);
+    if (!l || !v || !x.goles) continue;
+    const [gl, gv] = x.goles;
+    l.pj++; v.pj++; l.dg += gl - gv; v.dg += gv - gl;
+    if (gl > gv) { l.pts += 3; l.g++; v.p++; } else if (gl < gv) { v.pts += 3; v.g++; l.p++; } else { l.pts++; v.pts++; l.e++; v.e++; }
+  }
+  const zonas = Object.fromEntries(tabla.map(r => [r.pos, r.zona]));
+  return filas.sort((a, b) => b.pts - a.pts || b.dg - a.dg || a.antes - b.antes)
+    .map((r, i) => ({ ...r, pos: i + 1, zona: zonas[i + 1] ?? r.zona }));
+}
+
+/** El reproductor mide cada 30 s cuánto va por detrás de la realidad lo que se ve. */
+window.alRetrasoMedido = ms => { Vivo.medido = ms; };

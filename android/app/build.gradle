@@ -1,0 +1,62 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'es.ivan.tvsp'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'es.ivan.tvsp'
+        minSdk 24          // Android 7 o superior (cualquier Google TV / Android TV actual)
+        targetSdk 35
+        // En GitHub la versión sale de la etiqueta (v3.11 → "3.11", código 3110). Debe subir siempre.
+        def v = System.getenv("TVSP_VERSION") ?: "3.11"
+        def n = (v.tokenize('.') + ['0', '0', '0'])[0..2].collect { it.toInteger() }
+        versionName v
+        versionCode Math.max(46, n[0] * 1000 + n[1] * 10 + n[2])
+    }
+
+    // Firma: las claves NO están en el repositorio. Vienen de variables de entorno
+    // (en GitHub, de sus "secretos"): TVSP_FIRMA (ruta del .jks), TVSP_FIRMA_CLAVE y TVSP_FIRMA_ALIAS.
+    // Sin ellas se firma con la clave de depuración (vale para probar, pero no se instala encima
+    // de la versión oficial: Android exige la misma firma para actualizar).
+    def firma = System.getenv("TVSP_FIRMA")
+    signingConfigs {
+        propia {
+            if (firma) {
+                storeFile file(firma)
+                storePassword System.getenv("TVSP_FIRMA_CLAVE")
+                keyAlias System.getenv("TVSP_FIRMA_ALIAS") ?: "tvsp"
+                keyPassword System.getenv("TVSP_FIRMA_CLAVE")
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig firma ? signingConfigs.propia : signingConfigs.debug
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    // Sirve la web guardada dentro de la app como si fuera una página https normal
+    implementation 'androidx.webkit:webkit:1.12.1'
+    implementation 'androidx.tvprovider:tvprovider:1.0.0'   // "Seguir viendo" en el inicio de Google TV
+    // ExoPlayer (Media3): el reproductor oficial de Android
+    implementation 'androidx.media3:media3-exoplayer:1.6.1'
+    implementation 'androidx.media3:media3-exoplayer-hls:1.6.1'   // directos en .m3u8
+    implementation 'androidx.media3:media3-ui:1.6.1'              // barra, botones, pistas de audio
+    // FFmpeg para el sonido: Dolby (AC-3/E-AC-3), DTS, MP2… en móviles que no lo traen
+    // (versión ya compilada que publica el proyecto Jellyfin, a juego con Media3 1.6.1)
+    implementation 'org.jellyfin.media3:media3-ffmpeg-decoder:1.6.1+2'
+    // Pruebas en el PC (sin aparato): lógica de goles y hora de emisión
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.json:json:20240303'   // el org.json de Android en el PC solo trae "huecos"
+}
+
+// Avisos de "API experimental" de Media3: no deben parar la compilación
+android { lint { abortOnError false; checkReleaseBuilds false } }
