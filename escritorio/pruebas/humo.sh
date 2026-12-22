@@ -6,6 +6,7 @@
 #      comprueba fallos, cambio de canal, «Datos del partido» y la salida.
 # Uso: escritorio/pruebas/humo.sh
 set -e
+export PYTHONUTF8=1 PYTHONIOENCODING=utf-8      # en Windows, para poder escribir ✓ y ✗
 cd "$(dirname "$0")/.."
 ELECTRON=node_modules/electron/dist/electron
 [ -f "$ELECTRON.exe" ] && ELECTRON="$ELECTRON.exe"                 # Windows
