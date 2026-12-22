@@ -71,6 +71,9 @@ GENEROS = {"genres": [{"id": 28, "name": "Acción"}, {"id": 878, "name": "Cienci
 
 def tmdb_simulado(route):
     u = route.request.url
+    if "api_key=mala" in u:                 # una clave que TMDB rechaza
+        return route.fulfill(status=401, content_type="application/json", body='{"status_code":7}',
+                             headers={"Access-Control-Allow-Origin": "*"})
     if "/genre/" in u:
         cuerpo = GENEROS
     elif "/videos" in u:
@@ -188,7 +191,7 @@ window.Nativo = {
 class Aparato:
     """Un móvil o una tele con la app. Recoge los errores de JavaScript de la página."""
 
-    def __init__(self, navegador, tele=False, nombre="Móvil", sin_app=False):
+    def __init__(self, navegador, tele=False, nombre="Móvil", sin_app=False, clave_aviso=False):
         tam = {"width": 1280, "height": 720} if tele else {"width": 390, "height": 844}
         self.ctx = navegador.new_context(viewport=tam)
         self.ctx.route("https://api.themoviedb.org/**", tmdb_simulado)
@@ -201,6 +204,9 @@ class Aparato:
         self.pag = self.ctx.new_page()
         self.errores = []
         self.pag.on("pageerror", lambda e: self.errores.append(str(e)))
+        # El aviso de «pon tu clave de TMDB» saldría en todas las pruebas: solo lo mira la suya
+        if not clave_aviso:
+            self.pag.add_init_script("localStorage.setItem('tmdbAviso', '1')")
         if not sin_app:                     # sin_app: como un navegador normal (sin window.Nativo)
             self.pag.add_init_script(NATIVO % {"tele": "true" if tele else "false",
                                                "nombre": json.dumps(nombre), "caja": PUERTO_CAJA})

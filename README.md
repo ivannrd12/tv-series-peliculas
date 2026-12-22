@@ -18,7 +18,8 @@ Todo se descarga de la página **[Releases](../../releases/latest)** (última ve
 
 ## Qué puede hacer (resumen)
 
-- **Directos, películas y series** de tu lista, ordenados por secciones, con carátulas, sinopsis y notas (TMDB).
+- **Directos, películas y series** de tu lista, ordenados por secciones, con carátulas, sinopsis y notas
+  (TMDB, con [tu propia clave gratuita](docs/INSTALAR.md#carátulas-y-sinopsis-tu-clave-de-tmdb)).
 - **Guía de programación** (EPG) con buscador de programas y «qué echan ahora».
 - **Partidos de hoy** con escudos, competición y canal; **ficha del partido** (clasificación en directo,
   racha, alineaciones, qué se juegan) y **avisos de gol sin spoilers** (de ESPN, gratis y sin clave).

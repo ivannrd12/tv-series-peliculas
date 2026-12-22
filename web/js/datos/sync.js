@@ -11,7 +11,12 @@
    Los perfiles se emparejan por el nombre ("Iván" en el móvil = "Iván" en la tele).
    Para sincronizar algo nuevo del perfil: añadirlo a Perfil (con hora) y a
    PARTES aquí abajo; lo demás es automático.
+   Lo que es de la casa y no de una persona (la clave de TMDB) va en una entrada
+   especial, CASA, con la forma de un perfil borrado: así las versiones antiguas
+   la guardan y la devuelven sin tocarla ni enseñarla. Sus datos van en su parte F.
    ============================================================================= */
+
+const CASA = "~casa~";
 
 const Sync = {
   trabajando: false, otraVez: false, ultima: 0, ultimoError: "",
@@ -82,6 +87,7 @@ const Sync = {
       const r = e.F ? e : Perfil.migrar(e);
       res[llavePerfil(p.nombre)] = { nombre: p.nombre, color: p.color, avatar: p.avatar || "", t: p.t || 1, borrado: 0, ...this.partes(r) };
     }
+    res[CASA] = { nombre: "", color: "", avatar: "", t: 1, borrado: 1, ...Perfil.vacio(), F: ClaveTmdb.casa() };
     return res;
   },
   partes: r => Object.fromEntries(PARTES_PERFIL.map(p => [p, r[p] || {}])),
@@ -115,6 +121,7 @@ const Sync = {
     let cambio = false;
     const lista = await perfilesDisponibles(), borrados = {}, nueva = [];
     for (const [k, p] of Object.entries(junto)) {
+      if (k === CASA) { cambio = ClaveTmdb.recibir(p.F) || cambio; continue; }
       if (p.borrado) { borrados[k] = p.t; continue; }
       let mio = lista.find(x => llavePerfil(x.nombre) === k);
       const datos = { nombre: p.nombre, color: p.color, avatar: p.avatar || "", t: p.t };

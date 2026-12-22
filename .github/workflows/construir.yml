@@ -1,8 +1,8 @@
 # Prueba y compila la app en cada cambio. Con una etiqueta de versión (git tag v3.11 && git push --tags)
 # además publica en "Releases": el APK (móviles y teles), el instalador de Windows y Linux (.deb y AppImage).
 #
+# Las versiones públicas NO llevan clave de TMDB: cada persona pone la suya en la app (es gratis).
 # Secretos que hay que poner en GitHub (Settings → Secrets and variables → Actions):
-#   TMDB_CLAVE         clave de themoviedb.org (sin ella la app pide una en Ajustes)
 #   TVSP_FIRMA_B64     el archivo .jks de la firma de Android, en base64 (base64 -w0 tvsp.jks)
 #   TVSP_FIRMA_CLAVE   contraseña de ese .jks
 #   TVSP_FIRMA_ALIAS   alias de la clave (normalmente: tvsp)
@@ -61,7 +61,6 @@ jobs:
           fi
       - name: Pruebas y APK
         env:
-          TMDB_CLAVE: ${{ secrets.TMDB_CLAVE }}
           TVSP_FIRMA_CLAVE: ${{ secrets.TVSP_FIRMA_CLAVE }}
           TVSP_FIRMA_ALIAS: ${{ secrets.TVSP_FIRMA_ALIAS }}
         run: |
@@ -95,7 +94,6 @@ jobs:
           herramientas/preparar-web.sh
           escritorio/pruebas/humo.sh
       - name: Compilar
-        env: { TMDB_CLAVE: "${{ secrets.TMDB_CLAVE }}" }
         run: |
           cd escritorio
           ./construir.sh
@@ -138,7 +136,6 @@ jobs:
           herramientas/preparar-web.sh
           escritorio/pruebas/humo.sh
       - name: Compilar
-        env: { TMDB_CLAVE: "${{ secrets.TMDB_CLAVE }}" }
         run: cd escritorio && ./construir.sh --win
       - uses: actions/upload-artifact@v4
         with: { name: windows, path: escritorio/dist/*.exe }

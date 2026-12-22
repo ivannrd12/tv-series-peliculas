@@ -16,7 +16,9 @@ La interfaz es la misma en todos los aparatos. Lo que solo existe en algunos est
 ## Ver la tele, películas y series
 
 - **Secciones** ordenadas como en tu lista (sin duplicados), con **carátulas, sinopsis, notas y reparto** de
-  TMDB y **«Dónde ver»** (en qué plataformas está una peli o serie).
+  TMDB y **«Dónde ver»** (en qué plataformas está una peli o serie). Necesita tu propia clave gratuita de TMDB
+  ([cómo conseguirla](INSTALAR.md#carátulas-y-sinopsis-tu-clave-de-tmdb)); se pone en un aparato y llega sola
+  a los demás de casa.
 - **Ficha de serie** con temporadas y capítulos, con títulos y resúmenes del proveedor; aviso de
   **capítulos nuevos** de las series que sigues.
 - **Seguir viendo**: vuelve justo donde lo dejaste, en cualquier aparato de casa.

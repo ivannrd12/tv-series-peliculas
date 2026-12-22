@@ -70,7 +70,7 @@ function mostrarAjustes() {
       accion("caidos", "Volver a mostrar lo marcado como caído", cuenta(Caidos.cuantos(), "elemento marcado", "elementos marcados")),
       accion("guia", "Actualizar la guía de programación", "Se actualiza sola cada pocas horas"),
       elegir("caratulas", "Buscar carátulas y sinopsis", `<span id="aj-meta">${textoMeta()}</span>`),
-      accion("tmdb", "«Dónde ver»: clave de TMDB", localStorage.getItem("tmdb") ? "Usando tu clave" : TMDB_INCLUIDA ? "Usando la clave incluida" : "Sin clave: «Dónde ver» desactivado"),
+      accion("tmdb", "Carátulas y sinopsis: clave de TMDB", { propia: "Usando tu clave", incluida: "Usando la clave incluida en la app" }[ClaveTmdb.origen()] || "Sin clave: pon la tuya (es gratis)"),
     ])}
     ${grupo("Deportes", [
       elegir("deportes", "Datos de fútbol", "Escudos, clasificación, alineaciones… (de ESPN, gratis y sin clave)"),
@@ -187,10 +187,7 @@ const ACCIONES_AJUSTES = {
   }),
   "deportes-favoritos": () => elegirEquiposFavoritos(),
   "deportes-competiciones": () => elegirCompeticiones(),
-  tmdb: () => pedirTexto("Clave de TMDB", "Pega la clave (escribe - para volver a la incluida)", localStorage.getItem("tmdb") || "", v => {
-    if (v === "-") localStorage.removeItem("tmdb"); else localStorage.setItem("tmdb", v);
-    Meta.empezar(); nota("Clave guardada"); mostrarAjustes();
-  }),
+  tmdb: () => pedirClaveTmdb(),
   "act-lista": () => hechoEnAjustes(async () => {
     nota("Descargando la lista…");
     nota(await Lista.actualizarSiToca(true) ? "Lista actualizada" : "No se pudo descargar la lista");

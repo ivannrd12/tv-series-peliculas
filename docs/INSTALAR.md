@@ -97,10 +97,32 @@ Para distribuciones que no usan `.deb` (Fedora, Arch, openSUSE…). No se instal
 1. **Pon tu lista**: pega la dirección M3U de tu proveedor o elige el archivo. En la tele, escanea el QR
    con el móvil y mándala desde allí.
 2. **Crea tu perfil** y elige avatar.
-3. En **Ajustes** elige idioma de audio y subtítulos, tus **competiciones y equipos favoritos** y, si quieres,
+3. Pon tu **clave de TMDB** para ver carátulas y sinopsis (ver el apartado siguiente). La app te lo
+   propone una vez; si lo dejas para luego, está en *Ajustes → Carátulas y sinopsis*.
+4. En **Ajustes** elige idioma de audio y subtítulos, tus **competiciones y equipos favoritos** y, si quieres,
    los avisos de gol (desactivados por defecto).
-4. Si tienes la app en la tele y en el móvil, en la misma Wi‑Fi se encuentran solos: los perfiles se
+5. Si tienes la app en la tele y en el móvil, en la misma Wi‑Fi se encuentran solos: los perfiles se
    sincronizan y puedes **enviar a la tele** o usar el móvil como **mando**.
+
+## Carátulas y sinopsis: tu clave de TMDB
+
+Las carátulas, sinopsis, notas, reparto y «Dónde ver» vienen de **TMDB** (The Movie Database). Es gratis
+para uso personal, pero cada persona necesita **su propia clave**: la app no trae ninguna. Sin clave todo
+lo demás funciona igual (canales, guía, deportes, grabar…).
+
+1. Crea una cuenta en **[themoviedb.org](https://www.themoviedb.org/signup)** y confirma el correo.
+2. Entra en **[Ajustes → API](https://www.themoviedb.org/settings/api)** y pulsa *Crear / Request an API key*.
+3. Elige **Developer** (uso personal, no comercial) y acepta las condiciones.
+4. Rellena el formulario. Unas respuestas que valen:
+   - *Tipo de uso*: Personal · *Nombre de la aplicación*: TV, series y películas
+   - *URL de la aplicación*: la de este proyecto en GitHub · *Resumen*: «Carátulas y sinopsis para mi reproductor IPTV personal»
+   - Tus datos de contacto.
+5. Copia la **Clave de la API** (*API Key*, 32 letras y números). También vale el *token de lectura*, el largo.
+6. En la app: *Ajustes → Carátulas y sinopsis*, pégala y pulsa **Guardar**. La app comprueba que funciona.
+
+**En la tele no hace falta teclearla**: ponla en el móvil y llega sola a la tele de casa (y a los demás
+aparatos de la misma Wi‑Fi) al sincronizar. Si solo tienes la tele, puedes escribirla en ella usando el
+móvil como mando.
 
 ## Actualizar
 
@@ -125,5 +147,5 @@ Las grabaciones y descargas no se borran al desinstalar: están en tu carpeta de
   que permitir la app en el Firewall (redes privadas).
 - **Un canal se corta** (Android): en el reproductor, *Ajustes → ¿Por qué se corta?* te dice si es la Wi‑Fi, internet,
   el proveedor o el canal.
-- **No salen carátulas**: la versión compilada en GitHub trae una clave de TMDB; si compilas tú la app sin
-  ella, pon tu propia clave gratuita de themoviedb.org en Ajustes.
+- **No salen carátulas**: falta tu clave de TMDB o no es correcta → *Ajustes → Carátulas y sinopsis*
+  (ver [cómo conseguirla](#carátulas-y-sinopsis-tu-clave-de-tmdb)).

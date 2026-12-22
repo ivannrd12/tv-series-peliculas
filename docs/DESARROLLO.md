@@ -13,9 +13,11 @@ herramientas/   preparar-web.sh: crea web/js/nucleo/claves.js con la clave de TM
 .github/        compila y publica todo en GitHub (construir.yml)
 ```
 
-**Claves fuera del código**: el repositorio es público. La clave de TMDB llega al compilar (variable
-`TMDB_CLAVE`, en GitHub un secreto) y se escribe en `web/js/nucleo/claves.js`, que no se sube. La firma de
-Android tampoco está aquí (ver «Publicar una versión»).
+**Claves fuera del código**: el repositorio es público. Las versiones publicadas no llevan clave de TMDB:
+cada persona pone la suya (`pantallas/clavetmdb.js`) y se comparte con los aparatos de casa al sincronizar
+(entrada `CASA` de `datos/sync.js`). Para una compilación propia se puede meter una con la variable
+`TMDB_CLAVE` (la escribe `herramientas/preparar-web.sh` en `web/js/nucleo/claves.js`, que no se sube).
+La firma de Android tampoco está aquí (ver «Publicar una versión»).
 
 ## La web (`web/js/`)
 
@@ -130,7 +132,6 @@ Secretos de GitHub (*Settings → Secrets and variables → Actions*), una sola 
 
 | Secreto | Qué es |
 |---|---|
-| `TMDB_CLAVE` | clave de themoviedb.org |
 | `TVSP_FIRMA_B64` | el `.jks` de la firma de Android en base64: `base64 -w0 tvsp.jks` |
 | `TVSP_FIRMA_CLAVE` | contraseña del `.jks` |
 | `TVSP_FIRMA_ALIAS` | alias de la clave (`tvsp`) |

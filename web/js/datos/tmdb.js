@@ -9,9 +9,9 @@
 
 const Tmdb = {
   API: "https://api.themoviedb.org/3",
-  /** GET a TMDB en español. Clave v3 (corta, va en la dirección) o token v4 (largo, va en la cabecera). */
-  async pedir(ruta, params = {}) {
-    const clave = claveTmdb();
+  /** GET a TMDB en español. Clave v3 (corta, va en la dirección) o token v4 (largo, va en la cabecera).
+      clave: otra para probarla antes de guardarla (pantallas/clavetmdb.js). */
+  async pedir(ruta, params = {}, clave = claveTmdb()) {
     const p = new URLSearchParams({ language: "es-ES", ...params });
     const cab = {};
     if (clave.length > 40) cab.Authorization = "Bearer " + clave; else p.set("api_key", clave);

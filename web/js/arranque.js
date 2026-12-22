@@ -21,8 +21,9 @@ async function arrancar() {
 
   Meta.empezar();                                   // carátulas, sinopsis y notas que falten
   if (EN_APP) Abierto.empezar();                    // canales en abierto: su emisión gratuita oficial (1 vez al día)
-  Vigilancia.configurar();
-  Deportes.actualizar().catch(() => {});            // fútbol: partidos de hoy y mañana (escudos en los canales)                          // móvil: avisos si usan la cuenta fuera de casa (si está activado)
+  Vigilancia.configurar();                          // móvil: avisos si usan la cuenta fuera de casa (si está activado)
+  setTimeout(avisoClaveTmdb, 4000);                 // sin clave de TMDB: explicarlo una vez
+  Deportes.actualizar().catch(() => {});            // fútbol: partidos de hoy y mañana (escudos en los canales)
   Avisos.vigilar();                                 // avisos con la app abierta (móvil)
   publicarSeguirViendo();
   Lista.actualizarSiToca();                         // la lista, si es una dirección, cada 12 h

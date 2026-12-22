@@ -7,6 +7,8 @@
   como mando. El vídeo lo reproduce mpv (en Windows va incluido).
 - Las teles y los móviles encuentran también el ordenador en la red para enviarle lo que eliges.
 - Instaladores para todos los aparatos en Releases y guía de instalación paso a paso.
+- **Tu propia clave de TMDB** para carátulas y sinopsis: la app explica cómo conseguirla (gratis), la
+  comprueba al guardarla y la pasa sola a la tele y a los demás aparatos de casa.
 
 ## 3.10
 

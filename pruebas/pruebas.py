@@ -23,9 +23,9 @@ def prueba(f):
     return f
 
 
-def preparado(nav, tele=False, nombre="Móvil", perfil="Iván"):
+def preparado(nav, tele=False, nombre="Móvil", perfil="Iván", **otros):
     """Aparato con la lista cargada y un perfil abierto."""
-    a = Aparato(nav, tele=tele, nombre=nombre)
+    a = Aparato(nav, tele=tele, nombre=nombre, **otros)
     a.cargar_lista()
     a.esperar(0.5)
     if a.js("!document.querySelector('.perfil[data-id]')"):
@@ -142,6 +142,35 @@ def sincronizar(nav, srv):
     R.comprobar("borrar el perfil lo borra en el otro", b.js("perfilesDisponibles().then(l => l.length)") == 0)
     R.sin_errores(a, "móvil A"); R.sin_errores(b, "móvil B")
     a.cerrar(); b.cerrar()
+
+
+@prueba
+def clave_tmdb(nav, srv):
+    print("Clave de TMDB de cada uno: aviso una vez, comprobarla y que llegue a la tele")
+    a = preparado(nav, nombre="Móvil A", clave_aviso=True)
+    a.esperar(7.0)
+    R.comprobar("sin clave, lo explica una vez", "carátulas" in a.js("document.querySelector('.dialogo')?.innerText || ''"))
+    a.pag.click(".dialogo [data-si]"); a.esperar(0.5)
+    R.comprobar("«Poner mi clave» abre los pasos", a.js("!!document.querySelector('.dlg-pasos')"))
+    a.pag.fill(".dialogo .dlg-texto", "mala"); a.pag.click(".dialogo [data-si]"); a.esperar(1.0)
+    R.comprobar("una clave mala no se guarda", "no es válida" in a.pag.inner_text(".dlg-estado") and not a.js("localStorage.getItem('tmdb')"))
+    a.pag.fill(".dialogo .dlg-texto", " abc123buena "); a.pag.click(".dialogo [data-si]"); a.esperar(1.0)
+    R.comprobar("una buena se guarda (sin espacios)", a.js("localStorage.getItem('tmdb')") == "abc123buena")
+    R.comprobar("y se cierra la ventanita", not a.js("!!document.querySelector('.dialogo')"))
+    a.ir("#/ajustes")
+    R.comprobar("Ajustes dice que usa tu clave", "Usando tu clave" in a.pag.inner_text("[data-accion='tmdb']"))
+    a.esperar(3.0)                          # se sincroniza con la caja
+    t = preparado(nav, tele=True, nombre="Tele", clave_aviso=True)
+    t.js("Sync.ahora()"); t.esperar(1.5)
+    R.comprobar("la clave llega a la tele sola", t.js("localStorage.getItem('tmdb')") == "abc123buena")
+    R.comprobar("y la tele no pide la clave", not t.js("!!document.querySelector('.dialogo')"))
+    R.comprobar("la clave no sale como perfil", t.js("perfilesDisponibles().then(l => l.map(p => p.nombre))") == ["Iván"])
+    a.ir("#/ajustes"); a.pag.click("[data-accion='tmdb']"); a.esperar(0.4)
+    a.pag.click(".dialogo [data-quitar]"); a.esperar(3.5)
+    t.js("Sync.ahora()"); t.esperar(1.5)
+    R.comprobar("quitarla en el móvil la quita en la tele", not t.js("localStorage.getItem('tmdb')"))
+    R.sin_errores(a, "móvil"); R.sin_errores(t, "tele")
+    a.cerrar(); t.cerrar()
 
 
 @prueba
