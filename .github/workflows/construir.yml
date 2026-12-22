@@ -107,10 +107,14 @@ jobs:
           cd escritorio && npm ci
       - name: Prueba de humo (app y reproductor)
         run: |
-          herramientas/preparar-web.sh
-          # Si falla, lo que dijo la prueba se ve en el resumen de la ejecución (sin iniciar sesión)
-          set +e; escritorio/pruebas/humo.sh 2>&1 | tee humo.log; r=${PIPESTATUS[0]}; set -e
-          if [ "$r" != 0 ]; then { echo '### Prueba de humo fallida'; echo '```'; tail -n 120 humo.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"; fi
+          # Si falla, lo que dijo la prueba sale como aviso en el resumen (se ve sin iniciar sesión)
+          set +e
+          { herramientas/preparar-web.sh && escritorio/pruebas/humo.sh; } > humo.log 2>&1; r=$?
+          cat humo.log
+          if [ "$r" != 0 ]; then
+            echo "::error title=Prueba de humo::$(tail -c 3500 humo.log | tr -d '\r' | sed ':a;N;$!ba;s/%/%25/g;s/\n/%0A/g')"
+            { echo '### Prueba de humo fallida'; echo '```'; tail -n 120 humo.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          fi
           exit $r
       - name: Compilar
         run: |
@@ -152,10 +156,14 @@ jobs:
           cd escritorio && npm ci
       - name: Prueba de humo (app y reproductor)
         run: |
-          herramientas/preparar-web.sh
-          # Si falla, lo que dijo la prueba se ve en el resumen de la ejecución (sin iniciar sesión)
-          set +e; escritorio/pruebas/humo.sh 2>&1 | tee humo.log; r=${PIPESTATUS[0]}; set -e
-          if [ "$r" != 0 ]; then { echo '### Prueba de humo fallida'; echo '```'; tail -n 120 humo.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"; fi
+          # Si falla, lo que dijo la prueba sale como aviso en el resumen (se ve sin iniciar sesión)
+          set +e
+          { herramientas/preparar-web.sh && escritorio/pruebas/humo.sh; } > humo.log 2>&1; r=$?
+          cat humo.log
+          if [ "$r" != 0 ]; then
+            echo "::error title=Prueba de humo::$(tail -c 3500 humo.log | tr -d '\r' | sed ':a;N;$!ba;s/%/%25/g;s/\n/%0A/g')"
+            { echo '### Prueba de humo fallida'; echo '```'; tail -n 120 humo.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          fi
           exit $r
       - name: Compilar
         run: cd escritorio && ./construir.sh --win
