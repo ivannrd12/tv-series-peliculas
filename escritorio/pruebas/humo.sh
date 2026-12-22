@@ -37,11 +37,14 @@ export TVSP_PRUEBA_JS='(async () => {
   r.borrada = JSON.parse(Nativo.grabaciones()).length === 0;
   return r;
 })()'
-OUT=$(timeout 90 $XVFB $ELECTRON . --no-sandbox 2>&1 | grep "^PRUEBA " | sed 's/^PRUEBA //')
+LOG=$(mktemp)
+timeout 90 $XVFB $ELECTRON . --no-sandbox > "$LOG" 2>&1 || true
+OUT=$(grep "^PRUEBA " "$LOG" | sed 's/^PRUEBA //' | tr -d '\r')
+[ -n "$OUT" ] || { echo "✗ escritorio: la app no contestó. Lo que dijo:"; cat "$LOG"; exit 1; }
 echo "$OUT"
-$PY - "$OUT" <<'PY'
-import json, sys
-d = json.loads(sys.argv[1]); r = d["resultado"] or {}
+OUT="$OUT" $PY - <<'PY'
+import json, os, sys
+d = json.loads(os.environ["OUT"]); r = d["resultado"] or {}
 mal = [k for k, v in r.items() if v in (False, 0, None)] + (["errores: " + "; ".join(d["errores"])] if d["errores"] else [])
 print("✓ escritorio: todo bien" if not mal and r else "✗ escritorio: " + ", ".join(mal or ["sin resultado"]))
 sys.exit(1 if mal or not r else 0)
@@ -57,12 +60,14 @@ VIDEO=$!
 trap 'kill $SERVIDOR $VIDEO 2>/dev/null; rm -rf "$VIDEOS"' EXIT
 sleep 1
 unset TVSP_PRUEBA_JS
-OUT=$(TVSP_PRUEBA_ESPERA=1500 TVSP_PRUEBA_REPRODUCTOR=http://127.0.0.1:9556 TVSP_MPV_EXTRA="--vo=null --ao=null" \
-  timeout 120 $XVFB $ELECTRON . --no-sandbox 2>&1 | grep "^PRUEBA " | sed 's/^PRUEBA //')
+TVSP_PRUEBA_ESPERA=1500 TVSP_PRUEBA_REPRODUCTOR=http://127.0.0.1:9556 TVSP_MPV_EXTRA="--vo=null --ao=null" \
+  timeout 120 $XVFB $ELECTRON . --no-sandbox > "$LOG" 2>&1 || true
+OUT=$(grep "^PRUEBA " "$LOG" | sed 's/^PRUEBA //' | tr -d '\r')
+[ -n "$OUT" ] || { echo "✗ reproductor: la app no contestó. Lo que dijo:"; cat "$LOG"; exit 1; }
 echo "$OUT"
-$PY - "$OUT" <<'PY'
-import json, sys
-d = json.loads(sys.argv[1]); r = d["resultado"] or {}
+OUT="$OUT" $PY - <<'PY'
+import json, os, sys
+d = json.loads(os.environ["OUT"]); r = d["resultado"] or {}
 mal = [k for k, v in r.items() if not v] + (["errores: " + "; ".join(d["errores"])] if d["errores"] else [])
 print("✓ reproductor: todo bien" if not mal and r else "✗ reproductor: " + ", ".join(mal or ["sin resultado"]))
 sys.exit(1 if mal or not r else 0)
