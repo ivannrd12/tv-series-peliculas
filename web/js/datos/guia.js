@@ -142,7 +142,7 @@ function partidosDeHoy() {
   const { base, canales } = Catalogo.epg;
   const ahora = Date.now() / 1000;
   const mañana = new Date(); mañana.setHours(24, 0, 0, 0);
-  const finDia = mañana / 1000 + 3 * 3600;                   // hasta las 3:00 (partidos de madrugada)
+  const finDia = mañana / 1000 + 6 * 3600;                   // hasta las 6:00 (madrugada: NBA, NFL…)
   const porPartido = new Map();
   for (const tipo of ["Deportes", "TV"]) {
     for (const it of canalesGuia(tipo, "")) {
@@ -156,7 +156,7 @@ function partidosDeHoy() {
         const fase = parte1.includes(":") ? parte1.split(":")[0].trim() : "";
         const equipos = (parte1.includes(":") ? parte1.slice(parte1.indexOf(":") + 1) : parte1)
           .replace(/\s*T\d{2}\/\d{2}\s*$/, "").replace(/\s*\(VO\)\s*/i, " ").trim();
-        if (!/\s[-–]\s|\svs\.?\s/i.test(equipos)) continue;   // tiene que ser "X - Y"
+        if (!/\s[-–@]\s|\svs\.?\s|\sat\s/i.test(equipos)) continue;   // tiene que ser "X - Y" (o "X @ Y", "X vs Y")
         // "Día 4 - 3ª ronda", "Etapa 5 - Montaña"… tienen guion pero no son un partido
         if (/^d[ií]a\s*\d|ronda|etapa|sesi[oó]n|clasificaci[oó]n|entrenamientos/i.test(equipos)) continue;
         const k = normalizar(equipos).replace(/[^a-z0-9]/g, "");
@@ -167,7 +167,37 @@ function partidosDeHoy() {
       }
     }
   }
+  sumarPartidosDeLaApi(porPartido, ahora, finDia);
   return [...porPartido.values()].sort((x, y) => x.ini - y.ini);
+}
+
+/**
+ * Lo contrario: partidos de las competiciones que se siguen (ESPN) que la guía echa con otro formato
+ * ("NBA: Golden State Warriors-Phoenix Suns", sin "DIRECTO"…). Se busca en los canales de deportes un
+ * programa a esa hora (±90 min) que nombre a los dos equipos.
+ */
+function sumarPartidosDeLaApi(porPartido, ahora, finDia) {
+  if (typeof Deportes === "undefined" || !Deportes.partidos.length) return;
+  const ya = [...porPartido.values()].map(p => Deportes.emparejar(p)?.id).filter(Boolean);
+  const faltan = Deportes.partidos.filter(f => !ya.includes(f.id) && f.estado !== "post" && f.ini < finDia && f.ini > ahora - 4 * 3600);
+  if (!faltan.length) return;
+  const { base, canales } = Catalogo.epg;
+  const candidatos = [];                                     // programas largos de hoy en canales de deportes
+  for (const it of canalesGuia("Deportes", "")) {
+    for (const [a, b, titulo] of canales[it.c] || []) {
+      const ini = base + a * 60, fin = base + b * 60;
+      if (fin <= ahora || ini >= finDia || fin - ini < 45 * 60 || NO_PARTIDO.test(titulo)) continue;
+      candidatos.push({ it, ini, fin, texto: normalizar(titulo) });
+    }
+  }
+  for (const f of faltan) {
+    const de = candidatos.filter(c => Math.abs(c.ini - f.ini) <= 90 * 60 && equipoEn(f.local, c.texto) && equipoEn(f.visit, c.texto));
+    if (!de.length) continue;
+    const p = { equipos: `${f.local.n} - ${f.visit.n}`, competicion: f.comp, fase: "", ini: Math.min(...de.map(c => c.ini)),
+      fin: Math.max(...de.map(c => c.fin)), canales: [] };
+    for (const c of de) if (!p.canales.some(k => k.c === c.it.c)) p.canales.push(c.it);
+    porPartido.set("api" + f.id, p);
+  }
 }
 
 /**

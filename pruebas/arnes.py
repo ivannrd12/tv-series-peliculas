@@ -132,17 +132,24 @@ window.Nativo = {
       competitions: [{ competitors: [{ homeAway: 'home', team: eq(l[0], l[1]), score: String(gl) }, { homeAway: 'away', team: eq(v[0], v[1]), score: String(gv) }] }] });
     const fila = (rank, id, n, pts, desc) => ({ team: eq(id, n), note: desc ? { description: desc } : undefined,
       stats: [['rank', rank], ['points', pts], ['gamesPlayed', 17], ['wins', 10], ['ties', 3], ['losses', 4], ['pointDifferential', 0]].map(([name, value]) => ({ name, value })) });
-    const slug = (url.match(/sports\/[a-z]+\/([^/]+)\//) || [])[1];
+    const slug = (url.match(/sports\\/[a-z]+\\/([^/]+)\\//) || [])[1];
     const liga = { leagues: [{ logos: [{ href: 'https://a.espncdn.com/i/leaguelogos/soccer/500/' + slug + '.png' }] }] };
     if (slug === 'esp.w.1') return alRespuestaWeb(id, true, '{}');            // una que ESPN «no tiene»
     const ini = window.__iniPartido || Catalogo.epg.base + 200 * 60, d = new Date(ini * 1000);
     const dia = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
+    // Un partido de la NBA con nombres completos y ciudad, como los da ESPN
+    const warriors = ini2 => { const e = ev(2002, ini2, [9, 'Warriors'], [21, 'Suns']), c = e.competitions[0].competitors;
+      Object.assign(c[0].team, { displayName: 'Golden State Warriors', location: 'Golden State' });
+      Object.assign(c[1].team, { displayName: 'Phoenix Suns', location: 'Phoenix' }); return e; };
     let r = {};
-    if (url.includes('/scoreboard?dates=')) {
+    if (url.includes('/teams')) {
+      r = slug === 'nba' ? { sports: [{ leagues: [{ teams: [[13, 'Lakers'], [2, 'Celtics'], [15, 'Bucks'], [9, 'Warriors'], [21, 'Suns']]
+        .map(([i, n]) => ({ team: { id: String(i), shortDisplayName: n, displayName: n, logos: [{ href: 'https://a.espncdn.com/i/teamlogos/nba/500/' + i + '.png' }] } })) }] }] } : {};
+    } else if (url.includes('/scoreboard?dates=')) {
       const pide = url.match(/dates=(\d+)/)[1];
       r = { ...liga, events: pide !== dia ? [] : slug === 'esp.1' ? [ev(1001, ini, [529, 'Barcelona'], [541, 'Real Madrid'])]
           : slug === 'eng.1' ? [ev(1002, ini, [33, 'Manchester United'], [40, 'Liverpool'])]
-          : slug === 'nba' ? [ev(2001, window.__iniNba || ini, [13, 'Lakers'], [2, 'Celtics'])] : [] };
+          : slug === 'nba' ? [ev(2001, window.__iniNba || ini, [13, 'Lakers'], [2, 'Celtics']), warriors(window.__iniNba2 || ini)] : [] };
     } else if (url.includes('/scoreboard')) {
       r = { ...liga, events: slug === 'esp.1' ? (window.__vivo || []).map(([id, l, v, gl, gv, min]) => ev(id, ini, l, v, 'in', gl, gv, min + "'")) : [] };
     } else if (url.includes('/standings')) {

@@ -7,12 +7,14 @@ para probar la sincronización y el mando sin aparatos de verdad.
 import http.server
 import json
 import sys
+import time
 
 estado = {"v": 0, "datos": {}}
 mando = []          # órdenes recibidas (para comprobarlas desde las pruebas: GET /mando)
 viendo = {}         # aparato -> {aparato, que}
 deportes = {}       # nombre -> {k, t, datos}
 partidos = {}       # aparato -> id del partido que ve
+soltados = {}       # aparato -> cuándo dejó de ver algo (como ReceptorService)
 
 
 class Caja(http.server.BaseHTTPRequestHandler):
@@ -38,6 +40,9 @@ class Caja(http.server.BaseHTTPRequestHandler):
         if self.path.startswith("/viendo"):
             l = [dict(v, **({"partido": partidos[a]} if a in partidos else {})) for a, v in viendo.items()]
             l += [{"aparato": a, "que": "", "partido": p} for a, p in partidos.items() if a not in viendo]
+            ahora = time.time()
+            l += [{"aparato": a, "que": "", "hace": int((ahora - t) * 1000)} for a, t in soltados.items()
+                  if ahora - t < 300 and a not in partidos]
             self.wfile.write(json.dumps(l).encode())
             return
         self.wfile.write(json.dumps(mando if self.path.startswith("/mando") else estado).encode())
@@ -47,8 +52,9 @@ class Caja(http.server.BaseHTTPRequestHandler):
         if self.path.startswith("/viendo"):
             if cuerpo.get("que"):
                 viendo[cuerpo["aparato"]] = {"aparato": cuerpo["aparato"], "que": cuerpo["que"]}
-            else:
-                viendo.pop(cuerpo.get("aparato"), None)
+                soltados.pop(cuerpo["aparato"], None)
+            elif viendo.pop(cuerpo.get("aparato"), None):
+                soltados[cuerpo["aparato"]] = time.time()
             if "partido" in cuerpo:
                 if cuerpo["partido"]:
                     partidos[cuerpo["aparato"]] = cuerpo["partido"]

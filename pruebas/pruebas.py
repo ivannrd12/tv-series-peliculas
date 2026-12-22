@@ -368,9 +368,15 @@ def conexion(nav, srv):
     a.js("void reproducir(Catalogo.items.find(i => i.t === 'TV' && !Abierto.urlDe(i.c)).c, 0)"); a.esperar(0.5)
     R.comprobar("con la conexión libre, el canal se abre al momento", (a.js("window.__tarda") or 9999) < 200, a.js("window.__tarda"))
     a.js("alSalirDelReproductor('x', 0, 0, false, null)"); a.esperar(0.2)
-    # En casa nadie ve nada pero la cuenta está en uso -> fuera de casa
+    # Otro aparato de casa acaba de cerrar un canal: el proveedor aún lo cuenta un rato, pero no está «en uso»
+    for que in ["DAZN 1", ""]:
+        a.js(f"fetch('http://127.0.0.1:8738/viendo', {{ method: 'POST', headers: {{ 'Content-Type': 'application/json' }}, body: JSON.stringify({{ aparato: 'Ordenador salón', que: '{que}' }}) }})"); a.esperar(0.2)
     a.js("window.__proveedor.enUso = 1; Conexion.ultimoMio = 0"); a.esperar(0.2); a.js("Conexion.refrescar()"); a.esperar(0.3)
+    R.comprobar("lo que otro aparato acaba de dejar de ver no sale «en uso»", "Conexión libre" in linea(), linea())
+    # En casa nadie ve nada (ni acaba de ver) pero la cuenta está en uso -> fuera de casa
+    a.js("Conexion.SOLTAR = 0; Conexion.refrescar()"); a.esperar(0.3)
     R.comprobar("«En uso: fuera de casa» si en casa nadie ve nada", "fuera de casa" in linea(), linea())
+    a.js("Conexion.SOLTAR = 150000")
     a.ir("#/ajustes", 1.2)
     R.comprobar("Ajustes → Tu cuenta: caducidad", "en 3 días" in a.js("document.querySelector('#aj-caduca').textContent"), a.js("document.querySelector('#aj-caduca')?.textContent"))
     # Sin proveedor que lo dé: nada de esto aparece y se reproduce sin preguntar
@@ -756,6 +762,23 @@ def otros_deportes(nav, srv):
     a.js("document.querySelector('.dialogo [data-no]').click()"); a.esperar(1.0)
     R.comprobar("favorito de la NBA guardado aparte del fútbol", a.js("!!Perfil.D['e:basketball:13'][0] && !Deportes.esFavorito(13) && Deportes.esFavorito(13, 'basketball')"))
     R.comprobar("el partido de tu equipo de la NBA sale con ★", a.js(f"(Deportes._porCanal = null, Deportes.enCanal({json.dumps(canal)}).fav)") is True)
+    # Todos los equipos (de la lista de ESPN, no solo de la clasificación) y partidos con otro formato en la guía
+    a.ir("#/ajustes", 0.8)
+    a.js("document.querySelector('[data-accion=\"deportes-favoritos\"]').click()"); a.esperar(0.8)
+    a.pag.fill(".buscar-equipo", "warriors"); a.esperar(0.2)
+    R.comprobar("salen equipos que no están en la clasificación (Warriors)", "Warriors" in a.js("document.querySelector('.lista-equipos').innerText"))
+    a.js("document.querySelector('.equipo-fila').click()"); a.esperar(0.2)
+    a.js("document.querySelector('.dialogo [data-no]').click()"); a.esperar(1.0)
+    a.js("""(() => { const dep = Catalogo.items.filter(i => i.d && i.t === 'Deportes');
+      Catalogo.epg.canales[dep[1].c] = [[0, 230, 'Otro'], [230, 380, 'NBA: Golden State-Phoenix Suns']];
+      window.__iniNba2 = Catalogo.epg.base + 240 * 60; localStorage.removeItem('dep:dia:nba:' + hoyTexto()); Deportes._mem = {}; })()""")
+    a.js("Deportes.actualizar()"); a.esperar(1.2)
+    canal2 = a.js("Catalogo.items.filter(i => i.d && i.t === 'Deportes')[1].c")
+    R.comprobar("partido de la guía sin «DIRECTO» y con la ciudad (Golden State-Phoenix Suns)", a.js(f"(Deportes._porCanal = null, Deportes.enCanal({json.dumps(canal2)})?.id)") == 2002)
+    a.ir("#/inicio", 1.0)
+    R.comprobar("y sale en «Partidos de hoy» con ★ (favorito)", "Warriors" in a.js("document.querySelector('#partidos')?.innerText || ''")
+                and a.js("partidosDeHoy().some(p => Deportes.emparejar(p)?.id === 2002)"))
+    a.ir("#/ajustes", 0.8)
     # Logos de todas las competiciones al abrir la lista; la que ESPN no tiene, fuera
     a.js("localStorage.removeItem('dep-logos'); localStorage.removeItem('dep-noexiste')")
     a.js("document.querySelector('[data-accion=\"deportes-competiciones\"]').click()"); a.esperar(2.0)

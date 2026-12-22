@@ -217,13 +217,21 @@ const Deportes = {
   },
   async racha(f) { return (await this.resumen(f)).racha; },
 
-  /** Equipos para elegir favoritos: los de las ligas con clasificación que se siguen. */
+  /** Todos los equipos de una competición (la lista de ESPN, completa aunque la clasificación no lo esté). Vale 1 semana. */
+  equiposLiga(slug) {
+    return this.dato("equipos:" + slug, 7 * 864e5, async () => espnEquipos(await this.pedirJson(`/site/v2/sports/${deporteDe(slug)}/${slug}/teams`)));
+  },
+
+  /** Equipos para elegir favoritos: los de las competiciones con clasificación que se siguen
+   *  (de la lista de equipos de ESPN; si no la da, de la clasificación). */
   async equipos() {
     const res = [], vistos = new Set(), ligas = Object.entries(this.competiciones()).filter(([, c]) => c.tabla);
     let error = null;
     await Promise.all(ligas.map(async ([slug, c]) => {
       try {
-        for (const e of await this.clasificacion(slug)) if (!vistos.has(slug + e.id)) { vistos.add(slug + e.id); res.push({ id: e.id, n: e.n, l: e.l, liga: c.n, dep: deporteDe(slug) }); }
+        let lista = await this.equiposLiga(slug).catch(() => []);
+        if (!lista.length) lista = await this.clasificacion(slug);
+        for (const e of lista) if (!vistos.has(slug + e.id)) { vistos.add(slug + e.id); res.push({ id: e.id, n: e.n, l: e.l, liga: c.n, dep: deporteDe(slug) }); }
       } catch (e) { error = e; }
     }));
     if (!res.length && error) throw error;
@@ -285,8 +293,8 @@ const Deportes = {
     if (!this.partidos.length) return null;
     if (this._emparejados.has(p.equipos + p.ini)) return this._emparejados.get(p.equipos + p.ini);
     const texto = normalizar(p.equipos);
-    const f = this.partidos.find(x => Math.abs(x.ini - p.ini) <= 75 * 60
-      && equipoEnTexto(x.local.n, texto) && equipoEnTexto(x.visit.n, texto)) || null;
+    const f = this.partidos.find(x => Math.abs(x.ini - p.ini) <= 90 * 60
+      && equipoEn(x.local, texto) && equipoEn(x.visit, texto)) || null;
     this._emparejados.set(p.equipos + p.ini, f);
     return f;
   },
@@ -322,12 +330,17 @@ const Deportes = {
 /** Un partido de ESPN → { id, ini, estado ("pre" | "in" | "post"), liga, comp, ronda, local, visit, goles, min } */
 function espnPartido(e, slug) {
   const c = e.competitions?.[0] || {};
-  const eq = lado => { const x = (c.competitors || []).find(k => k.homeAway === lado) || {};
-    return { id: +x.team?.id || 0, n: x.team?.shortDisplayName || x.team?.displayName || "?", l: x.team?.logo || "", g: +x.score || 0 }; };
+  const futbol = esFutbol(slug);
+  const eq = lado => { const x = (c.competitors || []).find(k => k.homeAway === lado) || {}, t = x.team || {};
+    const n = t.shortDisplayName || t.displayName || "?";
+    // Otros nombres con los que lo escribe la guía (NBA: "Golden State Warriors", "Golden State").
+    // En fútbol no: la ciudad ("Madrid") valdría para varios equipos.
+    const a = futbol ? [] : [t.displayName, t.location].filter(x => x && x !== n);
+    return { id: +t.id || 0, n, a, l: t.logo || "", g: +x.score || 0 }; };
   const l = eq("home"), v = eq("away");
   return { id: +e.id, ini: Math.round(new Date(e.date) / 1000), estado: e.status?.type?.state || "pre",
     liga: slug, deporte: deporteDe(slug), comp: COMPETICIONES[slug]?.[0] || e.season?.name || slug, ronda: e.season?.slug || "",
-    local: { id: l.id, n: l.n, l: l.l }, visit: { id: v.id, n: v.n, l: v.l }, goles: [l.g, v.g], min: e.status?.displayClock || "" };
+    local: { id: l.id, n: l.n, a: l.a, l: l.l }, visit: { id: v.id, n: v.n, a: v.a, l: v.l }, goles: [l.g, v.g], min: e.status?.displayClock || "" };
 }
 
 /**
@@ -337,7 +350,9 @@ function espnPartido(e, slug) {
  */
 function espnTabla(j, slug = "") {
   const futbol = !slug || esFutbol(slug);
-  const grupos = futbol ? [j.children?.[0] || j] : (j.children?.length ? j.children : [j]);
+  // Las tablas pueden venir por conferencias y, dentro, por divisiones: se baja hasta donde haya equipos
+  const hojas = n => n.standings?.entries?.length ? [n] : (n.children || []).flatMap(hojas);
+  const grupos = futbol ? [j.children?.[0] || j] : (hojas(j).length ? hojas(j) : [j]);
   const filas = [];
   for (const gr of grupos) {
     const lista = (gr.standings?.entries || []).map(x => {
@@ -353,6 +368,13 @@ function espnTabla(j, slug = "") {
     filas.push(...lista.sort((a, b) => a.pos - b.pos));
   }
   return filas;
+}
+
+/** Lista de equipos de ESPN (/teams) → [{id, n, l}] */
+function espnEquipos(j) {
+  const lista = j.sports?.[0]?.leagues?.[0]?.teams || [];
+  return lista.map(x => x.team || x).filter(t => t && t.id)
+    .map(t => ({ id: +t.id, n: t.shortDisplayName || t.displayName || t.name || "?", l: t.logos?.[0]?.href || "" }));
 }
 
 /** Resumen de un partido de ESPN → { racha: {idEquipo: "VVEDV" (el más reciente al final)}, h2h, alineaciones } */
@@ -389,6 +411,8 @@ const ALIAS_API_EQUIPOS = { "atletico madrid": ["atleti"], "athletic club": ["at
   "paris saint germain": ["psg"], "bayern munchen": ["bayern"], "internazionale": ["inter"], "inter": ["internazionale"],
   "deportivo la coruna": ["deportivo", "depor"], "sporting gijon": ["sporting"], "racing santander": ["racing"],
   "real sociedad": ["la real"], "manchester united": ["man united", "man utd"], "manchester city": ["man city"] };
+/** ¿Sale este equipo (de un partido de ESPN) en el texto? Por su nombre o, si los tiene, por los otros. */
+const equipoEn = (eq, texto) => [eq.n, ...(eq.a || [])].some(n => n && equipoEnTexto(n, texto));
 function equipoEnTexto(nombre, texto) {
   const n = normalizar(nombre).replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
   const t = " " + texto.replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ") + " ";

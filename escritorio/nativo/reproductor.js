@@ -142,7 +142,7 @@ function evento(m) {
     if (e.directo) infoCanal();
   } else if (m.event === "end-file") {
     if (m.reason === "error") return falla();
-    if (m.reason === "eof" && !e.directo) { e.terminado = true; mpv("quit"); }
+    if (m.reason === "eof" && !e.directo) { e.terminado = true; salir(); }
   } else if (m.event === "client-message" && m.args && m.args[0] === "tvsp") {
     tecla(m.args[1], m.args[2]);
   }
@@ -155,7 +155,7 @@ function falla() {
   e.fallos.add(e.clave); e.bien.delete(e.clave);
   registro.apuntar(`No se puede reproducir: ${e.titulo}`);
   texto(`⚠ No se puede reproducir «${e.titulo}».` + (e.directo && e.canales.length > 1 ? "\nPrueba otro canal con ▲ ▼" : ""), 6000);
-  if (!e.directo) setTimeout(() => mpv("quit"), 4000);
+  if (!e.directo) setTimeout(salir, 4000);
 }
 
 // ---------------------------------------------------------------- canales
@@ -200,7 +200,7 @@ function tecla(accion, valor) {
     case "panel": panelVisible ? quitarPanel() : ponerPanel(); break;
     case "atras":
       if (panelVisible) quitarPanel();
-      else mpv("quit");
+      else salir();
       break;
   }
 }
@@ -259,7 +259,18 @@ function terminar() {
   if (v) { v.show(); v.focus(); }
 }
 
-function cerrar() { if (proceso) { mpv("quit"); setTimeout(() => { try { proceso && proceso.kill(); } catch (e) { /* ya cerrado */ } }, 1500); } }
+/**
+ * Cerrar el vídeo de verdad: primero "stop" (corta la descarga al momento, para que el proveedor
+ * suelte la conexión cuanto antes), luego "quit" y, si mpv no se ha ido en 2 s, se le cierra a la fuerza.
+ */
+function salir() {
+  const p = proceso;
+  if (!p) return;
+  mpv("stop"); mpv("quit");
+  setTimeout(() => { if (p.exitCode === null && p.signalCode === null) { registro.apuntar("mpv no se cerró: se cierra a la fuerza"); try { p.kill(); } catch (e) { /* ya cerrado */ } } }, 2000);
+}
+
+function cerrar() { salir(); }
 
 /** Mando del móvil con el vídeo abierto. Devuelve false si no hay vídeo. */
 function orden(o) {

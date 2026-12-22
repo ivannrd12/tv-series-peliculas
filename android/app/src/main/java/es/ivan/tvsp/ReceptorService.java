@@ -206,7 +206,11 @@ public class ReceptorService extends Service {
     /** que = "" para decir que ya no ve nada. */
     static synchronized void ponerViendo(String aparato, String que) {
         if (aparato == null || aparato.isEmpty()) return;
-        if (que == null || que.isEmpty()) { viendo.remove(aparato); return; }
+        if (que == null || que.isEmpty()) {
+            if (viendo.remove(aparato) != null) soltados.put(aparato, System.currentTimeMillis());
+            return;
+        }
+        soltados.remove(aparato);
         try { viendo.put(aparato, new JSONObject().put("aparato", aparato).put("que", que).put("t", System.currentTimeMillis())); }
         catch (Exception ignorado) { }
     }
@@ -218,6 +222,8 @@ public class ReceptorService extends Service {
         if (partido > 0) partidos.put(aparato, new long[]{partido, System.currentTimeMillis()}); else partidos.remove(aparato);
     }
     private static final java.util.Map<String, long[]> partidos = new java.util.HashMap<>();
+    /** Quién dejó de ver algo hace poco: el proveedor tarda un rato en soltar esa conexión. */
+    private static final java.util.Map<String, Long> soltados = new java.util.HashMap<>();
 
     private static synchronized String listaViendo() {
         long limite = System.currentTimeMillis() - 4 * 3600_000L;
@@ -240,6 +246,15 @@ public class ReceptorService extends Service {
             if (e.getValue()[1] < limite) { ip.remove(); continue; }
             if (conPartido.contains(e.getKey())) continue;
             try { l.put(new JSONObject().put("aparato", e.getKey()).put("que", "").put("partido", e.getValue()[0])); } catch (Exception ignorado) { }
+        }
+        // Los que acaban de dejar de ver algo (5 min): "hace" = milisegundos desde entonces
+        long ahora = System.currentTimeMillis();
+        java.util.Iterator<java.util.Map.Entry<String, Long>> is = soltados.entrySet().iterator();
+        while (is.hasNext()) {
+            java.util.Map.Entry<String, Long> e = is.next();
+            if (ahora - e.getValue() > 5 * 60_000L) { is.remove(); continue; }
+            if (partidos.containsKey(e.getKey())) continue;
+            try { l.put(new JSONObject().put("aparato", e.getKey()).put("que", "").put("hace", ahora - e.getValue())); } catch (Exception ignorado) { }
         }
         return l.toString();
     }

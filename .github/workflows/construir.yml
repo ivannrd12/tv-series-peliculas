@@ -50,6 +50,8 @@ jobs:
           python -m playwright install --with-deps chromium
           herramientas/preparar-web.sh
       - name: Pruebas
+        # Las pruebas simulan una guía de unas horas: lejos de la medianoche para que no cambie el día a mitad
+        env: { TZ: Asia/Tokyo }
         run: cd pruebas && python pruebas.py
 
   android:

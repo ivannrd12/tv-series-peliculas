@@ -11,6 +11,7 @@
    ============================================================================= */
 
 const Conexion = {
+  SOLTAR: 150_000,                  // lo que puede tardar el proveedor en soltar una conexión (ms)
   ultimoMio: 0,                     // cuándo dejó de ver algo este aparato (el proveedor tarda en soltarlo)
   viendoAqui: false,                // este aparato está viendo algo ahora (esa conexión es la suya)
   medido: null, horaMedido: 0,      // lo último preguntado: { estado (del proveedor), casa } y cuándo
@@ -38,12 +39,17 @@ const Conexion = {
   },
   queAqui: "",
 
-  /** Qué se ve en los aparatos de casa: [{aparato, que}] (sin este), o null si no se alcanza ninguna caja. */
+  /** Qué se ve en los aparatos de casa: [{aparato, que}] (sin este), o null si no se alcanza ninguna caja.
+   *  De paso apunta si otro aparato de casa acaba de dejar de ver algo (soltadoHace, en ms). */
+  soltadoHace: null,
   async enCasa() {
     for (const c of this.cajas()) {
       try {
         const l = await pedir(c + "/viendo", null, 1500);
-        return l.filter(v => v.aparato !== this.miNombre() && v.que);   // (que "" = ve un partido gratis: no ocupa)
+        const otros = l.filter(v => v.aparato !== this.miNombre());
+        const hace = otros.filter(v => typeof v.hace === "number").map(v => v.hace);
+        this.soltadoHace = hace.length ? Math.min(...hace) : null;
+        return otros.filter(v => v.que);                                 // (que "" = ve un partido gratis o lo acaba de dejar: no ocupa)
       } catch (e) { /* esta caja no responde: la siguiente */ }
     }
     return null;
@@ -84,8 +90,12 @@ const Conexion = {
 
   /** De lo medido a lo que se enseña. Lo que está viendo ESTE aparato no cuenta como "ocupado". */
   calcular({ estado, casa }) {
-    const reciente = this.viendoAqui || Date.now() - this.ultimoMio < 40_000;   // el proveedor puede contar aún lo mío
-    const enUso = reciente ? Math.max(0, estado.enUso - 1) : estado.enUso;
+    // El proveedor tarda en soltar una conexión cerrada (a veces un par de minutos): lo que se acaba de
+    // dejar de ver, aquí o en otro aparato de casa, no cuenta como "en uso".
+    const reciente = this.viendoAqui || Date.now() - this.ultimoMio < this.SOLTAR;
+    const otroSolto = !!casa && !casa.length && this.soltadoHace != null
+      && this.soltadoHace + (Date.now() - this.horaMedido) < this.SOLTAR;
+    const enUso = Math.max(0, estado.enUso - (reciente ? 1 : 0) - (otroSolto && !reciente ? 1 : 0));
     let quien = "";
     if (casa?.length) quien = casa.map(v => `${v.aparato} · ${v.que}`).join(", ");
     else if (enUso > 0 && casa) quien = "fuera de casa";       // en casa nadie ve nada, pero está en uso

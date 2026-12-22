@@ -1,5 +1,15 @@
 # Novedades
 
+## 3.12
+
+- **La conexión se libera antes al salir de un canal**: en el ordenador el reproductor se cierra del todo al
+  momento, y lo que un aparato de casa acaba de dejar de ver ya no sale «en uso» en los demás mientras el
+  proveedor tarda en soltarlo (hasta 2 minutos y medio).
+- **NBA y otros deportes**: en favoritos salen todos los equipos de la competición, y sus partidos se
+  encuentran en la guía aunque no lleven «DIRECTO» o vengan con la ciudad («Golden State-Phoenix Suns»).
+  Así salen en «Partidos de hoy», con su carátula y con «Datos del partido» al verlos. También los de
+  madrugada (hasta las 6:00).
+
 ## 3.11 — Windows y Linux
 
 - **Nueva app para Windows y Linux** con la misma interfaz y las mismas funciones que en el móvil: guía,
