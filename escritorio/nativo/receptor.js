@@ -14,6 +14,7 @@ const { Bonjour } = require("bonjour-service");
 const web = require("./web");
 const registro = require("./registro");
 const red = require("./red");
+const dlna = require("./dlna");
 
 const PUERTO = 8738;
 let servidor = null, bonjour = null, puerto = PUERTO;
@@ -24,10 +25,21 @@ const nombre = () => `Ordenador ${os.hostname()}`.slice(0, 60);
 
 function configurar(o) { ordenAlReproductor = o.ordenAlReproductor || ordenAlReproductor; mostrar = o.mostrar || mostrar; }
 
+const privada = ip => /^(10|172\.(1[6-9]|2\d|3[01])|192\.168|169\.254|127)\./.test(ip || "");
+
+/**
+ * ¿Quién lo pide? Cualquier página web abierta en un navegador de casa podría intentar mandar órdenes aquí:
+ * el navegador dice de qué página sale (Origin) y solo se aceptan las de la app y las de la red de casa.
+ */
+function origenValido(o) {
+  if (!o || o === "null" || o.startsWith("tvsp://") || o === "https://appassets.androidplatform.net") return true;
+  try { const h = new URL(o).hostname; return privada(h) || h === "localhost"; } catch (e) { return false; }
+}
+
 /** Dirección del ordenador en la Wi‑Fi (para el QR de «mandar la lista desde el móvil»). */
 function miDireccion() {
   for (const lista of Object.values(os.networkInterfaces()))
-    for (const a of lista || []) if (a.family === "IPv4" && !a.internal && /^(10|172\.(1[6-9]|2\d|3[01])|192\.168)\./.test(a.address)) return `http://${a.address}:${puerto}/`;
+    for (const a of lista || []) if (a.family === "IPv4" && !a.internal && privada(a.address) && !a.address.startsWith("169.")) return `http://${a.address}:${puerto}/`;
   return "";
 }
 
@@ -41,7 +53,7 @@ function leerCuerpo(pet, limite = 200_000_000) {
 }
 
 function responder(res, codigo, cuerpo, tipo = "application/json") {
-  res.writeHead(codigo, { "content-type": tipo + "; charset=utf-8", "access-control-allow-origin": "*",
+  res.writeHead(codigo, { "content-type": tipo + "; charset=utf-8", "access-control-allow-origin": res.origen || "*",
     "access-control-allow-headers": "content-type, x-nombre", "access-control-allow-methods": "GET, POST, OPTIONS" });
   res.end(cuerpo);
 }
@@ -62,6 +74,8 @@ function teclaEnVentana(o) {
 
 async function atender(pet, res) {
   const ruta = pet.url.split("?")[0];
+  if (!origenValido(pet.headers.origin)) { res.origen = "null"; return responder(res, 403, "{}"); }
+  if (pet.headers.origin) res.origen = pet.headers.origin;
   try {
     if (pet.method === "OPTIONS") return responder(res, 204, "");
     if (ruta === "/hola") return responder(res, 200, JSON.stringify({ nombre: nombre(), rol: "pc" }));
@@ -74,6 +88,7 @@ async function atender(pet, res) {
     }
     if (pet.method === "POST" && ruta === "/ver") {
       const d = JSON.parse(await leerCuerpo(pet, 100_000));
+      if (!d.clave) return responder(res, 400, "{}");
       pendiente = JSON.stringify({ clave: d.clave, inicio: d.inicio || 0 });
       responder(res, 200, '{"ok":true}');
       mostrar(); web.ejecutar("window.revisarPendiente && revisarPendiente()");
@@ -82,9 +97,11 @@ async function atender(pet, res) {
     if (pet.method === "POST" && ruta === "/lista") {
       const cuerpo = await leerCuerpo(pet);
       if ((pet.headers["content-type"] || "").startsWith("application/json")) {
-        listaPendiente = JSON.stringify({ tipo: "url", url: JSON.parse(cuerpo).url });
+        const url = JSON.parse(cuerpo).url;
+        if (!/^https?:\/\//i.test(url || "")) return responder(res, 400, '{"error":"La dirección tiene que empezar por http"}');
+        listaPendiente = JSON.stringify({ tipo: "url", url });
       } else {
-        if (cuerpo.length < 10) return responder(res, 400, '{"error":"La lista está vacía"}');
+        if (cuerpo.length < 10 || !cuerpo.subarray(0, 4096).toString("utf8").includes("#EXT")) return responder(res, 400, '{"error":"Ese archivo no es una lista M3U"}');
         fs.writeFileSync(red.archivoLista(), cuerpo);
         listaPendiente = JSON.stringify({ tipo: "archivo", nombre: decodeURIComponent(pet.headers["x-nombre"] || "lista.m3u") });
       }
@@ -96,6 +113,9 @@ async function atender(pet, res) {
   } catch (e) { responder(res, 400, JSON.stringify({ error: e.message })); }
 }
 
+// (el aviso de error es obligatorio: sin él, un fallo de red al anunciarse cerraba la app entera)
+const nuevoBonjour = () => new Bonjour(undefined, e => registro.apuntar("Wi‑Fi (Bonjour): " + (e && e.message)));
+
 function empezar() {
   servidor = http.createServer(atender);
   servidor.on("error", e => {
@@ -105,23 +125,30 @@ function empezar() {
   servidor.on("listening", () => {
     registro.apuntar(`Receptor en el puerto ${puerto}`);
     try {
-      bonjour = new Bonjour();
-      bonjour.publish({ name: nombre(), type: "tvsp", port: puerto, txt: { rol: "pc" } });
+      bonjour = nuevoBonjour();
+      const s = bonjour.publish({ name: nombre(), type: "tvsp", port: puerto, txt: { rol: "pc" }, probe: false });
+      s.on("error", e => registro.apuntar("Anuncio en la Wi‑Fi: " + e.message));
     } catch (e) { registro.apuntar("No se pudo anunciar en la Wi‑Fi: " + e.message); }
   });
   servidor.listen(puerto);
 }
 
-/** Nativo.buscarTeles() → window.alEncontrarTeles([{nombre, ip, puerto, pc}]) (las de nuestra app). */
+/** Nativo.buscarTeles() → window.alEncontrarTeles([…]): las que tienen la app {nombre, ip, puerto, pc} y las DLNA {nombre, ip, dlna}. */
 function buscarTeles() {
-  const b = bonjour || new Bonjour();
+  const b = bonjour || (bonjour = nuevoBonjour());
   const vistas = new Map(), mias = new Set(Object.values(os.networkInterfaces()).flat().map(a => a && a.address));
   const busqueda = b.find({ type: "tvsp" }, s => {
-    const ip = (s.addresses || []).find(a => /^\d+\.\d+\.\d+\.\d+$/.test(a)) || s.referer?.address;
+    // La dirección desde la que contesta es la buena (una caja con varias redes anuncia también otras que no se alcanzan)
+    const v4 = (s.addresses || []).filter(a => /^\d+\.\d+\.\d+\.\d+$/.test(a)), r = s.referer?.address;
+    const ip = r && v4.includes(r) ? r : v4.find(privada) || v4[0] || r;
     if (!ip || mias.has(ip)) return;                         // este mismo ordenador, no
     vistas.set(ip, { nombre: s.name, ip, puerto: s.port, ...(s.txt && s.txt.rol === "pc" ? { pc: true } : {}) });
   });
-  setTimeout(() => { try { busqueda.stop(); } catch (e) { /* ya parada */ } web.llamar("alEncontrarTeles", [...vistas.values()]); }, 3500);
+  const otras = dlna.buscar(3300).catch(() => []);
+  setTimeout(async () => {
+    try { busqueda.stop(); } catch (e) { /* ya parada */ }
+    web.llamar("alEncontrarTeles", [...vistas.values(), ...(await otras).filter(t => !mias.has(t.ip))]);
+  }, 3500);
 }
 
 function cerrar() { try { bonjour && bonjour.unpublishAll(() => bonjour.destroy()); } catch (e) { /* da igual */ } try { servidor && servidor.close(); } catch (e) { /* da igual */ } }
@@ -134,7 +161,7 @@ const tomarListaPendiente = () => { const l = listaPendiente; listaPendiente = "
 const PAGINA_SUBIR = `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Mandar la lista</title><style>body{font-family:system-ui,sans-serif;background:#0d0f14;color:#eee;max-width:520px;margin:auto;padding:24px}
 h1{font-size:22px}input,button{width:100%;box-sizing:border-box;padding:14px;margin:8px 0;border-radius:10px;border:1px solid #333;background:#1a1d25;color:#eee;font-size:16px}
-button{background:#3d6df2;border:0;font-weight:600}#ok{color:#7c7}</style></head><body>
+button{background:#e5484d;color:#fff;border:0;font-weight:600}#ok{color:#7c7}</style></head><body>
 <h1>Mandar la lista a «__NOMBRE__»</h1>
 <p>Pega la dirección de tu lista (M3U) o elige el archivo.</p>
 <input id="url" placeholder="http://…/get.php?username=…"><button onclick="url()">Mandar dirección</button>

@@ -2,7 +2,7 @@
    nativo/index.js — window.Nativo en el escritorio: cada función de la web, a su sitio.
    La lista de funciones es la misma que en Android (web/js/puente.js la explica).
    ============================================================================= */
-const { Notification, app } = require("electron");
+const { Notification, app, powerSaveBlocker } = require("electron");
 const path = require("path");
 const web = require("./web");
 const registro = require("./registro");
@@ -15,6 +15,8 @@ const avisos = require("./avisos");
 const goles = require("./goles");
 const vigilancia = require("./vigilancia");
 const receptor = require("./receptor");
+const dlna = require("./dlna");
+const arranque = require("./arranque");
 
 let mostrar = () => {};
 let partidoActual = 0;          // id del partido del canal que se ve (para no avisar de sus goles)
@@ -29,9 +31,17 @@ function notificar(titulo, texto, alPulsar) {
 
 /** La grabación usa la cuenta: lo apunta en la caja de casa (como en el móvil). */
 function marcarViendo(g, grabando) {
-  for (const c of g.cajas || [])
-    require("electron").net.fetch(c + "/viendo", { method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ aparato: g.aparato, que: grabando ? `Grabando: ${g.canal}` : "" }) }).catch(() => {});
+  if (!grabando && reproductor.abierto()) return Promise.resolve();       // se paró para ver otra cosa: eso ya lo apunta la web
+  return Promise.all((g.cajas || []).map(c => require("electron").net.fetch(c + "/viendo", { method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ aparato: g.aparato, que: grabando ? `Grabando: ${g.canal}` : "", latido: true }) }).catch(() => {})));
+}
+
+/** Mientras se graba o se descarga, que el ordenador no se duerma (la pantalla sí puede apagarse). */
+let despierto = null;
+function vigilarSueno() {
+  const hace = grabaciones.grabando() || descargas.activa();
+  if (hace && despierto === null) despierto = powerSaveBlocker.start("prevent-app-suspension");
+  if (!hace && despierto !== null) { powerSaveBlocker.stop(despierto); despierto = null; }
 }
 
 const FUNCIONES = {
@@ -43,6 +53,8 @@ const FUNCIONES = {
   diagnostico: () => registro.texto(),
   miDireccion: () => receptor.miDireccion(),
   seguirViendo: () => {},                                  // (solo Google TV)
+  abrirAlEncender: () => arranque.activo(),
+  ponerAbrirAlEncender: si => arranque.poner(si),
   // Vídeo
   reproducir: json => reproductor.abrir(json),
   panelPartido: (clave, html, partido) => {
@@ -69,7 +81,7 @@ const FUNCIONES = {
   pararGrabacion: () => grabaciones.parar("parada"),
   espacioLibre: () => grabaciones.espacioLibre(),
   // Descargas
-  descargar: json => descargas.descargar(cuenta.completar(json)),
+  descargar: json => descargas.descargar(json),
   descargas: () => descargas.descargas(),
   descargada: clave => descargas.descargada(clave),
   borrarDescarga: clave => descargas.borrarDescarga(clave),
@@ -81,8 +93,11 @@ const FUNCIONES = {
   borrarHistorialCuenta: () => vigilancia.borrarHistorial(),
   // Teles de casa
   buscarTeles: () => receptor.buscarTeles(),
-  teleDlnaPorIp: ip => web.llamar("alAnadirTele", null, String(ip || "").trim()),      // DLNA: de momento solo en el móvil
-  enviarDlna: json => { let n = ""; try { n = JSON.parse(json).nombre; } catch (e) { /* nada */ } web.llamar("alEnviarDlna", false, n); },
+  teleDlnaPorIp: ip => { ip = String(ip || "").trim(); dlna.porIp(ip).catch(() => null).then(t => web.llamar("alAnadirTele", t, ip)); },
+  enviarDlna: json => {
+    const d = JSON.parse(cuenta.completar(json));
+    dlna.enviar(d).catch(() => false).then(ok => web.llamar("alEnviarDlna", ok, d.nombre));
+  },
 };
 
 function llamar(metodo, args) {
@@ -94,9 +109,12 @@ function llamar(metodo, args) {
 
 function empezar(opciones) {
   mostrar = opciones.mostrar;
-  reproductor.configurar({ sinMpv: opciones.avisoSinMpv, alAbrirCanal: () => { if (grabaciones.grabando()) grabaciones.parar("video"); } });
+  reproductor.configurar({ sinMpv: opciones.avisoSinMpv, notificar,
+    alAbrirCanal: () => { if (grabaciones.grabando()) grabaciones.parar("video"); descargas.pausar(true, "ver"); },
+    alCerrarse: () => { partidoActual = 0; vigilancia.heCerrado(); descargas.pausar(false, "ver"); } });
   descargas.configurar({ notificar });
-  grabaciones.configurar({ notificar, pausarDescargas: si => descargas.pausar(si), marcarViendo });
+  grabaciones.configurar({ notificar, pausarDescargas: si => { descargas.pausar(si, "grabar"); vigilarSueno(); }, marcarViendo,
+    alEmpezar: g => { const e = reproductor.estadoActual(); if (e && !e.gratis) reproductor.avisoPartido(`<b>● Empieza a grabarse «${g.titulo.replace(/</g, "")}»</b><br>Si se corta lo que ves, es que tu cuenta solo admite una conexión.`); } });
   // Como en el móvil: al pulsar el aviso se abre ese canal
   avisos.configurar({ notificar, alPulsar: clave => { receptor.ponerPendiente(clave); web.ejecutar("window.revisarPendiente && revisarPendiente()"); } });
   goles.configurar({ notificar, partidoQueSeVe: () => (reproductor.abierto() ? partidoActual : 0) });
@@ -111,10 +129,16 @@ function empezar(opciones) {
   goles.empezar();
   vigilancia.empezar();
   descargas.siguiente();
+  setInterval(vigilarSueno, 15_000);
   registro.apuntar(`App de escritorio ${app.getVersion()} en ${process.platform}`);
 }
 
 const hayPendientes = () => grabaciones.pendientes() || avisos.pendientes() || goles.activo() || descargas.pendientes();
-function cerrar() { reproductor.cerrar(); receptor.cerrar(); }
+/** Al salir: cerrar el vídeo (guardando por dónde iba), decir a la caja que ya no se ve ni se graba nada y dejar de anunciarse. */
+async function cerrar() {
+  receptor.cerrar();
+  await Promise.race([Promise.all([reproductor.cerrar(), grabaciones.cerrar()]).then(() => new Promise(ok => setTimeout(ok, 700))), new Promise(ok => setTimeout(ok, 5000))]);
+}
+const viendoAlgo = () => reproductor.abierto();
 
-module.exports = { llamar, empezar, cerrar, hayPendientes, notificar, red, web };
+module.exports = { llamar, empezar, cerrar, hayPendientes, viendoAlgo, grabando: () => grabaciones.grabando(), notificar, red, web };

@@ -14,16 +14,18 @@ const fs = require("fs");
 const path = require("path");
 const almacen = require("./almacen");
 const registro = require("./registro");
+const cuenta = require("./cuenta");
+const hls = require("./hls");
 const { AGENTE } = require("./red");
 
 const ANTES = 60_000, DESPUES = 180_000, MAXIMO = 4 * 3600_000, MINIMO_LIBRE = 300 * 1048576;
 
 let lista = almacen.leer("grabaciones", []);
 let enMarcha = null;           // {id, ctrl, salida, fin}
-let avisar = () => {}, pausarDescargas = () => {}, marcarViendo = () => {};
+let alEmpezar = () => {}, avisar = () => {}, pausarDescargas = () => {}, marcarViendo = () => {};
 
 function configurar(o) {
-  avisar = o.notificar || avisar; pausarDescargas = o.pausarDescargas || pausarDescargas; marcarViendo = o.marcarViendo || marcarViendo;
+  alEmpezar = o.alEmpezar || alEmpezar; avisar = o.notificar || avisar; pausarDescargas = o.pausarDescargas || pausarDescargas; marcarViendo = o.marcarViendo || marcarViendo;
 }
 
 const carpeta = () => { const d = path.join(app.getPath("videos"), "TV, series y películas", "Grabaciones"); fs.mkdirSync(d, { recursive: true }); return d; };
@@ -83,51 +85,79 @@ function revisar() {
 
 /** Al abrir la app: lo que se quedó grabando al cerrarla, "cortada". */
 function empezar() {
-  for (const g of lista) if (g.estado === "grabando") Object.assign(g, { estado: "cortada", motivo: "Se cerró la app" });
+  const ahora = Date.now();
+  for (const g of lista) if (g.estado === "grabando")            // si el programa sigue, se sigue grabando en el mismo archivo
+    Object.assign(g, g.fin > ahora + 60_000 ? { estado: "programada" } : { estado: "cortada", motivo: "Se cerró la app" });
   guardar();
   revisar();
   setInterval(revisar, 20_000);
 }
 
 async function grabar(g) {
-  const fin = g.fin + DESPUES;
+  const fin = Math.min(g.fin + DESPUES, Date.now() + MAXIMO);
+  const necesita = (fin - Date.now()) / 1000 * 550_000 + MINIMO_LIBRE;       // ≈ 2 GB por hora
+  if (espacioLibre() < necesita) {
+    Object.assign(g, { estado: "sin espacio", motivo: `Hacían falta unos ${(necesita / 1e9).toFixed(1).replace(".", ",")} GB libres` }); guardar();
+    avisar("No se ha podido grabar", `«${g.titulo}» · ${g.motivo}`);
+    return;
+  }
   const yo = { id: g.id, ctrl: null, parado: null, fin };
   enMarcha = yo;
   Object.assign(g, { estado: "grabando", motivo: "" }); guardar();
   pausarDescargas(true);
   marcarViendo(g, true);
+  alEmpezar(g);
   registro.apuntar(`Grabando «${g.titulo}» en ${g.canal}`);
   avisar("Grabando", `«${g.titulo}» en ${g.canal}. Acabará a las ${new Date(fin).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" })}.`);
   const corte = setTimeout(() => parar("hora"), Math.max(0, fin - Date.now()));
   const espacio = setInterval(() => { if (espacioLibre() < MINIMO_LIBRE) parar("sin espacio"); }, 30_000);
+  const latido = setInterval(() => marcarViendo(g, true), 60_000);       // la caja lo olvida si deja de llegar 3 min
   const salida = fs.createWriteStream(g.archivo, { flags: "a" });
-  let reintentos = 0, url = 0;
+  let falloDisco = "", reintentos = 0, url = 0;
+  salida.on("error", e => { falloDisco = e.code === "ENOSPC" ? "sin espacio" : "disco"; registro.apuntar("Grabación: " + e.message); parar(falloDisco); });
+  const escribir = async trozo => {
+    if (falloDisco) throw new Error("no se puede escribir en el disco");
+    reintentos = 0;
+    await new Promise(ok => salida.write(trozo, ok));          // (espera al disco: no se amontona en memoria)
+  };
   while (!yo.parado && Date.now() < fin) {
     yo.ctrl = new AbortController();
+    // Sin datos en 30 s: cortar y volver a pedir (una conexión muerta puede quedarse colgada para siempre)
+    let ultimo = Date.now();
+    const vigila = setInterval(() => { if (Date.now() - ultimo > 30_000) yo.ctrl.abort(); }, 5000);
+    const pedir = u => net.fetch(u, { headers: { "user-agent": AGENTE }, signal: yo.ctrl.signal, cache: "no-store" });
+    const guarda = async t => { ultimo = Date.now(); await escribir(t); };
     try {
-      const r = await net.fetch(g.urls[url], { headers: { "user-agent": AGENTE }, signal: yo.ctrl.signal });
-      if (!r.ok) throw new Error("El servidor contestó " + r.status);
-      for await (const trozo of r.body) {
-        if (!salida.write(trozo)) await new Promise(ok => salida.once("drain", ok));
-        reintentos = 0;
+      const u = cuenta.completar(g.urls[url]);                            // aquí se ponen el usuario y la contraseña
+      if (/\.m3u8(\?|$)/i.test(u)) await hls.bajar({ url: u, pedir, escribir: guarda, parar: () => !!yo.parado || Date.now() >= fin });
+      else {
+        const r = await pedir(u);
+        if (!r.ok) throw new Error("El servidor contestó " + r.status);
+        for await (const trozo of r.body) await guarda(trozo);
       }
       throw new Error("La emisión se ha cortado");
     } catch (e) {
-      if (yo.parado) break;
+      if (yo.parado || Date.now() >= fin) break;
       reintentos++;
-      registro.apuntar(`Grabación: ${e.message} (reintento ${reintentos})`);
+      registro.apuntar(`Grabación: ${e.name === "AbortError" ? "30 s sin recibir nada" : cuenta.ocultar(e.message)} (reintento ${reintentos})`);
       if (reintentos > 6) { yo.parado = "fallo"; break; }
-      if (reintentos > 2 && g.urls.length > 1) url = (url + 1) % g.urls.length;     // probar otra dirección
-      await new Promise(ok => setTimeout(ok, Math.min(30_000, 2000 * reintentos)));
-    }
+      if (g.urls.length > 1 && (reintentos > 2 || /contestó 4/.test(e.message))) url = (url + 1) % g.urls.length;     // probar otra dirección
+      await new Promise(ok => { yo.despertar = ok; setTimeout(ok, Math.min(30_000, 2000 * reintentos)); });
+    } finally { clearInterval(vigila); }
   }
+  clearInterval(latido);
   clearTimeout(corte); clearInterval(espacio);
-  await new Promise(ok => salida.end(ok));
+  if (!falloDisco) await new Promise(ok => salida.end(ok));
   const motivo = yo.parado || "hora";
-  const estado = motivo === "hora" ? "lista" : motivo === "sin espacio" ? "sin espacio" : motivo === "fallo" ? "fallo" : "cortada";
+  let bytes = 0; try { bytes = fs.statSync(g.archivo).size; } catch (e) { /* no llegó a crearse */ }
+  const vacia = bytes < 1_000_000;                            // no llegó a grabarse nada que se pueda ver
+  if (vacia) try { fs.unlinkSync(g.archivo); } catch (e) { /* no había */ }
+  const estado = motivo === "sin espacio" ? "sin espacio" : vacia ? "fallo" : motivo === "hora" || motivo === "parada" ? "lista" : "cortada";
+  if (!buscar(g.id)) try { fs.unlinkSync(g.archivo); } catch (e) { /* ya no estaba */ }   // la han borrado mientras se grababa
   if (buscar(g.id)) {
-    Object.assign(g, { estado, motivo: { hora: "", "sin espacio": "Quedaba poco espacio libre", fallo: "La emisión no se pudo recuperar",
-      video: "Se paró para ver otra cosa con la cuenta", parada: "La paraste tú", borrada: "" }[motivo] ?? motivo });
+    Object.assign(g, { estado, motivo: { hora: "", "sin espacio": "Quedaba poco espacio libre", fallo: "El servidor dejó de enviar (¿otro aparato usando la cuenta?)", disco: "No se pudo escribir en el disco",
+      cierre: "Se cerró la app", video: "Se paró para ver otra cosa con la cuenta", parada: "Parada a mano", borrada: "" }[motivo] ?? motivo });
+    if (vacia && !g.motivo) g.motivo = "No llegó a grabarse nada";
     guardar();
     avisar(estado === "lista" ? "Grabación terminada" : "Grabación parada", `«${g.titulo}»${g.motivo ? " · " + g.motivo : ""}`);
   }
@@ -141,11 +171,15 @@ async function grabar(g) {
 /** Parar la grabación en curso (motivo: parada | video | borrada | hora | sin espacio). */
 function parar(motivo = "parada") {
   if (!enMarcha) return;
-  enMarcha.parado = motivo;
+  enMarcha.parado = enMarcha.parado || motivo;
   if (enMarcha.ctrl) enMarcha.ctrl.abort();
+  if (enMarcha.despertar) enMarcha.despertar();
 }
+
+/** Al salir de la app: que la caja no siga diciendo «Grabando». */
+function cerrar() { if (enMarcha) { const g = buscar(enMarcha.id); parar("cierre"); if (g) return marcarViendo(g, false); } }
 
 const grabando = () => !!enMarcha;
 const pendientes = () => lista.some(g => g.estado === "programada" || g.estado === "grabando");
 
-module.exports = { configurar, empezar, programar, grabaciones, borrar, parar, espacioLibre, grabando, pendientes };
+module.exports = { configurar, empezar, programar, grabaciones, borrar, parar, cerrar, espacioLibre, grabando, pendientes };

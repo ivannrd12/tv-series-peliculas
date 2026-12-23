@@ -7,6 +7,7 @@
      ▲ ▼ / RePág AvPág   cambiar de canal (en pelis y series: saltar 1 minuto)
      0–9                 ir al canal por su número       Retroceso   canal anterior
      I                   «Datos del partido»              Esc         cerrar el panel / salir
+     H                   ayuda con todas las teclas       D           «¿Por qué se corta?»
    El resto son las teclas de siempre de mpv (espacio pausa, ◀ ▶ 10 s, F pantalla
    completa, A audio, S subtítulos…). Al cerrar mpv se avisa a la web con
    alSalirDelReproductor (por dónde iba, si terminó, qué canales han fallado).
@@ -20,6 +21,8 @@ const path = require("path");
 const web = require("./web");
 const registro = require("./registro");
 const cuenta = require("./cuenta");
+const almacen = require("./almacen");
+const diagnostico = require("./diagnostico");
 const { AGENTE } = require("./red");
 
 const WIN = process.platform === "win32";
@@ -39,59 +42,105 @@ const confMpv = () => path.join(__dirname, "..", "mpv-config", "input.conf").rep
 
 let proceso = null, tubo = null, buffer = "", sigId = 1;
 let estado = null;            // lo que se está viendo (ver abrir())
-let panelVisible = false, numero = "", tNumero = null, tAviso = null;
-let alFaltarMpv = () => {};
-let alAbrirCanal = () => {};  // grabaciones: ver algo de la cuenta para la grabación en curso
+let cerrandose = false;       // se le ha dicho a mpv que se cierre (tarda un momento)
+let porAbrir = null;          // lo que se ha pedido abrir mientras mpv se cerraba
+let saliendoDeLaApp = false, alTerminar = [];
+let panel = null;             // lo que hay en el panel de la derecha: { tipo: "partido" | "ayuda" | "diagnostico", lineas, desde }
+let numero = "", tNumero = null, tAviso = null;
+let osd = { w: 1280, h: 720 };
+let alFaltarMpv = () => {}, notificar = () => {};
+let alAbrirCanal = () => {};  // grabaciones y descargas: ver algo de la cuenta las para
+let alCerrarse = () => {};
+const memoria = almacen.leer("reproductor", { volumen: 100, ayudas: 0 });   // volumen de la última vez y veces que se ha enseñado la ayuda
 
-function configurar(opciones) { alFaltarMpv = opciones.sinMpv || alFaltarMpv; alAbrirCanal = opciones.alAbrirCanal || alAbrirCanal; }
+/** Un canal que se corta se vuelve a pedir, esperando cada vez un poco más (insistir muy rápido hace que
+ *  algunos proveedores bloqueen la cuenta). Si aguanta 30 s viéndose, la cuenta empieza de cero. */
+const ESPERAS = process.env.TVSP_PRUEBA ? [200, 200, 200, 200] : [500, 1000, 2000, 3000, 5000, 5000, 8000, 8000];
 
-const abierto = () => !!proceso;
+function configurar(o) {
+  alFaltarMpv = o.sinMpv || alFaltarMpv; alAbrirCanal = o.alAbrirCanal || alAbrirCanal;
+  alCerrarse = o.alCerrarse || alCerrarse; notificar = o.notificar || notificar;
+}
+
+const abierto = () => !!proceso && !cerrandose;
 
 /** Mandar una orden a mpv: mpv("loadfile", url, "replace") */
-function mpv(...orden) {
+function mpv(...orden) { mandar(orden); }
+function mandar(command) {
   if (!tubo) return;
-  try { tubo.write(JSON.stringify({ command: orden, request_id: sigId++ }) + "\n"); } catch (e) { /* mpv cerrándose */ }
+  try { tubo.write(JSON.stringify({ command, request_id: sigId++ }) + "\n"); } catch (e) { /* mpv cerrándose */ }
 }
 const texto = (t, ms = 3000) => mpv("show-text", t, ms);
 
 /**
  * Nativo.reproducir(json): {clave, titulo, sub, directo, gratis, urls[], inicio, canales[{c,n,u,a,g}], ahora, ajustes}
- * Si mpv ya está abierto se reutiliza la misma ventana.
+ * Si mpv ya está abierto se reutiliza la misma ventana; si se está cerrando, se abre en cuanto acabe.
  */
 function abrir(datosJson) {
+  if (proceso && cerrandose) { porAbrir = datosJson; return; }
+  guardarSitio();                                    // si había otra cosa puesta, por dónde iba
   const d = JSON.parse(cuenta.completar(datosJson));
   const canales = (d.canales || []).filter(c => c.u && c.u.length);
   estado = {
     datos: d, clave: d.clave, titulo: d.titulo + (d.sub ? " · " + d.sub : ""), urls: d.urls || [], intento: 0,
     gratis: !!d.gratis, directo: !!d.directo, canales, actual: Math.max(0, canales.findIndex(c => c.c === d.clave)),
     previo: -1, pos: 0, dur: 0, terminado: false, bien: new Set(), fallos: new Set(), inicio: d.inicio || 0,
+    entrada: null, cortes: 0, seguidos: 0, vistoDesde: 0, recibe: [], necesita: 0,
   };
-  panelVisible = false;
+  quitarPanel();
   if (!estado.urls.length) return;
-  if (!estado.gratis && /^https?:/.test(estado.urls[0])) alAbrirCanal();
-  if (proceso) return cargar();
+  usaLaCuenta();
+  if (proceso) { cargar(); traerDelante(); return; }
   const exe = rutaMpv();
-  if (!exe) { alFaltarMpv(); web.llamar("alSalirDelReproductor", d.clave, 0, 0, false, null); return; }
-  const tuberia = WIN ? `\\\\.\\pipe\\tvsp-mpv-${process.pid}` : path.join(os.tmpdir(), `tvsp-mpv-${process.pid}.sock`);
+  if (!exe) { alFaltarMpv(); terminar(); return; }
+  const tuberia = WIN ? `\\\\.\\pipe\\tvsp-mpv-${process.pid}-${Date.now()}` : path.join(os.tmpdir(), `tvsp-mpv-${process.pid}.sock`);
   try { if (!WIN) fs.unlinkSync(tuberia); } catch (e) { /* no había */ }
   const a = d.ajustes || {};
   const args = [
-    `--input-ipc-server=${tuberia}`, "--idle=yes", "--force-window=immediate", "--keep-open=no",
-    `--input-conf=${confMpv()}`, `--user-agent=${AGENTE}`, "--osc=yes", "--cache=yes",
-    "--demuxer-max-bytes=200MiB", "--demuxer-max-back-bytes=1500MiB",       // directo: pausar y volver atrás un buen rato
+    "--config=no",                                   // ni la configuración ni los scripts de otro mpv del usuario
+    `--input-ipc-server=${tuberia}`, "--idle=yes", "--force-window=immediate", "--keep-open=no", "--ytdl=no",
+    `--input-conf=${confMpv()}`, `--user-agent=${AGENTE}`, "--osc=yes", "--cache=yes", "--hwdec=auto-safe",
+    "--demuxer-max-bytes=200MiB", `--volume=${memoria.volumen}`,
     "--network-timeout=20", "--hls-bitrate=max", "--msg-level=all=warn", "--title=TV, series y películas",
     "--stream-lavf-o-append=reconnect=1", "--stream-lavf-o-append=reconnect_streamed=1", "--stream-lavf-o-append=reconnect_delay_max=5",
-    `--alang=${idiomas(a.audio || "es")}`, "--sub-auto=fuzzy",
+    ...(a.audio === "orig" ? [] : [`--alang=${idiomas(a.audio || "es")}`]), "--sub-auto=fuzzy",
     ...(a.subs && a.subs !== "no" ? [`--slang=${idiomas(a.subs)}`] : ["--sid=no"]),      // subtítulos: solo si se quieren
   ];
   if (a.pantallaCompleta !== false) args.push("--fs");
   if (process.env.TVSP_MPV_EXTRA) args.push(...process.env.TVSP_MPV_EXTRA.split(" "));     // pruebas: sin imagen ni sonido
   registro.apuntar(`Abriendo mpv: ${estado.titulo}`);
-  proceso = spawn(exe, args, { stdio: ["ignore", "ignore", "pipe"], windowsHide: false });
-  proceso.stderr.on("data", t => { const l = String(t).trim(); if (l) registro.apuntar("mpv: " + l.slice(0, 300)); });
-  proceso.on("error", e => { registro.apuntar("No se pudo abrir mpv: " + e.message); alFaltarMpv(); terminar(); });
-  proceso.on("exit", () => terminar());
-  conectar(tuberia, 0);
+  const p = proceso = spawn(exe, args, { stdio: ["ignore", "ignore", "pipe"], windowsHide: false });
+  const nacio = Date.now();
+  cerrandose = false;
+  p.stderr.on("data", t => { const l = cuenta.ocultar(String(t).trim()); if (l) registro.apuntar("mpv: " + l.slice(0, 300)); });
+  p.on("error", e => { if (p !== proceso) return; registro.apuntar("No se pudo abrir mpv: " + e.message); alFaltarMpv(); terminar(); });
+  p.on("exit", codigo => {
+    if (p !== proceso) return;
+    if (codigo && Date.now() - nacio < 5000 && !cerrandose) {
+      registro.apuntar(`mpv se cerró nada más abrirse (código ${codigo})`);
+      notificar("No se ha podido abrir el vídeo", "El reproductor se ha cerrado solo. Mira Ajustes → Diagnóstico de reproducción.");
+    }
+    terminar();
+  });
+  conectar(p, tuberia, 0);
+}
+
+/** Ver algo de la cuenta (no lo gratuito ni un archivo del disco): la grabación en curso se para y las descargas esperan. */
+function usaLaCuenta() { if (estado && !estado.gratis && /^https?:/.test(estado.urls[0] || "")) alAbrirCanal(); }
+
+/** Cuánto se guarda para retroceder en directo (Ajustes): va en memoria, así que nunca más de un cuarto de la que hay. */
+function bytesParaRetroceder() {
+  const a = estado.datos.ajustes || {};
+  if (!estado.directo) return 50 * 1048576;
+  if (a.retroceso === false) return 0;
+  return Math.min((a.minutos || 10) * 60 * 1_000_000, Math.floor(os.totalmem() / 4));
+}
+
+/** Al poner otra cosa con el vídeo abierto: que su ventana no se quede detrás. */
+function traerDelante() {
+  mpv("set_property", "window-minimized", false);
+  mpv("set_property", "ontop", true);
+  setTimeout(() => mpv("set_property", "ontop", false), 300);
 }
 
 /** "es" → "spa,es,esp,es-ES" (mpv elige la primera pista que coincida). */
@@ -100,11 +149,16 @@ function idiomas(c) {
   return m[c] || c;
 }
 
-function conectar(tuberia, intento) {
+const OBSERVAR = ["time-pos", "duration", "volume", "osd-dimensions", "cache-speed", "video-bitrate"];
+
+function conectar(p, tuberia, intento) {
   const s = net.connect(tuberia);
+  s.setEncoding("utf8");                                   // (sin esto, una ñ partida entre dos trozos se rompía)
   s.on("connect", () => {
-    tubo = s;
-    for (const [i, p] of ["time-pos", "duration"].entries()) mpv("observe_property", i + 1, p);
+    if (p !== proceso) return s.destroy();
+    tubo = s; buffer = "";
+    if (cerrandose) { mpv("quit"); return; }                // se cerró antes de llegar a abrirse
+    for (const [i, n] of OBSERVAR.entries()) mpv("observe_property", i + 1, n);
     cargar();
   });
   s.on("data", t => {
@@ -112,10 +166,11 @@ function conectar(tuberia, intento) {
     let i;
     while ((i = buffer.indexOf("\n")) >= 0) {
       const linea = buffer.slice(0, i); buffer = buffer.slice(i + 1);
-      try { evento(JSON.parse(linea)); } catch (e) { /* línea rara */ }
+      let m; try { m = JSON.parse(linea); } catch (e) { continue; }
+      evento(m);
     }
   });
-  s.on("error", () => { if (!tubo && proceso && intento < 40) setTimeout(() => conectar(tuberia, intento + 1), 150); });
+  s.on("error", () => { if (p === proceso && !tubo && intento < 80) setTimeout(() => conectar(p, tuberia, intento + 1), 150); });
   s.on("close", () => { if (tubo === s) tubo = null; });
 }
 
@@ -123,10 +178,12 @@ function conectar(tuberia, intento) {
 function cargar() {
   const e = estado;
   if (!e || !tubo) return;
-  const url = e.urls[e.intento];
+  clearTimeout(e.reintento);
+  e.entrada = null;                                         // hasta que empiece esta, lo que llegue es de la anterior
+  mpv("set_property", "demuxer-max-back-bytes", bytesParaRetroceder());
   mpv("set_property", "start", e.inicio > 0 && !e.directo ? `+${Math.floor(e.inicio)}` : "none");
   mpv("set_property", "force-media-title", e.titulo);
-  mpv("loadfile", url, "replace");
+  mpv("loadfile", e.urls[e.intento], "replace");
   mpv("set_property", "title", e.titulo + " — TV, series y películas");
 }
 
@@ -134,28 +191,84 @@ function evento(m) {
   const e = estado;
   if (!e) return;
   if (m.event === "property-change") {
-    if (m.name === "time-pos" && typeof m.data === "number") e.pos = m.data;
-    if (m.name === "duration" && typeof m.data === "number") e.dur = m.data;
+    if (m.name === "volume" && typeof m.data === "number") return recordarVolumen(m.data);
+    if (m.name === "osd-dimensions" && m.data && m.data.w > 0 && m.data.h > 0) { osd = m.data; if (panel) pintarPanel(); return; }
+    if (e.entrada === null || typeof m.data !== "number") return;
+    if (m.name === "time-pos") { e.pos = m.data; apuntarSitioDeVezEnCuando(e); }
+    if (m.name === "duration") e.dur = m.data;
+    if (m.name === "cache-speed") { e.recibe.push(m.data * 8); if (e.recibe.length > 60) e.recibe.shift(); }
+    if (m.name === "video-bitrate") e.necesita = m.data;
+  } else if (m.event === "start-file") {
+    e.entrada = m.playlist_entry_id ?? 0;
   } else if (m.event === "file-loaded") {
     e.bien.add(e.clave); e.fallos.delete(e.clave);
-    e.inicio = 0;
-    if (e.directo) infoCanal();
+    e.inicio = 0; e.vistoDesde = Date.now();
+    if (e.directo && !e.reconectando) infoCanal();
+    e.reconectando = false;
+    if (e.directo && e.datos.ajustes?.stats && !e.conDatos) { e.conDatos = true; mpv("script-binding", "stats/display-stats-toggle"); }
+    if (memoria.ayudas < 3) { memoria.ayudas++; almacen.guardar("reproductor", memoria); setTimeout(() => { if (estado === e && !panel) texto("Pulsa H para ver todas las teclas", 4000); }, 5000); }
   } else if (m.event === "end-file") {
-    if (m.reason === "error") return falla();
-    if (m.reason === "eof" && !e.directo) { e.terminado = true; salir(); }
+    if (e.entrada === null || (m.playlist_entry_id !== undefined && m.playlist_entry_id !== e.entrada)) return;   // es de lo anterior
+    if (m.reason === "error" || (m.reason === "eof" && e.directo)) return seCorto(m.reason);
+    if (m.reason === "eof" && e.dur > 0 && e.pos < e.dur * 0.9 && e.dur - e.pos > 120) return seCorto("a medias");   // no ha acabado: la cortó el servidor
+    if (m.reason === "eof") { e.terminado = true; salir(); }
   } else if (m.event === "client-message" && m.args && m.args[0] === "tvsp") {
     tecla(m.args[1], m.args[2]);
   }
 }
 
-/** No se ha podido abrir: la siguiente dirección del canal y, si no quedan, avisar. */
-function falla() {
+function recordarVolumen(v) {
+  if (Math.round(v) === memoria.volumen) return;
+  memoria.volumen = Math.max(5, Math.min(100, Math.round(v)));
+  clearTimeout(recordarVolumen.t);
+  recordarVolumen.t = setTimeout(() => almacen.guardar("reproductor", memoria), 1500);
+}
+
+/** Pelis y capítulos: por dónde vas, cada minuto (por si se va la luz o se cuelga el ordenador). */
+function apuntarSitioDeVezEnCuando(e) {
+  if (e.directo || Date.now() - (e.apuntado || 0) < 60_000) return;
+  if (e.apuntado) guardarSitio();
+  e.apuntado = Date.now();
+}
+function guardarSitio() {
   const e = estado;
-  if (e.intento + 1 < e.urls.length) { e.intento++; registro.apuntar(`Probando otra dirección de ${e.titulo}`); return cargar(); }
-  e.fallos.add(e.clave); e.bien.delete(e.clave);
+  if (e && !e.directo && e.dur > 0) web.llamar("alGuardarSitio", e.clave, e.pos, e.dur);
+}
+
+/**
+ * Se ha cortado o no se ha podido abrir:
+ *   · si ya se estaba viendo, se vuelve a pedir lo mismo (el directo, tal cual; una peli, por donde iba);
+ *   · si no llegó a abrirse, la siguiente dirección y, en directo, otra vuelta (al cambiar de canal el
+ *     proveedor puede tardar unos segundos en soltar la conexión anterior y rechazar la nueva);
+ *   · si no hay manera, se dice y se mira por qué.
+ */
+function seCorto(razon) {
+  const e = estado;
+  const seVeia = e.vistoDesde > 0;
+  if (seVeia) {
+    if (Date.now() - e.vistoDesde > 30_000) e.seguidos = 0;
+    e.cortes++;
+    if (!e.directo) e.inicio = Math.max(e.inicio, e.pos);
+  } else if (e.intento + 1 < e.urls.length) {
+    e.intento++; registro.apuntar(`Probando otra dirección de ${e.titulo}`);
+    return cargar();
+  }
+  e.vistoDesde = 0;
+  const vueltas = seVeia || e.cortes ? ESPERAS.length : e.directo ? 2 : 0;
+  if (e.seguidos < vueltas) {
+    const espera = seVeia || e.cortes ? ESPERAS[e.seguidos] : ESPERAS[Math.min(2, ESPERAS.length - 1)];
+    e.seguidos++; e.reconectando = e.cortes > 0;
+    if (!seVeia) e.intento = 0;
+    registro.apuntar(seVeia ? `El servidor cortó «${e.titulo}» (${razon}): se vuelve a pedir` : `«${e.titulo}» no abre: otro intento (${e.seguidos})`);
+    texto("↻ Reconectando…", espera + 4000);
+    e.reintento = setTimeout(() => { if (estado === e && !cerrandose) cargar(); }, espera);
+    return;
+  }
+  e.fallos.add(e.clave); if (!e.cortes) e.bien.delete(e.clave);
   registro.apuntar(`No se puede reproducir: ${e.titulo}`);
-  texto(`⚠ No se puede reproducir «${e.titulo}».` + (e.directo && e.canales.length > 1 ? "\nPrueba otro canal con ▲ ▼" : ""), 6000);
-  if (!e.directo) setTimeout(salir, 4000);
+  texto(`⚠ No se puede reproducir «${e.titulo}».` + (e.directo && e.canales.length > 1 ? "\nPrueba otro canal con ▲ ▼" : ""), 8000);
+  if (e.directo) porQueSeCorta(true);
+  else setTimeout(() => { if (estado === e) salir(); }, 4000);
 }
 
 // ---------------------------------------------------------------- canales
@@ -172,10 +285,16 @@ function irACanal(i) {
   i = ((i % e.canales.length) + e.canales.length) % e.canales.length;
   if (i !== e.actual) e.previo = e.actual;
   const c = e.canales[i];
-  Object.assign(e, { actual: i, clave: c.c, titulo: c.n, urls: c.u, intento: 0, gratis: !!c.g });
+  Object.assign(e, { actual: i, clave: c.c, titulo: c.n, urls: c.u, intento: 0, gratis: !!c.g,
+    cortes: 0, seguidos: 0, vistoDesde: 0, reconectando: false, recibe: [], necesita: 0 });
   quitarPanel();
-  if (!e.gratis && /^https?:/.test(c.u[0])) alAbrirCanal();
-  cargar();
+  usaLaCuenta();
+  // Como en la tele: el nombre sale al momento, pero no se conecta hasta dejar de pulsar (si no, al pasar
+  // 5 canales seguidos se abrirían 5 conexiones a la cuenta y el proveedor acabaría rechazándolas)
+  infoCanal();
+  clearTimeout(e.reintento); e.entrada = null;
+  mpv("stop");
+  e.reintento = setTimeout(() => { if (estado === e && !cerrandose) cargar(); }, 600);
   web.llamar("alCanalReproductor", c.c);          // la web prepara «Datos del partido» del nuevo canal
 }
 
@@ -183,7 +302,9 @@ function irACanal(i) {
 function tecla(accion, valor) {
   const e = estado;
   if (!e) return;
+  if (panel && (accion === "canal" || accion === "rueda")) return moverPanel(accion === "rueda" ? -Number(valor) * 2 : -Number(valor) * 6);
   switch (accion) {
+    case "rueda": mpv("add", "volume", Number(valor) * 2); break;
     case "canal":
       if (e.directo && e.canales.length > 1) irACanal(e.actual + Number(valor));
       else mpv("seek", Number(valor) * 60, "relative");           // pelis y series: 1 minuto
@@ -197,66 +318,148 @@ function tecla(accion, valor) {
       break;
     case "anterior": if (e.previo >= 0) irACanal(e.previo); break;
     case "info": if (e.directo) infoCanal(); else mpv("show-progress"); break;
-    case "panel": panelVisible ? quitarPanel() : ponerPanel(); break;
+    case "panel": panel && panel.tipo === "partido" ? quitarPanel() : ponerPanel(); break;
+    case "ayuda": panel && panel.tipo === "ayuda" ? quitarPanel() : abrirPanel("ayuda", AYUDA); break;
+    case "diagnostico": porQueSeCorta(); break;
+    case "cerrar": salir(); break;
     case "atras":
-      if (panelVisible) quitarPanel();
+      if (panel) quitarPanel();
       else salir();
       break;
   }
 }
 
-// ---------------------------------------------------------------- «Datos del partido»
-// La web prepara un HTML sencillo (reproduccion/panel.js); aquí se pasa al formato
-// de rótulos de mpv (ASS) y se pinta a la derecha, encima del vídeo.
+// ---------------------------------------------------------------- el panel de la derecha
+// «Datos del partido» (la web prepara un HTML sencillo: reproduccion/panel.js), la ayuda de teclas y
+// «¿Por qué se corta?». Se pasa al formato de rótulos de mpv (ASS), línea a línea, sobre una franja
+// oscura a la derecha; si no cabe, se mueve con ▲ ▼ o la rueda.
+
+const ALTO = 720, ANCHO = 430, LINEA = 25, CARACTERES = 44;      // en "píxeles" de rótulo: la pantalla mide siempre 720 de alto
+const VISIBLES = Math.floor((ALTO - 70) / LINEA);
+const MONO = WIN ? "Consolas" : "Monospace";                      // (en Windows no hay ninguna que se llame Monospace)
 
 const paneles = new Map();       // clave del canal → HTML ("" = sin partido)
 
 function panelPartido(clave, html) {
-  paneles.set(clave, html || "");
-  if (estado && clave === estado.clave && panelVisible) ponerPanel();
+  if (!html) paneles.delete(clave);
+  else { paneles.set(clave, html); if (paneles.size > 40) paneles.delete(paneles.keys().next().value); }
+  if (estado && clave === estado.clave && panel && panel.tipo === "partido") html ? ponerPanel() : quitarPanel();
 }
 
-function aAss(html) {
-  const color = c => { const h = c.replace("#", ""); return `{\\c&H${h.slice(4, 6)}${h.slice(2, 4)}${h.slice(0, 2)}&}`; };
-  return html
-    .replace(/<br\s*\/?>/gi, "\\N")
-    .replace(/<b>/gi, "{\\b1}").replace(/<\/b>/gi, "{\\b0}")
-    .replace(/<font color="(#[0-9a-f]{6})">/gi, (_, c) => color(c)).replace(/<\/font>/gi, "{\\c&HFFFFFF&}")
-    .replace(/<small>/gi, "{\\fs16}").replace(/<\/small>/gi, "{\\fs22}")
-    .replace(/<tt>/gi, "{\\fnMonospace}").replace(/<\/tt>/gi, "{\\fn}")
-    .replace(/<[^>]+>/g, "")
-    .replace(/&nbsp;/g, "\\h").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'");
+const sinEntidades = t => t.replace(/&nbsp;/g, "\u00a0").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, "&");
+/** Texto que mpv no confunda con sus órdenes (llaves y barras). */
+const paraAss = t => t.replace(/\\/g, "\\\u2060").replace(/\{/g, "\\{").replace(/\n/g, " ").replace(/\u00a0/g, "\\h");
+
+/** HTML sencillo (<b> <br> <font color> <small> <tt>) → líneas ASS que valen por sí solas, partidas para que quepan. */
+function lineasAss(html, ancho = CARACTERES) {
+  const lineas = []; let actual = "", largo = 0;
+  const e = { b: 0, small: 0, tt: 0, color: [] };
+  const estilo = () => {
+    const c = (e.color.at(-1) || "#ffffff").replace("#", "");
+    return `{\\b${e.b ? 1 : 0}\\fs${e.small ? 15 : 19}\\fn${e.tt ? MONO : "sans-serif"}\\1c&H${c.slice(4, 6)}${c.slice(2, 4)}${c.slice(0, 2)}&}`;
+  };
+  const saltar = () => { lineas.push(actual); actual = ""; largo = 0; };
+  for (const [, etiqueta, texto] of String(html).matchAll(/<([^>]+)>|([^<]+)/g)) {
+    if (etiqueta) {
+      const [n] = etiqueta.toLowerCase().match(/^\/?\w+/) || [""];
+      if (n === "br") saltar();
+      else if (n === "b" || n === "small" || n === "tt") e[n]++;
+      else if (n === "/b" || n === "/small" || n === "/tt") e[n.slice(1)] = Math.max(0, e[n.slice(1)] - 1);
+      else if (n === "font") e.color.push((etiqueta.match(/#[0-9a-f]{6}/i) || ["#ffffff"])[0]);
+      else if (n === "/font") e.color.pop();
+      continue;
+    }
+    const cabe = e.small ? Math.round(ancho * 1.25) : ancho;
+    let trozo = "";
+    for (const palabra of sinEntidades(texto).split(/(?<= )/)) {            // por palabras; las tablas (<tt>) no se parten
+      if (!e.tt && largo > 0 && largo + palabra.trimEnd().length > cabe) {
+        if (trozo) actual += estilo() + paraAss(trozo);
+        trozo = ""; saltar();
+      }
+      trozo += palabra; largo += palabra.length;
+    }
+    if (trozo) actual += estilo() + paraAss(trozo);
+  }
+  if (actual) saltar();
+  return lineas;
 }
 
+function abrirPanel(tipo, html) {
+  const desde = panel && panel.tipo === tipo ? panel.desde : 0;           // se está actualizando: seguir donde estaba
+  panel = { tipo, lineas: lineasAss(html), desde };
+  pintarPanel();
+}
 function ponerPanel() {
   const html = estado && paneles.get(estado.clave);
-  if (!html) { texto("Este canal no tiene datos de partido"); return; }
-  panelVisible = true;
-  const ass = `{\\an9\\fs22\\bord2\\shad0\\3c&H101318&\\1c&HFFFFFF&}` + aAss(html) + "\\N\\N{\\fs16}I o Esc: cerrar";
-  mpv("osd-overlay", 1, "ass-events", ass);
+  if (!html) { texto(estado && estado.directo ? "Este canal no tiene datos de partido" : "Solo en canales con un partido"); return; }
+  abrirPanel("partido", html);
 }
-function quitarPanel() { if (panelVisible) mpv("osd-overlay", 1, "none", ""); panelVisible = false; }
+function moverPanel(n) { if (panel) { panel.desde += n; pintarPanel(); } }
+function pintarPanel() {
+  const max = Math.max(0, panel.lineas.length - VISIBLES);
+  panel.desde = Math.max(0, Math.min(max, panel.desde));
+  const ancho = Math.round(ALTO * osd.w / osd.h), franja = Math.min(ANCHO, ancho - 20), x = ancho - franja;
+  const ev = [`{\\an7\\pos(${x},0)\\bord0\\shad0\\1c&H181310&\\1a&H16&\\p1}m 0 0 l ${franja} 0 l ${franja} ${ALTO} l 0 ${ALTO}{\\p0}`];
+  panel.lineas.slice(panel.desde, panel.desde + VISIBLES).forEach((l, i) => {
+    if (l) ev.push(`{\\an7\\pos(${x + 20},${18 + i * LINEA})\\q2\\bord0\\shad0}${l}`);
+  });
+  const pie = (max ? `▲ ▼ mover (${Math.round(panel.desde / max * 100)} %)  ·  ` : "") + "Esc cerrar";
+  ev.push(`{\\an7\\pos(${x + 20},${ALTO - 34})\\q2\\bord0\\shad0\\fs15\\1c&HA69FA0&}${pie}`);
+  mandar({ name: "osd-overlay", id: 1, format: "ass-events", data: ev.join("\n"), res_x: ancho, res_y: ALTO, z: 10 });
+}
+function quitarPanel() { if (panel) mandar({ name: "osd-overlay", id: 1, format: "none", data: "" }); panel = null; }
+
+const t = (k, q) => `<tt><font color="#ffcc66">${k.padEnd(9, "\u00a0")}</font></tt> ${q}<br>`;
+const AYUDA = "<b>Teclas</b><br><br>"
+  + t("Espacio", "Pausa") + t("◀ ▶", "10 segundos atrás / adelante") + t("▲ ▼", "Cambiar de canal (en pelis, 1 minuto)")
+  + t("0–9", "Ir a un canal por su número") + t("Retroceso", "Canal anterior") + t("Intro", "Qué estoy viendo")
+  + "<br>" + t("I", "Datos del partido") + t("A", "Cambiar el audio") + t("S", "Subtítulos") + t("P", "Forma de la imagen (rellenar, 16:9…)")
+  + t("F", "Pantalla completa (o doble clic)") + t("+ −", "Volumen (o la rueda del ratón)") + t("M", "Silencio")
+  + "<br>" + t("D", "¿Por qué se corta?") + t("H", "Esta ayuda") + t("Esc", "Cerrar el vídeo");
+
+/** «¿Por qué se corta?»: mide la red, internet y el proveedor, y lo explica (ver diagnostico.js). */
+async function porQueSeCorta(solo = false) {
+  const e = estado;
+  if (!e) return;
+  if (!/^https?:/.test(e.urls[0] || "")) { texto("Esto está guardado en el ordenador: no depende de la red"); return; }
+  if (!solo) abrirPanel("diagnostico", "<b>¿Por qué se corta?</b><br><br>Comprobando tu red, internet y el servidor del proveedor…");
+  const media = l => l.length ? l.reduce((a, b) => a + b, 0) / l.length : -1;
+  const r = await diagnostico.analizar({ url: e.urls[e.intento] || e.urls[0], recibe: media(e.recibe.slice(-30)), necesita: e.necesita, reconexiones: e.cortes });
+  if (estado !== e) return;
+  const esc = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+  if (solo) texto(`⚠ No se puede reproducir «${e.titulo}».\n${r.conclusion}`, 12_000);
+  else if (panel && panel.tipo === "diagnostico")
+    abrirPanel("diagnostico", `<b>¿Por qué se corta?</b><br><br><font color="#ffcc66">${esc(r.conclusion)}</font><br><br>${r.lineas.map(esc).join("<br>")}`);
+}
 
 /** Aviso de gol de otro partido que afecta a los que ves: arriba, 10 segundos. */
 function avisoPartido(t) {
   if (!proceso) return;
-  mpv("osd-overlay", 2, "ass-events", `{\\an8\\fs24\\bord3\\3c&H263238&}${aAss(t)}`);
+  const l = lineasAss(t, 90);
+  mandar({ name: "osd-overlay", id: 2, format: "ass-events", res_y: ALTO, z: 5,
+    data: l.map((x, i) => `{\\an8\\pos(${Math.round(ALTO * osd.w / osd.h / 2)},${24 + i * 28})\\q2\\bord4\\3c&H383226&}${x}`).join("\n"), res_x: Math.round(ALTO * osd.w / osd.h) });
   clearTimeout(tAviso);
-  tAviso = setTimeout(() => mpv("osd-overlay", 2, "none", ""), 10_000);
+  tAviso = setTimeout(() => mandar({ name: "osd-overlay", id: 2, format: "none", data: "" }), 10_000);
 }
 
 // ---------------------------------------------------------------- al cerrar
 
 function terminar() {
-  const e = estado;
-  proceso = null; tubo = null; buffer = ""; panelVisible = false;
-  estado = null;
-  if (!e) return;
-  const resultado = { bien: [...e.bien], fallos: [...e.fallos] };
-  web.llamar("alSalirDelReproductor", e.clave, e.pos || 0, e.dur || 0, e.terminado, resultado);
-  web.llamar("alVolverALaApp");
-  const v = web.ventana();
-  if (v) { v.show(); v.focus(); }
+  const e = estado, otra = porAbrir;
+  if (e) clearTimeout(e.reintento);
+  if (otra) guardarSitio();
+  proceso = null; tubo = null; buffer = ""; panel = null; cerrandose = false; porAbrir = null; estado = null;
+  if (otra) return abrir(otra);                             // se pidió otra cosa mientras se cerraba
+  alCerrarse();
+  let hecho = Promise.resolve();
+  if (e) hecho = web.llamar("alSalirDelReproductor", e.clave, e.pos || 0, e.dur || 0, e.terminado, { bien: [...e.bien], fallos: [...e.fallos] });
+  if (!saliendoDeLaApp) {
+    web.llamar("alVolverALaApp");
+    const v = web.ventana();
+    if (v) { v.show(); v.focus(); }
+  }
+  for (const f of alTerminar) hecho.then(f, f);
+  alTerminar = [];
 }
 
 /**
@@ -265,16 +468,23 @@ function terminar() {
  */
 function salir() {
   const p = proceso;
-  if (!p) return;
+  if (!p || cerrandose) return;
+  cerrandose = true;
+  if (estado) clearTimeout(estado.reintento);
   mpv("stop"); mpv("quit");
-  setTimeout(() => { if (p.exitCode === null && p.signalCode === null) { registro.apuntar("mpv no se cerró: se cierra a la fuerza"); try { p.kill(); } catch (e) { /* ya cerrado */ } } }, 2000);
+  setTimeout(() => { if (p.exitCode === null && p.signalCode === null) { registro.apuntar("mpv no se cerró: se cierra a la fuerza"); try { p.kill(WIN ? undefined : "SIGKILL"); } catch (e) { /* ya cerrado */ } } }, 2000);
 }
 
-function cerrar() { salir(); }
+/** Al salir de la app: cerrar el vídeo y esperar a que la web guarde por dónde iba y avise a la caja. */
+function cerrar() {
+  saliendoDeLaApp = true; porAbrir = null;
+  if (!proceso) return Promise.resolve();
+  return new Promise(ok => { alTerminar.push(ok); salir(); setTimeout(ok, 4000); });
+}
 
 /** Mando del móvil con el vídeo abierto. Devuelve false si no hay vídeo. */
 function orden(o) {
-  if (!proceso) return false;
+  if (!abierto()) return false;
   const m = { arriba: ["canal", 1], abajo: ["canal", -1], "canal+": ["canal", 1], "canal-": ["canal", -1], anterior: ["anterior"],
     atras: ["atras"], "menu-ok": ["panel"] };
   if (m[o]) tecla(...m[o]);
@@ -288,5 +498,5 @@ function orden(o) {
   return true;
 }
 
-module.exports = { configurar, abrir, abierto, panelPartido, avisoPartido, cerrar, orden, rutaMpv, estadoActual: () => estado, aAss,
-  _pulsar: tecla => mpv("keypress", tecla), panelVisible: () => panelVisible };
+module.exports = { configurar, abrir, abierto, panelPartido, avisoPartido, cerrar, orden, rutaMpv, estadoActual: () => estado, lineasAss,
+  _pulsar: tecla => mpv("keypress", tecla), panelVisible: () => !!panel, panelActual: () => panel };

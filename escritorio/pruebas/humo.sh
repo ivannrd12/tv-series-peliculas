@@ -41,6 +41,7 @@ export TVSP_PRUEBA_JS='(async () => {
 })()'
 LOG=$(mktemp)
 timeout 90 $XVFB $ELECTRON . --no-sandbox > "$LOG" 2>&1 || true
+[ -n "$TVSP_VERBOSO" ] && cat "$LOG"
 OUT=$(grep "^PRUEBA " "$LOG" | sed 's/^PRUEBA //' | tr -d '\r')
 [ -n "$OUT" ] || { echo "✗ escritorio: la app no contestó. Lo que dijo:"; cat "$LOG"; exit 1; }
 echo "$OUT"
@@ -57,13 +58,19 @@ if { ! command -v mpv >/dev/null && [ ! -f mpv/mpv.exe ]; } || ! command -v ffmp
 VIDEOS=$(mktemp -d)
 ffmpeg -loglevel error -y -f lavfi -i testsrc=size=320x240:rate=25 -f lavfi -i sine=frequency=440 -t 30 -c:v libx264 -preset ultrafast -c:a aac -f mpegts "$VIDEOS/canal1.ts"
 ffmpeg -loglevel error -y -f lavfi -i testsrc2=size=320x240:rate=25 -t 30 -c:v libx264 -preset ultrafast -f mpegts "$VIDEOS/canal2.ts"
-$PY -m http.server 9556 --bind 127.0.0.1 --directory "$VIDEOS" >/dev/null 2>&1 &
+ffmpeg -loglevel error -y -i "$VIDEOS/canal1.ts" -t 1.5 -c copy -f mpegts "$VIDEOS/corto.ts"
+ffmpeg -loglevel error -y -f lavfi -i testsrc=size=320x240:rate=25 -t 60 -c:v libx264 -preset ultrafast -movflags +faststart "$VIDEOS/peli.mp4"
+mkdir -p "$VIDEOS/ivan/secreta"                                  # como la dirección de un proveedor: /USUARIO/CLAVE/…
+ffmpeg -loglevel error -y -f lavfi -i testsrc2=size=1280x720:rate=25 -t 12 -c:v libx264 -preset ultrafast -b:v 6M -f mpegts "$VIDEOS/ivan/secreta/largo.ts"
+ffmpeg -loglevel error -y -i "$VIDEOS/ivan/secreta/largo.ts" -c copy -f hls -hls_time 2 -hls_list_size 0 -hls_flags omit_endlist "$VIDEOS/vivo.m3u8"
+$PY pruebas/servidor.py 9556 "$VIDEOS" >/dev/null 2>&1 &
 VIDEO=$!
 trap 'kill $SERVIDOR $VIDEO 2>/dev/null; rm -rf "$VIDEOS"' EXIT
 sleep 1
 unset TVSP_PRUEBA_JS
 TVSP_PRUEBA_ESPERA=1500 TVSP_PRUEBA_REPRODUCTOR=http://127.0.0.1:9556 TVSP_MPV_EXTRA="--vo=null --ao=null" \
-  timeout 120 $XVFB $ELECTRON . --no-sandbox > "$LOG" 2>&1 || true
+  timeout 180 $XVFB $ELECTRON . --no-sandbox > "$LOG" 2>&1 || true
+[ -n "$TVSP_VERBOSO" ] && cat "$LOG"
 OUT=$(grep "^PRUEBA " "$LOG" | sed 's/^PRUEBA //' | tr -d '\r')
 [ -n "$OUT" ] || { echo "✗ reproductor: la app no contestó. Lo que dijo:"; cat "$LOG"; exit 1; }
 echo "$OUT"

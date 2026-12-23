@@ -11,12 +11,13 @@
    bandeja del sistema (junto al reloj) hasta que se elige «Salir».
    ============================================================================= */
 
-const { app, BrowserWindow, protocol, ipcMain, shell, Tray, Menu, nativeImage, dialog } = require("electron");
+const { app, BrowserWindow, protocol, ipcMain, shell, Tray, Menu, nativeImage, dialog, screen } = require("electron");
 const path = require("path");
 const fs = require("fs");
 const os = require("os");
 
 const nativo = require("./nativo");          // todas las funciones de window.Nativo
+const almacen = require("./nativo/almacen");
 const registro = require("./nativo/registro");
 
 // En las pruebas automáticas, datos en una carpeta temporal (no se mezclan con los de verdad)
@@ -32,7 +33,22 @@ protocol.registerSchemesAsPrivileged([{
 /** Carpeta de la web: dentro del programa instalado o, al desarrollar, la del repositorio. */
 const CARPETA_WEB = app.isPackaged ? path.join(process.resourcesPath, "web") : path.join(__dirname, "..", "web");
 
-let ventana = null, bandeja = null, saliendo = false;
+/** Arrancada sola al encender el ordenador: sin ventana, solo el icono junto al reloj. */
+const OCULTA = process.argv.includes("--oculta");
+
+let ventana = null, bandeja = null, saliendo = false, cerrado = false;
+
+// Un fallo inesperado se apunta en el diagnóstico; no cierra la app ni corta lo que se está viendo o grabando
+process.on("uncaughtException", e => registro.apuntar("Fallo: " + (e && e.stack || e)));
+process.on("unhandledRejection", e => registro.apuntar("Fallo: " + (e && e.stack || e)));
+
+/** Tamaño y sitio de la ventana de la última vez (si ese monitor sigue conectado). */
+function sitioVentana() {
+  const g = almacen.leer("ventana", null), porDefecto = { width: 1360, height: 860 };
+  if (!g || !(g.width > 0)) return porDefecto;
+  const cabe = screen.getAllDisplays().some(({ workArea: a }) => g.x < a.x + a.width - 100 && g.x + g.width > a.x + 100 && g.y >= a.y - 20 && g.y < a.y + a.height - 80);
+  return cabe ? g : { width: g.width, height: g.height };
+}
 
 const TIPOS = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
   ".png": "image/png", ".svg": "image/svg+xml", ".json": "application/json", ".m3u": "audio/x-mpegurl; charset=utf-8" };
@@ -51,13 +67,20 @@ function servir(peticion) {
 
 function crearVentana() {
   ventana = new BrowserWindow({
-    width: 1360, height: 860, minWidth: 820, minHeight: 560, backgroundColor: "#0d0f14",
+    ...sitioVentana(), minWidth: 820, minHeight: 560, backgroundColor: "#0b0d12",
     title: "TV, series y películas", icon: path.join(__dirname, "icono.png"), autoHideMenuBar: true, show: false,
     webPreferences: { preload: path.join(__dirname, "puente.js"), contextIsolation: true, sandbox: false, spellcheck: false,
       backgroundThrottling: false }        // con mpv delante la ventana queda detrás: los relojes (latido, avisos) siguen a su ritmo,
   });
   ventana.removeMenu();
-  ventana.once("ready-to-show", () => ventana.show());
+  ventana.once("ready-to-show", () => { if (almacen.leer("ventana", {}).maximizada) ventana.maximize(); if (OCULTA && !crearVentana.vista) { crearVentana.vista = true; ponerBandeja(); } else ventana.show(); });
+  let tGuardar;
+  const guardarSitio = () => { clearTimeout(tGuardar); tGuardar = setTimeout(() => {
+    if (ventana && !ventana.isDestroyed() && !ventana.isFullScreen() && !ventana.isMinimized()) almacen.guardar("ventana", { ...ventana.getNormalBounds(), maximizada: ventana.isMaximized() });
+  }, 600); };
+  for (const ev of ["resize", "move", "maximize", "unmaximize"]) ventana.on(ev, guardarSitio);
+  // Si la página se cae (falta de memoria…), se vuelve a cargar sola
+  ventana.webContents.on("render-process-gone", (e, d) => { registro.apuntar("La ventana se ha caído: " + d.reason); if (d.reason !== "clean-exit" && !saliendo) setTimeout(() => ventana && ventana.webContents.reload(), 1000); });
   ventana.loadURL("tvsp://app/web/index.html");
   // Enlaces externos (TMDB, YouTube…) en el navegador del sistema
   ventana.webContents.setWindowOpenHandler(({ url }) => { if (/^https?:/.test(url)) shell.openExternal(url); return { action: "deny" }; });
@@ -72,11 +95,12 @@ function crearVentana() {
   ventana.on("focus", () => nativo.web.ejecutar("window.alVolverALaApp && alVolverALaApp()"));
   // Cerrar la ventana: si hay cosas pendientes (grabar, avisar), la app sigue en la bandeja
   ventana.on("close", e => {
-    if (saliendo || !nativo.hayPendientes()) return;
+    if (cerrado || saliendo && !nativo.viendoAlgo()) return;
     e.preventDefault();
+    if (saliendo || !(nativo.hayPendientes() || OCULTA)) return app.quit();       // (se cierra en before-quit, cuando todo esté guardado)
     ventana.hide();
     ponerBandeja();
-    nativo.notificar("Sigue en marcha", "Hay grabaciones o avisos pendientes. Para cerrarla del todo: icono junto al reloj → Salir.");
+    nativo.notificar("Sigue en marcha", "Para que funcionen las grabaciones y los avisos. Para cerrarla del todo: icono junto al reloj → Salir.");
   });
   ventana.on("closed", () => { ventana = null; });
   nativo.web.usar(ventana);
@@ -92,7 +116,7 @@ async function pruebaReproductor() {
   const rep = require("./nativo/reproductor");
   const espera = ms => new Promise(ok => setTimeout(ok, ms));
   const b = process.env.TVSP_PRUEBA_REPRODUCTOR, r = {};
-  await ventana.webContents.executeJavaScript("window.__salidas = []; window.alSalirDelReproductor = (...a) => __salidas.push(a); window.__canales = []; window.alCanalReproductor = c => __canales.push(c); 1");
+  await ventana.webContents.executeJavaScript("window.__salidas = []; window.__sitios = []; window.alGuardarSitio = (...a) => __sitios.push(a); window.alSalirDelReproductor = (...a) => __salidas.push(a); window.__canales = []; window.alCanalReproductor = c => __canales.push(c); 1");
   nativo.llamar("reproducir", [JSON.stringify({ clave: "c1", titulo: "Canal 1", directo: true, urls: [b + "/no-existe.ts", b + "/canal1.ts"],
     canales: [{ c: "c1", n: "Canal 1", u: [b + "/no-existe.ts", b + "/canal1.ts"], a: "Ahora: Noticias" }, { c: "c2", n: "Canal 2", u: [b + "/canal2.ts"] }], ajustes: { pantallaCompleta: false } })]);
   await espera(5000);
@@ -110,10 +134,53 @@ async function pruebaReproductor() {
   r.panel_se_cierra = !rep.panelVisible();
   rep._pulsar("BS"); await espera(2500);
   r.canal_anterior = rep.estadoActual()?.clave === "c1";
+  rep._pulsar("h"); await espera(600);
+  r.ayuda = rep.panelActual()?.tipo === "ayuda" && rep.panelActual().lineas.length > 12;
+  rep._pulsar("ESC"); await espera(300);
+  // El servidor corta el directo: se vuelve a pedir solo y se sigue viendo
+  nativo.llamar("reproducir", [JSON.stringify({ clave: "c3", titulo: "Canal corto", directo: true, urls: [b + "/corto.ts"], canales: [], ajustes: {} })]);
+  await espera(6500);
+  r.reconecta = rep.abierto() && rep.estadoActual()?.clave === "c3" && rep.estadoActual().cortes >= 1 && !rep.estadoActual().fallos.has("c3");
+  nativo.llamar("reproducir", [JSON.stringify({ clave: "c1", titulo: "Canal 1", directo: true, urls: [b + "/canal1.ts"], canales: [{ c: "c1", n: "Canal 1", u: [b + "/canal1.ts"] }, { c: "c2", n: "Canal 2", u: [b + "/canal2.ts"] }], ajustes: {} })]);
+  await espera(1500);
+  // Abrir otra cosa justo cuando se está cerrando: no se pierde
+  rep._pulsar("q"); for (let i = 0; i < 40 && rep.abierto(); i++) await espera(5);     // (en cuanto empieza a cerrarse)
+  nativo.llamar("reproducir", [JSON.stringify({ clave: "p1", titulo: "Peli", directo: false, inicio: 5, urls: [b + "/peli.mp4"], canales: [], ajustes: {} })]);
+  await espera(3500);
+  if (process.env.TVSP_VERBOSO) console.log(registro.texto(), rep.estadoActual());
+  r.abre_mientras_cierra = rep.abierto() && rep.estadoActual()?.clave === "p1" && rep.estadoActual().pos > 5;
+  r.sin_salida_falsa = (await ventana.webContents.executeJavaScript("__salidas.length")) === 0;
+  // Grabar: un .ts con usuario y contraseña, y un canal en HLS
+  const grab = require("./nativo/grabaciones");
+  const graba = async (id, urls) => {
+    const s = Date.now() / 1000;
+    grab.programar(JSON.stringify({ id, titulo: "Prueba " + id, canal: "x", clave: "x", ini: s, fin: s + 60, urls }));
+    await espera(4000); grab.parar("parada"); await espera(1500);
+    const g = JSON.parse(grab.grabaciones()).find(x => x.id === id); grab.borrar(id);
+    return g;
+  };
+  require("./nativo/cuenta").guardar("ivan", "secreta");
+  rep._pulsar("q"); await espera(1500);
+  const ga = await graba("ga", [b + "/{U}/{P}/largo.ts"]);
+  r.graba_con_cuenta = ga?.estado === "lista" && ga.bytes > 1e6 && !JSON.stringify(ga).includes("secreta");
+  const gb = await graba("gb", [b + "/vivo.m3u8"]);
+  r.graba_hls = gb?.estado === "lista" && gb.bytes > 1e6 && gb.bytes % 188 === 0;
+  // Descargar con cuenta: termina entera y no guarda la contraseña
+  const des = require("./nativo/descargas");
+  des.descargar(JSON.stringify({ clave: "d1", titulo: "Peli", url: b + "/{U}/{P}/largo.ts", ext: "ts" }));
+  await espera(2500);
+  const d1 = JSON.parse(des.descargas()).find(x => x.clave === "d1");
+  r.descarga = d1?.estado === "lista" && !!des.descargada("d1") && !JSON.stringify(require("./nativo/almacen").leer("descargas")).includes("secreta");
+  des.borrarDescarga("d1");
+  nativo.llamar("reproducir", [JSON.stringify({ clave: "c1", titulo: "Canal 1", directo: true, urls: [b + "/canal1.ts"], canales: [{ c: "c1", n: "Canal 1", u: [b + "/canal1.ts"] }, { c: "c2", n: "Canal 2", u: [b + "/canal2.ts"] }], ajustes: { pantallaCompleta: false } })]);
+  await espera(2500); rep._pulsar("UP"); await espera(2500); rep._pulsar("BS"); await espera(2500);
+  await ventana.webContents.executeJavaScript("__salidas = []; 1");
   rep._pulsar("q"); await espera(2000);
   const s = await ventana.webContents.executeJavaScript("__salidas");
   r.al_salir = !rep.abierto() && s.length === 1 && s[0][0] === "c1" && s[0][4].bien.includes("c1") && s[0][4].bien.includes("c2");
-  r.ass = rep.aAss('<b>a</b><br><font color="#ff0000">b</font>&nbsp;c') === "{\\b1}a{\\b0}\\N{\\c&H0000ff&}b{\\c&HFFFFFF&}\\hc";
+  const ass = rep.lineasAss('<b>a</b><br><font color="#ff0000">b</font>&nbsp;{c');
+  r.ass = ass.length === 2 && ass[0].includes("\\b1") && ass[0].endsWith("}a") && ass[1].includes("&H0000ff&") && ass[1].endsWith("\\h\\{c");
+  r.ass_parte_lineas = rep.lineasAss("palabra ".repeat(20)).length >= 4;
   return r;
 }
 
@@ -149,8 +216,15 @@ function ponerBandeja() {
 }
 
 app.on("second-instance", mostrar);
-app.on("before-quit", () => { saliendo = true; nativo.cerrar(); });
-app.on("window-all-closed", () => { if (saliendo || !nativo.hayPendientes()) app.quit(); });
+// Al salir: primero cerrar el vídeo, guardar por dónde iba y avisar a la caja; luego, de verdad
+app.on("before-quit", e => {
+  saliendo = true;
+  if (cerrado) return;
+  e.preventDefault();
+  if (ventana && !ventana.isDestroyed()) ventana.hide();
+  nativo.cerrar().catch(() => {}).then(() => { cerrado = true; app.quit(); });
+});
+app.on("window-all-closed", () => { if (saliendo || !(nativo.hayPendientes() || OCULTA)) app.quit(); });
 
 app.whenReady().then(() => {
   app.setAppUserModelId("es.ivan.tvsp");                 // Windows: nombre en las notificaciones

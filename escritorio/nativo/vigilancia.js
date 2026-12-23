@@ -11,6 +11,9 @@ const red = require("./red");
 const CADA = 15 * 60_000, CONFIRMAR = 2 * 60_000, MAXIMO = 60;
 let cfg = almacen.leer("vigila-config", { activa: false });
 let est = almacen.leer("vigila", { historial: [], actual: "", sospecha: 0, avisado: false });
+const SOLTAR = 5 * 60_000;      // lo que puede tardar el proveedor en dar por cerrada una conexión
+let ultimoMio = 0;              // cuándo dejó de usar la cuenta este ordenador
+const heCerrado = () => { ultimoMio = Date.now(); };
 let temporizador = null, notificar = () => {}, usandoCuenta = () => false;
 
 function configurar(o) { notificar = o.notificar || notificar; usandoCuenta = o.usandoCuenta || usandoCuenta; }
@@ -37,6 +40,9 @@ async function mirar() {
   }
   const yo = usandoCuenta(), quien = [];
   let conocidos = 0;
+  // Lo que se acaba de cerrar en casa sigue contando un rato para el proveedor: eso no es nadie de fuera
+  let recientes = !yo && Date.now() - ultimoMio < SOLTAR ? 1 : 0;
+  for (const v of casa || []) if (!v.que && typeof v.hace === "number" && v.hace < SOLTAR && v.aparato !== cfg.nombre) recientes++;
   if (casa) {
     let yoEnLista = false;
     for (const v of casa) {
@@ -46,6 +52,7 @@ async function mirar() {
     }
     if (yo && !yoEnLista) { conocidos++; quien.push("Este ordenador"); }
   } else if (yo) { conocidos = 1; quien.push("Este ordenador"); }
+  if (casa && enUso > conocidos && enUso <= conocidos + recientes) return CONFIRMAR;       // aún no se sabe: se mira otra vez en un momento
   const fuera = !!casa && enUso - conocidos > 0;
   const q = quien.join(", ");
   const donde = enUso <= 0 ? "" : fuera ? (conocidos > 0 ? `Fuera de casa (y en casa: ${q})` : "Fuera de casa")
@@ -81,4 +88,4 @@ function programar(espera) {
 }
 
 const empezar = () => { if (cfg.activa) programar(10_000); };
-module.exports = { configurar, vigilarCuenta, historial, borrarHistorial, empezar };
+module.exports = { configurar, vigilarCuenta, historial, borrarHistorial, heCerrado, empezar };
