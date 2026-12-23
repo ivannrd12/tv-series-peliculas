@@ -277,6 +277,8 @@ class Resultados:
         else:
             self.mal += 1
             print(f"  ✗ {nombre}  {detalle}")
+            if os.environ.get("GITHUB_ACTIONS"):                # que se vea en el resumen de GitHub, sin abrir el registro
+                print(f"::error title=Prueba::{nombre} {str(detalle)[:300]}")
 
     def sin_errores(self, aparato, donde):
         self.comprobar(f"sin errores de JavaScript ({donde})", not aparato.errores, "; ".join(aparato.errores[:3]))
