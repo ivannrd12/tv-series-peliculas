@@ -10,7 +10,7 @@ let notificar = () => {}, alPulsar = () => {};
 
 function configurar(o) { notificar = o.notificar || notificar; alPulsar = o.alPulsar || alPulsar; }
 
-/** Nativo.programarAvisos(json): [{id, t (ms), ini, titulo, texto, clave}] (sustituye a los anteriores). */
+/** Nativo.programarAvisos(json): [{id, t (ms), ini, titulo, texto, clave, partido?, logos?}] (sustituye a los anteriores). */
 function programar(json) {
   try { cola = JSON.parse(json) || []; } catch (e) { cola = []; }
   almacen.guardar("avisos", cola);
@@ -22,7 +22,7 @@ function revisar() {
   const ahora = Date.now();
   const tocan = cola.filter(a => a.t <= ahora);
   if (!tocan.length) return;
-  for (const a of tocan) if (ahora - a.t < 2 * 60_000) notificar(a.titulo, a.texto, () => alPulsar(a.clave));
+  for (const a of tocan) if (ahora - a.t < 2 * 60_000) notificar(a.titulo, a.texto, () => alPulsar(a), a.logos);
   cola = cola.filter(a => a.t > ahora);
   almacen.guardar("avisos", cola);
 }

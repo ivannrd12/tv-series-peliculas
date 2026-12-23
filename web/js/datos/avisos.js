@@ -1,15 +1,23 @@
 // =============================================================================
-// datos/avisos.js — Recordatorios de partidos y programas ("Avísame"). Solo en el móvil.
+// datos/avisos.js — Avisos de partidos y de programas. Solo en el móvil y el ordenador.
 //
-// Dos clases de aviso, guardadas en el perfil (se sincronizan con los demás aparatos):
-//   - Regla: una palabra (equipo, programa…) + qué tipo de cosa. Ej.: "Barcelona" en
-//     fútbol avisa de los partidos de fútbol del Barça, pero no de los de baloncesto.
-//   - Un programa concreto de la guía ("avísame de este").
-// Cada vez que cambia la guía o los avisos se calcula qué viene en las próximas 36 h y
-// se programa en Android (suena con la app cerrada). Si la app está abierta, además
-// sale un aviso dentro con un botón para verlo.
+//   Equipos     de tus equipos favoritos, con los datos de deportes.js: antes de que empiece
+//               cada partido (con los escudos y en qué canal), los goles y el final. Qué se
+//               avisa se elige una vez para todos (este aparato) y cada equipo se puede callar.
+//               Los goles y el final los vigila la app por su cuenta: Goles.java / nativo/goles.js.
+//   Partidos    uno suelto, de quien sea (campana en su ficha).
+//   Programas   una palabra ("Pasapalabra") o un programa concreto de la guía.
+//
+// Lo del perfil (se sincroniza): Perfil.A = "x:<equipo>" callado · "m:<id>" partido suelto ·
+// "r:<palabra>|<tipo>" palabra · "p:<canal>|<hora>" programa. Lo de este aparato: Ajustes
+// (avisoPartido, avisosGol, avisoFinal, avisoRivales, avisoAntes).
+// Cada vez que cambia algo se calcula lo que viene y se programa en el sistema (suena con la
+// app cerrada). Con la app abierta, además, sale una tarjeta con un botón para verlo.
 // =============================================================================
 
+/** Cuándo avisa una palabra. Los tipos por deporte son de versiones anteriores: siguen valiendo, pero ya no se crean
+ *  (los partidos de un equipo se avisan con sus datos, no buscando su nombre en la guía). */
+const TIPOS_AVISO = [["todo", "Siempre que salga"], ["directo", "Solo en directo"]];
 const DEPORTES = [
   ["futbol", "Fútbol"], ["baloncesto", "Baloncesto"], ["balonmano", "Balonmano"],
   ["tenis", "Tenis"], ["motor", "Motor (F1, MotoGP…)"], ["deporte", "Cualquier deporte"], ["todo", "Cualquier programa"],
@@ -39,7 +47,52 @@ const Avisos = {
   // ---------------------------------------------------------------- datos
   /** Reglas y programas del perfil abierto (los vivos). */
   lista() {
-    return Object.entries(Perfil.A || {}).filter(([, v]) => v[0]).map(([id, v]) => ({ id, ...v[1] }));
+    return Object.entries(Perfil.A || {}).filter(([id, v]) => v[0] && /^[rpm]:/.test(id)).map(([id, v]) => ({ id, ...v[1] }));
+  },
+  /** Los de programas y palabras (sin los partidos sueltos). */
+  programas() { return this.lista().filter(a => a.q || a.canal); },
+
+  // ---------------------------------------------------------------- equipos y partidos
+  /** Qué se avisa de los equipos en este aparato: [ajuste, nombre, explicación]. */
+  QUE: [["avisoPartido", "Antes de que empiece", "Con la hora y el canal que lo echa"],
+    ["avisosGol", "Goles", "De los partidos de tus equipos"],
+    ["avisoFinal", "Resultado final", "Cuando acaba el partido"],
+    ["avisoRivales", "Goles que les cambian el puesto", "De otros partidos de su liga"]],
+  algoDeEquipos() { return this.QUE.some(([k]) => Ajustes.valores[k]); },
+  /** Los favoritos de los que se avisa (los que no están callados). */
+  equipos() { return Deportes.favoritos().filter(e => !this.callado(e)); },
+  callado: e => !!Perfil.A?.["x:" + Deportes.claveEquipo(e.id, e.dep).slice(2)]?.[0],
+  callar(e, si) {
+    Perfil.A["x:" + Deportes.claveEquipo(e.id, e.dep).slice(2)] = [si ? 1 : 0, null, Date.now()];
+    Perfil.guardar(); this.cambiado();
+  },
+  /** Que se avise de este equipo: favorito, sin callar y, si aún no se había elegido nada, con lo básico. */
+  seguirEquipo(e) {
+    if (!Deportes.esFavorito(e.id, e.dep)) Deportes.alternarFavorito(e);
+    if (this.callado(e)) this.callar(e, false);
+    if (!this.algoDeEquipos()) Ajustes.poner("avisoPartido", true);
+    this.cambiado();
+  },
+  /** Ha cambiado qué se avisa o de quién: decírselo al sistema. */
+  cambiado() { this.programar(); Deportes.configurarAvisosGol(); },
+  tienePartido: id => !!Perfil.A?.["m:" + id]?.[0],
+  alternarPartido(f) {
+    const on = !this.tienePartido(f.id), eq = e => ({ id: e.id, n: e.n, l: logoEquipo(e) });
+    Perfil.A["m:" + f.id] = [on ? 1 : 0, on ? { partido: { id: f.id, ini: f.ini, comp: f.comp, liga: f.liga, deporte: f.deporte, local: eq(f.local), visit: eq(f.visit) } } : null, Date.now()];
+    Perfil.guardar(); this.programar();
+    return on;
+  },
+  /** Los partidos de los que hay que avisar en los próximos días: [{...partido, motivo}] (deEquipos: descargados antes). */
+  deEquipos: [],
+  partidos() {
+    const res = new Map(), ahora = Date.now() / 1000, meter = (p, motivo) => { if (p.ini > ahora - 2 * 3600 && p.estado !== "post" && !res.has(p.id)) res.set(p.id, { ...p, motivo }); };
+    const hoy = id => Deportes.partidos.find(p => p.id === id);           // (los de hoy y mañana llevan la hora más al día)
+    if (Ajustes.valores.avisoPartido && Deportes.activo()) {
+      const suyos = this.equipos(), de = p => suyos.find(e => e.dep === (p.deporte || "soccer") && (e.id === p.local.id || e.id === p.visit.id));
+      for (const p of [...Deportes.partidos, ...this.deEquipos]) { const e = de(p); if (e) meter(p, e.n); }
+    }
+    for (const a of this.lista()) if (a.partido) meter({ ...a.partido, ...(hoy(a.partido.id) || {}) }, "Partido que marcaste");
+    return [...res.values()].filter(p => p.ini < ahora + 7 * 864e2).sort((a, b) => a.ini - b.ini);
   },
   anadirRegla(texto, deporte) {
     const q = normalizar(texto).replace(/[^a-z0-9ñ ]/g, " ").replace(/\s+/g, " ").trim();
@@ -76,6 +129,7 @@ const Avisos = {
     const t = " " + normalizar(titulo).replace(/[^a-z0-9ñ ]/g, " ").replace(/\s+/g, " ") + " ";
     if (!this.formas(regla.q).some(f => t.includes(" " + f + " "))) return false;
     if (regla.d === "todo") return true;
+    if (regla.d === "directo") return MARCA_DIRECTO.test(titulo) && !NO_PARTIDO.test(titulo);
     // Para deportes: solo emisiones en directo, ni previas ni resúmenes ni repeticiones
     if (!MARCA_DIRECTO.test(titulo) || NO_PARTIDO.test(titulo)) return false;
     const d = this.deporteDe(titulo, canal);
@@ -84,9 +138,19 @@ const Avisos = {
   },
 
   // ---------------------------------------------------------------- calcular
-  /** Lo que va a sonar en las próximas 36 h: [{id, ini, fin, titulo, canales:[item], motivo}] */
+  /** Lo que viene: [{id, ini, fin, titulo, canales:[item], motivo, partido?}]. Partidos, de los próximos 7 días; programas, lo que llega la guía (36 h). */
   proximos() {
-    const avisos = this.lista();
+    const partidos = this.partidos(), dados = Catalogo.epg?.canales ? partidosDeHoy() : [];
+    const de = new Map(partidos.map(p => {
+      const g = dados.find(x => Deportes.emparejar(x)?.id === p.id);
+      return [p.id, { id: "m" + p.id, ini: p.ini, fin: p.ini + (p.deporte && p.deporte !== "soccer" ? 9000 : 6900), titulo: `${p.local.n} – ${p.visit.n}`, canales: g ? g.canales : canalesDelPartido(p).canales, motivo: p.motivo, partido: p }];
+    }));
+    // Un programa que es uno de esos partidos no se avisa dos veces
+    const yaEsta = p => { const c = partidos.length && partidos.find(x => Math.abs(x.ini - p.ini) <= 90 * 60 && equipoEn(x.local, normalizar(p.titulo)) && equipoEn(x.visit, normalizar(p.titulo))); return !!c; };
+    return [...de.values(), ...this.deProgramas().filter(p => !yaEsta(p))].sort((x, y) => x.ini - y.ini);
+  },
+  deProgramas() {
+    const avisos = this.programas();
     if (!avisos.length || !Catalogo.epg?.canales) return [];
     const { base, canales } = Catalogo.epg, ahora = Date.now() / 1000, hasta = ahora + 36 * 3600;
     const reglas = avisos.filter(a => a.q), sueltos = avisos.filter(a => a.canal);
@@ -113,20 +177,33 @@ const Avisos = {
   },
 
   // ---------------------------------------------------------------- programar
-  /** Pasa a Android los avisos de las próximas horas (sustituye a los anteriores). */
+  /** Pasa al sistema los avisos de los próximos días (sustituye a los anteriores). */
   programar() {
     if (!ES_MOVIL) return;                     // en la tele no hay avisos
     clearTimeout(this._t);
-    this._t = setTimeout(() => {
+    this._t = setTimeout(async () => {
+      const perfil = Perfil.id;
+      await this.traerEquipos();
+      if (perfil !== Perfil.id) return;
       const antes = (Ajustes.valores.avisoAntes ?? 10) * 60;
-      this.cola = this.proximos().map(p => ({
-        id: String(p.id).slice(0, 80), t: Math.round((p.ini - antes) * 1000), ini: p.ini,
-        titulo: p.ini - antes > Date.now() / 1000 ? `Empieza a las ${hora(p.ini)}: ${p.titulo}` : `Ya ha empezado: ${p.titulo}`,
-        texto: `En ${p.canales.map(c => c.n).slice(0, 3).join(", ")}${p.motivo ? " · Aviso: " + p.motivo : ""}`,
-        clave: p.canales[0].c,
-      })).filter(a => a.t > Date.now() - 60_000).slice(0, 40);
+      const sin = p => p.partido ? "" : ": " + p.titulo;
+      this.cola = this.proximos().map(p => {
+        const aTiempo = p.ini - antes > Date.now() / 1000, donde = p.canales.map(c => c.n).slice(0, 3).join(", ");
+        const cuandoEs = aTiempo ? `Empieza a las ${hora(p.ini)}` : "Ya ha empezado";
+        return { id: String(p.id).slice(0, 80), t: Math.round((p.ini - antes) * 1000), ini: p.ini,
+          titulo: p.partido ? p.titulo : cuandoEs + sin(p),
+          texto: p.partido ? [cuandoEs, p.partido.comp, donde].filter(Boolean).join(" · ") : `En ${donde}${p.motivo ? " · Aviso: " + p.motivo : ""}`,
+          clave: p.canales[0]?.c || "",
+          // De un partido: los escudos y su ficha (allí se elige canal)
+          ...(p.partido ? { partido: p.partido.id, logos: [p.partido.local, p.partido.visit].map(logoEquipo) } : {}) };
+      }).filter(a => a.t > Date.now() - 60_000).slice(0, 40);
       if (Nativo.programarAvisos) Nativo.programarAvisos(JSON.stringify(this.cola));
     }, 500);
+  },
+  /** Próximos partidos de los equipos de los que se avisa (deportes.js los guarda 6 h: no se piden cada vez). */
+  async traerEquipos() {
+    if (!Ajustes.valores.avisoPartido || !Deportes.activo()) { this.deEquipos = []; return; }
+    this.deEquipos = (await Promise.all(this.equipos().map(e => Deportes.proximosDe(e.id, e.dep).catch(() => [])))).flat();
   },
 
   /** Con la app abierta: comprobar cada medio minuto si toca avisar (en la tele las notificaciones apenas se ven). */
@@ -145,4 +222,4 @@ const Avisos = {
 };
 
 // Recalcular cuando cambia algo que les afecta
-for (const e of ["perfil", "guia", "sincronizado", "catalogo"]) Eventos.escuchar(e, () => Avisos.programar());
+for (const e of ["perfil", "guia", "sincronizado", "catalogo", "deportes"]) Eventos.escuchar(e, () => Avisos.programar());

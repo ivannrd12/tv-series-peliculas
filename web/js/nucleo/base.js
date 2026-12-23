@@ -32,8 +32,10 @@ if (/[?&]tele=0/.test(location.search)) localStorage.removeItem("tele");
 
 const ES_TELE = /SmartTV|SMART-TV|Tizen|Web0S|webOS|BRAVIA|HbbTV/i.test(navigator.userAgent)
   || localStorage.getItem("tele") === "1" || (EN_APP && Nativo.esTele());
-// "Aparato personal" con la app: el móvil Android o el PC (descargas, avisos, grabar, mando de la tele…)
+// "Aparato personal" con la app: el móvil Android o el PC (descargas, avisos, grabar…)
 const ES_MOVIL = EN_APP && !ES_TELE;
+/** El mando es el móvil: maneja la tele y el ordenador (al revés no tiene sentido). */
+const HAY_MANDO = ES_MOVIL && !EN_ESCRITORIO;
 const ESTE_APARATO = EN_ESCRITORIO ? "este ordenador" : "este móvil";
 
 // "Modo tele": la pantalla está pensada para una tele (se desplaza la página entera, letra grande…)
@@ -198,10 +200,11 @@ const Ajustes = {
     abierto: "ocupada",                                         // canales en abierto: emisión gratuita (datos/abierto.js)
     vigilarCuenta: false,                                       // avisar si usan la cuenta fuera de casa (móvil)
     deportes: true,                                             // datos de fútbol (deportes.js, ESPN)
-    avisosGol: false,                                           // avisos de gol en este aparato (Goles.java / nativo/goles.js)
+    avisoPartido: false, avisosGol: false, avisoFinal: false, avisoRivales: false,   // de tus equipos, en este aparato (avisos.js, Goles.java, nativo/goles.js)
     desarrollador: false,                                       // Ajustes: enseñar también lo técnico
     pantallaCompleta: true,                                     // escritorio: el vídeo se abre a pantalla completa
     tamano: localStorage.getItem("tamano") || "normal",         // tamaño de la interfaz (tele)
-  }, JSON.parse(localStorage.getItem("ajustes") || "{}")),
+  }, (a => a.avisosGol && a.avisoFinal === undefined ? { ...a, avisoFinal: true, avisoRivales: true } : a)(      // hasta la 3.17, un solo ajuste para los tres
+    JSON.parse(localStorage.getItem("ajustes") || "{}"))),
   poner(k, v) { this.valores[k] = v; localStorage.setItem("ajustes", JSON.stringify(this.valores)); },
 };

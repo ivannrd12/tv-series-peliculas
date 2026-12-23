@@ -79,15 +79,20 @@ function responder(res, codigo, cuerpo, tipo = "application/json") {
 }
 
 /** Teclas del mando del móvil para la ventana de la app (si no hay vídeo abierto). */
-const TECLAS = { arriba: "Up", abajo: "Down", izq: "Left", der: "Right", ok: "Enter", atras: "Escape", "menu-ok": "Enter",
-  play: "Space", "canal+": "PageUp", "canal-": "PageDown" };
+const TECLAS = { arriba: "Up", abajo: "Down", izq: "Left", der: "Right", ok: "Enter", atras: "Escape" };
+/** Lo que solo tiene sentido con un vídeo abierto: se contesta al móvil por qué no hace nada. */
+const SOLO_CON_VIDEO = /^(play|canal[+-]|vol[+-]|silencio|anterior|atras10|adelante10|num:\d)$/;
 
 function teclaEnVentana(o) {
-  const v = web.ventana();
-  const k = o.startsWith("num:") ? o.slice(4) : TECLAS[o];
-  if (!v || !k) return false;
+  if (SOLO_CON_VIDEO.test(o)) return "Eso funciona con un vídeo abierto en el ordenador";
+  let v = web.ventana();
+  if (!v || !v.isVisible() || v.isMinimized()) { mostrar(); v = web.ventana(); if (!v) return true; }       // guardada junto al reloj: primero, que se vea
+  if (o === "menu-ok") { web.llamar("alPulsarMenu"); return true; }
+  const k = TECLAS[o];
+  if (!k) return false;
+  if (!v.isFocused()) v.webContents.focus();                      // sin esto, las flechas no mueven nada si se está en otro programa
   v.webContents.sendInputEvent({ type: "keyDown", keyCode: k });
-  if (k.length === 1) v.webContents.sendInputEvent({ type: "char", keyCode: k });
+  if (k === "Enter") v.webContents.sendInputEvent({ type: "char", keyCode: "\r" });        // (lo que pulsa un botón en Chrome es esto)
   v.webContents.sendInputEvent({ type: "keyUp", keyCode: k });
   return true;
 }
@@ -104,7 +109,7 @@ async function atender(pet, res) {
       const d = JSON.parse(await leerCuerpo(pet, 100_000));
       if (d.texto != null) { mostrar(); web.llamar("alEscribirDesdeMando", String(d.texto)); return responder(res, 200, '{"ok":true}'); }
       const ok = ordenAlReproductor(d.o || "") || teclaEnVentana(d.o || "");
-      return responder(res, ok ? 200 : 400, JSON.stringify({ ok }));
+      return responder(res, ok ? 200 : 400, JSON.stringify(typeof ok === "string" ? { ok: true, nota: ok } : { ok }));
     }
     if (pet.method === "POST" && ruta === "/ver") {
       const d = JSON.parse(await leerCuerpo(pet, 100_000));

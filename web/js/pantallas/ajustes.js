@@ -23,7 +23,6 @@ const OPCIONES_AJUSTES = {
   tamano: [["pequeno", "Pequeño"], ["normal", "Normal"], ["grande", "Grande"]],
   abierto: [["ocupada", "Solo si la cuenta está en uso"], ["siempre", "Siempre que se pueda"], ["nunca", "Nunca"]],
   vigilarCuenta: [[false, "Desactivado"], [true, "Activado"]],
-  avisosGol: [[false, "Desactivados"], [true, "Activados"]],
   deportes: [[true, "Activados"], [false, "Desactivados"]],
 };
 
@@ -69,12 +68,9 @@ function mostrarAjustes() {
     ${Deportes.activo() ? grupo("Deportes", [
       accion("deportes-competiciones", "Competiciones que sigues", esc(Object.values(Deportes.competiciones()).map(c => c.n).join(", ")) || "Ninguna"),
       accion("deportes-favoritos", "Equipos favoritos", esc(Deportes.favoritos().map(e => e.n).join(", ")) || "Ninguno todavía"),
-      ES_MOVIL && EN_APP && Nativo.avisosGol ? elegir("avisosGol", `Avisos de gol en ${ESTE_APARATO}`,
-        "De tus favoritos y de los goles que les cambian el puesto. Con la app cerrada; nunca del partido que estás viendo") : "",
     ]) : ""}
     ${ES_MOVIL ? grupo("Avisos", [
-      accion("avisos", "Mis avisos", (n => n ? cuenta(n, "aviso", "avisos") : "Partidos de tu equipo, programas…")(Avisos.lista().length)),
-      elegir("avisoAntes", "Cuándo avisar", "Antes de que empiece"),
+      accion("avisos", "Avisos de equipos y programas", resumenAvisos()),
     ]) : ""}
     ${grupo("Perfil", [
       accion("avatar", "Avatar y color", Perfil.ficha ? esc(Perfil.ficha.nombre) : ""),
@@ -92,7 +88,7 @@ function mostrarAjustes() {
       ES_TELE && EN_APP ? elegir("tamano", "Tamaño de la interfaz", "Cuánto ocupa todo en la pantalla") : "",
       EN_ESCRITORIO && Nativo.abrirAlEncender ? interruptor("arranque", "Abrir al encender el ordenador",
         "Se queda junto al reloj, para que las grabaciones y los avisos funcionen siempre", Nativo.abrirAlEncender()) : "",
-      ES_MOVIL ? accion("mando", EN_ESCRITORIO ? "Usar el ordenador como mando" : "Usar el móvil como mando", "Para la tele con la app, en la misma Wi‑Fi") : "",
+      HAY_MANDO ? accion("mando", "Usar el móvil como mando", "De la tele y del ordenador con la app, en la misma Wi‑Fi") : "",
       accion("bienvenida", "Cómo funciona la app", "Un repaso rápido a todo lo que puedes hacer"),
       info("Versión", `Web ${VERSION_APP}${EN_APP && Nativo.version ? ` · App ${esc(Nativo.version())}` : ""}`),
       interruptor("desarrollador", "Mostrar opciones de desarrollador", "Ajustes técnicos, actualizar a mano y borrar datos", dev),
@@ -139,6 +135,13 @@ function mostrarAjustes() {
   c.querySelectorAll("[data-accion]").forEach(b => b.onclick = () => accionAjuste(b.dataset.accion, b.querySelector("b").textContent));
 }
 
+/** «Burgos, Real Betis · 2 programas» (o qué se puede hacer, si no hay ninguno). */
+function resumenAvisos() {
+  const eq = Avisos.algoDeEquipos() ? Avisos.equipos().map(e => e.n) : [], n = Avisos.lista().length - Avisos.programas().length, p = Avisos.programas().length;
+  return [esc(eq.join(", ")), n ? cuenta(n, "partido suelto", "partidos sueltos") : "", p ? cuenta(p, "programa", "programas") : ""].filter(Boolean).join(" · ")
+    || "Partidos, goles, tus programas… Ahora, ninguno";
+}
+
 /** Ventanita con las opciones de un ajuste (la elegida, marcada). */
 function elegirAjuste(k, titulo) {
   const actual = String(Ajustes.valores[k]);
@@ -154,11 +157,8 @@ function elegirAjuste(k, titulo) {
       if (k === "abierto") { Abierto._porClave.clear(); if (Ajustes.valores.abierto !== "nunca" && !Abierto.cuantos()) Abierto.actualizar().catch(() => {}); }
       if (k === "vigilarCuenta") Vigilancia.configurar();
       if (k === "deportes") { Deportes.actualizar().catch(() => {}); Deportes.configurarAvisosGol(); }
-      if (k === "avisosGol") {
-        Deportes.configurarAvisosGol();
-        if (Ajustes.valores.avisosGol && !Deportes.favoritos().length) nota("Elige antes algún equipo favorito");
-      }
       cerrarDialogo(true);
+      if (location.hash === "#/avisos") mostrarAvisos();
     }), ".activa");
 }
 
@@ -277,7 +277,7 @@ async function elegirEquiposFavoritos() {
   abrirDialogo(`<h3>Equipos favoritos</h3><p class="cargando-equipos">Cargando equipos…</p>
     <div class="dlg-botones"><button class="boton" data-no>Cerrar</button></div>`, dlg => {
     dlg.querySelector("[data-no]").onclick = () => cerrarDialogo();
-    dlg.parentElement.alCerrar = () => setTimeout(() => { if (location.hash === "#/ajustes") mostrarAjustes(); Eventos.lanzar("deportes"); }, 60);
+    dlg.parentElement.alCerrar = () => setTimeout(() => { if (location.hash === "#/ajustes") mostrarAjustes(); Eventos.lanzar("deportes"); if (location.hash === "#/avisos") mostrarAvisos(); }, 60);
   }, "[data-no]");
   let equipos;
   try { equipos = await Deportes.equipos(); }

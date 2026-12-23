@@ -110,6 +110,14 @@ document.addEventListener("keydown", e => {
       caja.scrollTop += dir === "abajo" ? 240 : -240;
       if (caja.scrollTop !== antes) return;
     }
+    // Un bloque más alto que la pantalla: primero se recorre entero
+    if (ya.matches("section") && (dir === "arriba" || dir === "abajo")) {
+      const r = ya.getBoundingClientRect(), z = modoTele() ? document.scrollingElement : $("#contenido"), fin = modoTele() ? innerHeight : z.getBoundingClientRect().bottom;
+      const ini = modoTele() ? 0 : z.getBoundingClientRect().top, antes = z.scrollTop;
+      if (dir === "abajo" && r.bottom > fin + 8) z.scrollTop += Math.min(260, r.bottom - fin + 8);
+      if (dir === "arriba" && r.top < ini - 8) z.scrollTop -= Math.min(260, ini - r.top + 8);
+      if (z.scrollTop !== antes) return;
+    }
     const horizontal = dir === "izq" || dir === "der";
     const enDialogo = !!$(".dialogo-capa");
     let destino = null;

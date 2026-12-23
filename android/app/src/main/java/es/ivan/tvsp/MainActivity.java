@@ -199,12 +199,13 @@ public class MainActivity extends Activity {
     /** Si la app se abrió (o volvió delante) porque un móvil mandó algo, se apunta. */
     private void guardarPendiente(Intent i) {
         if (i != null && i.hasExtra("lista")) { listaPendiente = i.getStringExtra("lista"); i.removeExtra("lista"); }
-        if (i == null || !i.hasExtra("clave")) return;
+        if (i == null || (!i.hasExtra("clave") && !i.hasExtra("partido"))) return;
         try {
-            pendiente = new JSONObject().put("clave", i.getStringExtra("clave"))
-                    .put("inicio", i.getDoubleExtra("inicio", 0)).toString();
+            JSONObject p = new JSONObject().put("clave", i.getStringExtra("clave")).put("inicio", i.getDoubleExtra("inicio", 0));
+            if (i.getLongExtra("partido", 0) > 0) p.put("partido", i.getLongExtra("partido", 0));      // de la notificación de un partido
+            pendiente = p.toString();
         } catch (Exception ignorado) { }
-        i.removeExtra("clave");
+        i.removeExtra("clave"); i.removeExtra("partido");
     }
 
     @Override
@@ -575,6 +576,16 @@ public class MainActivity extends Activity {
     /** El móvil (como mando) escribe algo: va a la búsqueda de la pantalla en la que se esté. */
     void escribirDesdeMando(String texto) {
         web.evaluateJavascript("window.alEscribirDesdeMando && window.alEscribirDesdeMando(" + JSONObject.quote(texto) + ")", null);
+    }
+
+    /** Botón de menú del mando (o «Opciones» del móvil como mando): el menú de lo seleccionado. Va antes que la web, que se lo quedaría. */
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent e) {
+        if (e.getKeyCode() == KeyEvent.KEYCODE_MENU) {
+            if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) web.evaluateJavascript("window.alPulsarMenu && window.alPulsarMenu()", null);
+            return true;
+        }
+        return super.dispatchKeyEvent(e);
     }
 
     /** Botón Atrás del mando: primero dentro de la web (pantalla anterior); si no hay, salir. */

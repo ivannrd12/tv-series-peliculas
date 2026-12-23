@@ -27,12 +27,13 @@ public class Avisos extends BroadcastReceiver {
 
     private static SharedPreferences prefs(Context c) { return c.getSharedPreferences("avisos", Context.MODE_PRIVATE); }
 
-    /** Sustituye todos los avisos programados por estos: [{id, t (ms), titulo, texto, clave}] */
+    /** Sustituye todos los avisos programados por estos: [{id, t (ms), titulo, texto, clave, partido?, logos?}] */
     static void programar(Context c, String json) {
         SharedPreferences p = prefs(c);
         cancelarTodos(c, p.getString("lista", "[]"));
         p.edit().putString("lista", json).apply();
         reprogramar(c);
+        Escudos.preparar(c, json);                 // los escudos, ya: al sonar puede no haber internet
     }
 
     /** Vuelve a poner las alarmas guardadas (al encender el aparato). */
@@ -45,8 +46,9 @@ public class Avisos extends BroadcastReceiver {
                 JSONObject a = l.getJSONObject(i);
                 long t = a.getLong("t");
                 if (t < ahora - 60_000) continue;
-                // No hace falta exactitud al segundo (y la alarma exacta pide un permiso especial)
-                am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, Math.max(t, ahora + 1000), intencion(c, a));
+                // A su hora (con el móvil dormido, la otra puede retrasarse más de 10 minutos y el partido ya habría empezado)
+                try { am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, Math.max(t, ahora + 1000), intencion(c, a)); }
+                catch (SecurityException sinPermiso) { am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, Math.max(t, ahora + 1000), intencion(c, a)); }
             }
         } catch (Exception ignorado) { }
     }
@@ -76,7 +78,9 @@ public class Avisos extends BroadcastReceiver {
                 nm.createNotificationChannel(new NotificationChannel(CANAL, "Avisos de partidos y programas", NotificationManager.IMPORTANCE_HIGH));
             Intent abrir = new Intent(c, MainActivity.class)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP)
-                    .putExtra("clave", a.optString("clave")).putExtra("inicio", 0.0);
+                    .putExtra("inicio", 0.0);
+            if (a.optLong("partido") > 0) abrir.putExtra("partido", a.optLong("partido"));
+            else if (!a.optString("clave").isEmpty()) abrir.putExtra("clave", a.optString("clave"));
             PendingIntent pi = PendingIntent.getActivity(c, a.optString("id").hashCode(), abrir,
                     PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
             Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(c, CANAL) : new Notification.Builder(c);
@@ -86,6 +90,8 @@ public class Avisos extends BroadcastReceiver {
                     .setStyle(new Notification.BigTextStyle().bigText(a.optString("texto")))
                     .setContentIntent(pi).setAutoCancel(true)
                     .setCategory(Notification.CATEGORY_REMINDER);
+            android.graphics.Bitmap escudos = Escudos.guardados(c, a.optJSONArray("logos"));
+            if (escudos != null) b.setLargeIcon(escudos);
             nm.notify(a.optString("id").hashCode(), b.build());
             Runnable dentro = alSonar;
             if (dentro != null) dentro.run();

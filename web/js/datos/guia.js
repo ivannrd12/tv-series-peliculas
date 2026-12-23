@@ -22,6 +22,11 @@ const Guia = {
   CALIDAD: /(uhd|fhd|hd|sd|4k|1080p?|720p?|hevc|h265|tv|full)$/,
   ALIAS: [["lcampeones", "ligadecampeones"], ["lcampeon", "ligadecampeones"],
           ["ligacampeones", "ligadecampeones"]],
+  /** Canales que las listas escriben de otra forma que la guía (el nombre entero, ya normalizado). */
+  OTROS_NOMBRES: { vamos: "m+vamos", mlaliga: "m+laliga", mligadecampeones: "m+ligadecampeones", "m+deporte": "m+deportes",
+    dazn1esp: "dazn1", dazn2esp: "dazn2", esport3cat: "esport3" },
+  /** Si cambia la forma de leer la guía, este número sube y la guardada se vuelve a descargar. */
+  VERSION: 2,
 
   /** Normaliza un nombre de canal para poder compararlo. */
   claveCanal(nombre) {
@@ -33,13 +38,16 @@ const Guia = {
     for (const [a, b] of this.ALIAS) if (t.includes(a) && !t.includes(b)) t = t.replaceAll(a, b);
     let antes;
     do { antes = t; t = t.replace(this.CALIDAD, "").replace(/\++$/, ""); } while (antes !== t);
-    return t;
+    t = t.replace(/^(.{5,})tv(\d{1,2})$/, "$1$2");                                   // "M+ LaLigaTV 2" = "M+ LaLiga 2"
+    return this.OTROS_NOMBRES[t] || t;
   },
   /** Clave exacta y, de reserva, sin el número final ("M+ Drama 2" -> "m+drama"). */
   candidatas(nombre) {
     const k = this.claveCanal(nombre), sinNum = k.replace(/\d+$/, "");
     return sinNum && sinNum !== k ? [k, sinNum] : [k];
   },
+  /** Las de un canal de la lista. En deportes, sin la reserva: lo que echa «M+ LaLiga 3» no es lo de «M+ LaLiga». */
+  clavesDe(it) { const c = this.candidatas(it.n); return it.t === "Deportes" ? c.slice(0, 1) : c; },
   /** "20261214193000 +0100" -> segundos */
   hora(t) {
     const m = /^(\d{4})(\d\d)(\d\d)(\d\d)(\d\d)(\d\d)\s*([+-])(\d\d)(\d\d)/.exec(t);
@@ -61,12 +69,13 @@ const Guia = {
   /** Descarga y lee la guía. Devuelve true si se actualizó. */
   async actualizar(forzar = false) {
     const ultima = +localStorage.getItem("guia-hora") || 0;
-    if (!forzar && Date.now() - ultima < this.CADA) return false;
+    const deAntes = +localStorage.getItem("guia-version") !== this.VERSION;
+    if (!forzar && !deAntes && Date.now() - ultima < this.CADA) return false;
     if (!("DecompressionStream" in window) || !Catalogo.items.length) return false;
 
     // Claves que buscamos (las de los canales de la lista)
     const buscadas = new Set();
-    for (const it of Catalogo.items) if (it.d) this.candidatas(it.n).forEach(k => buscadas.add(k));
+    for (const it of Catalogo.items) if (it.d) this.clavesDe(it).forEach(k => buscadas.add(k));
     const idAClave = new Map(), usadas = new Set(), programas = new Map();
     const ahora = Date.now() / 1000, limite = ahora + 36 * 3600;
 
@@ -113,7 +122,7 @@ const Guia = {
     const base = Math.floor(ahora / 3600) * 3600 - 3600, canales = {};
     for (const it of Catalogo.items) {
       if (!it.d) continue;
-      const lista = this.candidatas(it.n).map(k => programas.get(k)).find(Boolean);
+      const lista = this.clavesDe(it).map(k => programas.get(k)).find(Boolean);
       if (lista) canales[it.c] = lista.sort((a, b) => a[0] - b[0])
         .map(([a, b, t]) => [Math.floor((a - base) / 60), Math.floor((b - base) / 60), t]);
     }
@@ -121,6 +130,7 @@ const Guia = {
     Catalogo.epg = { base, canales };
     await BD.guardar("guia", { epg: Catalogo.epg });
     localStorage.setItem("guia-hora", Date.now());
+    localStorage.setItem("guia-version", this.VERSION);
     Eventos.lanzar("guia");
     return true;
   },
@@ -136,7 +146,33 @@ const Guia = {
 // ---------------------------------------------------------------------
 const MARCA_DIRECTO = /^(?:\s*(?:directo|en directo|en vivo|live)\b[:\s-]*)/i;
 
-const NO_PARTIDO = /\b(previa|resumen|res[uú]menes|post ?partido|an[aá]lisis|mejores momentos|highlights)\b/i;
+const NO_PARTIDO = /\b(previa|postpartido|resumen|res[uú]menes|post ?partido|an[aá]lisis|mejores momentos|highlights)\b/i;
+
+// Tienen guion pero no son un partido: "Día 4 - 3ª ronda", "Etapa 5 - Montaña", "Zolder - Carrera F", "Eslalon - 2ª manga"
+const NO_SON_EQUIPOS = /^d[ií]a\s*\d|ronda|etapa|sesi[oó]n|clasificaci[oó]n|entrenamientos|carrera|manga\b|trampol[ií]n|eslalon|descenso|supergigante|sprint\b|relevos/i;
+
+/** "DIRECTO Dieciseisavos: Real Ávila - Real Madrid T26/27 · Copa del Rey Mapfre" → {equipos, competicion, fase}, o null. */
+function leerPartido(titulo) {
+  if (!MARCA_DIRECTO.test(titulo) || NO_PARTIDO.test(titulo)) return null;
+  const [parte1, competicion = ""] = titulo.replace(MARCA_DIRECTO, "").split(" · ");
+  const fase = parte1.includes(":") ? parte1.split(":")[0].trim() : "";
+  const equipos = (parte1.includes(":") ? parte1.slice(parte1.indexOf(":") + 1) : parte1)
+    .replace(/\s*T\d{2,4}(\/\d{2})?\s*$/, "").replace(/\s*\(VO\)\s*/i, " ").trim();
+  if (!SEPARA_EQUIPOS.test(equipos) || NO_SON_EQUIPOS.test(equipos)) return null;       // tiene que ser "X - Y" (o "X @ Y", "X vs Y")
+  return { equipos, competicion: competicion.trim(), fase };
+}
+const SEPARA_EQUIPOS = /\s[-–@]\s|\s-(?=\S)|\svs\.?\s|\sat\s/i;
+
+/** ¿Son el mismo partido escrito de otra forma en otro canal? ("RC Celta - Atlético" y "Celta - Atlético de Madrid") */
+function mismoPartido(a, b) {
+  if (Math.abs(a.ini - b.ini) > 45 * 60) return false;
+  const lados = p => p.equipos.split(SEPARA_EQUIPOS).map(l => normalizar(l).replace(/[^a-z0-9 ]/g, " ").split(/\s+/).filter(Boolean));
+  const [a1, a2] = lados(a), [b1, b2] = lados(b);
+  // Las palabras de un nombre tienen que estar todas en el otro (sin contar "FC", "RC", "CD"…)
+  const RELLENO = /^(fc|cf|club|de|del|la|el|ud|cd|sd|sad|cp|rcd|ad|rc|ca|sc|ac|afc)$/;
+  const igual = (x, y) => { const [p, q] = [x, y].map(l => l.filter(w => !RELLENO.test(w))); const [c, l] = p.length < q.length ? [p, q] : [q, p]; return c.length > 0 && c.every(w => l.includes(w)); };
+  return !!a2 && !!b2 && igual(a1, b1) && igual(a2, b2);
+}
 
 function partidosDeHoy() {
   const { base, canales } = Catalogo.epg;
@@ -149,21 +185,13 @@ function partidosDeHoy() {
       for (const [a, b, titulo] of canales[it.c]) {
         const ini = base + a * 60, fin = base + b * 60;
         if (fin <= ahora || ini >= finDia || fin - ini < 60 * 60) continue;
-        if (!MARCA_DIRECTO.test(titulo) || NO_PARTIDO.test(titulo)) continue;
-        // "DIRECTO Dieciseisavos: Real Ávila - Real Madrid T26/27 · Copa del Rey Mapfre"
-        const sin = titulo.replace(MARCA_DIRECTO, "");
-        const [parte1, competicion = ""] = sin.split(" · ");
-        const fase = parte1.includes(":") ? parte1.split(":")[0].trim() : "";
-        const equipos = (parte1.includes(":") ? parte1.slice(parte1.indexOf(":") + 1) : parte1)
-          .replace(/\s*T\d{2}\/\d{2}\s*$/, "").replace(/\s*\(VO\)\s*/i, " ").trim();
-        if (!/\s[-–@]\s|\svs\.?\s|\sat\s/i.test(equipos)) continue;   // tiene que ser "X - Y" (o "X @ Y", "X vs Y")
-        // "Día 4 - 3ª ronda", "Etapa 5 - Montaña"… tienen guion pero no son un partido
-        if (/^d[ií]a\s*\d|ronda|etapa|sesi[oó]n|clasificaci[oó]n|entrenamientos/i.test(equipos)) continue;
-        const k = normalizar(equipos).replace(/[^a-z0-9]/g, "");
-        const p = porPartido.get(k) || { equipos, competicion: competicion.trim(), fase, ini, fin, canales: [] };
+        const x = leerPartido(titulo);
+        if (!x) continue;
+        const k = normalizar(x.equipos).replace(/[^a-z0-9]/g, "");
+        const p = porPartido.get(k) || [...porPartido.values()].find(y => mismoPartido(y, { ...x, ini })) || { ...x, ini, fin, canales: [] };
         if (!p.canales.some(c => c.c === it.c)) p.canales.push(it);
-        p.ini = Math.min(p.ini, ini);
-        porPartido.set(k, p);
+        p.ini = Math.min(p.ini, ini); p.fin = Math.max(p.fin, fin);
+        if (![...porPartido.values()].includes(p)) porPartido.set(k, p);
       }
     }
   }
@@ -173,8 +201,8 @@ function partidosDeHoy() {
 
 /**
  * Lo contrario: partidos de las competiciones que se siguen (ESPN) que la guía echa con otro formato
- * ("NBA: Golden State Warriors-Phoenix Suns", sin "DIRECTO"…). Se busca en los canales de deportes un
- * programa a esa hora (±90 min) que nombre a los dos equipos.
+ * ("NBA: Golden State Warriors-Phoenix Suns", sin "DIRECTO"…). Se busca en todos los canales (los de
+ * deportes primero) un programa a esa hora que nombre a los dos equipos.
  */
 function sumarPartidosDeLaApi(porPartido, ahora, finDia) {
   if (typeof Deportes === "undefined" || !Deportes.partidos.length) return;
@@ -182,8 +210,8 @@ function sumarPartidosDeLaApi(porPartido, ahora, finDia) {
   const faltan = Deportes.partidos.filter(f => !ya.includes(f.id) && f.estado !== "post" && f.ini < finDia && f.ini > ahora - 4 * 3600);
   if (!faltan.length) return;
   const { base, canales } = Catalogo.epg;
-  const candidatos = [];                                     // programas largos de hoy en canales de deportes
-  for (const it of canalesGuia("Deportes", "")) {
+  const candidatos = [];                                     // programas largos de hoy
+  for (const it of [...canalesGuia("Deportes", ""), ...canalesGuia("TV", "")]) {
     for (const [a, b, titulo] of canales[it.c] || []) {
       const ini = base + a * 60, fin = base + b * 60;
       if (fin <= ahora || ini >= finDia || fin - ini < 45 * 60 || NO_PARTIDO.test(titulo)) continue;
@@ -200,17 +228,35 @@ function sumarPartidosDeLaApi(porPartido, ahora, finDia) {
   }
 }
 
+/** Qué canales echan un partido de deportes.js, de hoy o de mañana (hasta donde llega la guía): {canales, ini} (ini 0 = no sale). */
+function canalesDelPartido(p) {
+  const res = [], { base, canales } = Catalogo.epg || {};
+  let inicio = 0;
+  if (!canales || p.ini > Date.now() / 1000 + 36 * 3600) return { canales: res, ini: 0 };
+  for (const it of [...canalesGuia("Deportes", ""), ...canalesGuia("TV", "")]) {
+    const x = (canales[it.c] || []).find(([a, b, t]) => Math.abs(base + a * 60 - p.ini) <= 90 * 60 && b - a >= 45 && base + b * 60 > Date.now() / 1000
+      && !NO_PARTIDO.test(t) && equipoEn(p.local, normalizar(t)) && equipoEn(p.visit, normalizar(t)));
+    if (x) { res.push(it); inicio = inicio ? Math.min(inicio, base + x[0] * 60) : base + x[0] * 60; }
+  }
+  return { canales: res, ini: inicio };
+}
+
 /**
  * Canales de la guía para un tipo (TV / Deportes) y una categoría, como en las secciones.
  * - En Deportes se quitan los "Generalistas" (La 1, Antena 3…: ya están en TV).
  * - Un solo canal por emisora: "M+ LaLiga HD", "M+ LaLiga SD" y "M+ LaLiga 4K" tienen
- *   la misma programación, así que se queda solo el primero.
+ *   la misma programación, así que se queda solo el primero. "DAZN 1" y "DAZN 2" se parecen
+ *   en el nombre pero echan cosas distintas: cuentan los dos.
  */
+const mismaEmisora = i => {
+  const p = Catalogo.epg.canales[i.c] || [];
+  return Guia.candidatas(i.n).at(-1) + "|" + p.length + "|" + [p[0], p[p.length >> 1], p.at(-1)].join("|");
+};
 function canalesGuia(tipo, cat) {
   if (tipo === "Todos") {                       // TV y luego deportes, sin repetir canal
     const vistos = new Set();
     return [...canalesGuia("TV", cat), ...canalesGuia("Deportes", cat)]
-      .filter(i => { const k = Guia.candidatas(i.n).at(-1); if (vistos.has(k)) return false; vistos.add(k); return true; });
+      .filter(i => { const k = mismaEmisora(i); if (vistos.has(k)) return false; vistos.add(k); return true; });
   }
   const vistos = new Set();
   return Catalogo.items
@@ -218,5 +264,5 @@ function canalesGuia(tipo, cat) {
       && !(Ajustes.valores.ocultarCaidos && Caidos.es(i.c))
       && !(tipo === "Deportes" && i.cat === "Generalistas"))
     .sort((a, b) => a.o - b.o)
-    .filter(i => { const k = Guia.candidatas(i.n).at(-1); if (vistos.has(k)) return false; vistos.add(k); return true; });
+    .filter(i => { const k = mismaEmisora(i); if (vistos.has(k)) return false; vistos.add(k); return true; });
 }

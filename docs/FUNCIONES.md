@@ -38,14 +38,16 @@ La interfaz es la misma en todos los aparatos. Lo que solo existe en algunos est
 - 💻 Pantalla completa o ventana (F, F11 o doble clic) y teclas (**H** las enseña todas): ↑/↓ canal, números,
   Retroceso (canal anterior), I (datos del partido), Espacio (pausa), ←/→ (10 s), A (audio), S (subtítulos),
   P (forma de la imagen), + − (volumen), D (¿por qué se corta?), Esc (salir).
+- **Menú de cada canal, película, serie o equipo**: clic derecho 💻, dejar el dedo puesto 📱 o mantener OK 📺. Favorito,
+  programación, grabar, descargar, verlo en otro aparato, quitarlo de «Seguir viendo»…
 - 💻 En los menús: flechas e Intro, Escape o el botón «atrás» del ratón para volver, `/` o Ctrl+F para buscar.
 
 ## Guía de programación
 
 - **Guía por canales** en cuadrícula, con las mismas categorías que las secciones.
 - **Qué echan ahora y después** en cada canal y **buscador de programas**.
-- **Avisos de programas**: marcas un programa y te avisa a la hora o unos minutos antes; tocando el aviso se
-  abre el canal. 📱 💻
+- **Avisos de programas**: marcas un programa, o escribes su nombre para que te avise siempre que salga (o solo en
+  directo), a la hora o unos minutos antes; tocando el aviso se abre el canal. 📱 💻
 
 ## Fútbol y otros deportes (gratis, datos públicos de ESPN)
 
@@ -53,14 +55,15 @@ La interfaz es la misma en todos los aparatos. Lo que solo existe en algunos est
   Conference, Premier, Serie A, Bundesliga, Ligue 1… y también NBA, WNBA, NCAA, NFL y NHL.
 - **Partidos de hoy** con escudos, logo de la competición y el canal que lo emite.
 - **Carátulas de partido en los canales**: en la guía y en las secciones ves qué partido echan en cada canal.
-- **Ficha de cada equipo**: cómo va en todas las competiciones que sigues, próximos partidos, la temporada en cifras,
-  goleadores, plantilla y su estadio. Los resultados, solo si los pides.
+- **Ficha de cada equipo**: el próximo partido, los siguientes, la clasificación de cada competición que sigues, la temporada
+  en cifras, goleadores del equipo y de la liga, plantilla y su estadio. Los resultados, solo si los pides.
 - **Ficha del partido**: qué se juega cada equipo, racha, clasificación, enfrentamientos y alineaciones.
 - **Datos del partido mientras lo ves** (botón o tecla I): clasificación en directo y goles de otros partidos
   que afectan a tus equipos. Respeta los rótulos del canal: no pone marcador encima de la imagen.
-- **Avisos de gol sin spoilers** 📱 💻: solo de tus favoritos o de goles que afectan a tu equipo; la app mide
-  el retraso real de tu emisión para no adelantarte el gol, y no avisa del partido que ya estás viendo
-  (en ese aparato ni en la tele de casa). Desactivados por defecto.
+- **Avisos de tus equipos** 📱 💻, con sus escudos: antes de que empiece cada partido (con el canal), los goles, el resultado
+  final y los goles de otros partidos que les cambian el puesto. Eliges cuáles y de qué equipos en *Ajustes → Avisos*, o
+  solo de un partido desde su ficha. Desactivados por defecto.
+- **Sin spoilers**: nunca avisa de los goles del partido que estás viendo, en ese aparato ni en otro de casa.
 
 ## Grabar y descargar
 
@@ -80,7 +83,7 @@ Todo junto en la sección **Guardado**. 📱 💻
 - **Sincronización** de perfiles, favoritos, vistos y «seguir viendo» con la tele de casa, sola y rápida.
 - **Enviar a la tele** 📱 💻: eliges algo en el móvil o el ordenador y se abre en la tele (o en el ordenador). También puedes
   mandarlo a teles por **DLNA**.
-- **Móvil (u ordenador) como mando** de la tele 📺 o del ordenador 💻, con teclado para escribir.
+- **El móvil como mando** 📱 de la tele 📺 y del ordenador 💻, con teclado para escribir.
 - **Datos compartidos**: la tele guarda los datos de fútbol y los demás aparatos los piden ahí primero.
 - Fuera de casa todo sigue funcionando, sin la tele.
 
@@ -104,7 +107,7 @@ Todo junto en la sección **Guardado**. 📱 💻
 | Ver directos, pelis y series, guía, deportes | ✓ | ✓ | ✓ |
 | Grabar programas | ✓ | — (para no llenarla) | ✓ |
 | Descargas | ✓ | — | ✓ |
-| Avisos de programas y de gol | ✓ | — (no molesta en la tele) | ✓ |
+| Avisos de equipos y programas | ✓ | — (no molesta en la tele) | ✓ |
 | Enviar a otra tele / DLNA | ✓ | — | ✓ |
 | Recibir lo que mandas desde el móvil | — | ✓ | ✓ |
 | Manejarlo con el móvil como mando | — | ✓ | ✓ |

@@ -171,6 +171,9 @@ window.Nativo = {
       if (slug === 'nba' && pide === (window.__nbaDiaUS || dia)) r.events.push(warriors(window.__iniNba2 || ini));
     } else if (url.includes('/scoreboard')) {
       r = { ...liga, events: slug === 'esp.1' ? (window.__vivo || []).map(([id, l, v, gl, gv, min]) => ev(id, ini, l, v, 'in', gl, gv, min + "'")) : [] };
+    } else if (url.includes('/statistics')) {
+      r = { stats: [{ name: 'goalsLeaders', leaders: slug !== 'esp.1' ? [] : [['Goleador Uno', 15, 529, 'Barcelona'], ['Goleador Dos', 12, 541, 'Real Madrid']].map(([n, v, i, e]) => ({ value: v, displayValue: `Partidos: 16, Goles: ${v}`,
+        athlete: { displayName: n, team: { id: String(i), displayName: e }, statistics: [{ name: 'appearances', value: 16 }, { name: 'goalAssists', value: 3 }] } })) }] };
     } else if (url.includes('/standings')) {
       const e = slug === 'esp.1' ? [fila(1, 529, 'Barcelona', 40, 'Champions League'), fila(2, 541, 'Real Madrid', 38, 'Champions League'),
         fila(3, 530, 'Atletico Madrid', 35, 'Champions League'), fila(4, 533, 'Villarreal', 33, 'Champions League'),

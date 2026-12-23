@@ -117,6 +117,17 @@ async function pruebaReproductor() {
   const espera = ms => new Promise(ok => setTimeout(ok, ms));
   const b = process.env.TVSP_PRUEBA_REPRODUCTOR, r = {};
   await ventana.webContents.executeJavaScript("window.__salidas = []; window.__sitios = []; window.alGuardarSitio = (...a) => __sitios.push(a); window.alSalirDelReproductor = (...a) => __salidas.push(a); window.__canales = []; window.alCanalReproductor = c => __canales.push(c); 1");
+  // El móvil como mando, sin vídeo: flechas, OK (una sola pulsación, en un botón y en una tarjeta con menú) y lo que necesita vídeo
+  const web = c => ventana.webContents.executeJavaScript(c);
+  const mando = async o => (await fetch("http://127.0.0.1:8738/mando", { method: "POST", body: JSON.stringify({ o }) })).json();
+  await web(`window.__ok = []; document.querySelector("#app").innerHTML = '<div id="contenido"><button id="b1">Uno</button><br><button id="b2" class="tarjeta">Dos</button></div>'; for (const i of ["b1", "b2"]) document.getElementById(i).onclick = () => __ok.push(i); b1.focus(); 1`);
+  await mando("ok"); await espera(300); await mando("abajo"); await espera(300); await mando("ok"); await espera(300);
+  r.mando = (await web("__ok.join()")) === "b1,b2";
+  r.mando_dice_por_que = /vídeo/.test((await mando("vol+")).nota || "") && (await mando("no-existe")).ok === false;
+  // Notificación con los escudos: los dos en la misma imagen
+  const { nativeImage } = require("electron"), escudos = require("./nativo/escudos");
+  const punto = nativeImage.createFromPath(path.join(__dirname, "icono.png")).toDataURL(), im = await escudos.imagen([punto, punto]);
+  r.escudos = !!im && im.getSize().width === 256 && im.toBitmap().some(x => x > 0) && (await escudos.imagen(["https://127.0.0.1:1/no.png"])) === null;
   nativo.llamar("reproducir", [JSON.stringify({ clave: "c1", titulo: "Canal 1", directo: true, urls: [b + "/no-existe.ts", b + "/canal1.ts"],
     canales: [{ c: "c1", n: "Canal 1", u: [b + "/no-existe.ts", b + "/canal1.ts"], a: "Ahora: Noticias" }, { c: "c2", n: "Canal 2", u: [b + "/canal2.ts"] }], ajustes: { pantallaCompleta: false } })]);
   await espera(5000);
@@ -132,7 +143,7 @@ async function pruebaReproductor() {
   r.panel = rep.panelVisible();
   rep._pulsar("ESC"); await espera(500);
   r.panel_se_cierra = !rep.panelVisible();
-  rep._pulsar("BS"); await espera(2500);
+  await mando("anterior"); await espera(2500);
   r.canal_anterior = rep.estadoActual()?.clave === "c1";
   rep._pulsar("h"); await espera(600);
   r.ayuda = rep.panelActual()?.tipo === "ayuda" && rep.panelActual().lineas.length > 12;
@@ -205,7 +216,7 @@ function pruebaDeHumo() {
     let r = null;
     try { r = await ventana.webContents.executeJavaScript(process.env.TVSP_PRUEBA_JS || "({ nativo: typeof Nativo, escritorio: EN_ESCRITORIO, titulo: document.title })"); }
     catch (e) { errores.push(String(e)); }
-    if (process.env.TVSP_PRUEBA_REPRODUCTOR) r = await pruebaReproductor();
+    if (process.env.TVSP_PRUEBA_REPRODUCTOR) try { r = await pruebaReproductor(); } catch (e) { errores.push(String(e && e.stack || e)); }
     console.log("PRUEBA " + JSON.stringify({ resultado: r, errores }));
     saliendo = true; app.exit(errores.length ? 1 : 0);
   }, Number(process.env.TVSP_PRUEBA_ESPERA || 4000)));

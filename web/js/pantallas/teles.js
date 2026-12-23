@@ -48,7 +48,7 @@ function pintarMenuDestino() {
     ? `<div class="fila-campo"><input id="ip-tele" inputmode="decimal" value="${esc(escrita)}" placeholder="IP de otra tele (192.168.1.50)" autocomplete="off"><button class="boton" id="anadir-tele">Añadir</button></div>` : "";
   dlg.innerHTML = `<h3>¿Dónde lo quieres ver?</h3>
     <div class="dlg-opciones">${opcion("", EN_ESCRITORIO ? "ordenador" : "movil", `En ${ESTE_APARATO}`)}${Teles.lista.map(fila).join("")}
-    ${Teles.app.length ? `<button class="dlg-opcion" data-mando>${icono("mando")}<span class="crece">Usar ${EN_ESCRITORIO ? "el ordenador" : "el móvil"} como mando</span></button>` : ""}</div>
+    ${HAY_MANDO && Teles.app.length ? `<button class="dlg-opcion" data-mando>${icono("mando")}<span class="crece">Usar el móvil como mando</span></button>` : ""}</div>
     ${Teles.buscando ? `<p class="nota-menu"><span class="girando mini"></span> Buscando teles en la Wi‑Fi…</p>` : ""}
     ${Teles.lista.length || Teles.buscando ? "" : `<p class="nota-menu">No hay ninguna tele todavía. Abre la app en la tele (en la misma Wi‑Fi) y aparecerá aquí.</p>`}
     ${porIp}
@@ -73,8 +73,7 @@ function pintarMenuDestino() {
 }
 
 /** Manda a la tele elegida lo que se quiere ver (la tele abre la app y lo reproduce). */
-async function enviarATele(clave, inicio = 0) {
-  const t = Teles.elegida();
+async function enviarATele(clave, inicio = 0, t = Teles.elegida()) {
   if (inicio === -1) inicio = Perfil.progreso(clave)?.pos || 0;
   if (t.dlna) {                                   // Samsung (DLNA): se le pasa el enlace del vídeo
     const d = datosReproduccion(clave);

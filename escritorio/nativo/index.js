@@ -13,6 +13,7 @@ const descargas = require("./descargas");
 const grabaciones = require("./grabaciones");
 const avisos = require("./avisos");
 const goles = require("./goles");
+const escudos = require("./escudos");
 const vigilancia = require("./vigilancia");
 const receptor = require("./receptor");
 const dlna = require("./dlna");
@@ -21,10 +22,11 @@ const arranque = require("./arranque");
 let mostrar = () => {};
 let partidoActual = 0;          // id del partido del canal que se ve (para no avisar de sus goles)
 
-/** Notificación del sistema. alPulsar: qué hacer si se pulsa (por defecto, abrir la app). */
-function notificar(titulo, texto, alPulsar) {
+/** Notificación del sistema. alPulsar: qué hacer si se pulsa (por defecto, abrir la app). logos: escudos (direcciones), en vez del icono de la app. */
+async function notificar(titulo, texto, alPulsar, logos) {
   if (!Notification.isSupported()) return;
-  const n = new Notification({ title: titulo, body: texto || "", icon: path.join(__dirname, "..", "icono.png") });
+  const escudo = logos && logos.length ? await escudos.imagen(logos).catch(() => null) : null;
+  const n = new Notification({ title: titulo, body: texto || "", icon: escudo || path.join(__dirname, "..", "icono.png") });
   n.on("click", () => { mostrar(); if (alPulsar) alPulsar(); });
   n.show();
 }
@@ -116,7 +118,7 @@ function empezar(opciones) {
   grabaciones.configurar({ notificar, pausarDescargas: si => { descargas.pausar(si, "grabar"); vigilarSueno(); }, marcarViendo,
     alEmpezar: g => { const e = reproductor.estadoActual(); if (e && !e.gratis) reproductor.avisoPartido(`<b>● Empieza a grabarse «${g.titulo.replace(/</g, "")}»</b><br>Si se corta lo que ves, es que tu cuenta solo admite una conexión.`); } });
   // Como en el móvil: al pulsar el aviso se abre ese canal
-  avisos.configurar({ notificar, alPulsar: clave => { receptor.ponerPendiente(clave); web.ejecutar("window.revisarPendiente && revisarPendiente()"); } });
+  avisos.configurar({ notificar, alPulsar: a => { if (a.partido) return web.llamar("alPulsarAviso", a); receptor.ponerPendiente(a.clave); web.ejecutar("window.revisarPendiente && revisarPendiente()"); } });
   goles.configurar({ notificar, partidoQueSeVe: () => (reproductor.abierto() ? partidoActual : 0) });
   vigilancia.configurar({ notificar, usandoCuenta: () => {
     const e = reproductor.estadoActual();

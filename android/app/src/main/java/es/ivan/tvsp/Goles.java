@@ -55,12 +55,14 @@ public class Goles extends BroadcastReceiver {
 
     // ------------------------------------------------------------------ configuración
 
-    /** Lo manda la web: {activo, favoritos:[{id,n}], ligas:[{slug,tabla}], cajas:[...], nombre}. */
+    /** Lo manda la web: {activo, goles, final, rivales, favoritos:[{id,n}], ligas:[{slug,tabla}], cajas:[...], nombre}. */
     static void configurar(Context c, String json) {
         try {
             JSONObject o = new JSONObject(json);
             SharedPreferences.Editor e = prefs(c).edit()
                     .putBoolean("activo", o.optBoolean("activo"))
+                    .putBoolean("goles", o.optBoolean("goles", true)).putBoolean("final", o.optBoolean("final", true))
+                    .putBoolean("rivales", o.optBoolean("rivales", true))
                     .putString("ligas", o.optJSONArray("ligas") != null ? o.getJSONArray("ligas").toString() : "[]")
                     .putString("favoritos", o.optJSONArray("favoritos") != null ? o.getJSONArray("favoritos").toString() : "[]")
                     .putString("nombre", o.optString("nombre"));
@@ -156,6 +158,7 @@ public class Goles extends BroadcastReceiver {
             String dep = f.optString("fam", f.getString("dep"));
             boolean fav = todosFavs.contains(dep + ":" + l) || todosFavs.contains(dep + ":" + v);
             JSONArray t = tablas.optJSONArray(f.getString("liga"));
+            if (fav ? !p.getBoolean("goles", true) && !p.getBoolean("final", true) : !p.getBoolean("rivales", true)) continue;
             if (!fav && (t == null || !puedeMover(t, favs, l, v))) continue;
             interesan.put(f.put("fav", fav));
         }
@@ -261,7 +264,7 @@ public class Goles extends BroadcastReceiver {
             ahora.put(k, new JSONArray().put(m[0]).put(m[1]).put(minuto.getOrDefault(id, 0)).put(fin));
             // El final (con el resultado de verdad), si se le estaba siguiendo y era de un favorito
             if (fin && prev != null && f.getBoolean("fav") && !viendo.contains(id)) {
-                notificar(c, id, "Final: " + f.getJSONObject("l").getString("n") + " " + m[0] + "-" + m[1] + " " + f.getJSONObject("v").getString("n"), "");
+                if (p.getBoolean("final", true)) notificar(c, id, new String[]{f.getJSONObject("l").optString("l"), f.getJSONObject("v").optString("l")}, "Final: " + f.getJSONObject("l").getString("n") + " " + m[0] + "-" + m[1] + " " + f.getJSONObject("v").getString("n"), "");
                 continue;
             }
             if (prev == null || viendo.contains(id)) continue;                       // la primera vez solo se apunta
@@ -273,14 +276,16 @@ public class Goles extends BroadcastReceiver {
             String quien = f.getJSONObject(marcoLocal ? "l" : "v").getString("n");
             String marcador = f.getJSONObject("l").getString("n") + " " + m[0] + "-" + m[1] + " " + f.getJSONObject("v").getString("n")
                     + " (" + minuto.getOrDefault(id, 0) + "')";
+            String[] escudo = {f.getJSONObject(marcoLocal ? "l" : "v").optString("l")};
             if (f.getBoolean("fav")) {
+                if (!p.getBoolean("goles", true)) continue;
                 boolean delFav = favs.contains(f.getJSONObject(marcoLocal ? "l" : "v").getInt("id"));
-                notificar(c, id, (delFav ? "⚽ ¡Gol del " : "⚽ Gol del ") + quien + (delFav ? "!" : ""), marcador);
+                notificar(c, id, escudo, (delFav ? "⚽ ¡Gol del " : "⚽ Gol del ") + quien + (delFav ? "!" : ""), marcador);
             } else {
                 JSONArray t = tablas.optJSONArray(f.getString("liga"));
                 if (t == null) continue;
                 String cambio = cambioFavoritos(t, partidos, marc, f, prev, favs);
-                if (cambio != null) notificar(c, id, "⚽ Gol del " + quien + ": " + cambio, marcador);
+                if (cambio != null) notificar(c, id, escudo, "⚽ Gol del " + quien + ": " + cambio, marcador);
             }
         }
         p.edit().putString("marcadores", ahora.toString()).apply();
@@ -344,12 +349,12 @@ public class Goles extends BroadcastReceiver {
         if (d.contains("champions")) return "puestos de Champions";
         if (d.contains("europa league")) return "puestos de Europa League";
         if (d.contains("conference")) return "puestos de Conference";
-        if (d.contains("relegation")) return "el descenso";
-        if (d.contains("round of 16") || d.contains("top 8")) return "puestos de octavos";
+        if (d.contains("relegation") || d.contains("descenso")) return "el descenso";
+        if (d.contains("round of 16") || d.contains("top 8") || d.contains("para octavos")) return "puestos de octavos";
         if (d.contains("knockout")) return "el playoff de octavos";
-        if (d.contains("eliminat")) return "la eliminación";
+        if (d.contains("eliminat") || d.contains("eliminad")) return "la eliminación";
         if (d.contains("play-off") || d.contains("playoff") || d.contains("play off")) return "el playoff de ascenso";
-        if (d.contains("promotion")) return "el ascenso directo";
+        if (d.contains("promotion") || d.contains("ascenso")) return "el ascenso directo";
         return "";
     }
 
@@ -375,7 +380,7 @@ public class Goles extends BroadcastReceiver {
     // ------------------------------------------------------------------ API y avisos
 
     private static JSONObject espn(String ruta) throws Exception {
-        return new JSONObject(pedir("https://site.api.espn.com/apis" + ruta, null, 8000));
+        return new JSONObject(pedir("https://site.api.espn.com/apis" + ruta + (ruta.contains("?") ? "&" : "?") + "lang=es&region=es", null, 8000));
     }
 
     /** Un partido de ESPN → {id, ini, liga, estado, l:{id,n}, v:{id,n}, gl, gv, min}. Como espnPartido() de la web. */
@@ -398,7 +403,7 @@ public class Goles extends BroadcastReceiver {
     private static JSONObject equipo(JSONObject x) throws Exception {
         JSONObject t = x == null ? new JSONObject() : x.optJSONObject("team");
         if (t == null) t = new JSONObject();
-        return new JSONObject().put("id", t.optInt("id")).put("n", t.optString("shortDisplayName", t.optString("displayName", "?")));
+        return new JSONObject().put("id", t.optInt("id")).put("n", t.optString("shortDisplayName", t.optString("displayName", "?"))).put("l", t.optString("logo"));
     }
 
     /** Clasificación de ESPN → [{id, n, pos, pts, dg, zona}]. Como espnTabla() de la web. */
@@ -432,14 +437,16 @@ public class Goles extends BroadcastReceiver {
         } finally { h.disconnect(); }
     }
 
-    static void notificar(Context c, long partido, String titulo, String texto) {
+    static void notificar(Context c, long partido, String[] escudos, String titulo, String texto) {
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
         if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(new NotificationChannel(CANAL, "Goles de tus equipos", NotificationManager.IMPORTANCE_HIGH));
-        PendingIntent pi = PendingIntent.getActivity(c, 4802, new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP),
+        PendingIntent pi = PendingIntent.getActivity(c, (int) (partido % 1_000_000), new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP).putExtra("partido", partido),
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(c, CANAL) : new Notification.Builder(c);
         b.setSmallIcon(android.R.drawable.star_on).setContentTitle(titulo).setContentText(texto)
                 .setStyle(new Notification.BigTextStyle().bigText(texto)).setContentIntent(pi).setAutoCancel(true);
+        android.graphics.Bitmap im = Escudos.traer(c, escudos);
+        if (im != null) b.setLargeIcon(im);
         // Un aviso por partido (el siguiente gol sustituye al anterior)
         nm.notify("partido", (int) (partido % Integer.MAX_VALUE), b.build());
     }

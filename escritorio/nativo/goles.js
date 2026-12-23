@@ -5,6 +5,7 @@
      · goles de los partidos de tus favoritos, y el resultado final;
      · goles de otros partidos de su liga que CAMBIAN el puesto o la zona de tu equipo
        (con la clasificación rehecha con los resultados en juego);
+     · (cada cosa se elige en Avisos: goles, final, rivales; las notificaciones llevan los escudos)
      · en otros deportes (NBA…), solo el resultado final de tus favoritos.
    Qué no avisa: nada de un partido que se está viendo aquí o en un aparato de casa.
 
@@ -24,7 +25,9 @@ let notificar = () => {}, partidoQueSeVe = () => 0;
 
 function configurar(o) { notificar = o.notificar || notificar; partidoQueSeVe = o.partidoQueSeVe || partidoQueSeVe; }
 
-/** Nativo.avisosGol(json): {activo, favoritos:[{id,n,dep}], ligas:[{slug,tabla,dep,fam}], cajas, nombre} */
+const quiere = que => cfg[que] !== false;              // (configuraciones guardadas por versiones anteriores: todo)
+
+/** Nativo.avisosGol(json): {activo, goles, final, rivales, favoritos:[{id,n,dep}], ligas:[{slug,tabla,dep,fam}], cajas, nombre} */
 function avisosGol(json) {
   try { cfg = JSON.parse(json); } catch (e) { return; }
   almacen.guardar("goles-config", cfg);
@@ -33,7 +36,7 @@ function avisosGol(json) {
 }
 
 const hoy = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Madrid" });    // 2026-12-22
-const espn = async ruta => JSON.parse((await red.obtener("https://site.api.espn.com/apis" + ruta, { cabeceras: { accept: "application/json" } })).texto);
+const espn = async ruta => JSON.parse((await red.obtener("https://site.api.espn.com/apis" + ruta + (ruta.includes("?") ? "&" : "?") + "lang=es&region=es", { cabeceras: { accept: "application/json" } })).texto);
 const clavesFav = () => new Set((cfg.favoritos || []).map(f => `${f.dep || "soccer"}:${f.id}`));
 const idsFav = dep => new Set((cfg.favoritos || []).filter(f => (f.dep || "soccer") === dep).map(f => f.id));
 const duracion = p => (p.dep === "soccer" ? 135 : 210) * 60;
@@ -41,10 +44,10 @@ const duracion = p => (p.dep === "soccer" ? 135 : 210) * 60;
 /** Un partido de ESPN (como espnPartido de la web). */
 function partido(e, slug, dep) {
   const c = (e.competitions || [])[0] || {};
-  const eq = lado => { const x = (c.competitors || []).find(k => k.homeAway === lado) || {}; return { id: +x.team?.id || 0, n: x.team?.shortDisplayName || x.team?.displayName || "?", g: +x.score || 0 }; };
+  const eq = lado => { const x = (c.competitors || []).find(k => k.homeAway === lado) || {}; return { id: +x.team?.id || 0, n: x.team?.shortDisplayName || x.team?.displayName || "?", l: x.team?.logo || "", g: +x.score || 0 }; };
   const l = eq("home"), v = eq("away");
   return { id: +e.id, ini: Math.round(new Date(e.date) / 1000), liga: slug, dep, estado: e.status?.type?.state || "pre",
-    l: { id: l.id, n: l.n }, v: { id: v.id, n: v.n }, gl: l.g, gv: v.g, min: parseInt(e.status?.displayClock, 10) || 0 };
+    l: { id: l.id, n: l.n, l: l.l }, v: { id: v.id, n: v.n, l: v.l }, gl: l.g, gv: v.g, min: parseInt(e.status?.displayClock, 10) || 0 };
 }
 
 /** Clasificación de fútbol de ESPN → [{id, n, pos, pts, dg, zona}] */
@@ -78,7 +81,7 @@ async function prepararDia() {
     }
   }));
   const fav = p => favs.has(`${p.fam}:${p.l.id}`) || favs.has(`${p.fam}:${p.v.id}`);
-  const partidos = todos.filter(p => fav(p) || (tablas[p.liga] && puedeMover(tablas[p.liga], idsFav("soccer"), p.l.id, p.v.id)))
+  const partidos = todos.filter(p => (fav(p) && (quiere("goles") || quiere("final"))) || (!fav(p) && quiere("rivales") && tablas[p.liga] && puedeMover(tablas[p.liga], idsFav("soccer"), p.l.id, p.v.id)))
     .map(p => ({ ...p, fav: fav(p) }));
   dia = { dia: hoy(), partidos, tablas, marcadores: {} };
   almacen.guardar("goles-dia", dia);
@@ -109,12 +112,12 @@ function zona(d = "") {
   if (d.includes("champions")) return "puestos de Champions";
   if (d.includes("europa league")) return "puestos de Europa League";
   if (d.includes("conference")) return "puestos de Conference";
-  if (d.includes("relegation")) return "el descenso";
-  if (d.includes("round of 16") || d.includes("top 8")) return "puestos de octavos";
+  if (/relegation|descenso/.test(d)) return "el descenso";
+  if (/round of 16|top 8|para octavos/.test(d)) return "puestos de octavos";
   if (d.includes("knockout")) return "el playoff de octavos";
-  if (d.includes("eliminat")) return "la eliminación";
+  if (/elimina[td]/.test(d)) return "la eliminación";
   if (/play-?off|play off/.test(d)) return "el playoff de ascenso";
-  if (d.includes("promotion")) return "el ascenso directo";
+  if (/promotion|ascenso/.test(d)) return "el ascenso directo";
   return "";
 }
 const de = z => (z.startsWith("el ") ? "del " + z.slice(3) : "de " + z);
@@ -181,18 +184,20 @@ function comparar(partidos, marc, minuto, terminados, vistos) {
     const fin = terminados.has(p.id);
     ahora[p.id] = [m[0], m[1], minuto[p.id] || 0, fin];
     const marcador = `${p.l.n} ${m[0]}-${m[1]} ${p.v.n}`;
-    if (fin && prev && p.fav && !vistos.has(p.id)) { notificar("Final: " + marcador, ""); continue; }
+    const ambos = [p.l.l, p.v.l].filter(Boolean);
+    if (fin && prev && p.fav && !vistos.has(p.id)) { if (quiere("final")) notificar("Final: " + marcador, "", null, ambos); continue; }
     if (!prev || vistos.has(p.id) || p.dep !== "soccer") continue;           // otros deportes: solo el final
     if (m[0] === prev[0] && m[1] === prev[1]) continue;
     if (m[0] < prev[0] || m[1] < prev[1]) continue;                          // gol anulado
     const local = m[0] > prev[0], quien = local ? p.l : p.v;
     const texto = `${marcador} (${minuto[p.id] || 0}')`;
     if (p.fav) {
+      if (!quiere("goles")) continue;
       const delFav = idsFav("soccer").has(quien.id);
-      notificar(`⚽ ${delFav ? "¡" : ""}Gol del ${quien.n}${delFav ? "!" : ""}`, texto);
+      notificar(`⚽ ${delFav ? "¡" : ""}Gol del ${quien.n}${delFav ? "!" : ""}`, texto, null, [quien.l].filter(Boolean));
     } else if (dia.tablas[p.liga]) {
       const c = cambioFavoritos(dia.tablas[p.liga], partidos, marc, p, [prev[0], prev[1]]);
-      if (c) notificar(`⚽ Gol del ${quien.n}: ${c}`, texto);
+      if (c) notificar(`⚽ Gol del ${quien.n}: ${c}`, texto, null, [quien.l].filter(Boolean));
     }
   }
   dia.marcadores = ahora;

@@ -48,7 +48,7 @@ async function mostrarInicio(suave = false) {
       const x = Catalogo.episodios.get(b.clave);
       return x ? vista(x.serie, { c: b.clave, ep: x.ep.t }) : null;
     }).filter(Boolean)],
-    ["Vistos recientemente", Perfil.rec.map(item).filter(Boolean).slice(0, 20).map(i => vista(i))],
+    ["Vistos hace poco", Perfil.rec.map(item).filter(Boolean).slice(0, 20).map(i => vista(i))],
     ["Favoritos", Perfil.fav.map(item).filter(Boolean).map(i => vista(i))],
     ["TV en directo", primeros("TV", "lista")], ["Deportes", primeros("Deportes", "lista")],
     ["Películas recientes", primeros("Películas", "recientes")], ["Series", primeros("Series", "recientes")],
@@ -73,13 +73,13 @@ async function mostrarInicio(suave = false) {
   filas.forEach((f, i) => activarTarjetas(c.querySelector(`[data-fila="${i}"]`), f.items));
   c.querySelectorAll(".chip-equipo").forEach(b => b.onclick = () => ir("#/equipo/" + b.dataset.equipo));
   // Partido: si ya ha empezado se abre (con sus canales para cambiar con ▲ ▼); si no, se dice la hora
-  c.querySelectorAll(".partido").forEach(b => b.onclick = () => {
-    const p = partidos[+b.dataset.p];
+  c.querySelectorAll(".partido").forEach(b => { b.partido = partidos[+b.dataset.p]; b.onclick = () => {
+    const p = b.partido;
     if (p.m) return ir("#/partido/" + p.m.id);                       // con datos de fútbol: su ficha
     if (p.ini > Date.now() / 1000 + 5 * 60)
       return dialogoPrograma(p.canales[0], p.ini, p.equipos, () => reproducir(p.canales[0].c, 0, p.canales.map(x => x.c)));
     reproducir(p.canales[0].c, 0, p.canales.map(x => x.c));
-  });
+  }; });
   flechasEnFilas(c);
   if (conTeclado()) restaurarFoco();
   setTimeout(() => Bienvenida.siToca(), 600);                       // la primera vez: cómo funciona la app

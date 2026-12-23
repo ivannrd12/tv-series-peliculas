@@ -70,6 +70,19 @@ propio entra con `RETRASO`) y `reproduccion/panel.js` (HTML sencillo → `Nativo
 `ReproductorActivity`; avisos con `Nativo.avisoPartido`). Cambio de canal dentro del reproductor →
 `MainActivity.ejecutarEnWeb("alCanalReproductor(…)")`.
 
+**Detectar partidos** (`datos/guia.js`): `canalesGuia` quita las versiones repetidas de un canal comparando nombre *y*
+programación («DAZN 1» y «DAZN 2» son dos). `leerPartido` saca los equipos de un título «DIRECTO …: X - Y · Competición»,
+`mismoPartido` junta el mismo escrito de dos formas, y `sumarPartidosDeLaApi` / `canalesDelPartido` buscan los que dice ESPN y
+la guía escribe de otra manera (también los de mañana). ESPN se pide en español (`lang=es`) para que los nombres casen; aun así
+mezcla idiomas, por eso `zonaCorta` entiende los dos. Si cambia cómo se lee la guía, subir `Guia.VERSION` para que se baje otra vez.
+
+**Avisos** (`datos/avisos.js`, `pantallas/avisos.js`): `proximos()` junta los partidos de tus equipos (de deportes.js, 7 días), los
+sueltos y los programas de la guía (36 h), y `programar()` se los da al sistema (`Nativo.programarAvisos`) con los `logos` de los dos
+equipos; `Escudos.java` y `escritorio/nativo/escudos.js` los juntan en la imagen de la notificación. Al pulsarla: `alPulsarAviso`.
+
+**Menú de cada cosa** (`pantallas/menu.js`): `opcionesDe(botón)` dice qué se puede hacer; se abre con clic derecho, pulsación larga u
+OK mantenido. Una tarjeta nueva lo tiene con solo añadir su clase a `CON_MENU`.
+
 **Avisos de gol** (móvil, `Goles.java` + `GolesServicio.java`): la web solo pasa la configuración
 (`Deportes.configurarAvisosGol`). Android prepara el día (partidos + clasificación de las ligas de tus
 favoritos), y mientras hay partidos que interesan mira cada 1–2 min con un servicio con notificación.
@@ -148,9 +161,9 @@ cd escritorio && ./construir.sh --win         # Windows: instalador .exe (necesi
 ## Publicar una versión
 
 1. Pasar las pruebas y apuntar los cambios en `docs/NOVEDADES.md` (es el texto de la versión).
-2. En GitHub: **Actions → Probar y compilar → Run workflow**, escribir la versión (`3.17`) y pulsar *Run*.
-   (O con una etiqueta: `git tag v3.17 && git push origin v3.17`.) GitHub pasa las pruebas, compila Android,
-   Windows y Linux y lo publica en Releases (Android: versión 3.17, código 3170).
+2. En GitHub: **Actions → Probar y compilar → Run workflow**, escribir la versión (`3.18`) y pulsar *Run*.
+   (O con una etiqueta: `git tag v3.18 && git push origin v3.18`.) GitHub pasa las pruebas, compila Android,
+   Windows y Linux y lo publica en Releases (Android: versión 3.18, código 3180).
 
 Secretos de GitHub (*Settings → Secrets and variables → Actions*), una sola vez:
 

@@ -1,5 +1,44 @@
 # Novedades
 
+## 3.18 — Más partidos, avisos nuevos y clic derecho
+
+**Partidos que no se detectaban**
+
+- **Canales con número**: «DAZN 1», «DAZN 2» y «DAZN 3» se tomaban por el mismo canal repetido y solo se miraba el primero.
+  Lo mismo con M+ Vamos 2 y 3, M+ Deportes 2 a 6, DAZN Baloncesto 2 y 3… Ahora cuentan todos, y también salen en la Guía.
+- **Equipos con otro nombre**: el Tottenham, los de Mánchester y todas las selecciones se escriben distinto en los datos y en
+  la guía, y no se emparejaban (sin escudos ni ficha).
+- **Los de mañana** ya dicen en qué canal se ven, y se busca también en los canales de TV, no solo en los de deportes.
+- El mismo partido escrito de dos formas sale una sola vez, y las carreras o el esquí ya no se cuelan como partidos.
+- Un canal de deportes sin programación propia ya no enseña la de su hermano («M+ LaLiga 3» la de «M+ LaLiga»).
+
+**Avisos, rehechos** (móvil y ordenador)
+
+- **De tus equipos**: eliges qué quieres saber (antes de que empiece, goles, resultado final, goles que les cambian el puesto) y
+  de qué equipos. Ya no hace falta escribir su nombre: salen de los datos de deportes, con **los escudos en la notificación**,
+  y llegan hasta una semana vista aunque el partido aún no esté en la guía.
+- **De un solo partido**: con la campana de su ficha.
+- **De programas**: aparte, por su nombre. Siempre que salgan o solo en directo.
+- Todo lo que va a sonar, junto en «Lo próximo». Los avisos que ya tenías siguen valiendo.
+
+**Menú de cada canal, película o equipo**
+
+- **Clic derecho** en el ordenador, **dejar el dedo puesto** en el móvil o **mantener OK** en la tele: favorito, programación,
+  grabar, descargar, verlo en otro aparato, quitarlo de «Seguir viendo» o de los vistos…
+
+**Ficha del equipo y del partido**
+
+- Aprovechan toda la pantalla: hasta tres columnas, con el próximo partido en grande, la liga entera sin moverla (con goles a
+  favor y en contra), los goleadores de la liga y la plantilla a la vista.
+- La foto del estadio se ve limpia, sin el color del equipo encima.
+- La cabecera de la clasificación ya no se monta sobre la primera fila.
+
+**Además**
+
+- **El mando es el móvil**, para la tele y para el ordenador. El ordenador ya no se ofrece como mando, y responde mejor cuando
+  lo manejas: sale delante si estaba escondido y dice qué botones necesitan un vídeo abierto.
+- **«Vistos hace poco»** se pone al día al salir de un canal, también si cambiaste a otro mientras lo veías.
+
 ## 3.17 — Más sencilla
 
 **Guía, grabaciones y descargas**

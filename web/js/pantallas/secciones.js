@@ -61,6 +61,16 @@ async function mostrarSeccion(nombre, busquedaGlobal = false) {
   if (busquedaGlobal && estado.q) pintarDonde(estado.q);
 }
 
+/** La misma lista con los datos de ahora (vistos, favoritos…), sin perder el sitio ni lo seleccionado. */
+async function refrescarLista() {
+  if (!$("#rejilla")) return;
+  const s = guardarSitio(), cuantos = estado.items.length;
+  await cargarItems(true);
+  while (estado.items.length < Math.min(cuantos, estado.total)) { const n = estado.items.length; await cargarItems(false); if (estado.items.length === n) break; }
+  await volverAlSitio(s);
+  if (conTeclado()) restaurarFoco(true);
+}
+
 async function cargarItems(reiniciar) {
   if (estado.cargandoMas && !reiniciar) return;
   if (!reiniciar && estado.items.length >= estado.total) return;

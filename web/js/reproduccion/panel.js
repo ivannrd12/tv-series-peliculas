@@ -17,6 +17,7 @@ Eventos.escuchar("vivo", ({ avisos } = {}) => {
 window.alCanalReproductor = clave => {
   const canal = (rep.enviados || []).find(x => x.c === clave);
   if (canal) Conexion.cambiarViendo(canal.g ? "" : canal.n);                  // en casa se ve qué canal es ahora
+  clearTimeout(rep.quedarse); rep.quedarse = setTimeout(() => { if (Conexion.viendoAqui || canal?.g) Perfil.visto(clave); }, 20_000);      // si se queda en él, cuenta como visto (pasar de largo no)
   Vivo.empezar(clave);
   if (!Vivo.f && EN_APP && Nativo.panelPartido) Nativo.panelPartido(clave, "", "0");   // sin partido: sin botón
 };

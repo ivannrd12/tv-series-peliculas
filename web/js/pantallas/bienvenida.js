@@ -19,7 +19,7 @@ const Bienvenida = {
       ["peliculas", "Películas y series", "Al tocar una se abre su ficha, con la sinopsis, el reparto y el tráiler.", [
         "Se guarda por dónde vas: sigue en cualquier momento desde Inicio.",
         "Filtra por idioma o género y ordena por fecha, nota o nombre.",
-        "La estrella la guarda en <b>Favoritos</b>. Al acabar un capítulo empieza el siguiente."]],
+        `${tele ? `Mantén ${k("OK")}` : pc ? "Clic derecho" : "Deja el dedo puesto"} sobre una peli, una serie o un canal para guardarlo en <b>Favoritos</b> y mucho más.`]],
       ["lista", "La guía", "Qué echan ahora y después en cada canal.", [
         "Cambia la hora en el desplegable para ver qué habrá más tarde.",
         "Toca el nombre de un canal para ver toda su programación.",
@@ -31,10 +31,11 @@ const Bienvenida = {
       ["deportes", "Deportes", "Partidos de hoy, clasificaciones y todo sobre tus equipos.", [
         "En <b>Ajustes → Deportes</b> elige tus competiciones y tus equipos favoritos.",
         "Toca un partido para ver qué se juegan, cómo llegan y en qué canal lo echan.",
+        movil || pc ? "Con la <b>campana</b> te aviso antes de cada partido de tus equipos y, si quieres, de los goles." : "",
         "Nunca se enseña el resultado sin que lo pidas."]],
       ["perfil", "En todos tus aparatos", "Si tienes la app en la tele, el móvil y el ordenador, van a la par.", [
         "En la misma Wi‑Fi, favoritos y capítulos vistos se <b>sincronizan solos</b>.",
-        tele ? "Desde el móvil puedes mandar un vídeo a esta tele o usarlo de mando." : "Con el botón de la tele (arriba) eliges <b>dónde verlo</b>: aquí o en la tele.",
+        tele ? "Desde el móvil puedes mandar un vídeo a esta tele o usarlo de mando." : "Con el botón de la tele (arriba) eliges <b>dónde verlo</b>: aquí o en la tele." + (movil ? " Y puedes usar el móvil de <b>mando</b>." : ""),
         "Bajo el título ves si tu conexión está <b>libre</b> o quién la está usando."]],
       ["ajustes", "Ya está", "En <b>Ajustes</b> cambias el idioma, los subtítulos y lo demás.", [
         "Este repaso lo tienes siempre en <b>Ajustes → Cómo funciona la app</b>.",

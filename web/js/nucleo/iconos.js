@@ -20,6 +20,8 @@ const ICONOS = {
 "estrella_llena": "<path d=\"M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8-5.2-2.8-5.2 2.8 1-5.8-4.3-4.1 5.9-.8z\" fill=\"C\"/>",
 "directo": "<circle cx=\"12\" cy=\"12\" r=\"4\" fill=\"C\"/>",
 "ampliar": "<path d=\"M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7\"/>",
+"mas": "<path d=\"M12 5v14M5 12h14\"/>",
+"campana_no": "<path d=\"M8 6.6A6 6 0 0 1 18 11v4M6 11v5l-1.5 2H17\"/><path d=\"M10 20.5a2 2 0 0 0 4 0M4 4l16 16\"/>",
 "cerrar": "<path d=\"M6 6l12 12M18 6L6 18\"/>",
 "reiniciar": "<path d=\"M3 12a9 9 0 1 0 3-6.7\"/><path d=\"M3 4v4.5h4.5\"/>",
 "trailer": "<rect x=\"2.5\" y=\"5\" width=\"19\" height=\"14\" rx=\"2.5\"/><path d=\"M10 9v6l5-3z\" fill=\"C\"/>",

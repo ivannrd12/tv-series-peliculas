@@ -2,13 +2,16 @@
    pantallas/equipo.js — Ficha de un equipo (#/equipo/<id> o #/equipo/<familia>:<id>).
 
    Junta lo de TODAS las competiciones que sigues en las que juega (LaLiga, Champions…):
-     · Cabecera         los colores del equipo y, si se encuentra, una foto de su estadio
-     · Próximos         mezclados por fecha
-     · La temporada     puesto, puntos, goles y cómo va en casa y fuera
-     · Destacados       máximos goleadores y asistentes (fútbol)
+     · Cabecera         nombre, competiciones y, si se encuentra, una foto de su estadio
+     · Próximo partido  en grande: hora, canal, cómo va el rival y las últimas veces que jugaron
+     · Siguientes       mezclados por fecha
+     · La temporada     puesto, puntos, goles (y si es de los que más) y cómo va en casa y fuera
+     · Clasificación    con el equipo marcado; si juega en varias, se elige cuál
+     · Destacados       máximos goleadores y asistentes del equipo, y goleadores de su liga (fútbol)
      · Resultados       solo si se pulsa el botón (sin spoilers)
-     · Clasificaciones  una por competición, con el equipo marcado
-     · Plantilla        por puestos, al pulsar
+     · Plantilla        por puestos (en pantallas pequeñas, al pulsar)
+   En el móvil va todo seguido; en pantallas anchas, en dos columnas y en las muy anchas, en tres
+   (estilo.css, .eq-rejilla).
    Lo primero sale en cuanto llega; lo demás se va rellenando. Se llega desde Inicio (tus
    equipos) y desde el escudo en la ficha de un partido. Los datos: datos/deportes.js.
    ============================================================================= */
@@ -36,36 +39,78 @@ async function mostrarEquipo(clave) {
   const fecha = (ini, conHora = true) => { const x = new Date(ini * 1000), dia = x.toDateString();
     return (dia === new Date().toDateString() ? "Hoy" : dia === new Date(Date.now() + 864e5).toDateString() ? "Mañana"
       : x.toLocaleDateString("es-ES", { weekday: "short", day: "numeric", month: "short" })) + (conHora ? " · " + hora(ini) : ""); };
-  const bloque = k => {
+  const clasificacion = k => {
     const contexto = !k.fila ? "" : futbol ? contextoEquipo(k.tabla, k.fila).map(t => `<span>${esc(t)}</span>`).join("")
       : `<span>${k.fila.pos}.º${k.fila.grupo ? " " + esc(k.fila.grupo) : ""} · ${k.fila.g}-${k.fila.p}</span>`;
-    return `<section class="fp-bloque" tabindex="0"><h2 class="eq-comp"><img src="${esc(logoLiga(k.slug))}" alt="" onerror="this.remove()">${esc(k.n)}</h2>
-      <div>${contexto ? `<div class="fp-juega"><div>${contexto}</div></div>` : `<p class="fp-nota">Sin clasificación${k.prox.length ? "" : " por ahora"}.</p>`}
-      ${k.fila ? tablaHTML(futbol ? k.tabla : k.tabla.filter(r => r.grupo === k.fila.grupo), [id], futbol) : ""}</div></section>`;
+    return `<div class="fp-juega"><div>${contexto}</div></div>${tablaHTML(futbol ? k.tabla : k.tabla.filter(r => r.grupo === k.fila.grupo), [id], futbol)}`;
   };
+  const conTabla = [liga, ...d.comps.filter(k => k !== liga)].filter(k => k.fila);
   const proximo = p => { const canales = Deportes.partido(p.id) ? Deportes.canalesDe(p.id) : [];
     return `<button class="eq-partido" data-p="${p.id}" ${Deportes.partido(p.id) ? "" : "disabled"}><small>${fecha(p.ini)} · ${esc(p.comp)}${canales.length ? ` · <b>${esc(canales[0].n)}</b>` : ""}</small>
       <span class="eq-lados">${lado(p.local)}<i>–</i>${lado(p.visit)}</span></button>`; };
+  const [primero, ...resto] = d.proximos;
+  const cartel = p => {
+    const f = Deportes.partido(p.id), canales = f ? Deportes.canalesDe(p.id) : [], falta = p.ini - Date.now() / 1000;
+    const puesto = x => { const r = p.liga === liga.slug && liga.tabla?.find(y => y.id === x.id); return r ? (futbol ? `${r.pos}.º · ${r.pts} pts` : `${r.pos}.º · ${r.g}-${r.p}`) : ""; };
+    const eq = x => `<div class="eq-px"><img src="${esc(logoEquipo(x))}" alt="" onerror="this.style.visibility='hidden'"><b>${esc(x.n)}</b><small>${puesto(x)}</small></div>`;
+    return `<div class="eq-cartel">${eq(p.local)}<div class="eq-cuando"><small>${esc(p.comp)}</small><b>${falta > 0 ? fecha(p.ini).replace(" · ", "<br>") : "● En directo"}</b>
+        ${falta > 0 && falta < 7 * 864e2 ? `<small>Empieza en ${duracionTexto(falta)}</small>` : ""}</div>${eq(p.visit)}</div>
+      <div class="eq-acciones">${canales.slice(0, 2).map(k => `<button class="boton" data-ver="${esc(k.c)}">${icono("play")} ${falta > 0 ? "" : "Ver en "}${esc(k.n)}</button>`).join("")}
+        ${f ? `<button class="boton" data-p="${p.id}">${icono("deportes")} Ficha del partido</button>` : ""}</div>
+      <div id="eq-antes"></div>`;
+  };
   c.innerHTML = `<div class="ficha-partido ficha-equipo">
     <header class="eq-cabecera"><div class="eq-fondo" style="background-image:url('${esc(logoEquipo(e))}')"></div>
       <img class="eq-escudo" src="${esc(logoEquipo(e))}" alt="" onerror="this.style.visibility='hidden'">
       <div class="eq-nombre"><h2>${esc(e.n)}</h2><small>${esc(d.comps.map(k => k.n).join(" · "))}</small><small id="eq-campo"></small></div>
-      <button class="boton" id="eq-fav" data-clave="eq-fav"></button><a class="eq-credito" id="eq-credito" hidden></a></header>
-    <div class="fp-rejilla">
-      <div class="fp-col">
-        <section class="fp-bloque" ${d.proximos.some(p => Deportes.partido(p.id)) ? "" : `tabindex="0"`}><h2>Próximos partidos</h2><div>${d.proximos.length ? d.proximos.map(proximo).join("") : `<p class="fp-nota">No hay partidos anunciados.</p>`}</div></section>
-        <section class="fp-bloque" tabindex="0" id="eq-temporada" hidden><h2>La temporada${d.comps.length > 1 ? ` en ${esc(liga.n)}` : ""}</h2><div></div></section>
-        <section class="fp-bloque" tabindex="0" id="eq-destacados" hidden><h2>Destacados</h2><div></div></section>
+      <div class="eq-botones"><button class="boton" id="eq-fav" data-clave="eq-fav"></button>${ES_MOVIL ? `<button class="boton" id="eq-avisar"></button>` : ""}</div>
+      <a class="eq-credito" id="eq-credito" hidden></a></header>
+    <div class="eq-rejilla">
+      <div class="eq-a">
+        <section class="fp-bloque" ${primero && Deportes.partido(primero.id) ? "" : `tabindex="0"`}><h2>Próximo partido</h2><div>${primero ? cartel(primero) : `<p class="fp-nota">No hay partidos anunciados.</p>`}</div></section>
+        ${resto.length ? `<section class="fp-bloque" ${resto.some(p => Deportes.partido(p.id)) ? "" : `tabindex="0"`}><h2>Después</h2><div>${resto.map(proximo).join("")}</div></section>` : ""}
         <section class="fp-bloque" id="eq-resultados" hidden><h2>Últimos resultados</h2><div></div></section>
       </div>
-      <aside class="fp-col">${d.comps.map(bloque).join("")}
-        <section class="fp-bloque" id="eq-plantilla" hidden><h2>Plantilla</h2><div></div></section></aside>
+      <div class="eq-b">
+        <section class="fp-bloque" ${conTabla.length > 1 ? "" : `tabindex="0"`} id="eq-clasif"><h2 class="eq-comp"><img src="${esc(logoLiga((conTabla[0] || liga).slug))}" alt="" onerror="this.remove()">Clasificación${conTabla.length === 1 ? " · " + esc(conTabla[0].n) : ""}</h2>
+          ${conTabla.length > 1 ? `<nav class="chips">${conTabla.map((k, i) => `<button class="chip ${i ? "" : "activo"}" data-tabla="${i}">${esc(k.n)}</button>`).join("")}</nav>` : ""}
+          <div>${conTabla.length ? clasificacion(conTabla[0]) : `<p class="fp-nota">Sin clasificación por ahora.</p>`}</div></section>
+      </div>
+      <div class="eq-c">
+        <section class="fp-bloque" tabindex="0" id="eq-temporada" hidden><h2>La temporada${d.comps.length > 1 ? ` en ${esc(liga.n)}` : ""}</h2><div></div></section>
+        <section class="fp-bloque" tabindex="0" id="eq-destacados" hidden><h2>Los mejores del equipo</h2><div></div></section>
+        <section class="fp-bloque" tabindex="0" id="eq-goleadores" hidden><h2>Goleadores de ${esc(liga.n)}</h2><div></div></section>
+      </div>
+      <section class="fp-bloque eq-d" id="eq-plantilla" hidden><h2>Plantilla</h2><div></div></section>
     </div></div>`;
   const pintarFav = () => { const si = Deportes.esFavorito(id, dep); $("#eq-fav").innerHTML = `<b class="dorado">${si ? "★" : "☆"}</b> ${si ? "Favorito" : "Hacer favorito"}`; };
   pintarFav();
-  $("#eq-fav").onclick = () => { Deportes.alternarFavorito(e); pintarFav(); };
-  c.querySelectorAll(".eq-partido:not([disabled])").forEach(b => b.onclick = () => ir("#/partido/" + b.dataset.p));
+  const bAvisar = $("#eq-avisar"), avisa = () => Deportes.esFavorito(id, dep) && Avisos.algoDeEquipos() && !Avisos.callado(e);
+  const pintarAvisar = () => { if (bAvisar) { bAvisar.innerHTML = `${icono("campana")} ${avisa() ? "Te avisa" : "Avisarme"}`; bAvisar.classList.toggle("puesto", avisa()); } };
+  pintarAvisar();
+  $("#eq-fav").onclick = () => { Deportes.alternarFavorito(e); pintarFav(); pintarAvisar(); };
+  if (bAvisar) bAvisar.onclick = () => {
+    const si = avisa(); if (si) Avisos.callar(e, true); else Avisos.seguirEquipo(e);
+    pintarFav(); pintarAvisar(); nota(si ? `Ya no te avisaré de ${e.n}` : `Te avisaré de ${e.n}. Qué, en Ajustes → Avisos`);
+  };
+  c.querySelectorAll("button[data-p]:not([disabled])").forEach(b => b.onclick = () => ir("#/partido/" + b.dataset.p));
+  c.querySelectorAll("[data-ver]").forEach(b => b.onclick = () => reproducir(b.dataset.ver, 0, Deportes.canalesDe(primero.id).map(k => k.c)));
+  c.querySelectorAll("[data-tabla]").forEach(b => b.onclick = () => {
+    c.querySelectorAll("[data-tabla]").forEach(x => x.classList.toggle("activo", x === b));
+    $("#eq-clasif > div").innerHTML = clasificacion(conTabla[+b.dataset.tabla]); centrarEnTablas($("#eq-clasif"));
+  });
   centrarEnTablas(c);
+  // Las últimas veces que jugaron contra el próximo rival
+  if (primero) Deportes.enfrentamientos(primero).then(l => {
+    const s = sigue() && $("#eq-antes"); if (!s || !l.length) return;
+    s.innerHTML = `<h3>Las últimas veces</h3>${l.slice(0, 3).map(x => `<p><small>${new Date(x.ini * 1000).toLocaleDateString("es-ES", { month: "short", year: "numeric" })}</small>
+      <span>${esc(x.local.n)}</span><b>${esc(x.goles[0])} – ${esc(x.goles[1])}</b><span>${esc(x.visit.n)}</span></p>`).join("")}`;
+  }).catch(() => {});
+  if (futbol) Deportes.goleadores(liga.slug).then(l => {
+    const s = l.length && sigue() && $("#eq-goleadores"); if (!s) return;
+    s.hidden = false;
+    s.querySelector("div").innerHTML = `<div class="eq-mejores"><div>${l.slice(0, 10).map((j, i) => `<p class="${j.eq.id === id ? "suyo" : ""}"><i>${i + 1}</i><img src="${esc(logoEquipo(j.eq))}" alt="" title="${esc(j.eq.n)}" loading="lazy" onerror="this.style.visibility='hidden'"><span>${esc(j.n)}</span><b>${j.goles}<small> en ${j.pj}</small></b></p>`).join("")}</div></div>`;
+  }).catch(() => {});
   if (conTeclado()) seleccionar($("#eq-fav"));
 
   const poner = (sel, html) => { const s = sigue() && $(sel); if (s) { s.hidden = !html; s.querySelector("div").innerHTML = html || ""; } return s; };
@@ -76,7 +121,7 @@ async function mostrarEquipo(clave) {
     if (!sigue()) return;
     if (i && (i.co || i.co2)) { const f = c.querySelector(".ficha-equipo"), c1 = colorEquipo(i.co, i.co2);
       f.style.setProperty("--c1", c1); f.style.setProperty("--c2", colorEquipo(i.co2, i.co, c1)); }
-    poner("#eq-temporada", temporadaHTML(liga.fila, i, futbol));
+    poner("#eq-temporada", temporadaHTML(liga.fila, i, futbol, liga.tabla || []));
   });
 
   // Estadio (el campo donde juega en casa) y su foto; y los resultados, que solo se enseñan si se piden
@@ -111,24 +156,28 @@ async function mostrarEquipo(clave) {
     const mejores = (k, uno, varios) => { const m = l.filter(j => j[k] > 0).sort((a, b) => b[k] - a[k]).slice(0, 5);
       return m.length ? `<div><h3>${varios}</h3>${m.map((j, i) => `<p><i>${i + 1}</i><span>${esc(j.n)}</span><b>${j[k]}<small> ${j[k] === 1 ? uno : varios.toLowerCase()}</small></b></p>`).join("")}</div>` : ""; };
     if (futbol) poner("#eq-destacados", (h => h && `<div class="eq-mejores">${h}</div>`)(mejores("goles", "gol", "Goles") + mejores("asis", "asistencia", "Asistencias")));
-    const s = poner("#eq-plantilla", `<button class="boton" id="eq-ver-plan">Ver los ${l.length} jugadores</button>`);
-    if (s) $("#eq-ver-plan").onclick = () => {
+    const verPlantilla = () => {
       const orden = ["Porteros", "Defensas", "Centrocampistas", "Delanteros"], grupos = [...new Set(l.map(j => j.pos))].sort((a, b) => (orden.indexOf(a) + 1 || 9) - (orden.indexOf(b) + 1 || 9));
       poner("#eq-plantilla", grupos.map(g => `<section class="eq-grupo" tabindex="0"><h3>${esc(g)}</h3>${l.filter(j => j.pos === g).sort((a, b) => (+a.num || 99) - (+b.num || 99)).map(j =>
-        `<p><i>${esc(j.num) || "–"}</i>${j.bandera ? `<img src="${esc(j.bandera)}" alt="" title="${esc(j.pais)}" loading="lazy" onerror="this.remove()">` : ""}<span>${esc(j.n)}</span>
-          <small>${[j.edad ? j.edad + " años" : "", j.goles ? j.goles + (j.goles === 1 ? " gol" : " goles") : ""].filter(Boolean).join(" · ")}</small></p>`).join("")}</section>`).join(""));
-      if (conTeclado()) seleccionar($(".eq-grupo"));
+        `<p class="${j.goles + j.asis > 0 ? "con" : ""}"><i>${esc(j.num) || "–"}</i>${j.bandera ? `<img src="${esc(j.bandera)}" alt="" title="${esc(j.pais)}" loading="lazy" onerror="this.remove()">` : ""}<span>${esc(j.n)}</span>
+          <small>${[j.edad ? j.edad + " años" : "", j.pj ? j.pj + " part." : "", j.goles ? j.goles + (j.goles === 1 ? " gol" : " goles") : ""].filter(Boolean).join(" · ")}</small></p>`).join("")}</section>`).join(""));
     };
+    if (innerWidth >= 1000 && !modoTele()) return verPlantilla();                  // hay sitio: a la vista
+    const s = poner("#eq-plantilla", `<button class="boton" id="eq-ver-plan">Ver los ${l.length} jugadores</button>`);
+    if (s) $("#eq-ver-plan").onclick = () => { verPlantilla(); if (conTeclado()) seleccionar($(".eq-grupo")); };
   }).catch(() => {});
 }
 
 /** Las cifras de la temporada en cuadritos: de la clasificación (r) y del balance en casa y fuera (i). */
-function temporadaHTML(r, i, futbol) {
+function temporadaHTML(r, i, futbol, tabla = []) {
   if (!r) return "";
+  // Entre los de su tabla: "3.º que más marca" (solo si dice algo: entre los 5 primeros o los 3 últimos)
+  const entre = (k, menos, bien, mal) => { const n = tabla.length, o = tabla.filter(x => menos ? x[k] < r[k] : x[k] > r[k]).length + 1, peor = tabla.filter(x => menos ? x[k] > r[k] : x[k] < r[k]).length + 1;
+    return n < 8 ? "" : o <= 5 ? `${o === 1 ? "el" : o + ".º"} que ${bien}` : peor <= 3 ? `${peor === 1 ? "el" : peor + ".º"} que ${mal}` : ""; };
   const balance = (x, t) => !x ? null : typeof x === "string" ? [t, x] : [t, `${x.g}-${x.e}-${x.p}`, x.gf || x.gc ? `${x.gf} a favor, ${x.gc} en contra` : ""];
   const media = r.pj ? n => (n / r.pj).toFixed(1).replace(".", ",") : () => "";
   const datos = futbol ? [["Puesto", r.pos + ".º"], ["Puntos", r.pts, r.pj ? `en ${r.pj} partidos` : ""], ["Balance", `${r.g}-${r.e}-${r.p}`, "ganados, empatados y perdidos"],
-    r.gf ? ["Goles a favor", r.gf, `${media(r.gf)} por partido`] : null, r.gc ? ["Goles en contra", r.gc, `${media(r.gc)} por partido`] : null,
+    r.gf ? ["Goles a favor", r.gf, [`${media(r.gf)} por partido`, entre("gf", false, "más marca", "menos marca")].filter(Boolean).join(" · ")] : null, r.gc ? ["Goles en contra", r.gc, [`${media(r.gc)} por partido`, entre("gc", true, "menos encaja", "más encaja")].filter(Boolean).join(" · ")] : null,
     balance(i?.casa, "En casa"), balance(i?.fuera, "Fuera")]
     : [["Puesto", r.pos + ".º", r.grupo], ["Balance", `${r.g}-${r.p}`, r.pct ? `${(r.pct * 100).toFixed(0)} % de victorias` : ""],
       +r.ppg ? ["Puntos por partido", (+r.ppg).toFixed(1).replace(".", ",")] : null, +r.oppg ? ["Encajados", (+r.oppg).toFixed(1).replace(".", ","), "por partido"] : null,

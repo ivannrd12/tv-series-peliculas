@@ -128,8 +128,10 @@ window.alSalirDelReproductor = (clave, pos, dur, terminado, resultado) => {
   if (d && !d.directo && dur > 0) Perfil.guardarProgreso(clave, pos, dur);
   if (Conexion.viendoAqui) Conexion.avisarViendo("");    // (lo gratuito no se apuntó: no hay nada que soltar)
   publicarSeguirViendo();
+  if (Catalogo.porClave.get(clave)?.d) Perfil.visto(clave);          // el canal en el que se acabó, aunque se entrara por otro
   if (terminado && d?.siguiente && Ajustes.valores.siguiente) return reproducirNativo(d.siguiente, 0);
-  if (location.hash.startsWith("#/s/")) return;      // en las secciones todo sigue igual (filtro, sitio, selección)
+  // En las secciones todo sigue igual (filtro, sitio, selección); solo cambia lo que va por lo último visto
+  if (location.hash.startsWith("#/s/")) { if (estado.filtros.orden === "vistos") refrescarLista(); return; }
   repintarSinMover();                                // repintar "Seguir viendo", etc., en el mismo sitio
 };
 
@@ -140,12 +142,13 @@ window.revisarPendiente = async () => {
   if (l) return recibirLista(JSON.parse(l));
   const p = Nativo.pendiente();
   if (!p) return;
-  const { clave, inicio } = JSON.parse(p);
+  const { clave, inicio, partido } = JSON.parse(p);
   if (!Perfil.id) {                           // sin perfil abierto: el último usado o el primero
     const perfiles = await perfilesDisponibles();
     const id = perfiles.find(x => x.id === estado.perfil)?.id || perfiles[0]?.id;
     if (id) { estado.perfil = id; await Perfil.abrir(id); }
   }
+  if (partido) return alPulsarAviso({ partido });               // de una notificación
   // Directos: los canales del mismo grupo, para poder cambiar con ▲ ▼
   const it = Catalogo.porClave.get(clave);
   const canales = it?.d ? Catalogo.items.filter(i => i.d && i.g === it.g).map(i => i.c) : null;

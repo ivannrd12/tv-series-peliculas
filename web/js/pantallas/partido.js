@@ -3,22 +3,28 @@
 
    Arriba: escudos, competición, jornada y hora (nunca el resultado: sin spoilers).
    Botones: ver en cada canal que lo echa y, si aún no ha empezado, avisar o grabar.
-   Debajo, en dos columnas en pantallas anchas (una en el móvil), lo que se carga de
+   Debajo, en dos o tres columnas en pantallas anchas (una en el móvil), lo que se carga de
    deportes.js (cada cosa por su lado, para que lo ya guardado salga al momento):
      · Qué se juegan   puesto, puntos y distancia a la zona de arriba / de abajo (fútbol)
      · Forma           últimos 5 partidos de cada uno
      · Enfrentamientos los últimos 5 ya jugados entre ellos
      · Alineaciones    salen unos 40 min antes (antes de 75 min ni se pregunta)
+     · Sus goleadores  los que más marcan de cada equipo (fútbol)
      · Cara a cara     comparativa de la temporada con barras (de la clasificación)
      · Clasificación   con los dos equipos marcados y las zonas de colores
    La cabecera lleva los colores de los dos equipos y la cuenta atrás. Sin resultado
    (sin spoilers). Todo es HTML y CSS: nada de imágenes nuevas ni animaciones caras.
    ============================================================================= */
 
-async function mostrarPartido(id) {
+async function mostrarPartido(id, pedido = false) {
   estado.seccion = "Partido";
   const f = Deportes.partido(id);
   const c = marco(f ? `${f.local.n} – ${f.visit.n}` : "Partido", true);
+  if (!f && !pedido) {                              // recién abierta la app (desde una notificación…): pedir antes los partidos
+    c.innerHTML = `<div class="cargando"><span class="girando"></span></div>`;
+    await Deportes.actualizar().catch(() => {});
+    return location.hash.endsWith("/" + id) ? mostrarPartido(id, true) : undefined;
+  }
   if (!f) { c.innerHTML = `<p class="vacio">Este partido ya no está en los datos de hoy ni de mañana.</p>`; return; }
   const canales = Deportes.canalesDe(f.id);
   const ahora = Date.now() / 1000, empezado = f.ini <= ahora;
@@ -42,7 +48,8 @@ async function mostrarPartido(id) {
     </header>
     <div class="fp-botones">
       ${canales.map(k => `<button class="boton primario" data-ver="${esc(k.c)}">${icono("play")} ${empezado ? "Ver en" : "Abrir"} ${esc(k.n)}</button>`).join("")}
-      ${!empezado && canales.length && (ES_MOVIL || Grabaciones.disponible()) ? `<button class="boton" data-avisar>${icono("campana")} Avisar o grabar</button>` : ""}
+      ${!empezado && ES_MOVIL ? `<button class="boton" data-avisar></button>` : ""}
+      ${!terminado(f) && canales.length && Grabaciones.disponible() ? `<button class="boton" data-grabar>${icono("grabar")} Grabar</button>` : ""}
       ${!canales.length ? `<p class="fp-nota">No sale en la guía de ningún canal de tu lista.</p>` : ""}
     </div>
     <div class="fp-rejilla">
@@ -51,18 +58,31 @@ async function mostrarPartido(id) {
         <section class="fp-bloque" tabindex="0" id="fp-otras" hidden><h2>En sus otras competiciones</h2><div></div></section>
         <section class="fp-bloque" tabindex="0" id="fp-racha" hidden><h2>Forma</h2><div></div></section>
         <section class="fp-bloque" tabindex="0" id="fp-h2h"><h2>Últimos enfrentamientos</h2><div class="fp-cargando">Cargando…</div></section>
+      </div>
+      <div class="fp-col fp-medio">
+        <section class="fp-bloque" tabindex="0" id="fp-cara" hidden><h2>Cara a cara esta temporada</h2><div></div></section>
+        <section class="fp-bloque" tabindex="0" id="fp-mejores" hidden><h2>Sus goleadores</h2><div></div></section>
         <section class="fp-bloque" tabindex="0" id="fp-alin"><h2>${futbol ? "Alineaciones" : "Quintetos"}</h2><div class="fp-cargando">Cargando…</div></section>
       </div>
-      <aside class="fp-col">
-        <section class="fp-bloque" tabindex="0" id="fp-cara" hidden><h2>Cara a cara esta temporada</h2><div></div></section>
+      <aside class="fp-col fp-lado">
         <section class="fp-bloque" tabindex="0" id="fp-tabla" hidden><h2>Clasificación</h2><div></div></section>
       </aside>
     </div>
   </div>`;
   c.querySelectorAll("[data-ver]").forEach(b => b.onclick = () => reproducir(b.dataset.ver, 0, canales.map(k => k.c)));
   c.querySelectorAll(".fp-equipo").forEach(b => b.onclick = () => ir("#/equipo/" + Deportes.claveEquipo(+b.dataset.equipo, f.deporte).slice(2)));
+  // Avisar: si ya se avisa por ser de un equipo tuyo, el botón lo dice; si no, solo de este partido
   const av = c.querySelector("[data-avisar]");
-  if (av) av.onclick = () => dialogoPrograma(canales[0], Deportes.inicioEnGuia(f.id) || f.ini, `${f.local.n} - ${f.visit.n}`,
+  if (av) {
+    const suyo = () => Ajustes.valores.avisoPartido && Avisos.equipos().find(e => e.dep === f.deporte && (e.id === f.local.id || e.id === f.visit.id));
+    const pintar = () => { const e = suyo(), si = Avisos.tienePartido(f.id); av.classList.toggle("puesto", !!(e || si));
+      av.innerHTML = `${icono("campana")} ${e ? "Te avisaré" : si ? "Te avisaré · quitar" : "Avisarme"}`; };
+    pintar();
+    av.onclick = () => { if (suyo()) return ir("#/avisos"); const on = Avisos.alternarPartido(f); pintar();
+      nota(on ? `Te avisaré a las ${hora(f.ini - (Ajustes.valores.avisoAntes ?? 10) * 60)}` : "Aviso quitado"); };
+  }
+  const gr = c.querySelector("[data-grabar]");
+  if (gr) gr.onclick = () => dialogoPrograma(canales[0], Deportes.inicioEnGuia(f.id) || f.ini, `${f.local.n} - ${f.visit.n}`,
     () => reproducir(canales[0].c, 0, canales.map(k => k.c)));
   if (conTeclado()) c.querySelector(".fp-botones .boton")?.focus();
 
@@ -110,6 +130,13 @@ async function mostrarPartido(id) {
         ${l.map(([n, r]) => `<span>${esc(n)}: ${r.pos}.º · ${r.pts} pts</span>`).join("")}</div></div>` : "";
     }).join(""));
   }).catch(() => {});
+
+  // Los que más marcan de cada equipo (de las plantillas, que se guardan un día)
+  if (futbol) Promise.all([f.local, f.visit].map(e => Deportes.plantilla(f.liga, e.id).catch(() => []))).then(l => {
+    const top = l.map(p => p.filter(j => j.goles > 0).sort((a, b) => b.goles - a.goles).slice(0, 4));
+    if (!top[0].length && !top[1].length) return;
+    poner("#fp-mejores", `<div class="eq-mejores">${[f.local, f.visit].map((e, i) => `<div><h3>${esc(e.n)}</h3>${top[i].map(j => `<p><span>${esc(j.n)}</span><b>${j.goles}<small>${j.asis ? ` · ${j.asis} asist.` : ""}</small></b></p>`).join("") || `<p class="fp-nota">Sin datos</p>`}</div>`).join("")}</div>`);
+  });
 
   // Forma: últimos 5 de cada uno (de ESPN, el más reciente a la derecha)
   Deportes.racha(f).then(r => {
@@ -178,7 +205,7 @@ function caraACaraHTML(a, b, futbol) {
 }
 
 // ---------------------------------------------------------------------------
-const terminado = f => ["FT", "AET", "PEN"].includes(f.estado);
+const terminado = f => ["post", "FT", "AET", "PEN"].includes(f.estado);
 function textoEstado(f) {
   if (terminado(f)) return "Terminado";
   if (f.estado === "PST") return "Aplazado";
@@ -204,18 +231,18 @@ function textoRonda(r) {
   return r;
 }
 
-/** De la descripción de la API a algo corto en español. */
+/** De la descripción de la API a algo corto en español. (ESPN mezcla inglés y español, incluso en la misma tabla.) */
 function zonaCorta(d) {
   d = String(d || "");
   if (/champions/i.test(d)) return "Champions";
   if (/europa league/i.test(d)) return "Europa League";
   if (/conference/i.test(d)) return "Conference";
-  if (/relegation/i.test(d)) return "descenso";
-  if (/round of 16|top 8/i.test(d)) return "octavos";                  // fase de liga de las europeas
+  if (/relegation|descenso/i.test(d)) return "descenso";
+  if (/round of 16|top 8|para octavos/i.test(d)) return "octavos";                  // fase de liga de las europeas
   if (/knockout/i.test(d)) return "playoff de octavos";
-  if (/eliminat/i.test(d)) return "eliminación";
-  if (/play-?off/i.test(d)) return "playoff de ascenso";
-  if (/promotion/i.test(d)) return "ascenso directo";
+  if (/elimina[td]/i.test(d)) return "eliminación";
+  if (/play-?off|promoci[oó]n de ascenso/i.test(d)) return "playoff de ascenso";
+  if (/promotion|ascenso/i.test(d)) return "ascenso directo";
   return "";
 }
 const zonaTexto = z => ({ Champions: "puestos de Champions", "Europa League": "puestos de Europa League", Conference: "puestos de Conference",
@@ -257,13 +284,13 @@ function centrarEnTablas(zona) {
  */
 function tablaHTML(tabla, marcar = [], futbol = true) {
   let grupo = null;
-  const cab = futbol ? `<th>PJ</th><th>G</th><th>E</th><th>P</th><th>DG</th><th>Pts</th>` : `<th>G</th><th>P</th><th>%</th>`;
+  const cab = futbol ? `<th>PJ</th><th>G</th><th>E</th><th>P</th><th class="ancha">GF</th><th class="ancha">GC</th><th>DG</th><th>Pts</th>` : `<th>G</th><th>P</th><th>%</th>`;
   return `<div class="fp-tabla-caja" tabindex="0"><table class="fp-tabla">
     <thead><tr><th></th><th></th><th class="izq">Equipo</th>${cab}</tr></thead>
     <tbody>${tabla.map(r => {
       const titulo = !futbol && r.grupo !== grupo ? `<tr class="fp-grupo"><td colspan="6">${esc(r.grupo)}</td></tr>` : "";
       grupo = r.grupo;
-      const datos = futbol ? `<td>${r.pj}</td><td>${r.g}</td><td>${r.e}</td><td>${r.p}</td><td>${r.dg > 0 ? "+" : ""}${r.dg}</td><td><b>${r.pts}</b></td>`
+      const datos = futbol ? `<td>${r.pj}</td><td>${r.g}</td><td>${r.e}</td><td>${r.p}</td><td class="ancha">${r.gf}</td><td class="ancha">${r.gc}</td><td>${r.dg > 0 ? "+" : ""}${r.dg}</td><td><b>${r.pts}</b></td>`
         : `<td><b>${r.g}</b></td><td>${r.p}</td><td>${(r.pct || 0).toFixed(3).replace(/^0/, "")}</td>`;
       return titulo + `<tr class="${marcar.includes(r.id) ? "marcado" : ""} zona-${(zonaCorta(r.zona) || "media").replace(/\s+/g, "-").toLowerCase()}">
       <td class="pos">${r.pos}</td><td><img src="${esc(logoEquipo(r))}" alt="" loading="lazy" onerror="this.style.visibility='hidden'"></td>
