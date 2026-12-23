@@ -65,7 +65,7 @@ ffmpeg -loglevel error -y -f lavfi -i testsrc2=size=1280x720:rate=25 -t 12 -c:v 
 ffmpeg -loglevel error -y -i "$VIDEOS/ivan/secreta/largo.ts" -c copy -f hls -hls_time 2 -hls_list_size 0 -hls_flags omit_endlist "$VIDEOS/vivo.m3u8"
 $PY pruebas/servidor.py 9556 "$VIDEOS" >/dev/null 2>&1 &
 VIDEO=$!
-trap 'kill $SERVIDOR $VIDEO 2>/dev/null; rm -rf "$VIDEOS"' EXIT
+trap 'kill $SERVIDOR $VIDEO 2>/dev/null; sleep 1; rm -rf "$VIDEOS" 2>/dev/null || true' EXIT
 sleep 1
 unset TVSP_PRUEBA_JS
 TVSP_PRUEBA_ESPERA=1500 TVSP_PRUEBA_REPRODUCTOR=http://127.0.0.1:9556 TVSP_MPV_EXTRA="--vo=null --ao=null" \

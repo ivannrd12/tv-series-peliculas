@@ -1,5 +1,6 @@
 """Servidor de vídeo para las pruebas: como http.server, pero deja pedir desde un punto (Range), como los de verdad.
 Uso: python servidor.py PUERTO CARPETA"""
+import functools
 import http.server
 import os
 import re
@@ -31,5 +32,5 @@ class Servidor(http.server.SimpleHTTPRequestHandler):
         pass
 
 
-os.chdir(sys.argv[2])
-http.server.ThreadingHTTPServer(("127.0.0.1", int(sys.argv[1])), Servidor).serve_forever()
+# (sin entrar en la carpeta: en Windows no se podría borrar al acabar)
+http.server.ThreadingHTTPServer(("127.0.0.1", int(sys.argv[1])), functools.partial(Servidor, directory=sys.argv[2])).serve_forever()
