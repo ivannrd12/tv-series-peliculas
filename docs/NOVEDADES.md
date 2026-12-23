@@ -1,5 +1,30 @@
 # Novedades
 
+## 3.16 — Tus equipos y la conexión, más rápida
+
+**Deportes**
+
+- **Cada equipo sale una sola vez** al elegir favoritos, con todas sus competiciones debajo («LaLiga · Champions
+  League»). También se puede buscar por competición.
+- **Ficha del equipo**: cómo va en cada competición que sigues y sus próximos partidos, todos juntos por fecha
+  (sin resultados, para no destripar nada). Se abre desde Inicio, donde ahora salen tus equipos, o tocando un
+  escudo en la ficha de un partido.
+- **Ficha del partido**: cómo van los dos equipos en sus otras competiciones.
+- Los equipos de la NBA, la WNBA y la NCAA ya no se confunden entre sí (comparten números).
+- **Tele y teclado**: ya se puede bajar por la ficha del partido con las flechas, también por las tablas largas.
+
+**«En uso» y «Conexión libre», antes**
+
+- A la tele de casa se le pregunta cada 10 segundos: si alguien abre o cierra un canal, se ve casi al momento,
+  sin esperar a que el proveedor lo cuente.
+- Al proveedor se le pregunta cada 10 segundos cuando algo está cambiando, y cada 30 el resto del tiempo.
+- Un uso de fuera de casa se confirma en unos 40 segundos (antes, minuto y medio).
+- Si el proveedor ya ha dado por cerrado lo que veías, no se esperan los 5 minutos de margen.
+
+**Ordenador**
+
+- Al abrir un canal ya no asoma el «Drop files or URLs to play here»: pone «Abriendo…» y el nombre.
+
 ## 3.15 — Revisión completa
 
 Revisada la app entera, función a función, en móvil, tele, Windows y Linux.

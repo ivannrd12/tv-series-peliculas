@@ -143,7 +143,11 @@ window.Nativo = {
       Object.assign(c[0].team, { displayName: 'Golden State Warriors', location: 'Golden State' });
       Object.assign(c[1].team, { displayName: 'Phoenix Suns', location: 'Phoenix' }); return e; };
     let r = {};
-    if (url.includes('/teams')) {
+    if (url.includes('/schedule')) {
+      const f = Math.floor(Date.now() / 1000), pv2 = (i, h, l, v) => { const e = ev(i, f + h * 3600, l, v); e.competitions[0].status = e.status; delete e.status; return e; };
+      r = { events: !url.includes('/529/') ? [] : slug === 'esp.1' ? [pv2(3001, 30, [88, 'Espanyol'], [529, 'Barcelona']), pv2(3003, 200, [529, 'Barcelona'], [97, 'Osasuna'])]
+        : slug === 'uefa.champions' ? [pv2(3002, 100, [529, 'Barcelona'], [364, 'Liverpool'])] : [] };
+    } else if (url.includes('/teams')) {
       r = slug === 'nba' ? { sports: [{ leagues: [{ teams: [[13, 'Lakers'], [2, 'Celtics'], [15, 'Bucks'], [9, 'Warriors'], [21, 'Suns']]
         .map(([i, n]) => ({ team: { id: String(i), shortDisplayName: n, displayName: n, logos: [{ href: 'https://a.espncdn.com/i/teamlogos/nba/500/' + i + '.png' }] } })) }] }] } : {};
     } else if (url.includes('/scoreboard?dates=')) {
@@ -159,6 +163,7 @@ window.Nativo = {
       const e = slug === 'esp.1' ? [fila(1, 529, 'Barcelona', 40, 'Champions League'), fila(2, 541, 'Real Madrid', 38, 'Champions League'),
         fila(3, 530, 'Atletico Madrid', 35, 'Champions League'), fila(4, 533, 'Villarreal', 33, 'Champions League'),
         fila(5, 543, 'Real Betis', 30, 'Europa League'), fila(6, 548, 'Real Sociedad', 25, ''), fila(7, 546, 'Getafe', 15, 'Relegation')]
+        : slug === 'uefa.champions' ? [fila(5, 529, 'Barcelona', 13, 'Round of 16'), fila(1, 364, 'Liverpool', 18, 'Round of 16')]
         : slug === 'esp.2' ? [fila(1, 7001, 'Burgos', 35, 'Promotion'), fila(2, 7002, 'Racing Santander', 33, 'Promotion')] : [];
       r = { children: [{ standings: { entries: e } }] };
       if (slug === 'nba') {

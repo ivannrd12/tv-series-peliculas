@@ -123,6 +123,7 @@ public class Goles extends BroadcastReceiver {
         List<JSONObject> todos = new ArrayList<>();
         for (int k = 0; k < ligas.length(); k++) {
             String slug = ligas.getJSONObject(k).getString("slug"), dep = ligas.getJSONObject(k).optString("dep", "soccer");
+            String fam = ligas.getJSONObject(k).optString("fam", dep);       // (NBA y WNBA repiten números de equipo)
             // ESPN va por el día de EE. UU.: la NBA de esta madrugada es de su "ayer" (se pide también)
             String[] fechas = "soccer".equals(dep) ? new String[]{hoy} : new String[]{ayer(), hoy};
             long desde = System.currentTimeMillis() / 1000 - 5 * 3600;
@@ -130,7 +131,7 @@ public class Goles extends BroadcastReceiver {
                 try {
                     JSONArray evs = espn("/site/v2/sports/" + dep + "/" + slug + "/scoreboard?dates=" + f.replace("-", "")).optJSONArray("events");
                     for (int j = 0; evs != null && j < evs.length(); j++) {
-                        JSONObject pt = partido(evs.getJSONObject(j), slug).put("dep", dep);
+                        JSONObject pt = partido(evs.getJSONObject(j), slug).put("dep", dep).put("fam", fam);
                         if (f.equals(hoy) || pt.optLong("ini") > desde) todos.add(pt);
                     }
                 } catch (Exception siguiente) { }
@@ -152,7 +153,7 @@ public class Goles extends BroadcastReceiver {
         JSONArray interesan = new JSONArray();
         for (JSONObject f : todos) {
             int l = f.getJSONObject("l").getInt("id"), v = f.getJSONObject("v").getInt("id");
-            String dep = f.getString("dep");
+            String dep = f.optString("fam", f.getString("dep"));
             boolean fav = todosFavs.contains(dep + ":" + l) || todosFavs.contains(dep + ":" + v);
             JSONArray t = tablas.optJSONArray(f.getString("liga"));
             if (!fav && (t == null || !puedeMover(t, favs, l, v))) continue;

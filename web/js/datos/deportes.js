@@ -47,6 +47,9 @@ const COMPETICIONES = {
 };
 /** Deporte de una competición, como lo llama ESPN en sus direcciones. */
 const deporteDe = slug => COMPETICIONES[slug]?.[3] || "soccer";
+/** De qué "familia" es un equipo: ESPN da el mismo id a un equipo en todas sus competiciones de fútbol (el Barcelona es
+ *  el 83 en LaLiga y en Champions), pero en baloncesto NBA, WNBA y NCAA repiten números para equipos distintos. */
+const familiaDe = slug => ({ wnba: "wnba", "mens-college-basketball": "ncaa" })[slug] || deporteDe(slug);
 const esFutbol = slug => deporteDe(slug) === "soccer";
 const POR_DEFECTO = ["esp.1", "esp.2", "esp.copa_del_rey", "esp.super_cup", "uefa.champions", "uefa.europa", "uefa.europa.conf"];
 /** De los ids de antes (API-Football) a los códigos de ESPN, para no perder lo ya elegido. */
@@ -102,7 +105,7 @@ const Deportes = {
     Nativo.avisosGol(JSON.stringify({
       activo: !!Ajustes.valores.avisosGol && this.activo() && this.favoritos().length > 0,
       favoritos: this.favoritos().map(e => ({ id: e.id, n: e.n, dep: e.dep })),
-      ligas: Object.entries(this.competiciones()).map(([slug, c]) => ({ slug, tabla: !!c.tabla, dep: deporteDe(slug) })),
+      ligas: Object.entries(this.competiciones()).map(([slug, c]) => ({ slug, tabla: !!c.tabla, dep: deporteDe(slug), fam: familiaDe(slug) })),
       cajas: Conexion.cajas(), nombre: Conexion.miNombre(),
     }));
   },
@@ -226,20 +229,61 @@ const Deportes = {
     return this.dato("equipos:" + slug, 7 * 864e5, async () => espnEquipos(await this.pedirJson(`/site/v2/sports/${deporteDe(slug)}/${slug}/teams`)));
   },
 
-  /** Equipos para elegir favoritos: los de las competiciones con clasificación que se siguen
-   *  (de la lista de equipos de ESPN; si no la da, de la clasificación). */
-  async equipos() {
-    const res = [], vistos = new Set(), ligas = Object.entries(this.competiciones()).filter(([, c]) => c.tabla);
-    let error = null;
-    await Promise.all(ligas.map(async ([slug, c]) => {
+  /** Equipos de una competición: de su lista o, si ESPN no la da, de la clasificación. */
+  async equiposDe(slug) {
+    const lista = await this.equiposLiga(slug).catch(() => []);
+    return lista.length ? lista : this.clasificacion(slug);
+  },
+
+  /** Próximos partidos de un equipo en una competición: [{id, ini, liga, comp, local, visit}]. Vale 6 h. */
+  proximos(slug, idEquipo) {
+    return this.dato(`prox:${slug}:${idEquipo}`, 6 * 3600e3, async () => {
+      const j = await this.pedirJson(`/site/v2/sports/${deporteDe(slug)}/${slug}/teams/${idEquipo}/schedule${esFutbol(slug) ? "?fixture=true" : ""}`);
+      return (j.events || []).map(e => espnPartido({ ...e, status: e.status || e.competitions?.[0]?.status }, slug))
+        .filter(p => p.estado === "pre").slice(0, 8);
+    });
+  },
+
+  /**
+   * Todo lo de un equipo, de TODAS las competiciones que sigues en las que juega:
+   * { equipo: {id, n, l, dep}, comps: [{slug, n, tabla, fila}], proximos } (tabla y fila: null en las copas).
+   */
+  async delEquipo(id, dep = "soccer") {
+    const fav = this.favoritos().find(e => e.id === id && e.dep === dep);
+    let equipo = fav ? { ...fav } : null, error = null;
+    const comps = (await Promise.all(Object.entries(this.competiciones()).filter(([slug]) => familiaDe(slug) === dep).map(async ([slug, c]) => {
       try {
-        let lista = await this.equiposLiga(slug).catch(() => []);
-        if (!lista.length) lista = await this.clasificacion(slug);
-        for (const e of lista) if (!vistos.has(slug + e.id)) { vistos.add(slug + e.id); res.push({ id: e.id, n: e.n, l: e.l, liga: c.n, dep: deporteDe(slug) }); }
-      } catch (e) { error = e; }
-    }));
-    if (!res.length && error) throw error;
-    return res.sort((a, b) => a.n.localeCompare(b.n, "es"));
+        // Con lista de equipos se sabe si juega; en las copas se mira si tiene partidos
+        const esta = c.tabla ? (await this.equiposDe(slug)).find(e => e.id === id) : null;
+        if (c.tabla && !esta) return null;
+        if (esta && !equipo) equipo = { id, dep, n: esta.n, l: esta.l };
+        const [tabla, prox] = await Promise.all([c.tabla ? this.clasificacion(slug).catch(() => []) : [], this.proximos(slug, id).catch(() => [])]);
+        const fila = tabla.find(r => r.id === id) || null;
+        return c.tabla || prox.length ? { slug, n: c.n, tabla: fila ? tabla : null, fila, prox } : null;
+      } catch (e) { error = e; return null; }
+    }))).filter(Boolean);
+    if (!comps.length && error) throw error;
+    const ahora = Date.now() / 1000 - 2 * 3600;
+    return { equipo, comps, proximos: comps.flatMap(c => c.prox).filter(p => p.ini > ahora).sort((a, b) => a.ini - b.ini).slice(0, 8) };
+  },
+
+  /** Equipos para elegir favoritos: los de las competiciones con clasificación que se siguen
+   *  (de la lista de equipos de ESPN; si no la da, de la clasificación). Cada equipo sale una vez,
+   *  con todas sus competiciones en "liga" ("LaLiga · Champions League"). */
+  async equipos() {
+    const res = new Map(), ligas = Object.entries(this.competiciones()).filter(([, c]) => c.tabla);
+    let error = null;
+    const listas = await Promise.all(ligas.map(([slug]) => this.equiposDe(slug).catch(e => { error = e; return []; })));
+    listas.forEach((lista, i) => {                                 // (en el orden de las competiciones, llegue antes la que llegue)
+      const [slug, c] = ligas[i], dep = familiaDe(slug);
+      for (const e of lista) {
+        const k = this.claveEquipo(e.id, dep), ya = res.get(k);
+        if (!ya) res.set(k, { id: e.id, n: e.n, l: e.l, ligas: [c.n], dep });
+        else { if (!ya.ligas.includes(c.n)) ya.ligas.push(c.n); ya.l = ya.l || e.l; }
+      }
+    });
+    if (!res.size && error) throw error;
+    return [...res.values()].map(e => ({ ...e, liga: e.ligas.join(" · ") })).sort((a, b) => a.n.localeCompare(b.n, "es"));
   },
 
   /**
@@ -342,10 +386,10 @@ function espnPartido(e, slug) {
     // Otros nombres con los que lo escribe la guía (NBA: "Golden State Warriors", "Golden State").
     // En fútbol no: la ciudad ("Madrid") valdría para varios equipos.
     const a = futbol ? [] : [t.displayName, t.location].filter(x => x && x !== n);
-    return { id: +t.id || 0, n, a, l: t.logo || "", g: +x.score || 0, co: t.color || "", co2: t.alternateColor || "" }; };
+    return { id: +t.id || 0, n, a, l: t.logo || t.logos?.[0]?.href || "", g: +x.score || 0, co: t.color || "", co2: t.alternateColor || "" }; };
   const l = eq("home"), v = eq("away");
   return { id: +e.id, ini: Math.round(new Date(e.date) / 1000), estado: e.status?.type?.state || "pre",
-    liga: slug, deporte: deporteDe(slug), comp: COMPETICIONES[slug]?.[0] || e.season?.name || slug, ronda: e.season?.slug || "",
+    liga: slug, deporte: familiaDe(slug), comp: COMPETICIONES[slug]?.[0] || e.season?.name || slug, ronda: e.season?.slug || "",
     local: { id: l.id, n: l.n, a: l.a, l: l.l, co: l.co, co2: l.co2 }, visit: { id: v.id, n: v.n, a: v.a, l: v.l, co: v.co, co2: v.co2 }, goles: [l.g, v.g], min: e.status?.displayClock || "" };
 }
 

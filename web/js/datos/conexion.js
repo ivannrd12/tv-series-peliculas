@@ -72,23 +72,53 @@ const Conexion = {
    */
   async ahora(frescos = 15) {
     if (this.medido && Date.now() - this.horaMedido < frescos * 1000) return this.calcular(this.medido);
+    return this.medir(frescos);
+  },
+  /** Preguntar en casa (siempre) y al proveedor (si lo último suyo tiene más de "frescos" segundos). */
+  async medir(frescos = 0) {
+    const turno = ++this._turno;
     const [estado, casa] = await Promise.all([Proveedor.estado(frescos), this.enCasa()]);
     if (!estado) return null;
+    if (turno < this._aplicado) return this.calcular(this.medido);          // ha llegado tarde: ya hay una medida más nueva
+    this._aplicado = turno;
     this.medido = { estado, casa }; this.horaMedido = Date.now();
+    this.apuntarCeros(estado, casa);
     // Un uso que nadie de casa explica tiene que seguir ahí un rato para creérselo (ver CONFIRMAR)
     const base = this.calcular(this.medido, false);
     if (base.enUso > 0 && !(casa && casa.length)) this.sinExplicarDesde = this.sinExplicarDesde || this.horaMedido;
     else this.sinExplicarDesde = 0;
     const r = this.calcular(this.medido);
-    this.historial = [{ t: this.horaMedido, proveedor: `${estado.enUso}/${estado.maximo}`, casa: casa ? casa.map(v => `${v.aparato}: ${v.que}`) : null,
+    // (se mide cada pocos segundos: solo se apunta si cambia algo o cada medio minuto)
+    const x = { t: this.horaMedido, proveedor: `${estado.enUso}/${estado.maximo}`, casa: casa ? casa.map(v => `${v.aparato}: ${v.que}`) : null,
       aqui: this.viendoAqui ? "viendo" : this.ultimoMio ? `cerró hace ${Math.round((Date.now() - this.ultimoMio) / 1000)} s` : "nada",
       otro: this.soltadoHace != null ? `otro aparato cerró hace ${Math.round(this.soltadoHace / 1000)} s` : "",
-      sale: r.libre ? "libre" : `en uso${r.quien ? ": " + r.quien : ""}` }, ...this.historial].slice(0, 20);
+      sale: r.libre ? "libre" : `en uso${r.quien ? ": " + r.quien : ""}` };
+    const u = this.historial[0];
+    if (!u || u.proveedor !== x.proveedor || u.sale !== x.sale || JSON.stringify(u.casa) !== JSON.stringify(x.casa)) this.cambioEn = x.t;
+    if (!u || x.t - u.t > 28_000 || u.proveedor !== x.proveedor || u.sale !== x.sale || JSON.stringify(u.casa) !== JSON.stringify(x.casa))
+      this.historial = [x, ...this.historial].slice(0, 20);
     return r;
   },
+  _turno: 0, _aplicado: 0,
+  cambioEn: 0,                      // la última vez que cambió algo de lo medido
+
+  ceroDesde: 0,                     // desde cuándo el proveedor dice 0 sin parar (0 = ahora no lo dice)
+  ultimoCero: 0,                    // la última vez que dijo 0
+  casaDesde: 0,                     // desde cuándo hay alguien de casa viendo algo
+  soltadoEn: 0,                     // cuándo dejó de ver algo el último aparato de casa
+  apuntarCeros(estado, casa) {
+    const t = this.horaMedido;
+    if (estado.enUso === 0) { this.ceroDesde = this.ceroDesde || t; this.ultimoCero = Proveedor._hora || t; } else this.ceroDesde = 0;
+    this.casaDesde = casa && casa.length ? this.casaDesde || t : 0;
+    this.soltadoEn = this.soltadoHace != null ? t - this.soltadoHace : 0;
+  },
+  /** ¿Puede ser que el proveedor siga contando algo cerrado en "cuando"? No si han pasado 5 min, ni si después
+   *  de cerrarlo ya ha dicho 0 (lo soltó): lo que cuente desde entonces es otra cosa. Se le dan 20 s porque al
+   *  abrir y cerrar deprisa puede decir 0 antes de enterarse. */
+  sinSoltar(cuando) { return !!cuando && Date.now() - cuando < this.SOLTAR && !(this.ultimoCero > cuando + 20_000); },
   historial: [],                    // las últimas mediciones (Ajustes → Conexión), para ver qué pasa
   sinExplicarDesde: 0,              // desde cuándo el proveedor cuenta un uso que nadie de casa explica
-  CONFIRMAR: 90_000,                // ese uso cuenta si dura esto: los proveedores a veces cuentan de más un momento
+  CONFIRMAR: 40_000,                // ese uso cuenta si dura esto: los proveedores a veces cuentan de más un momento
 
   /** Lo último medido, al instante (o null si es viejo o no hay). Es lo que se usa antes de reproducir. */
   yaSabido(maxSegundos = 120) {
@@ -101,12 +131,30 @@ const Conexion = {
     Eventos.lanzar("conexion", c);
   },
 
-  /** Medir cada 30 s mientras la app se ve, y al volver a ella (móvil y tele; en la tele no se enseña,
-   *  pero sirve para avisar antes de quitarle la conexión a otro). */
+  /**
+   * Medir mientras la app se ve, y al volver a ella (en la tele no se enseña, pero sirve para avisar
+   * antes de quitarle la conexión a otro):
+   *   · a la caja de casa, cada 10 s (es la red de casa: contesta en milésimas y sabe al momento quién ve qué);
+   *   · al proveedor, cada 30 s si todo está tranquilo y cada 10 s si algo está cambiando (en uso,
+   *     un uso sin explicar o algo recién cerrado; pasados 5 min igual, ya no), para que «en uso» y «libre» salgan cuanto antes.
+   */
+  movido() {
+    const m = this.medido;
+    return !this.viendoAqui && (!!this.sinExplicarDesde || this.sinSoltar(this.ultimoMio) || this.sinSoltar(this.soltadoEn) || (!!(m && (m.estado.enUso > 0 || m.casa?.length)) && Date.now() - this.cambioEn < this.SOLTAR));
+  },
   vigilar() {
     if (!EN_APP) return;
     this.refrescar();
-    setInterval(() => { if (!document.hidden) this.refrescar(); }, 30_000);
+    let midiendo = false;
+    setInterval(async () => {
+      if (document.hidden || midiendo) return;
+      const rapido = this.movido(), hace = Date.now() - this.horaMedido;
+      // Fuera de casa no hay caja que mirar: solo cuando toque preguntar al proveedor
+      if (!rapido && hace < 28_000 && !(this.medido && this.medido.casa)) return;
+      midiendo = true;
+      try { Eventos.lanzar("conexion", await this.medir(rapido ? 8 : 28)); } catch (e) { /* sin red: luego */ }
+      midiendo = false;
+    }, 10_000);
     document.addEventListener("visibilitychange", () => { if (!document.hidden) this.refrescar(); });
   },
 
@@ -117,17 +165,21 @@ const Conexion = {
    *   · Viendo algo aquí y nadie más en casa: todo lo que cuenta el proveedor es lo mío (a veces cuenta
    *     una conexión de más al abrir un canal) → libre.
    *   · Recién cerrado aquí o en otro aparato de casa (la caja lo dice: "hace") y nadie ve nada → libre.
+   *     (hasta que el proveedor dice 0: ya la ha soltado, y lo que cuente después es otra cosa)
+   *   · Alguien de casa viendo algo: en uso ya, aunque el proveedor tarde en contarlo. Si pasado un minuto
+   *     sigue diciendo 0, manda él (ese aparato se quedó colgado sin avisar).
    *   · Un uso que nadie de casa explica solo sale si dura más de CONFIRMAR (los proveedores a veces
    *     cuentan una conexión de más un momento: al bajar la lista, al abrir un canal…).
    */
   calcular({ estado, casa }, confirmar = true) {
     const otros = casa ? casa.length : 0;                     // aparatos de casa viendo algo (sin este)
-    const recienMio = Date.now() - this.ultimoMio < this.SOLTAR;
-    const recienOtro = this.soltadoHace != null && this.soltadoHace + (Date.now() - this.horaMedido) < this.SOLTAR;
+    const recienMio = this.sinSoltar(this.ultimoMio), recienOtro = this.sinSoltar(this.soltadoEn);
     let enUso = estado.enUso;
     if (this.viendoAqui) enUso = casa && !otros ? 0 : Math.max(0, enUso - 1);
     else if (casa && !otros && (recienMio || recienOtro)) enUso = 0;
     else if (recienMio) enUso = Math.max(0, enUso - 1);      // fuera de casa: lo mío, como mucho una
+    const colgado = this.ceroDesde && this.casaDesde && this.horaMedido - Math.max(this.ceroDesde, this.casaDesde) > 60_000;
+    if (otros && !colgado) enUso = Math.max(enUso, otros);
     // Uso sin explicar (nadie de casa ve nada): solo si se mantiene CONFIRMAR ms seguidos
     if (confirmar && enUso > 0 && !otros && (!this.sinExplicarDesde || this.horaMedido - this.sinExplicarDesde < this.CONFIRMAR)) enUso = 0;
     let quien = "";

@@ -24,7 +24,7 @@ let notificar = () => {}, partidoQueSeVe = () => 0;
 
 function configurar(o) { notificar = o.notificar || notificar; partidoQueSeVe = o.partidoQueSeVe || partidoQueSeVe; }
 
-/** Nativo.avisosGol(json): {activo, favoritos:[{id,n,dep}], ligas:[{slug,tabla,dep}], cajas, nombre} */
+/** Nativo.avisosGol(json): {activo, favoritos:[{id,n,dep}], ligas:[{slug,tabla,dep,fam}], cajas, nombre} */
 function avisosGol(json) {
   try { cfg = JSON.parse(json); } catch (e) { return; }
   almacen.guardar("goles-config", cfg);
@@ -69,7 +69,7 @@ async function prepararDia() {
   await Promise.all(ligas.map(async l => {
     const dep = l.dep || "soccer";
     for (const f of dep === "soccer" ? [fecha] : [ayer, fecha]) {
-      try { for (const e of (await espn(`/site/v2/sports/${dep}/${l.slug}/scoreboard?dates=${f}`)).events || []) { const p = partido(e, l.slug, dep); if (f === fecha || p.ini > desde) todos.push(p); } }
+      try { for (const e of (await espn(`/site/v2/sports/${dep}/${l.slug}/scoreboard?dates=${f}`)).events || []) { const p = { ...partido(e, l.slug, dep), fam: l.fam || dep }; if (f === fecha || p.ini > desde) todos.push(p); } }
       catch (e) { /* esa competición no contesta: las demás sí */ }
     }
     if (l.tabla && (l.dep || "soccer") === "soccer") {
@@ -77,7 +77,7 @@ async function prepararDia() {
       catch (e) { /* sin tabla */ }
     }
   }));
-  const fav = p => favs.has(`${p.dep}:${p.l.id}`) || favs.has(`${p.dep}:${p.v.id}`);
+  const fav = p => favs.has(`${p.fam}:${p.l.id}`) || favs.has(`${p.fam}:${p.v.id}`);
   const partidos = todos.filter(p => fav(p) || (tablas[p.liga] && puedeMover(tablas[p.liga], idsFav("soccer"), p.l.id, p.v.id)))
     .map(p => ({ ...p, fav: fav(p) }));
   dia = { dia: hoy(), partidos, tablas, marcadores: {} };

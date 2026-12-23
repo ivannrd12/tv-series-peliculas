@@ -257,7 +257,7 @@ function refrescarTextosAjustes() {
 Eventos.escuchar("meta", refrescarTextosAjustes);
 
 
-/** Elegir equipos favoritos: Primera y Segunda, con buscador. Los elegidos, arriba. */
+/** Elegir equipos favoritos, con buscador. Cada equipo sale una vez (debajo, sus competiciones). Los elegidos, arriba. */
 async function elegirEquiposFavoritos() {
   abrirDialogo(`<h3>Equipos favoritos</h3><p class="cargando-equipos">Cargando equipos…</p>
     <div class="dlg-botones"><button class="boton" data-no>Cerrar</button></div>`, dlg => {
@@ -277,7 +277,7 @@ async function elegirEquiposFavoritos() {
       <b class="estrella">${Deportes.esFavorito(e.id, e.dep) ? "★" : "☆"}</b></button>`;
   const pintar = filtro => {
     const f = normalizar(filtro || "");
-    const lista = equipos.filter(e => !f || normalizar(e.n).includes(f))
+    const lista = equipos.filter(e => !f || normalizar(e.n + " " + e.liga).includes(f))
       .sort((a, b) => (Deportes.esFavorito(b.id, b.dep) - Deportes.esFavorito(a.id, a.dep)));
     dlg.querySelector(".lista-equipos").innerHTML = lista.map(fila).join("") || "<p>Ningún equipo con ese nombre</p>";
     dlg.querySelectorAll(".equipo-fila").forEach(b => b.onclick = () => {
@@ -287,7 +287,7 @@ async function elegirEquiposFavoritos() {
       b.querySelector(".estrella").textContent = on ? "★" : "☆";
     });
   };
-  $(".cargando-equipos").outerHTML = `<input class="dlg-texto buscar-equipo" placeholder="Buscar equipo" autocomplete="off">
+  $(".cargando-equipos").outerHTML = `<input class="dlg-texto buscar-equipo" placeholder="Buscar equipo o competición" autocomplete="off">
     <div class="lista-equipos" tabindex="-1"></div>`;
   const input = dlg.querySelector(".buscar-equipo");
   input.addEventListener("input", () => pintar(input.value));

@@ -596,7 +596,11 @@ def deportes(nav, srv):
     llamadas = a.js("window.__apiLlamadas")
     # Favoritos
     a.js("document.querySelector('[data-accion=\"deportes-favoritos\"]').click()"); a.esperar(0.8)
-    R.comprobar("equipos de Primera y Segunda para elegir", a.js("document.querySelectorAll('.equipo-fila').length") == 9)
+    R.comprobar("equipos de Primera y Segunda para elegir", a.js("document.querySelectorAll('.equipo-fila').length") == 10)
+    barsa = a.js("[...document.querySelectorAll('.equipo-fila')].filter(b => b.textContent.includes('Barcelona')).map(b => b.querySelector('small').textContent)")
+    R.comprobar("un equipo que juega en dos competiciones sale una vez, con las dos", barsa == ["LaLiga · Champions League"], barsa)
+    a.pag.fill(".buscar-equipo", "champ"); a.esperar(0.2)
+    R.comprobar("se puede buscar por competición", a.js("document.querySelectorAll('.equipo-fila').length") == 2)
     a.pag.fill(".buscar-equipo", "burg"); a.esperar(0.2)
     filtro = a.js("[...document.querySelectorAll('.equipo-fila')].map(b => b.querySelector('span').firstChild.textContent)")
     R.comprobar("el buscador filtra", filtro == ["Burgos"], filtro)
@@ -607,7 +611,7 @@ def deportes(nav, srv):
     R.comprobar("los favoritos se ven en Ajustes y van en el perfil", "Burgos" in t and "Barcelona" in t and a.js("!!Perfil.D['e:7001'][0]"), t)
     llamadas = a.js("window.__apiLlamadas")
     a.js("document.querySelector('[data-accion=\"deportes-favoritos\"]').click()"); a.esperar(0.8)
-    R.comprobar("la lista de equipos no se vuelve a pedir", a.js("window.__apiLlamadas") == llamadas and a.js("document.querySelectorAll('.equipo-fila').length") == 9)
+    R.comprobar("la lista de equipos no se vuelve a pedir", a.js("window.__apiLlamadas") == llamadas and a.js("document.querySelectorAll('.equipo-fila').length") == 10)
     a.js("document.querySelector('.dialogo [data-no]').click()"); a.esperar(1.0)
     # Carátula del partido en el canal
     a.ir("#/s/Deportes", 1.0)
@@ -767,7 +771,7 @@ def datos_partido(nav, srv):
     a.js("document.querySelector('.dialogo [data-v=\"true\"]').click()"); a.esperar(1.0)
     g = a.js("window.__goles")
     R.comprobar("al activarlos, Android recibe los favoritos y las competiciones", g["activo"] and [e["id"] for e in g["favoritos"]] == [533]
-                and {"slug": "esp.1", "tabla": True, "dep": "soccer"} in g["ligas"] and g["cajas"] == ["http://127.0.0.1:8738"], g)
+                and {"slug": "esp.1", "tabla": True, "dep": "soccer", "fam": "soccer"} in g["ligas"] and g["cajas"] == ["http://127.0.0.1:8738"], g)
     a.js("Deportes.alternarFavorito({ id: 7001, n: 'Burgos' })"); a.esperar(0.2)
     R.comprobar("y se entera al cambiar de favoritos", sorted(e["id"] for e in a.js("window.__goles.favoritos")) == [533, 7001])
     R.sin_errores(a, "datos del partido")
@@ -871,6 +875,63 @@ def segundo_plano(nav, srv):
     a.js("Teles.elegir('')")
     R.sin_errores(a, "segundo plano")
     a.cerrar()
+
+
+@prueba
+def equipo(nav, srv):
+    print("Ficha del equipo: todas sus competiciones juntas")
+    a = preparado(nav)
+    a.js(GUIA_FALSA); a.js("Deportes.actualizar()"); a.esperar(0.8)
+    a.js("Deportes.alternarFavorito({ id: 529, n: 'Barcelona', dep: 'soccer' })"); a.ir("#/", 0.8)
+    R.comprobar("tus equipos salen en Inicio", a.js("document.querySelector('.chip-equipo')?.textContent") == "Barcelona")
+    a.js("document.querySelector('.chip-equipo').click()"); a.esperar(1.0)
+    t = a.js("document.querySelector('.ficha-equipo')?.innerText || ''")
+    R.comprobar("cómo va en las dos competiciones", "40 pts" in t and "13 pts" in t and a.js("document.querySelectorAll('.ficha-equipo .eq-comp').length") == 2, t[:300])
+    p = a.js("[...document.querySelectorAll('.eq-partido')].map(b => b.dataset.p)")
+    R.comprobar("próximos partidos de ambas, por fecha", p == ["3001", "3002", "3003"], p)
+    a.js("document.querySelector('#eq-fav').click()"); a.esperar(0.2)
+    R.comprobar("se quita de favoritos desde su ficha", not a.js("Deportes.esFavorito(529)"))
+    a.ir("#/partido/1001", 1.0)
+    R.comprobar("en el partido, cómo van en sus otras competiciones", "Champions League: 5.º · 13 pts" in a.js("document.querySelector('#fp-otras').textContent"))
+    a.js("document.querySelector('.fp-equipo').click()"); a.esperar(0.8)
+    R.comprobar("el escudo abre la ficha del equipo", a.js("location.hash") == "#/equipo/529" and a.js("!!document.querySelector('.ficha-equipo')"))
+    # NBA y WNBA repiten números para equipos distintos
+    a.js("Deportes.alternarFavorito({ id: 9, n: 'Warriors', dep: 'basketball' })")
+    R.comprobar("el 9 de la NBA no es el 9 de la WNBA", a.js("Deportes.esFavorito(9, familiaDe('nba'))") and not a.js("Deportes.esFavorito(9, familiaDe('wnba'))"))
+    a.ir("#/equipo/99999", 0.8)
+    R.comprobar("un equipo que no está: se explica", "No sigues ninguna competición" in a.js("$('#contenido').textContent"))
+    R.sin_errores(a, "equipo"); a.cerrar()
+    t = preparado(nav, tele=True); t.js(GUIA_FALSA); t.js("Deportes.actualizar()"); t.esperar(0.8)
+    for ruta in ["#/partido/1001", "#/equipo/529"]:
+        t.ir(ruta, 1.2)
+        for _ in range(14): t.pag.keyboard.press("ArrowDown"); t.esperar(0.06)
+        t.esperar(0.5)
+        R.comprobar("tele: con el mando se llega hasta abajo en " + ruta, t.js("innerHeight + scrollY >= document.documentElement.scrollHeight - 80"), t.js("[scrollY, innerHeight, document.documentElement.scrollHeight]"))
+    R.sin_errores(t, "equipo (tele)"); t.cerrar()
+
+
+@prueba
+def conexion_rapida(nav, srv):
+    print("Conexión: lo que tarda en verse un cambio")
+    a = preparado(nav, nombre="Móvil A")
+    linea = lambda: a.js("document.querySelector('#estado-cuenta')?.textContent || ''")
+    tele = lambda que: a.js("fetch('http://127.0.0.1:8738/viendo', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ aparato: 'Tele salón', que: '%s' }) }).then(() => 1)" % que)
+    a.js("window.__proveedor = { enUso: 0, maximo: 1, caduca: 0 }; Proveedor.olvidar(); Conexion.ultimoMio = 0"); a.js("Conexion.refrescar()"); a.esperar(0.3)
+    tele("DAZN 1"); a.js("Conexion.refrescar()"); a.esperar(0.3)
+    R.comprobar("la tele abre un canal: sale ya, aunque el proveedor aún diga 0", "En uso: Tele salón · DAZN 1" in linea(), linea())
+    a.js("Conexion.ceroDesde = Conexion.casaDesde = Date.now() - 90000; Conexion.refrescar()"); a.esperar(0.3)
+    R.comprobar("si el proveedor sigue en 0 más de un minuto, manda él", "Conexión libre" in linea(), linea())
+    a.js("window.__proveedor.enUso = 1; Conexion.refrescar()"); a.esperar(0.3)
+    R.comprobar("mientras algo cambia se mide más a menudo", a.js("Conexion.movido()") is True)
+    tele(""); a.js("Conexion.refrescar()"); a.esperar(0.3)
+    R.comprobar("la tele cierra: libre ya, aunque el proveedor aún diga 1", "Conexión libre" in linea(), linea())
+    # El proveedor ya la soltó (dijo 0 después de cerrar): un uso nuevo es de otro, sin esperar los 5 minutos
+    tele("")
+    a.js("Conexion.ultimoMio = Date.now() - 60000; Conexion.soltadoHace = null; Conexion.soltadoEn = 0; Conexion.ultimoCero = Date.now() - 30000")
+    R.comprobar("si ya dijo 0 después de cerrar, lo mío ya no cuenta", a.js("Conexion.sinSoltar(Conexion.ultimoMio)") is False)
+    a.js("Conexion.ultimoCero = Date.now() - 55000")
+    R.comprobar("un 0 justo al cerrar no vale (aún no se ha enterado)", a.js("Conexion.sinSoltar(Conexion.ultimoMio)") is True)
+    R.sin_errores(a, "conexión rápida"); a.cerrar()
 
 
 @prueba

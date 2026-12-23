@@ -23,10 +23,10 @@ async function mostrarPartido(id) {
   const canales = Deportes.canalesDe(f.id);
   const ahora = Date.now() / 1000, empezado = f.ini <= ahora;
   const futbol = esFutbol(f.liga);
-  const escudo = (e, lado) => `<div class="fp-equipo ${lado}" data-equipo="${e.id}">
+  const escudo = (e, lado) => `<button class="fp-equipo ${lado}" data-equipo="${e.id}" title="Ver ${esc(e.n)}">
       <img src="${esc(logoEquipo(e))}" alt="" onerror="this.style.visibility='hidden'">
       <b>${esc(e.n)}${Deportes.esFavorito(e.id, f.deporte) ? ' <span class="dorado">★</span>' : ""}</b>
-      <small class="fp-puesto"></small><small class="fp-local">${lado === "izq" ? "Local" : "Visitante"}</small></div>`;
+      <small class="fp-puesto"></small><small class="fp-local">${lado === "izq" ? "Local" : "Visitante"}</small></button>`;
   // Colores de cada equipo (los da ESPN) para la cabecera y las barras de la comparativa
   const color = (e, alt) => colorEquipo(e.co, e.co2, alt);
   c.innerHTML = `<div class="ficha-partido" style="--c1:${color(f.local)};--c2:${color(f.visit, color(f.local))}">
@@ -48,6 +48,7 @@ async function mostrarPartido(id) {
     <div class="fp-rejilla">
       <div class="fp-col">
         <section class="fp-bloque" tabindex="0" id="fp-juegan" hidden><h2>Qué se juegan</h2><div></div></section>
+        <section class="fp-bloque" tabindex="0" id="fp-otras" hidden><h2>En sus otras competiciones</h2><div></div></section>
         <section class="fp-bloque" tabindex="0" id="fp-racha" hidden><h2>Forma</h2><div></div></section>
         <section class="fp-bloque" tabindex="0" id="fp-h2h"><h2>Últimos enfrentamientos</h2><div class="fp-cargando">Cargando…</div></section>
         <section class="fp-bloque" tabindex="0" id="fp-alin"><h2>${futbol ? "Alineaciones" : "Quintetos"}</h2><div class="fp-cargando">Cargando…</div></section>
@@ -59,6 +60,7 @@ async function mostrarPartido(id) {
     </div>
   </div>`;
   c.querySelectorAll("[data-ver]").forEach(b => b.onclick = () => reproducir(b.dataset.ver, 0, canales.map(k => k.c)));
+  c.querySelectorAll(".fp-equipo").forEach(b => b.onclick = () => ir("#/equipo/" + Deportes.claveEquipo(+b.dataset.equipo, f.deporte).slice(2)));
   const av = c.querySelector("[data-avisar]");
   if (av) av.onclick = () => dialogoProgramaFuturo(canales[0], Deportes.inicioEnGuia(f.id) || f.ini, `${f.local.n} - ${f.visit.n}`,
     () => reproducir(canales[0].c, 0, canales.map(k => k.c)));
@@ -89,14 +91,24 @@ async function mostrarPartido(id) {
     if (!futbol) {
       const grupos = new Set([a?.grupo, b?.grupo].filter(x => x !== undefined));
       poner("#fp-tabla", tablaHTML(tabla.filter(r => !grupos.size || grupos.has(r.grupo)), [f.local.id, f.visit.id], false));
+      centrarEnTablas($("#fp-tabla"));
       return;
     }
     poner("#fp-juegan", [[a, f.local], [b, f.visit]].filter(([r]) => r).map(([r, e]) =>
       `<div class="fp-juega"><img src="${esc(logoEquipo(e))}" alt=""><div><b>${esc(e.n)}</b>
         ${contextoEquipo(tabla, r).map(t => `<span>${esc(t)}</span>`).join("")}</div></div>`).join(""));
     poner("#fp-tabla", tablaHTML(tabla, [f.local.id, f.visit.id]));
-    const marcado = $("#fp-tabla .marcado");
-    if (marcado && !modoTele()) marcado.parentElement.parentElement.scrollTop = Math.max(0, marcado.offsetTop - 60);
+    centrarEnTablas($("#fp-tabla"));
+  }).catch(() => {});
+
+  // Y cómo van en las otras competiciones que sigues (en Champions, su puesto en LaLiga; en Copa, el de los dos)
+  if (futbol) Promise.all(Object.entries(Deportes.competiciones()).filter(([s, x]) => x.tabla && s !== f.liga && familiaDe(s) === f.deporte)
+    .map(async ([s, x]) => [x.n, await Deportes.clasificacion(s).catch(() => [])])).then(tablas => {
+    poner("#fp-otras", [f.local, f.visit].map(e => {
+      const l = tablas.map(([n, t]) => [n, t.find(r => r.id === e.id)]).filter(([, r]) => r);
+      return l.length ? `<div class="fp-juega"><img src="${esc(logoEquipo(e))}" alt=""><div><b>${esc(e.n)}</b>
+        ${l.map(([n, r]) => `<span>${esc(n)}: ${r.pos}.º · ${r.pts} pts</span>`).join("")}</div></div>` : "";
+    }).join(""));
   }).catch(() => {});
 
   // Forma: últimos 5 de cada uno (de ESPN, el más reciente a la derecha)
@@ -232,6 +244,11 @@ function contextoEquipo(tabla, r) {
   if (z && z !== "descenso" && abajo) res.push(`Saca ${pts(r.pts - abajo.pts)} al ${abajo.pos}.º (fuera ${deZona(zonaTexto(z))})`);
   else if (!z) { const d = orden.find(x => zonaCorta(x.zona) === "descenso"); if (d) res.push(`Saca ${pts(r.pts - d.pts)} al descenso`); }
   return res;
+}
+
+/** En las tablas largas, que se vea al equipo marcado sin tener que buscarlo. */
+function centrarEnTablas(zona) {
+  zona?.querySelectorAll(".fp-tabla-caja").forEach(t => { const m = t.querySelector(".marcado"); if (m) t.scrollTop = Math.max(0, m.offsetTop - 60); });
 }
 
 /**

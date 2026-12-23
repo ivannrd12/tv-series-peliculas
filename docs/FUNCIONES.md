@@ -50,6 +50,7 @@ La interfaz es la misma en todos los aparatos. Lo que solo existe en algunos est
   Conference, Premier, Serie A, Bundesliga, Ligue 1… y también NBA, WNBA, NCAA, NFL y NHL.
 - **Partidos de hoy** con escudos, logo de la competición y el canal que lo emite.
 - **Carátulas de partido en los canales**: en la guía y en las secciones ves qué partido echan en cada canal.
+- **Ficha de cada equipo**: cómo va en todas las competiciones que sigues y sus próximos partidos juntos.
 - **Ficha del partido**: qué se juega cada equipo, racha, clasificación, enfrentamientos y alineaciones.
 - **Datos del partido mientras lo ves** (botón o tecla I): clasificación en directo y goles de otros partidos
   que afectan a tus equipos. Respeta los rótulos del canal: no pone marcador encima de la imagen.

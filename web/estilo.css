@@ -736,6 +736,24 @@ svg.i.campanita { width: 13px; height: 13px; vertical-align: -2px; color: var(--
 
 .tele .dialogo-capa { backdrop-filter: none; background: #040507cc; }      /* (desenfocar le cuesta a la caja) */
 
+/* ---------- Equipos (Inicio y su ficha) ---------- */
+.mis-equipos { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 4px 0; }
+.chip-equipo { display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px 6px 8px; border-radius: 999px; background: var(--panel);
+  border: 1px solid var(--borde); font-size: 13px; font-weight: 600; }
+.chip-equipo:hover { background: var(--tarjeta); } .chip-equipo img { width: 24px; height: 24px; object-fit: contain; }
+:is(.tele, .teclado) :is(.chip-equipo, .eq-partido, .fp-equipo):focus { background: var(--alta); box-shadow: 0 0 0 3px var(--foco); outline: none; }
+button.fp-equipo { background: none; border-radius: var(--r2); cursor: pointer; }
+.eq-cabecera { display: flex; align-items: center; gap: 16px; padding: 16px 18px; border-radius: var(--r3); background: linear-gradient(160deg, var(--alta), var(--panel)); }
+.eq-cabecera > img { width: 64px; height: 64px; object-fit: contain; } .eq-cabecera > div { flex: 1; min-width: 0; }
+.eq-cabecera h2 { margin: 0 0 4px; font-size: 24px; } .eq-cabecera small { color: var(--texto2); font-size: 13px; }
+.eq-comp { display: flex; align-items: center; gap: 8px; } .eq-comp img { width: 22px; height: 22px; object-fit: contain; background: #fff; border-radius: 6px; padding: 2px; }
+.eq-partido { display: block; width: 100%; text-align: left; padding: 9px 8px; border-radius: var(--r1); }
+.eq-partido + .eq-partido { border-top: 1px solid var(--borde); } .eq-partido:not([disabled]):hover { background: var(--alta); }
+.eq-partido[disabled] { color: inherit; opacity: 1; cursor: default; } .eq-partido small { color: var(--texto2); font-size: 12px; }
+.eq-lados { display: flex; align-items: center; gap: 7px; margin-top: 4px; font-weight: 600; font-size: 14px; } .eq-lados img { width: 20px; height: 20px; object-fit: contain; }
+.eq-lados i { color: var(--texto3); font-style: normal; } .eq-lados span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 600px) { .eq-cabecera { flex-wrap: wrap; } .eq-cabecera .boton { width: 100%; } }
+
 /* ---------- Ordenador ---------- */
 :is(button, a, [tabindex]):focus-visible { outline: 2px solid var(--foco); outline-offset: 2px; }      /* con el tabulador */
 :is(.tele, .teclado) :focus-visible { outline: none; }                                             /* con flechas ya hay marco propio */

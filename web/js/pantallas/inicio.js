@@ -58,16 +58,20 @@ async function mostrarInicio(suave = false) {
     const f = Deportes.emparejar(p);
     return f ? { ...p, m: { ...f, fav: Deportes.esFavorito(f.local.id, f.deporte) || Deportes.esFavorito(f.visit.id, f.deporte) } } : p;
   }).sort((a, b) => (b.m?.fav ? 1 : 0) - (a.m?.fav ? 1 : 0) || a.ini - b.ini);
-  const firma = JSON.stringify(partidos.map(p => [p.equipos, p.ini <= Date.now() / 1000, p.m ? p.m.id : 0, !!p.m?.fav]))
+  const firma = JSON.stringify(Deportes.activo() ? Deportes.favoritos().map(e => e.dep + e.id) : []) + JSON.stringify(partidos.map(p => [p.equipos, p.ini <= Date.now() / 1000, p.m ? p.m.id : 0, !!p.m?.fav]))
     + JSON.stringify(filas.map(f => [f.titulo, f.items.map(x => [x.c, x.f, Math.round((x.p || 0) * 50), x.e, x.m ? x.m.id : 0])]));
   if (suave && firma === estado.firmaInicio && $(".fila")) return;   // nada nuevo: no tocar
   estado.firmaInicio = firma;
   const c = marco("Inicio");
   const filaPartidos = partidos.length ? `<div class="fila-titulo">${icono("deportes")} Partidos de hoy</div>
     <div class="carril"><div class="fila partidos" id="partidos">${partidos.map(tarjetaPartido).join("")}</div></div>` : "";
-  c.innerHTML = filaPartidos + filas.map((f, i) => `<div class="fila-titulo">${esc(f.titulo)}</div>
+  const equipos = Deportes.activo() ? Deportes.favoritos() : [];
+  const filaEquipos = equipos.length ? `<div class="mis-equipos">${equipos.map(e => { const k = Deportes.claveEquipo(e.id, e.dep).slice(2);
+    return `<button class="chip-equipo" data-equipo="${esc(k)}" data-clave="equipo:${esc(k)}"><img src="${esc(logoEquipo(e))}" alt="" onerror="this.remove()">${esc(e.n)}</button>`; }).join("")}</div>` : "";
+  c.innerHTML = filaPartidos + filaEquipos + filas.map((f, i) => `<div class="fila-titulo">${esc(f.titulo)}</div>
     <div class="carril"><div class="fila" data-fila="${i}">${f.items.map(tarjeta).join("")}</div></div>`).join("");
   filas.forEach((f, i) => activarTarjetas(c.querySelector(`[data-fila="${i}"]`), f.items));
+  c.querySelectorAll(".chip-equipo").forEach(b => b.onclick = () => ir("#/equipo/" + b.dataset.equipo));
   // Partido: si ya ha empezado se abre (con sus canales para cambiar con ▲ ▼); si no, se dice la hora
   c.querySelectorAll(".partido").forEach(b => b.onclick = () => {
     const p = partidos[+b.dataset.p];

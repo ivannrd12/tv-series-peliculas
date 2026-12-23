@@ -97,7 +97,7 @@ const Vivo = {
   /** Equipos a vigilar: los dos que se ven y los favoritos que están en esta tabla. */
   vigilados() {
     const ids = new Set([this.f.local.id, this.f.visit.id]);
-    for (const e of Deportes.favoritos()) if (e.dep === deporteDe(this.f.liga) && this.tablaBase.some(r => r.id === e.id)) ids.add(e.id);
+    for (const e of Deportes.favoritos()) if (e.dep === familiaDe(this.f.liga) && this.tablaBase.some(r => r.id === e.id)) ids.add(e.id);
     return [...ids];
   },
 

@@ -21,6 +21,7 @@ const RUTAS = [
   ["avisos", () => mostrarAvisos()],
   ["grabaciones", () => mostrarGrabaciones()],
   ["partido/", id => mostrarPartido(id)],
+  ["equipo/", clave => mostrarEquipo(clave)],
   ["s/", seccion => mostrarSeccion(seccion)],
 ];
 

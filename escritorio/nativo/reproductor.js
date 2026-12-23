@@ -99,7 +99,9 @@ function abrir(datosJson) {
   const args = [
     "--config=no",                                   // ni la configuración ni los scripts de otro mpv del usuario
     `--input-ipc-server=${tuberia}`, "--idle=yes", "--force-window=immediate", "--keep-open=no", "--ytdl=no",
-    `--input-conf=${confMpv()}`, `--user-agent=${AGENTE}`, "--osc=yes", "--cache=yes", "--hwdec=auto-safe",
+    `--input-conf=${confMpv()}`, `--user-agent=${AGENTE}`, "--osc=yes",
+    "--script-opts=osc-idlescreen=no",               // sin el logo y el «Drop files or URLs to play here» mientras se conecta
+    "--cache=yes", "--hwdec=auto-safe",
     "--demuxer-max-bytes=200MiB", `--volume=${memoria.volumen}`,
     "--network-timeout=20", "--hls-bitrate=max", "--msg-level=all=warn", "--title=TV, series y películas",
     "--stream-lavf-o-append=reconnect=1", "--stream-lavf-o-append=reconnect_streamed=1", "--stream-lavf-o-append=reconnect_delay_max=5",
@@ -185,6 +187,7 @@ function cargar() {
   mpv("set_property", "force-media-title", e.titulo);
   mpv("loadfile", e.urls[e.intento], "replace");
   mpv("set_property", "title", e.titulo + " — TV, series y películas");
+  if (!e.reconectando && !e.seguidos) texto(`Abriendo ${e.titulo}…`, 8000);      // (al empezar lo sustituye el nombre del canal)
 }
 
 function evento(m) {
@@ -203,7 +206,7 @@ function evento(m) {
   } else if (m.event === "file-loaded") {
     e.bien.add(e.clave); e.fallos.delete(e.clave);
     e.inicio = 0; e.vistoDesde = Date.now();
-    if (e.directo && !e.reconectando) infoCanal();
+    if (e.directo && !e.reconectando) infoCanal(); else texto("", 1);
     e.reconectando = false;
     if (e.directo && e.datos.ajustes?.stats && !e.conDatos) { e.conDatos = true; mpv("script-binding", "stats/display-stats-toggle"); }
     if (memoria.ayudas < 3) { memoria.ayudas++; almacen.guardar("reproductor", memoria); setTimeout(() => { if (estado === e && !panel) texto("Pulsa H para ver todas las teclas", 4000); }, 5000); }

@@ -10,7 +10,7 @@ const TECLAS_ATRAS = ["Escape", "GoBack", "BrowserBack", "Back"];
 
 const DIRECCIONES = { ArrowUp: "arriba", ArrowDown: "abajo", ArrowLeft: "izq", ArrowRight: "der" };
 
-const ENFOCABLES = "button, a[href], input, select, pre.diag";
+const ENFOCABLES = "button, a[href], input, select, pre.diag, section[tabindex]";
 
 const reproductorAbierto = () => !!$(".reproductor:not(.oculto)");
 
@@ -87,7 +87,8 @@ function restaurarFoco(forzar = false) {
   const guardado = c && [...app.querySelectorAll("[data-clave],[data-c]")]
     .find(e => (e.dataset.clave || e.dataset.c) === c);
   seleccionar(guardado || $("#play") || $("#contenido .tarjeta") || $(".perfil")
-    || seleccionables().find(e => e.matches("[data-s].activo")));
+    || seleccionables().find(e => e.matches("[data-s].activo"))
+    || seleccionables().find(e => e.closest("#contenido") && !e.matches("input")) || seleccionables()[0]);        // (pantallas sin nada de eso: que las flechas no se queden mudas)
 }
 
 document.addEventListener("keydown", e => {
@@ -102,11 +103,12 @@ document.addEventListener("keydown", e => {
     if (!ya || ya === document.body || !lista.includes(ya)) return restaurarFoco();
     if (escribiendo) ya.readOnly = true;
     if (dir === "izq" && ya.closest(".lateral")) return;        // el menú ya está a la izquierda del todo
-    // Diagnóstico: ▲ ▼ desplazan el texto; al llegar al principio o al final, se sale
-    if (ya.matches("pre.diag") && (dir === "arriba" || dir === "abajo")) {
-      const antes = ya.scrollTop;
-      ya.scrollTop += dir === "abajo" ? 240 : -240;
-      if (ya.scrollTop !== antes) return;
+    // Diagnóstico y clasificaciones largas: ▲ ▼ las desplazan; al llegar al principio o al final, se sale
+    const caja = ya.matches("pre.diag") ? ya : ya.matches("section") ? ya.querySelector(".fp-tabla-caja") : null;
+    if (caja && (dir === "arriba" || dir === "abajo")) {
+      const antes = caja.scrollTop;
+      caja.scrollTop += dir === "abajo" ? 240 : -240;
+      if (caja.scrollTop !== antes) return;
     }
     const horizontal = dir === "izq" || dir === "der";
     const enDialogo = !!$(".dialogo-capa");
