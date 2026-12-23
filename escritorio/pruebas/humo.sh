@@ -36,6 +36,7 @@ export TVSP_PRUEBA_JS='(async () => {
   r.solapa = Nativo.programarGrabacion(JSON.stringify({ id: "g2", titulo: "Otra", canal: "La 2", clave: "y", ini: Date.now() / 1000 + 3700, fin: Date.now() / 1000 + 7000, urls: [] })).includes("ya se graba");
   Nativo.borrarGrabacion("g1");
   r.borrada = JSON.parse(Nativo.grabaciones()).length === 0;
+  r.ts_primero = urlsDe("http://h.tv/u/p/123", true)[0] === "http://h.tv/u/p/123";   // mpv: la original antes que HLS
   return r;
 })()'
 LOG=$(mktemp)

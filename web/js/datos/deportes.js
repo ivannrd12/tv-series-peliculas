@@ -186,7 +186,8 @@ const Deportes = {
   // ------------------------------------------------------------- datos
   /** Partidos de una competición un día (YYYY-MM-DD). Hoy: 30 min (horarios que cambian); otros días: 12 h. */
   partidosDia(slug, dia) {
-    return this.dato(`dia:${slug}:${dia}`, dia === hoyTexto() ? 30 * 60e3 : 12 * 3600e3, async () => {
+    const reciente = dia === hoyTexto() || dia === hoyTexto(new Date(Date.now() - 864e5));
+    return this.dato(`dia:${slug}:${dia}`, reciente ? 30 * 60e3 : 12 * 3600e3, async () => {
       const j = await this.pedirJson(`/site/v2/sports/${deporteDe(slug)}/${slug}/scoreboard?dates=${dia.replace(/-/g, "")}`);
       recordarLogoLiga(slug, j.leagues?.[0]?.logos?.[0]?.href);
       return (j.events || []).map(e => espnPartido(e, slug));
@@ -273,9 +274,11 @@ const Deportes = {
   partidos: [],                                  // hoy y mañana, ya descargados
   async actualizar() {
     if (!this.activo()) { this._todos = []; return this.repartir(); }
-    const dias = [hoyTexto(), hoyTexto(new Date(Date.now() + 864e5))];
+    // ESPN ordena los partidos por el día de EE. UU.: el de la NBA de esta madrugada (4:00 en España)
+    // es del "ayer" de allí. Para esos deportes se pide también ayer.
+    const ayer = hoyTexto(new Date(Date.now() - 864e5)), hoy = hoyTexto(), manana = hoyTexto(new Date(Date.now() + 864e5));
     const listas = await Promise.all(Object.keys(this.competiciones()).flatMap(slug =>
-      dias.map(d => this.partidosDia(slug, d).catch(() => []))));
+      (esFutbol(slug) ? [hoy, manana] : [ayer, hoy, manana]).map(d => this.partidosDia(slug, d).catch(() => []))));
     const vistos = new Set();
     this._todos = listas.flat().filter(p => !vistos.has(p.id) && vistos.add(p.id));
     this.repartir();

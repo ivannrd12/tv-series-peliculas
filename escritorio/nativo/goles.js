@@ -63,9 +63,15 @@ async function prepararDia() {
   if (!favs.size || !ligas.length) { dia = { dia: hoy(), partidos: [], tablas: {}, marcadores: {} }; return; }
   const todos = [], tablas = {};
   const fecha = hoy().replace(/-/g, "");
+  // ESPN va por el día de EE. UU.: la NBA de esta madrugada es de su "ayer" (se pide también)
+  const ayer = new Date(Date.now() - 864e5).toLocaleDateString("sv-SE", { timeZone: "Europe/Madrid" }).replace(/-/g, "");
+  const desde = Date.now() / 1000 - 5 * 3600;
   await Promise.all(ligas.map(async l => {
-    try { for (const e of (await espn(`/site/v2/sports/${l.dep || "soccer"}/${l.slug}/scoreboard?dates=${fecha}`)).events || []) todos.push(partido(e, l.slug, l.dep || "soccer")); }
-    catch (e) { /* esa competición no contesta: las demás sí */ }
+    const dep = l.dep || "soccer";
+    for (const f of dep === "soccer" ? [fecha] : [ayer, fecha]) {
+      try { for (const e of (await espn(`/site/v2/sports/${dep}/${l.slug}/scoreboard?dates=${f}`)).events || []) { const p = partido(e, l.slug, dep); if (f === fecha || p.ini > desde) todos.push(p); } }
+      catch (e) { /* esa competición no contesta: las demás sí */ }
+    }
     if (l.tabla && (l.dep || "soccer") === "soccer") {
       try { const t = tabla(await espn(`/v2/sports/soccer/${l.slug}/standings`)); if (t.some(r => idsFav("soccer").has(r.id))) tablas[l.slug] = t; }
       catch (e) { /* sin tabla */ }

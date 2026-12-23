@@ -123,10 +123,18 @@ public class Goles extends BroadcastReceiver {
         List<JSONObject> todos = new ArrayList<>();
         for (int k = 0; k < ligas.length(); k++) {
             String slug = ligas.getJSONObject(k).getString("slug"), dep = ligas.getJSONObject(k).optString("dep", "soccer");
-            try {
-                JSONArray evs = espn("/site/v2/sports/" + dep + "/" + slug + "/scoreboard?dates=" + hoy.replace("-", "")).optJSONArray("events");
-                for (int j = 0; evs != null && j < evs.length(); j++) todos.add(partido(evs.getJSONObject(j), slug).put("dep", dep));
-            } catch (Exception siguiente) { }
+            // ESPN va por el día de EE. UU.: la NBA de esta madrugada es de su "ayer" (se pide también)
+            String[] fechas = "soccer".equals(dep) ? new String[]{hoy} : new String[]{ayer(), hoy};
+            long desde = System.currentTimeMillis() / 1000 - 5 * 3600;
+            for (String f : fechas) {
+                try {
+                    JSONArray evs = espn("/site/v2/sports/" + dep + "/" + slug + "/scoreboard?dates=" + f.replace("-", "")).optJSONArray("events");
+                    for (int j = 0; evs != null && j < evs.length(); j++) {
+                        JSONObject pt = partido(evs.getJSONObject(j), slug).put("dep", dep);
+                        if (f.equals(hoy) || pt.optLong("ini") > desde) todos.add(pt);
+                    }
+                } catch (Exception siguiente) { }
+            }
         }
         // Clasificación de las ligas (con tabla) en las que juega algún favorito
         JSONObject tablas = new JSONObject();
@@ -456,6 +464,12 @@ public class Goles extends BroadcastReceiver {
     }
     /** Minutos que se vigila un partido desde que empieza (los de baloncesto, NFL… duran más). */
     private static int duracion(JSONObject f) { return "soccer".equals(f.optString("dep", "soccer")) ? 135 : 210; }
+
+    private static String ayer() {
+        Calendar m = Calendar.getInstance(MADRID);
+        m.add(Calendar.DAY_OF_MONTH, -1);
+        return String.format(java.util.Locale.ROOT, "%04d-%02d-%02d", m.get(Calendar.YEAR), m.get(Calendar.MONTH) + 1, m.get(Calendar.DAY_OF_MONTH));
+    }
 
     private static String hoy() {
         Calendar m = Calendar.getInstance(MADRID);

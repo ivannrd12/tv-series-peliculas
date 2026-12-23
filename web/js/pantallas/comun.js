@@ -170,6 +170,9 @@ function marco(titulo, conAtras = false) {
   $("#titulo").textContent = titulo;
   $("#contador").textContent = "";
   $("#atras").classList.toggle("oculto", !conAtras);
+  // «Dónde ver» (este aparato o una tele) solo en Inicio, las secciones y los resultados de buscar:
+  // en Ajustes, Grabaciones, una ficha… no pinta nada
+  $("#destino")?.classList.toggle("oculto", conAtras && titulo !== "Resultados");
   // En el móvil, "Cambiar perfil" solo en Inicio: en las secciones deja sitio al título
   $("#cambiar2").classList.toggle("solo-inicio", titulo !== "Inicio");
   $("#ajustes2").classList.toggle("solo-inicio", titulo !== "Inicio");

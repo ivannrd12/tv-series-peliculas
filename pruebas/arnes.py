@@ -149,7 +149,9 @@ window.Nativo = {
       const pide = url.match(/dates=(\d+)/)[1];
       r = { ...liga, events: pide !== dia ? [] : slug === 'esp.1' ? [ev(1001, ini, [529, 'Barcelona'], [541, 'Real Madrid'])]
           : slug === 'eng.1' ? [ev(1002, ini, [33, 'Manchester United'], [40, 'Liverpool'])]
-          : slug === 'nba' ? [ev(2001, window.__iniNba || ini, [13, 'Lakers'], [2, 'Celtics']), warriors(window.__iniNba2 || ini)] : [] };
+          : slug === 'nba' ? [ev(2001, window.__iniNba || ini, [13, 'Lakers'], [2, 'Celtics'])] : [] };
+      // El de los Warriors: ESPN lo pone en el día de EE. UU. (window.__nbaDiaUS), que puede ser el «ayer» de aquí
+      if (slug === 'nba' && pide === (window.__nbaDiaUS || dia)) r.events.push(warriors(window.__iniNba2 || ini));
     } else if (url.includes('/scoreboard')) {
       r = { ...liga, events: slug === 'esp.1' ? (window.__vivo || []).map(([id, l, v, gl, gv, min]) => ev(id, ini, l, v, 'in', gl, gv, min + "'")) : [] };
     } else if (url.includes('/standings')) {

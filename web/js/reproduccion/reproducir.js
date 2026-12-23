@@ -28,8 +28,13 @@ async function reproducir(clave, inicio = 0, canales = null) {
   return reproducirWeb(clave, inicio, canales);
 }
 
-/** Direcciones a probar para un canal: primero las HLS (.m3u8), luego la original. */
-const urlsDe = (url, directo) => directo ? [...Catalogo.candidatosHLS(url), url] : [url];
+/**
+ * Direcciones a probar para un canal. Android: primero las HLS (.m3u8), luego la original.
+ * Ordenador (mpv): primero la original (.ts): es una sola conexión que se cierra al momento al salir,
+ * mientras que con HLS el proveedor sigue contando la conexión un buen rato después de cerrar.
+ */
+const urlsDe = (url, directo) => !directo ? [url]
+  : EN_ESCRITORIO ? [url, ...Catalogo.candidatosHLS(url).filter(u => u !== url)] : [...Catalogo.candidatosHLS(url), url];
 
 /**
  * ocupada: la cuenta está en uso en otro sitio. Entonces solo se ven (y se pasan para ▲ ▼)

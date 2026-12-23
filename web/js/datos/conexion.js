@@ -11,7 +11,7 @@
    ============================================================================= */
 
 const Conexion = {
-  SOLTAR: 150_000,                  // lo que puede tardar el proveedor en soltar una conexión (ms)
+  SOLTAR: 300_000,                  // lo que puede tardar el proveedor en soltar una conexión (ms)
   ultimoMio: 0,                     // cuándo dejó de ver algo este aparato (el proveedor tarda en soltarlo)
   viendoAqui: false,                // este aparato está viendo algo ahora (esa conexión es la suya)
   medido: null, horaMedido: 0,      // lo último preguntado: { estado (del proveedor), casa } y cuándo
@@ -88,17 +88,25 @@ const Conexion = {
     document.addEventListener("visibilitychange", () => { if (!document.hidden) this.refrescar(); });
   },
 
-  /** De lo medido a lo que se enseña. Lo que está viendo ESTE aparato no cuenta como "ocupado". */
+  /**
+   * De lo medido a lo que se enseña. Lo que ve ESTE aparato no cuenta como "ocupado", y lo que se acaba
+   * de dejar de ver tampoco: el proveedor tarda en soltar una conexión cerrada (con HLS, a veces varios
+   * minutos, porque no hay nada que "cerrar": la da por terminada cuando deja de recibir peticiones).
+   *   · Viendo algo aquí y nadie más en casa: todo lo que cuenta el proveedor es lo mío (a veces cuenta
+   *     una conexión de más al abrir un canal) → libre.
+   *   · Recién cerrado aquí o en otro aparato de casa (la caja lo dice: "hace") y nadie ve nada → libre.
+   */
   calcular({ estado, casa }) {
-    // El proveedor tarda en soltar una conexión cerrada (a veces un par de minutos): lo que se acaba de
-    // dejar de ver, aquí o en otro aparato de casa, no cuenta como "en uso".
-    const reciente = this.viendoAqui || Date.now() - this.ultimoMio < this.SOLTAR;
-    const otroSolto = !!casa && !casa.length && this.soltadoHace != null
-      && this.soltadoHace + (Date.now() - this.horaMedido) < this.SOLTAR;
-    const enUso = Math.max(0, estado.enUso - (reciente ? 1 : 0) - (otroSolto && !reciente ? 1 : 0));
+    const otros = casa ? casa.length : 0;                     // aparatos de casa viendo algo (sin este)
+    const recienMio = Date.now() - this.ultimoMio < this.SOLTAR;
+    const recienOtro = this.soltadoHace != null && this.soltadoHace + (Date.now() - this.horaMedido) < this.SOLTAR;
+    let enUso = estado.enUso;
+    if (this.viendoAqui) enUso = casa && !otros ? 0 : Math.max(0, enUso - 1);
+    else if (casa && !otros && (recienMio || recienOtro)) enUso = 0;
+    else if (recienMio) enUso = Math.max(0, enUso - 1);      // fuera de casa: lo mío, como mucho una
     let quien = "";
-    if (casa?.length) quien = casa.map(v => `${v.aparato} · ${v.que}`).join(", ");
-    else if (enUso > 0 && casa) quien = "fuera de casa";       // en casa nadie ve nada, pero está en uso
+    if (otros) quien = casa.map(v => `${v.aparato} · ${v.que}`).join(", ");
+    else if (enUso > 0 && casa) quien = "fuera de casa";      // en casa nadie ve nada, pero está en uso
     return { ...estado, enUso, libre: enUso < estado.maximo, quien };
   },
 };

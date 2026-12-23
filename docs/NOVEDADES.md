@@ -1,5 +1,18 @@
 # Novedades
 
+## 3.13
+
+- **«En uso» fiable**: lo que estás viendo en ese aparato nunca sale como «en uso» (aunque el proveedor cuente
+  una conexión de más al abrir un canal), y lo que se acaba de cerrar, aquí o en otro aparato de casa, tampoco
+  durante los minutos que el proveedor tarda en soltarlo.
+- **Ordenador**: los canales se abren primero con su dirección original (una sola conexión, que se suelta al
+  momento al salir) en vez de HLS.
+- **Partidos de madrugada (NBA…)**: ESPN los apunta en el día de EE. UU.; ahora se piden también los del
+  «ayer» de allí. Así salen los de esta noche aunque sea pasada la medianoche, con su carátula, la ★ de tus
+  favoritos, «Datos del partido» y los avisos.
+- **«Dónde ver»** (elegir tele) solo en Inicio, las secciones y los resultados de buscar; ya no en Ajustes,
+  Grabaciones, las fichas…
+
 ## 3.12
 
 - **La conexión se libera antes al salir de un canal**: en el ordenador el reproductor se cierra del todo al

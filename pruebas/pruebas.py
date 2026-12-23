@@ -145,6 +145,21 @@ def sincronizar(nav, srv):
 
 
 @prueba
+def destino(nav, srv):
+    print("«Dónde ver» (otra tele) solo en Inicio y las secciones")
+    a = preparado(nav)
+    vis = lambda: a.js("(() => { const b = document.querySelector('#destino'); return !!b && getComputedStyle(b).display !== 'none'; })()")
+    for ruta, debe in [("#/inicio", True), ("#/s/Películas", True), ("#/s/Guía", True), ("#/ajustes", False), ("#/grabaciones", False), ("#/avisos", False)]:
+        a.ir(ruta, 0.6)
+        R.comprobar(f"{ruta}: {'sale' if debe else 'no sale'}", vis() == debe)
+    peli = a.js("Catalogo.items.find(i => i.t === 'Películas').c")
+    a.ir("#/ficha/" + peli, 0.8)
+    R.comprobar("en la ficha de una peli no sale", not vis())
+    R.sin_errores(a, "destino")
+    a.cerrar()
+
+
+@prueba
 def clave_tmdb(nav, srv):
     print("Clave de TMDB de cada uno: aviso una vez, comprobarla y que llegue a la tele")
     a = preparado(nav, nombre="Móvil A", clave_aviso=True)
@@ -376,7 +391,13 @@ def conexion(nav, srv):
     # En casa nadie ve nada (ni acaba de ver) pero la cuenta está en uso -> fuera de casa
     a.js("Conexion.SOLTAR = 0; Conexion.refrescar()"); a.esperar(0.3)
     R.comprobar("«En uso: fuera de casa» si en casa nadie ve nada", "fuera de casa" in linea(), linea())
-    a.js("Conexion.SOLTAR = 150000")
+    a.js("Conexion.SOLTAR = 300000")
+    # Viendo algo en este aparato y nadie más en casa: aunque el proveedor cuente 2 (pasa al abrir un canal), libre
+    a.js("Conexion.viendoAqui = true; window.__proveedor.enUso = 2; Conexion.refrescar()"); a.esperar(0.3)
+    R.comprobar("viendo aquí, lo que cuenta el proveedor es lo mío: no sale «en uso»", "Conexión libre" in linea(), linea())
+    a.js("Conexion.viendoAqui = false; window.__proveedor.enUso = 1; Conexion.ultimoMio = Date.now(); Conexion.refrescar()"); a.esperar(0.3)
+    R.comprobar("recién cerrado aquí: tampoco", "Conexión libre" in linea(), linea())
+    a.js("Conexion.ultimoMio = 0")
     a.ir("#/ajustes", 1.2)
     R.comprobar("Ajustes → Tu cuenta: caducidad", "en 3 días" in a.js("document.querySelector('#aj-caduca').textContent"), a.js("document.querySelector('#aj-caduca')?.textContent"))
     # Sin proveedor que lo dé: nada de esto aparece y se reproduce sin preguntar
@@ -771,9 +792,12 @@ def otros_deportes(nav, srv):
     a.js("document.querySelector('.dialogo [data-no]').click()"); a.esperar(1.0)
     a.js("""(() => { const dep = Catalogo.items.filter(i => i.d && i.t === 'Deportes');
       Catalogo.epg.canales[dep[1].c] = [[0, 230, 'Otro'], [230, 380, 'NBA: Golden State-Phoenix Suns']];
-      window.__iniNba2 = Catalogo.epg.base + 240 * 60; localStorage.removeItem('dep:dia:nba:' + hoyTexto()); Deportes._mem = {}; })()""")
+      window.__iniNba2 = Catalogo.epg.base + 240 * 60;
+      const ayer = new Date(Date.now() - 864e5); window.__nbaDiaUS = `${ayer.getFullYear()}${String(ayer.getMonth() + 1).padStart(2, '0')}${String(ayer.getDate()).padStart(2, '0')}`;
+      Object.keys(localStorage).filter(k => k.startsWith('dep:dia:nba:')).forEach(k => localStorage.removeItem(k)); Deportes._mem = {}; })()""")
     a.js("Deportes.actualizar()"); a.esperar(1.2)
     canal2 = a.js("Catalogo.items.filter(i => i.d && i.t === 'Deportes')[1].c")
+    R.comprobar("el partido de esta madrugada, que ESPN pone en el día anterior (EE. UU.), también se trae", a.js("Deportes.partidos.some(p => p.id === 2002)"))
     R.comprobar("partido de la guía sin «DIRECTO» y con la ciudad (Golden State-Phoenix Suns)", a.js(f"(Deportes._porCanal = null, Deportes.enCanal({json.dumps(canal2)})?.id)") == 2002)
     a.ir("#/inicio", 1.0)
     R.comprobar("y sale en «Partidos de hoy» con ★ (favorito)", "Warriors" in a.js("document.querySelector('#partidos')?.innerText || ''")
