@@ -12,14 +12,15 @@ function pantallaLista(primera = false) {
       <p class="explica">La app funciona con <b>tu propia lista M3U</b>, la que te da tu proveedor de televisión.
         Solo se guarda en este aparato.</p>` : `<p class="explica">${f ? `Ahora: <b>${esc(f.tipo === "url" ? Cuenta.ocultar(f.url) : f.nombre)}</b>
         ${f.entradas ? ` · ${f.entradas.toLocaleString("es-ES")} entradas` : ""}` : "Todavía no hay ninguna lista."}</p>`}
-    ${ES_TELE ? `<section class="lista-opcion desde-movil">
-      <h2>Desde el móvil (lo más cómodo)</h2>
+    ${ES_TELE || EN_ESCRITORIO ? `<section class="lista-opcion desde-movil">
+      <h2>Desde el móvil${ES_TELE ? " (lo más cómodo)" : ""}</h2>
       <div class="qr-fila"><div class="qr" id="qr-lista"></div>
         <div><p><b>Escanea este código con la cámara del móvil</b> (en la misma Wi‑Fi): se abre una página
           donde pegar la dirección o elegir el archivo. No hace falta instalar nada.</p>
           <p id="qr-direccion" class="direccion"></p>
-          <p>O, con la app en el móvil: <b>Ajustes → Mandar mi lista a una tele</b> y elige
-            <b>«${esc(EN_APP && Nativo.nombre ? Nativo.nombre() : "esta tele")}»</b>.</p></div></div>
+          <p>O, con la app en el móvil: <b>Ajustes → Mandar mi lista a otro aparato</b> y elige
+            <b>«${esc(EN_APP && Nativo.nombre ? Nativo.nombre() : "esta tele")}»</b>.</p>
+          ${EN_ESCRITORIO ? `<p class="explica">¿No se abre en el móvil? Si el ordenador pregunta por el cortafuegos, permite el acceso en redes privadas.</p>` : ""}</div></div>
     </section>` : ""}
     <section class="lista-opcion">
       <h2>Con una dirección (URL)</h2>
@@ -68,15 +69,18 @@ function pantallaLista(primera = false) {
       await hecho(paquete);
     } catch (err) { fallo(err); }
   };
-  if (ES_TELE) pintarQrLista();
+  if (ES_TELE || EN_ESCRITORIO) pintarQrLista();
   if (conTeclado()) seleccionar(primera && ES_TELE ? $("#url-lista") : $("#cargar-url"));
 }
 
-/** Tele: QR con la dirección de su página para mandar la lista (la sirve ReceptorService). */
-async function pintarQrLista() {
+/** Tele y ordenador: QR con la dirección de su página para mandar la lista (la sirve ReceptorService / nativo/receptor.js). */
+async function pintarQrLista(intento = 0) {
   const caja = $("#qr-lista"), dir = EN_APP && Nativo.miDireccion ? Nativo.miDireccion() : "";
   if (!caja) return;
-  if (!dir) { $(".qr-fila").innerHTML = `<p>La tele no está conectada a ninguna Wi‑Fi.</p>`; return; }
+  if (!dir) {
+    if (intento < 5) return setTimeout(() => pintarQrLista(intento + 1), 1000);          // recién abierta: la red puede tardar un momento
+    $(".qr-fila").innerHTML = `<p>${ES_TELE ? "La tele" : "El ordenador"} no está en ninguna red de casa (Wi‑Fi o cable).</p>`; return;
+  }
   $("#qr-direccion").textContent = dir;
   try {
     if (!window.qrcode) await new Promise((ok, mal) => { const s = document.createElement("script");
@@ -87,7 +91,7 @@ async function pintarQrLista() {
   } catch (e) { caja.remove(); }
 }
 
-/** Tele: un móvil ha mandado su lista. */
+/** Tele y ordenador: un móvil ha mandado su lista. */
 async function recibirLista(fuente) {
   app.innerHTML = `<div class="cargando"><div class="girando"></div><span id="recibiendo">Cargando la lista que has mandado desde el móvil…</span></div>`;
   const avance = n => { const e = $("#recibiendo"); if (e) e.textContent = `Leyendo la lista… ${n.toLocaleString("es-ES")} entradas`; };
@@ -105,14 +109,14 @@ async function recibirLista(fuente) {
   enrutar();
 }
 
-/** Móvil: mandar la lista de este móvil a una tele con la app. */
+/** Móvil: mandar la lista de este móvil a una tele o un ordenador con la app. */
 function mandarListaATele() {
   const teles = Teles.app;
   Teles.buscar();
-  abrirDialogo(`<h3>Mandar mi lista a una tele</h3>
-    <p>La tele tiene que tener la app abierta (o instalada) y estar en la misma Wi‑Fi.</p>
-    <div class="dlg-opciones">${teles.length ? teles.map(t => `<button class="dlg-opcion" data-ip="${esc(t.ip)}" data-puerto="${t.puerto || 8738}">${icono("tv")} ${esc(t.nombre)}</button>`).join("")
-      : `<p class="nota-menu">Buscando teles… Si no aparece, abre la app en la tele y vuelve a intentarlo.</p>`}</div>
+  abrirDialogo(`<h3>Mandar mi lista a otro aparato</h3>
+    <p>La tele o el ordenador tiene que tener la app abierta y estar en la misma Wi‑Fi.</p>
+    <div class="dlg-opciones">${teles.length ? teles.map(t => `<button class="dlg-opcion" data-ip="${esc(t.ip)}" data-puerto="${t.puerto || 8738}">${icono(t.pc ? "ordenador" : "tv")} ${esc(t.nombre)}</button>`).join("")
+      : `<p class="nota-menu">Buscando… Si no aparece, abre la app en el otro aparato y vuelve a intentarlo.</p>`}</div>
     <div class="dlg-botones"><button class="boton" data-no>Cerrar</button></div>`,
     dlg => {
       dlg.querySelector("[data-no]").onclick = () => cerrarDialogo();
@@ -128,9 +132,9 @@ function mandarListaATele() {
             if (!archivo) throw new Error("No encuentro el archivo de la lista: vuelve a elegirlo en «Tu lista»");
             r = await fetch(dir, { method: "POST", headers: { "Content-Type": "text/plain", "X-Nombre": encodeURIComponent(f?.nombre || "lista.m3u") }, body: archivo });
           }
-          if (!r.ok) throw new Error("La tele no ha aceptado la lista");
-          cerrarDialogo(); nota(`Lista mandada a ${nombre}. Se está cargando en la tele.`);
-        } catch (e) { b.textContent = "⚠ " + (e.message.includes("fetch") ? "La tele no responde" : e.message); }
+          if (!r.ok) throw new Error("No ha aceptado la lista");
+          cerrarDialogo(); nota(`Lista mandada a ${nombre}. Se está cargando allí.`);
+        } catch (e) { b.textContent = "⚠ " + (e.message.includes("fetch") ? "No responde" : e.message); }
       });
     }, ".dlg-opcion");
   // Cuando terminen de buscarse, repintar si sigue abierta

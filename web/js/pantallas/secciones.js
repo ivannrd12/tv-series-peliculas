@@ -8,7 +8,7 @@
 const FILTROS = JSON.parse(sessionStorage.getItem("filtros") || "{}");
 
 function recordarFiltros(seccion) {
-  FILTROS[seccion] = { cat: estado.filtros.cat, genero: estado.filtros.genero };
+  FILTROS[seccion] = { cat: estado.filtros.cat, genero: estado.filtros.genero, idioma: estado.filtros.idioma };
   sessionStorage.setItem("filtros", JSON.stringify(FILTROS));
 }
 
@@ -24,17 +24,29 @@ async function mostrarSeccion(nombre, busquedaGlobal = false) {
   // El filtro elegido (chip y género) se recuerda: al volver de un canal o una ficha sigue puesto
   const previo = FILTROS[nombre] || {};
   if (previo.cat && !filtros.categorias.some(([n]) => n === previo.cat)) previo.cat = "";
-  estado.filtros = { cat: previo.cat || "", genero: previo.genero || "", orden: guardado || "" };
-  const ordenes = vod ? ORDENES_VOD : directo ? ORDENES_DIRECTO : [];
+  estado.filtros = { cat: previo.cat || "", genero: previo.genero || "", idioma: "", orden: guardado || "" };
+  const ordenes = vod ? ORDENES_VOD : nombre === "Deportes" ? ORDENES_DEPORTES : directo ? ORDENES_DIRECTO : [];
+  // Castellano / Latino: si la lista ya lo trae como categorías, son los filtros de siempre; si no, se enseña aparte
+  const idi = vod ? Catalogo.idiomas(nombre) : null;
+  const conIdioma = idi && (idi.Castellano || idi.Latino) && !filtros.categorias.slice(0, filtros.categorias.length > 1 ? 99 : 0).some(([n]) => n === "Latino");
+  if (conIdioma) estado.filtros.idioma = idi[previo.idioma] ? previo.idioma : "";
+  const chipsIdioma = !conIdioma ? "" : `<div class="chips">${[["", "Todas"], ["Castellano", "Castellano", idi.Castellano], ["Latino", "Latino", idi.Latino]]
+    .map(([v, t, k]) => `<button class="chip ${v === estado.filtros.idioma ? "activo" : ""}" data-idioma="${v}">${t}${v ? `<small>${k}</small>` : ""}</button>`).join("")}</div>`;
   c.innerHTML = `${busquedaGlobal ? `<div id="persona"></div><div id="donde"></div>` : ""}<div class="filtros">
       ${filtros.categorias.length > 1 ? `<div class="chips">${[["", "Todos"]].concat(filtros.categorias.map(([n, k]) => [n, n, k]))
-        .map(([v, t, k]) => `<button class="chip ${v === estado.filtros.cat ? "activo" : ""}" data-cat="${esc(v)}">${esc(t)}${k ? `<small>${k}</small>` : ""}</button>`).join("")}</div>` : ""}
+        .map(([v, t, k]) => `<button class="chip ${v === estado.filtros.cat ? "activo" : ""}" data-cat="${esc(v)}">${esc(t)}${k ? `<small>${k}</small>` : ""}</button>`).join("")}</div>` : ""}${chipsIdioma}
       ${filtros.generos.length ? `<select id="genero"><option value="">Todos los géneros</option>${filtros.generos.map(g => `<option ${g === estado.filtros.genero ? "selected" : ""}>${esc(g)}</option>`).join("")}</select>` : ""}
       ${ordenes.length ? `<select id="orden">${ordenes.map(([v, t]) => `<option value="${v}" ${v === guardado ? "selected" : ""}>${t}</option>`).join("")}</select>` : ""}
     </div><div class="aviso-resultados" id="aviso-busqueda"></div><div class="rejilla ${directo ? "canales" : ""}" id="rejilla"></div>
     <div class="cargando" id="mas"></div>`;
-  c.querySelectorAll(".chip").forEach(b => b.onclick = () => {
-    c.querySelectorAll(".chip").forEach(x => x.classList.toggle("activo", x === b));
+  c.querySelectorAll("[data-idioma]").forEach(b => b.onclick = () => {
+    const v = b.dataset.idioma;
+    if (v && !idi[v]) return nota(`En tu lista no hay ${nombre.toLowerCase()} marcadas como ${v === "Latino" ? "latino" : "castellano"}`);
+    c.querySelectorAll("[data-idioma]").forEach(x => x.classList.toggle("activo", x === b));
+    estado.filtros.idioma = v; recordarFiltros(nombre); cargarItems(true);
+  });
+  c.querySelectorAll("[data-cat]").forEach(b => b.onclick = () => {
+    c.querySelectorAll("[data-cat]").forEach(x => x.classList.toggle("activo", x === b));
     estado.filtros.cat = b.dataset.cat; recordarFiltros(nombre); cargarItems(true);
   });
   const g = $("#genero"), o = $("#orden");
@@ -60,7 +72,7 @@ async function cargarItems(reiniciar) {
       lista = Perfil.fav.map(c => Catalogo.porClave.get(c)).filter(Boolean);
       if (estado.q) { const ok = new Set(Catalogo.filtrar("Todo", estado.q).map(i => i.c)); lista = lista.filter(i => ok.has(i.c)); }
     } else {
-      lista = Catalogo.filtrar(estado.tipo, estado.q, estado.filtros.cat, estado.filtros.genero);
+      lista = Catalogo.filtrar(estado.tipo, estado.q, estado.filtros.cat, estado.filtros.genero, estado.filtros.idioma);
       lista = Catalogo.ordenar(lista, estado.filtros.orden || (["TV", "Deportes"].includes(estado.tipo) ? "lista" : "recientes"));
       // Al buscar, primero lo que se llama justo así o empieza así ("peli 1" antes que "peli 31")
       if (estado.q && !estado.filtros.orden) lista = Catalogo.porRelevancia(lista, estado.q);

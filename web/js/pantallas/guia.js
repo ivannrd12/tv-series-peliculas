@@ -12,39 +12,36 @@ async function mostrarGuia() {
   const elegido = FILTROS["Guía"] || {};
   const tipo = ["TV", "Deportes"].includes(elegido.tipo) ? elegido.tipo : "Todos";   // por defecto, todo
   const cat = "";
-  const guardar = t => { FILTROS["Guía"] = { tipo: t }; sessionStorage.setItem("filtros", JSON.stringify(FILTROS)); mostrarGuia(); };
+  const guardar = cambio => { FILTROS["Guía"] = { tipo, hora: elegido.hora, ...cambio }; sessionStorage.setItem("filtros", JSON.stringify(FILTROS)); mostrarGuia(); };
 
-  const chips = `<div class="filtros"><div class="chips">${["Todos", "TV", "Deportes"].map(t =>
-      `<button class="chip ${t === tipo ? "activo" : ""}" data-t="${t}">${t}</button>`).join("")}
-      ${Grabaciones.disponible() ? `<button class="chip" data-grabaciones>${icono("grabar")}Grabaciones</button>` : ""}
-      ${ES_MOVIL ? `<button class="chip" data-avisos>${icono("campana")}Avisos${Avisos.lista().length ? ` (${Avisos.lista().length})` : ""}</button>` : ""}</div>
-    ${estado.q && ES_MOVIL ? `<div class="chips"><button class="chip" data-avisar-q>${icono("campana")}Avisarme siempre de «${esc(estado.q)}»</button></div>` : ""}</div>`;
-  setTimeout(() => {
+  // Una sola fila: qué canales (filtro), a qué hora (desplegable) y la campana de «Mis avisos»
+  const cuantos = ES_MOVIL ? Avisos.lista().length : 0;
+  const barra = horas => `<div class="filtros guia-barra"><div class="chips">${["Todos", "TV", "Deportes"].map(t =>
+      `<button class="chip ${t === tipo ? "activo" : ""}" data-t="${t}">${t}</button>`).join("")}</div>${horas}
+      ${ES_MOVIL ? `<button class="boton-icono campana-avisos" data-avisos title="Mis avisos">${icono("campana")}${cuantos ? `<i>${cuantos}</i>` : ""}</button>` : ""}</div>`;
+  const alPulsar = () => {
+    c.querySelectorAll(".chip[data-t]").forEach(b => b.onclick = () => guardar({ tipo: b.dataset.t }));
     c.querySelector("[data-avisos]")?.addEventListener("click", () => ir("#/avisos"));
-    c.querySelector("[data-grabaciones]")?.addEventListener("click", () => ir("#/grabaciones"));
     c.querySelector("[data-avisar-q]")?.addEventListener("click", () => elegirTipoAviso(estado.q));
-  });
+  };
 
-  if (estado.q) return buscarEnGuia(c, chips, tipo);
+  if (estado.q) { buscarEnGuia(c, barra(""), tipo); return alPulsar(); }
 
   // Momento elegido: "Ahora" o una de las próximas horas en punto
   const ahora = Date.now() / 1000;
   const proximas = [];
   for (let t = Math.ceil(ahora / 3600) * 3600, i = 0; i < 14; i++, t += 3600) proximas.push(t);
   let momento = proximas.includes(elegido.hora) ? elegido.hora : 0;
-  const horasChips = `<div class="chips chips-hora">${[[0, "Ahora"], ...proximas.map(t => [t, horaCorta(t)])].map(([v, t]) =>
-    `<button class="chip ${v === momento ? "activo" : ""}" data-h="${v}">${t}</button>`).join("")}</div>`;
-  const filtros = chips.replace(/<\/div>$/, horasChips + "</div>");
+  const horas = `<select id="guia-hora" title="A qué hora">${[[0, "Ahora"], ...proximas.map(t => [t, horaCorta(t)])].map(([v, t]) =>
+    `<option value="${v}" ${v === momento ? "selected" : ""}>${t}</option>`).join("")}</select>`;
 
   const lista = canalesGuia(tipo, cat);
   const claves = lista.map(i => i.c);
-  c.innerHTML = `${filtros}
+  c.innerHTML = `${barra(horas)}
     ${lista.length ? `<div class="guia2" id="guia-filas"></div><div class="cargando" id="mas"></div>`
       : `<div class="cargando">No hay programación para estos canales todavía.</div>`}`;
-  c.querySelectorAll(".chip[data-t]").forEach(b => b.onclick = () => guardar(b.dataset.t));
-  c.querySelectorAll(".chip[data-h]").forEach(b => b.onclick = () => {
-    FILTROS["Guía"] = { tipo, cat, hora: +b.dataset.h }; sessionStorage.setItem("filtros", JSON.stringify(FILTROS)); mostrarGuia();
-  });
+  alPulsar();
+  $("#guia-hora").onchange = e => { guardar({ hora: +e.target.value }); if (conTeclado()) $("#guia-hora")?.focus(); };
   if (!lista.length) return;
 
   // Cada canal: lo que dan en el momento elegido y los dos programas siguientes,
@@ -113,13 +110,15 @@ function mostrarGuiaCanal(clave) {
     const emitiendo = a <= ahora;
     html += `<button class="resultado ${emitiendo ? "ahora" : ""}" data-c="${esc(clave)}" data-ini="${a}">
       <span class="cuando">${emitiendo ? "Ahora" : hora(a)}</span>
-      <span class="que"><b>${esc(titulo)}</b><small>${hora(a)} – ${hora(b)}${emitiendo ? " · toca para verlo" : ""}</small></span>
-      ${puedeGrabar ? `<span class="grabar ${Grabaciones.programada(clave, a) ? "marcada" : ""}" data-grabar="${a}" data-fin="${b}" title="Grabar">${icono("grabar")}</span>` : ""}</button>`;
+      <span class="que"><b>${esc(titulo)}</b><small>${hora(a)} – ${hora(b)}${emitiendo ? " · toca para ver" + (puedeGrabar ? " o grabar" : "lo") : ""}</small></span>
+      ${puedeGrabar && Grabaciones.programada(clave, a) ? `<span class="se-graba">${icono("grabar")}Se graba</span>` : ""}</button>`;
   }
   c.innerHTML = `<div class="guia-resultados completa">${html || `<div class="cargando">No hay programación de este canal.</div>`}</div>`;
   c.querySelector(".guia-resultados").onclick = e => {
-    const g = e.target.closest("[data-grabar]");                 // el botón ● de grabar (móvil)
-    if (g) { e.stopPropagation(); return grabarPrograma(it, +g.dataset.grabar, +g.dataset.fin, g.closest(".resultado").querySelector("b").textContent); }
+    // Lo que se está emitiendo: si se puede grabar, preguntar (ver o grabar); grabar siempre va dentro del menú
+    const b = e.target.closest("button[data-c]");
+    if (b && puedeGrabar && +b.dataset.ini <= Date.now() / 1000)
+      return dialogoPrograma(it, +b.dataset.ini, b.querySelector("b").textContent, () => reproducir(clave, 0, [clave]));
     abrirDesdeGuia(e, [clave]);
   };
 }
@@ -132,7 +131,7 @@ function abrirDesdeGuia(e, claves) {
   if (ini && ini > Date.now() / 1000) {
     const it = Catalogo.porClave.get(b.dataset.c);
     const titulo = b.querySelector("b")?.textContent || "";
-    return dialogoProgramaFuturo(it, ini, titulo, () => reproducir(b.dataset.c, 0, claves));
+    return dialogoPrograma(it, ini, titulo, () => reproducir(b.dataset.c, 0, claves));
   }
   reproducir(b.dataset.c, 0, claves);
 }
@@ -158,15 +157,13 @@ function buscarEnGuia(c, chips, tipo) {
   // Primero lo del tipo elegido (TV o Deportes), luego por hora
   resultados.sort((x, y) => (y.deTipo - x.deTipo) || (x.ini - y.ini));
   const lista = resultados.slice(0, 150);
-  c.innerHTML = `${chips}<div class="guia-resultados">${lista.length ? lista.map(r =>
+  c.innerHTML = `${chips}${ES_MOVIL ? `<button class="boton avisar-siempre" data-avisar-q>${icono("campana")}Avisarme siempre de «${esc(estado.q)}»</button>` : ""}
+    <div class="guia-resultados">${lista.length ? lista.map(r =>
       `<button class="resultado ${r.ini <= ahora ? "ahora" : ""}" data-c="${esc(r.it.c)}" data-ini="${r.ini}">
         <span class="cuando">${cuando(r.ini, r.fin)}</span>
         <span class="que"><b>${esc(r.titulo)}</b><small>${esc(r.it.n)} · ${hora(r.ini)} – ${hora(r.fin)}</small></span>
       </button>`).join("")
     : `<div class="cargando">Nada en la programación con «${esc(estado.q)}».</div>`}</div>`;
-  c.querySelectorAll(".chip[data-t]").forEach(b => b.onclick = () => {
-    FILTROS["Guía"] = { tipo: b.dataset.t }; sessionStorage.setItem("filtros", JSON.stringify(FILTROS)); mostrarGuia();
-  });
   const claves = [...new Set(lista.map(r => r.it.c))];
   c.querySelector(".guia-resultados").onclick = e => abrirDesdeGuia(e, claves);
 }

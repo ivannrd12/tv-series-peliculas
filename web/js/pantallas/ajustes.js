@@ -2,6 +2,8 @@
    pantallas/ajustes.js — Ajustes, como en cualquier app: grupos de filas con su
    valor a la derecha. Una fila abre una ventanita con opciones (OPCIONES_AJUSTES)
    o hace algo (ACCIONES_AJUSTES; si borra datos, pide confirmación).
+   Arriba, lo que usa cualquiera; lo técnico y lo que borra datos solo sale con
+   «Mostrar opciones de desarrollador».
    Para un ajuste nuevo: su valor por defecto en Ajustes (base.js), sus opciones
    aquí y una fila elegir(...) en el grupo que toque.
    ============================================================================= */
@@ -48,73 +50,85 @@ function mostrarAjustes() {
   const accion = (id, titulo, ayuda, peligro) => `<button class="aj-fila ${peligro ? "peligro" : ""}" data-accion="${id}">
       <span class="txt"><b>${titulo}</b>${ayuda ? `<small>${ayuda}</small>` : ""}</span><span class="flecha-der">›</span></button>`;
   const info = (titulo, valor) => `<div class="aj-fila info"><span class="txt"><b>${titulo}</b></span><span class="valor">${valor}</span></div>`;
-  const grupo = (titulo, filas) => `<section class="aj-grupo"><h2>${titulo}</h2><div class="aj-lista">${filas.filter(Boolean).join("")}</div></section>`;
+  const grupo = (titulo, filas) => !filas.some(Boolean) ? "" : `<section class="aj-grupo"><h2>${titulo}</h2><div class="aj-lista">${filas.filter(Boolean).join("")}</div></section>`;
   const ocultas = Teles.ocultas.length;
 
+  const dev = !!Ajustes.valores.desarrollador;
+  const interruptor = (id, titulo, ayuda, si) => `<button class="aj-fila" data-accion="${id}"><span class="txt"><b>${titulo}</b>${ayuda ? `<small>${ayuda}</small>` : ""}</span>
+      <span class="interruptor ${si ? "si" : ""}" role="switch" aria-checked="${!!si}"></span></button>`;
+
+  // Primero, lo que usa cualquiera. Lo técnico y lo que borra datos, detrás de «Opciones de desarrollador».
   c.innerHTML = `<div class="ajustes">
     ${grupo("Reproducción", [
       elegir("audio", "Idioma del audio", "Si el vídeo trae varios"),
-      EN_ESCRITORIO ? elegir("pantallaCompleta", "Abrir el vídeo a pantalla completa", "Con F o doble clic se cambia mientras lo ves") : "",
       elegir("subs", "Subtítulos", "Se ponen solos si el vídeo los trae"),
       elegir("siguiente", "Siguiente episodio automático"),
+      EN_APP ? elegir("retroceso", "Pausa y retroceso en directo", "Para parar un canal o volver atrás") : "",
+      EN_ESCRITORIO ? elegir("pantallaCompleta", "Abrir el vídeo a pantalla completa", "Con F o doble clic se cambia mientras lo ves") : "",
     ])}
-    ${EN_APP ? grupo("Directo", [
-      elegir("retroceso", "Pausa y retroceso", "Desactívalo si un canal va a trompicones"),
-      Ajustes.valores.retroceso ? elegir("minutos", "Cuánto se puede retroceder") : "",
-      elegir("stats", "Datos técnicos en pantalla", "Velocidad, reserva y reconexiones"),
-      elegir("abierto", "Canales en abierto", `Ver gratis su emisión oficial sin gastar tu conexión${Abierto.cuantos() ? "" : " · cargando…"}`),
-      Nativo.diagnostico ? accion("diagnostico", "Diagnóstico de reproducción", "Qué ha pasado en los últimos directos") : "",
+    ${Deportes.activo() ? grupo("Deportes", [
+      accion("deportes-competiciones", "Competiciones que sigues", esc(Object.values(Deportes.competiciones()).map(c => c.n).join(", ")) || "Ninguna"),
+      accion("deportes-favoritos", "Equipos favoritos", esc(Deportes.favoritos().map(e => e.n).join(", ")) || "Ninguno todavía"),
+      ES_MOVIL && EN_APP && Nativo.avisosGol ? elegir("avisosGol", `Avisos de gol en ${ESTE_APARATO}`,
+        "De tus favoritos y de los goles que les cambian el puesto. Con la app cerrada; nunca del partido que estás viendo") : "",
     ]) : ""}
-    ${grupo("Contenido", [
-      elegir("ocultarCaidos", "Lo que no funciona", "Canales, pelis y series que han fallado varias veces"),
-      accion("caidos", "Volver a mostrar lo marcado como caído", cuenta(Caidos.cuantos(), "elemento marcado", "elementos marcados")),
-      accion("guia", "Actualizar la guía de programación", "Se actualiza sola cada pocas horas"),
-      elegir("caratulas", "Buscar carátulas y sinopsis", `<span id="aj-meta">${textoMeta()}</span>`),
+    ${ES_MOVIL ? grupo("Avisos", [
+      accion("avisos", "Mis avisos", (n => n ? cuenta(n, "aviso", "avisos") : "Partidos de tu equipo, programas…")(Avisos.lista().length)),
+      elegir("avisoAntes", "Cuándo avisar", "Antes de que empiece"),
+    ]) : ""}
+    ${grupo("Perfil", [
+      accion("avatar", "Avatar y color", Perfil.ficha ? esc(Perfil.ficha.nombre) : ""),
+      accion("perfil", "Cambiar de perfil"),
+    ])}
+    ${grupo("Tu lista y tu cuenta", [
+      Proveedor.disponible === false ? "" : info("Conexión", `<span id="aj-conexion">Comprobando…</span>`),
+      Proveedor.disponible === false ? "" : info("Caduca", `<span id="aj-caduca">…</span>`),
+      accion("lista", "Cambiar de lista", Lista.fuente ? (Lista.fuente.tipo === "url" ? "Desde una dirección" : esc(Lista.fuente.nombre || "Archivo"))
+        + (Lista.fuente.fecha ? " · cargada el " + new Date(Lista.fuente.fecha).toLocaleString("es-ES", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "") : ""),
+      ES_MOVIL ? accion("mandar-lista", "Mandar mi lista a otro aparato", "A una tele o un ordenador con la app, en la misma Wi‑Fi") : "",
       accion("tmdb", "Carátulas y sinopsis: clave de TMDB", { propia: "Usando tu clave", incluida: "Usando la clave incluida en la app" }[ClaveTmdb.origen()] || "Sin clave: pon la tuya (es gratis)"),
     ])}
-    ${grupo("Deportes", [
-      elegir("deportes", "Datos de fútbol", "Escudos, clasificación, alineaciones… (de ESPN, gratis y sin clave)"),
-      Deportes.activo() ? accion("deportes-competiciones", "Competiciones que sigues",
-        esc(Object.values(Deportes.competiciones()).map(c => c.n).join(", ")) || "Ninguna") : "",
-      Deportes.activo() && ES_MOVIL && EN_APP && Nativo.avisosGol ? elegir("avisosGol", `Avisos de gol en ${ESTE_APARATO}`,
-        "De tus favoritos y de los goles que les cambian el puesto. Con la app cerrada; nunca del partido que estás viendo") : "",
-      Deportes.activo() ? accion("deportes-favoritos", "Equipos favoritos",
-        esc(Deportes.favoritos().map(e => e.n).join(", ")) || "Ninguno todavía") : "",
+    ${grupo(ES_TELE ? "Esta tele" : EN_ESCRITORIO ? "Este ordenador" : "Este aparato", [
+      ES_TELE && EN_APP ? elegir("tamano", "Tamaño de la interfaz", "Cuánto ocupa todo en la pantalla") : "",
+      EN_ESCRITORIO && Nativo.abrirAlEncender ? interruptor("arranque", "Abrir al encender el ordenador",
+        "Se queda junto al reloj, para que las grabaciones y los avisos funcionen siempre", Nativo.abrirAlEncender()) : "",
+      ES_MOVIL ? accion("mando", EN_ESCRITORIO ? "Usar el ordenador como mando" : "Usar el móvil como mando", "Para la tele con la app, en la misma Wi‑Fi") : "",
+      accion("bienvenida", "Cómo funciona la app", "Un repaso rápido a todo lo que puedes hacer"),
+      info("Versión", `Web ${VERSION_APP}${EN_APP && Nativo.version ? ` · App ${esc(Nativo.version())}` : ""}`),
+      interruptor("desarrollador", "Mostrar opciones de desarrollador", "Ajustes técnicos, actualizar a mano y borrar datos", dev),
     ])}
-    ${Proveedor.disponible === false ? "" : grupo("Tu cuenta", [
-      accion("conexion-detalle", "Conexión", `<span id="aj-conexion">Comprobando…</span>`),
-      info("Caduca", `<span id="aj-caduca">…</span>`),
+    ${!dev ? "" : `<h1 class="aj-dev">Opciones de desarrollador</h1>
+    ${EN_APP ? grupo("Directo", [
+      Ajustes.valores.retroceso ? elegir("minutos", "Cuánto se puede retroceder", "Más minutos ocupan más sitio") : "",
+      elegir("abierto", "Canales en abierto", `Ver gratis su emisión oficial sin gastar tu conexión${Abierto.cuantos() ? "" : " · cargando…"}`),
+      elegir("stats", "Datos técnicos en pantalla", "Velocidad, reserva y reconexiones"),
+      Nativo.diagnostico ? accion("diagnostico", "Diagnóstico de reproducción", "Qué ha pasado en los últimos directos") : "",
+    ]) : ""}
+    ${Proveedor.disponible === false ? "" : grupo("Cuenta", [
+      accion("conexion-detalle", "Mediciones de la conexión", "Qué dice el proveedor y qué se ve en casa"),
       Vigilancia.disponible() ? elegir("vigilarCuenta", "Avisar si usan mi cuenta fuera de casa", "Se mira cada 15 minutos, aunque la app esté cerrada") : "",
       Vigilancia.disponible() && (Ajustes.valores.vigilarCuenta || Vigilancia.historial().length)
         ? accion("historial-cuenta", "Historial de uso de la cuenta", (n => n ? cuenta(n, "vez apuntada", "veces apuntadas") : "Todavía vacío")(Vigilancia.historial().length)) : "",
     ])}
-    ${grupo("Tu lista", [
-      accion("lista", "Cambiar de lista", Lista.fuente ? (Lista.fuente.tipo === "url" ? "Desde una dirección" : esc(Lista.fuente.nombre || "Archivo"))
-        + (Lista.fuente.fecha ? " · cargada el " + new Date(Lista.fuente.fecha).toLocaleString("es-ES", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "") : ""),
+    ${grupo("Contenido y datos", [
       Lista.fuente?.tipo === "url" ? accion("act-lista", "Actualizar la lista ahora", "Se actualiza sola cada 12 horas") : "",
-      ES_MOVIL ? accion("mandar-lista", "Mandar mi lista a una tele", "A una tele con la app, en la misma Wi‑Fi") : "",
+      accion("guia", "Actualizar la guía de programación", "Se actualiza sola cada pocas horas"),
+      elegir("caratulas", "Buscar carátulas y sinopsis", `<span id="aj-meta">${textoMeta()}</span>`),
+      elegir("ocultarCaidos", "Lo que no funciona", "Canales, pelis y series que han fallado varias veces"),
+      accion("caidos", "Volver a mostrar lo marcado como caído", cuenta(Caidos.cuantos(), "elemento marcado", "elementos marcados")),
+      elegir("deportes", "Datos de deportes", "Escudos, clasificación, alineaciones… (de ESPN, gratis y sin clave)"),
     ])}
-    ${grupo("Perfil", [
-      ES_MOVIL ? accion("avisos", "Mis avisos", (n => n ? cuenta(n, "aviso", "avisos") : "Partidos de tu equipo, programas…")(Avisos.lista().length)) : "",
-      ES_MOVIL ? elegir("avisoAntes", "Cuándo avisar", "Antes de que empiece") : "",
-      accion("avatar", "Avatar y color", Perfil.ficha ? esc(Perfil.ficha.nombre) : ""),
+    ${grupo("Aparatos de casa", [
+      EN_APP ? accion("sync", "Sincronizar perfiles ahora", `<span id="aj-sync">${textoSync()}</span>`) : "",
+      !ES_TELE && ocultas ? accion("teles", "Volver a mostrar teles ocultas", cuenta(ocultas, "quitada", "quitadas")) : "",
+    ])}
+    ${grupo("Borrar datos", [
       accion("fav", "Borrar favoritos", cuenta(Perfil.fav.length, "guardado", "guardados"), true),
       accion("prog", "Borrar «Seguir viendo»", cuenta(Object.keys(Perfil.prog).length, "a medias", "a medias"), true),
       accion("rec", "Borrar «Vistos recientemente»", cuenta(Perfil.rec.length, "elemento", "elementos"), true),
-      accion("perfil", "Cambiar de perfil"),
-      accion("borrar-perfil", "Borrar este perfil", "Con sus favoritos y lo que estaba viendo", true),
-    ])}
-    ${grupo("Este aparato", [
-      ES_TELE && EN_APP ? elegir("tamano", "Tamaño de la interfaz", "Cuánto ocupa todo en la pantalla") : "",
-      Grabaciones.disponible() ? accion("grabaciones", "Mis grabaciones", (n => n ? cuenta(n, "grabación", "grabaciones") : `Programas grabados en ${ESTE_APARATO}`)(Grabaciones.lista().length)) : "",
-      EN_ESCRITORIO && Nativo.abrirAlEncender ? `<button class="aj-fila" data-accion="arranque"><span class="txt"><b>Abrir al encender el ordenador</b>
-        <small>Se queda junto al reloj, para que las grabaciones y los avisos funcionen siempre</small></span><span class="valor">${Nativo.abrirAlEncender() ? "Activado" : "Desactivado"}</span><span class="flecha-der">›</span></button>` : "",
-      ES_MOVIL ? accion("mando", EN_ESCRITORIO ? "Usar el ordenador como mando" : "Usar el móvil como mando", "Para la tele con la app, en la misma Wi‑Fi") : "",
-      !ES_TELE && ocultas ? accion("teles", "Volver a mostrar teles ocultas", cuenta(ocultas, "quitada", "quitadas")) : "",
       puedeBajar() ? accion("bajadas", "Borrar todas las descargas", `Pelis y capítulos guardados en ${ESTE_APARATO}`, true) : "",
-      EN_APP ? accion("sync", "Sincronizar perfiles ahora", `<span id="aj-sync">${textoSync()}</span>`) : "",
-      info("Versión", `Web ${VERSION_APP}${EN_APP && Nativo.version ? ` · App ${esc(Nativo.version())}` : ""}`),
-    ])}
+      accion("borrar-perfil", "Borrar este perfil", "Con sus favoritos y lo que estaba viendo", true),
+    ])}`}
   </div>`;
 
   Conexion.ahora(10).then(cuenta => {
@@ -182,7 +196,8 @@ const ACCIONES_AJUSTES = {
   }),
   mando: () => ir("#/mando"),
   avisos: () => ir("#/avisos"),
-  grabaciones: () => ir("#/grabaciones"),
+  bienvenida: () => Bienvenida.abrir(),
+  desarrollador: () => { Ajustes.poner("desarrollador", !Ajustes.valores.desarrollador); mostrarAjustes(); },
   lista: () => ir("#/lista"),
   "mandar-lista": () => mandarListaATele(),
   sync: () => hechoEnAjustes(async () => {

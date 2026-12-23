@@ -143,7 +143,19 @@ window.Nativo = {
       Object.assign(c[0].team, { displayName: 'Golden State Warriors', location: 'Golden State' });
       Object.assign(c[1].team, { displayName: 'Phoenix Suns', location: 'Phoenix' }); return e; };
     let r = {};
-    if (url.includes('/schedule')) {
+    if (url.includes('/roster')) {
+      const j = (n, num, pos, goles, asis) => ({ displayName: n, jersey: num, age: 25, citizenship: 'España', position: { name: pos },
+        statistics: { splits: { categories: [{ name: 'offensive', stats: [{ name: 'totalGoals', value: goles }, { name: 'goalAssists', value: asis }] }] } } });
+      r = { athletes: url.includes('/529/') ? [j('Delantero Uno', '9', 'Forward', 12, 1), j('Portero Uno', '1', 'Goalkeeper', 0, 0), j('Medio Uno', '8', 'Midfielder', 3, 9)] : [] };
+    } else if (/\\/teams\\/\\d+\\?/.test(url)) {
+      const st = { homeWins: 9, homeTies: 0, homeLosses: 1, homeGamesPlayed: 10, homePointsFor: 36, homePointsAgainst: 11, awayWins: 8, awayTies: 1, awayLosses: 0, awayGamesPlayed: 9, awayPointsFor: 35, awayPointsAgainst: 7 };
+      r = { team: { color: 'a50044', alternateColor: '004d98', record: { items: [{ type: 'total', stats: Object.entries(st).map(([name, value]) => ({ name, value })) }] } } };
+    } else if (url.includes('/schedule') && !url.includes('fixture')) {
+      const f = Math.floor(Date.now() / 1000), e = ev(3100, f - 5 * 86400, [529, 'Barcelona'], [97, 'Osasuna'], 'post');
+      e.competitions[0].venue = { fullName: 'Spotify Camp Nou', address: { city: 'Barcelona' } };
+      e.competitions[0].competitors[0].score = { value: 3 }; e.competitions[0].competitors[1].score = { value: 0 };
+      r = { events: url.includes('/529/') && slug === 'esp.1' ? [e] : [] };
+    } else if (url.includes('/schedule')) {
       const f = Math.floor(Date.now() / 1000), pv2 = (i, h, l, v) => { const e = ev(i, f + h * 3600, l, v); e.competitions[0].status = e.status; delete e.status; return e; };
       r = { events: !url.includes('/529/') ? [] : slug === 'esp.1' ? [pv2(3001, 30, [88, 'Espanyol'], [529, 'Barcelona']), pv2(3003, 200, [529, 'Barcelona'], [97, 'Osasuna'])]
         : slug === 'uefa.champions' ? [pv2(3002, 100, [529, 'Barcelona'], [364, 'Liverpool'])] : [] };
@@ -186,6 +198,11 @@ window.Nativo = {
     }
     alRespuestaWeb(id, true, JSON.stringify(r));
   }, 30) : NATIVO_PEDIR_WEB(id, url),
+  // Wikipedia simulada: en la española, la «foto» del Camp Nou es un mapa; la buena está en la inglesa
+  pedirWebCon: (id, url) => setTimeout(() => alRespuestaWeb(id, true, JSON.stringify(!url.includes('Camp') ? {} : { query: { pages: {
+    1: { pageid: 1, index: 1, title: 'Camp Nou', description: url.includes('//es.') ? 'estadio de fútbol en Barcelona' : 'Football stadium in Barcelona',
+      pageimage: url.includes('//es.') ? 'Location_map_Barcelona.png' : 'Camp_Nou_aerial.jpg', thumbnail: { source: 'https://a.espncdn.com/campo.svg', width: 1280 } },
+    2: { pageid: 2, index: 2, title: 'Estación de Camp Nou', description: 'estación de metro', pageimage: 'Metro.jpg', thumbnail: { source: 'https://a.espncdn.com/metro.svg', width: 1280 } } } } })), 30),
   _pedirWebViejo: (id, url) => setTimeout(() => {
     if (url.includes('tdtchannels.com')) return alRespuestaWeb(id, true, [
       '#EXTM3U', '#EXTINF:-1 tvg-name="La 1" group-title="Generalistas",La 1', 'https://rtve.falso/la1/main.m3u8',
@@ -211,7 +228,7 @@ window.Nativo = {
 class Aparato:
     """Un móvil o una tele con la app. Recoge los errores de JavaScript de la página."""
 
-    def __init__(self, navegador, tele=False, nombre="Móvil", sin_app=False, clave_aviso=False):
+    def __init__(self, navegador, tele=False, nombre="Móvil", sin_app=False, clave_aviso=False, bienvenida=False, escritorio=False):
         tam = {"width": 1280, "height": 720} if tele else {"width": 390, "height": 844}
         self.ctx = navegador.new_context(viewport=tam)
         self.ctx.route("https://api.themoviedb.org/**", tmdb_simulado)
@@ -227,9 +244,14 @@ class Aparato:
         # El aviso de «pon tu clave de TMDB» saldría en todas las pruebas: solo lo mira la suya
         if not clave_aviso:
             self.pag.add_init_script("localStorage.setItem('tmdbAviso', '1')")
+        # Y las ventanitas de la primera vez, igual
+        if not bienvenida:
+            self.pag.add_init_script("localStorage.setItem('bienvenida', '1')")
         if not sin_app:                     # sin_app: como un navegador normal (sin window.Nativo)
             self.pag.add_init_script(NATIVO % {"tele": "true" if tele else "false",
                                                "nombre": json.dumps(nombre), "caja": PUERTO_CAJA})
+        if escritorio:
+            self.pag.add_init_script("window.Nativo.escritorio = true")
         self.pag.goto(f"http://127.0.0.1:{PUERTO_WEB}/web/index.html")
         self.esperar(1.0)
 

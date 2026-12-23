@@ -121,12 +121,12 @@ function limpiarTituloCapitulo(titulo, serie) {
 }
 
 /** GET de texto a cualquier servidor (sin el límite del navegador). En la app lo hace Android. */
-function pedirSinNavegador(url) {
+function pedirSinNavegador(url, cabeceras = null) {
   if (EN_APP && Nativo.pedirWeb) return new Promise((ok, mal) => {
     const id = "p" + Math.random().toString(36).slice(2);
     const t = setTimeout(() => { delete pedirSinNavegador.esperando[id]; mal(new Error("no responde")); }, 12_000);
     pedirSinNavegador.esperando[id] = (bien, texto) => { clearTimeout(t); bien ? ok(texto) : mal(new Error(texto || "error")); };
-    Nativo.pedirWeb(id, url);
+    if (cabeceras) Nativo.pedirWebCon(id, url, JSON.stringify(cabeceras)); else Nativo.pedirWeb(id, url);
   });
   return fetch(Cuenta.completar(url)).then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.text(); });
 }

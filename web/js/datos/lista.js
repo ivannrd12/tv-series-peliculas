@@ -64,6 +64,13 @@ const NOMBRES_GRUPO = { "tdt": "TDT", "cine": "Cine", "series": "Series", "ninos
   "entretenimiento": "Entretenimiento", "musica": "Música", "música": "Música", "alquilar movistar+": "Alquiler M+",
   "sport": "Deportes", "liga": "LaLiga", "cima es": "Castellano", "cima latino": "Latino", "srs-esp": "Castellano" };
 
+/** Idioma que dice un grupo o un nombre: "SRS-LAT", "CIMA Latino", "[MX] …" → Latino; "SRS-ESP", "[ES] …", "Castellano" → Castellano. */
+function idiomaDe(texto) {
+  const t = normalizar(texto || "").replace(/[_-]/g, " ");
+  if (/\b(lat|latino|latina|latam|latinoamerica|mx|mex)\b/.test(t)) return "Latino";
+  return /\b(es|esp|cast|castellano|espana|spain)\b/.test(t) ? "Castellano" : "";
+}
+
 function categoriaDe(tipo, nombre, grupo) {
   if (tipo === "D") {
     const n = nombre.toLowerCase();
@@ -133,10 +140,12 @@ const Lista = {
       if (tipo === "S") {
         const m = nombre.match(RE_EPISODIO);
         const serie = m ? m[1].trim() : nombre, temp = m ? +m[2] : 1, num = m ? +m[3] : 0;
-        let s = series.get(serie);
+        // La misma serie en castellano y en latino son dos (si no, saldría cada capítulo repetido y sin saber cuál es cuál)
+        const llave = serie + (idiomaDe(grupo) === "Latino" ? "|Latino" : "");
+        let s = series.get(llave);
         if (!s) {
-          s = [`ser:${serie}`, "S", serie, logo, "", categoriaDe("S", "", grupo), grupo, "", 0, "", 0, ""];
-          series.set(serie, s); anadir(s); eps[s[0]] = [];
+          s = [`ser:${llave}`, "S", serie, logo, "", categoriaDe("S", "", grupo), grupo, "", 0, "", 0, ""];
+          series.set(llave, s); anadir(s); eps[s[0]] = [];
         }
         if (logo.includes("tmdb.org") && !s[3].includes("tmdb.org")) s[3] = logo;   // mejor póster
         s[8] = Math.max(s[8], idStream(url));                                       // último episodio añadido
@@ -161,6 +170,8 @@ const Lista = {
       for (const t of trozos) linea(t);
     }
     linea(resto);
+    // (la que solo está en latino conserva su nombre de siempre: así no se pierde por dónde iba nadie)
+    for (const [llave, s] of series) if (llave.endsWith("|Latino") && !series.has(s[2])) { eps[`ser:${s[2]}`] = eps[s[0]]; delete eps[s[0]]; s[0] = `ser:${s[2]}`; }
     for (const lista of Object.values(eps)) lista.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
     avance(leidas);
 

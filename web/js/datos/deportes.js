@@ -278,6 +278,46 @@ const Deportes = {
     return { equipo, comps, proximos: comps.flatMap(c => c.prox).filter(p => p.ini > ahora).sort((a, b) => a.ini - b.ini).slice(0, 8) };
   },
 
+  /** Colores y balance (total, en casa y fuera) de un equipo en una competición: {co, co2, total, casa, fuera}. Vale 12 h. */
+  infoEquipo(slug, id) {
+    return this.dato(`info:${slug}:${id}`, 12 * 3600e3, async () => espnInfoEquipo(await this.pedirJson(`/site/v2/sports/${deporteDe(slug)}/${slug}/teams/${id}?lang=es&region=es`)));
+  },
+  /** Plantilla de un equipo, con goles y asistencias (en fútbol): [{n, num, pos, edad, pais, bandera, goles, asis}]. Vale 24 h. */
+  plantilla(slug, id) {
+    return this.dato(`plan:${slug}:${id}`, 24 * 3600e3, async () => espnPlantilla(await this.pedirJson(`/site/v2/sports/${deporteDe(slug)}/${slug}/teams/${id}/roster?lang=es&region=es`)));
+  },
+  /** Partidos ya jugados (los más recientes primero) y su campo: {partidos: [...], campo: {n, ciudad}}. Vale 3 h. */
+  jugados(slug, id) {
+    return this.dato(`jug:${slug}:${id}`, 3 * 3600e3, async () => {
+      const j = await this.pedirJson(`/site/v2/sports/${deporteDe(slug)}/${slug}/teams/${id}/schedule`);
+      const veces = new Map();                                       // el campo donde más juega en casa (una final se juega en otro)
+      for (const e of j.events || []) {
+        const c = e.competitions?.[0] || {}, v = c.venue;
+        if (!v?.fullName || !(c.competitors || []).some(x => x.homeAway === "home" && +x.team?.id === id)) continue;
+        const x = veces.get(v.fullName) || { n: v.fullName, ciudad: v.address?.city || "", k: 0 };
+        x.k++; veces.set(v.fullName, x);
+      }
+      const campo = [...veces.values()].sort((a, b) => b.k - a.k)[0];
+      return { campo: campo ? { n: campo.n, ciudad: campo.ciudad } : null,
+        partidos: (j.events || []).map(e => espnPartido({ ...e, status: e.status || e.competitions?.[0]?.status }, slug))
+          .filter(p => p.estado === "post").sort((a, b) => b.ini - a.ini).slice(0, 6) };
+    });
+  },
+  /** Foto del estadio, de Wikipedia (gratis y sin clave): {img, pagina} o {} si no hay una que sea seguro suya. */
+  fotoCampo(campo) {
+    return this.dato("campo:" + normalizar(campo.n + " " + campo.ciudad), 6 * 864e5, async () => {
+      let error = null;
+      for (const [idioma, tipo] of [["es", "estadio"], ["en", "stadium"]]) {          // (la española a veces solo tiene un mapa)
+        try {
+          const f = fotoDeWikipedia(JSON.parse(await pedirAWikipedia(idioma, `${campo.n} ${tipo} ${campo.ciudad}`)), campo);
+          if (f) return { ...f, pagina: `https://${idioma}.wikipedia.org/?curid=${f.id}` };
+        } catch (e) { error = e; }
+      }
+      if (error) throw error;                                        // sin red: no apuntar «no hay»
+      return {};
+    });
+  },
+
   /** Equipos para elegir favoritos: los de las competiciones con clasificación que se siguen
    *  (de la lista de equipos de ESPN; si no la da, de la clasificación). Cada equipo sale una vez,
    *  con todas sus competiciones en "liga" ("LaLiga · Champions League"). */
@@ -388,6 +428,47 @@ const Deportes = {
 // ============================================================================= Fuente (ESPN)
 // Lo único que sabe cómo responde ESPN. Si cambian algo, se arregla aquí.
 
+/** /teams/<id> → colores y balance. En fútbol viene suelto (homeWins, awayTies…); en los demás, ya escrito ("10-3"). */
+function espnInfoEquipo(j) {
+  const t = j.team || {}, items = t.record?.items || [];
+  const st = Object.fromEntries((items[0]?.stats || []).map(x => [x.name, x.value])), hay = k => st[k] !== undefined;
+  const texto = tipo => items.find(x => x.type === tipo)?.summary || "";
+  const v = t.franchise?.venue || t.venue;
+  return { co: t.color || "", co2: t.alternateColor || "",
+    casa: hay("homeWins") && hay("homeGamesPlayed") && hay("homeTies") ? { g: st.homeWins, e: st.homeTies, p: st.homeLosses, gf: st.homePointsFor, gc: st.homePointsAgainst } : texto("home"),
+    fuera: hay("awayWins") && hay("awayGamesPlayed") && hay("awayTies") ? { g: st.awayWins, e: st.awayTies, p: st.awayLosses, gf: st.awayPointsFor, gc: st.awayPointsAgainst } : texto("road"),
+    campo: v?.fullName ? { n: v.fullName, ciudad: v.address?.city || "" } : null };
+}
+
+/** Puestos en español de España (ESPN los da en inglés o en español de América). */
+const PUESTOS = { goalkeeper: "Porteros", defender: "Defensas", midfielder: "Centrocampistas", forward: "Delanteros",
+  guard: "Bases y escoltas", center: "Pívots" };
+function espnPlantilla(j) {
+  const lista = (j.athletes || []).flatMap(a => a.items || [a]);              // (en algunos deportes viene por grupos)
+  return lista.map(a => {
+    const st = Object.fromEntries((a.statistics?.splits?.categories || []).flatMap(c => c.stats || []).map(x => [x.name, x.value]));
+    return { n: a.displayName || a.fullName || "?", num: a.jersey || "", pos: PUESTOS[(a.position?.name || "").toLowerCase()] || a.position?.displayName || "Otros",
+      edad: a.age || 0, pais: a.citizenship || "", bandera: a.flag?.href || "", goles: +st.totalGoals || 0, asis: +st.goalAssists || 0, pj: +st.appearances || 0 };
+  });
+}
+
+/** Buscar en Wikipedia una página con foto. (Pide que cada programa se identifique.) */
+function pedirAWikipedia(idioma, texto) {
+  const url = `https://${idioma}.wikipedia.org/w/api.php?action=query&format=json&generator=search&gsrlimit=3&prop=pageimages%7Cdescription&piprop=thumbnail%7Cname&pithumbsize=1280&gsrsearch=${encodeURIComponent(texto)}`;
+  if (EN_APP && Nativo.pedirWebCon) return pedirSinNavegador(url, { "User-Agent": "TVSP/3 (https://github.com/ivannrd12/tv-series-peliculas)" });
+  return EN_APP ? pedirSinNavegador(url) : fetch(url + "&origin=*").then(r => r.text());
+}
+/** De lo encontrado, la foto de la página que es de verdad ese estadio (nada de mapas, escudos ni la estación de metro de al lado). */
+function fotoDeWikipedia(j, campo) {
+  const palabras = normalizar(campo.n).split(/[^a-z0-9]+/).filter(p => p.length > 3 && !/^(estadio|stadium|municipal|arena|center|centre|park)$/.test(p));
+  for (const p of Object.values(j.query?.pages || {}).sort((a, b) => a.index - b.index)) {
+    const es = /estadio|stadium|arena|pabell|coliseo|recinto|venue|ballpark/.test(normalizar(p.description)), t = normalizar(p.title);
+    if (!es || !p.thumbnail || !/\.jpe?g$/i.test(p.pageimage || "") || /map|mapa|logo|escudo|plano/i.test(p.pageimage) || p.thumbnail.width < 600) continue;
+    if (!palabras.length || palabras.some(x => t.includes(x))) return { img: p.thumbnail.source, id: p.pageid };
+  }
+  return null;
+}
+
 /** Un partido de ESPN → { id, ini, estado ("pre" | "in" | "post"), liga, comp, ronda, local, visit, goles, min } */
 function espnPartido(e, slug) {
   const c = e.competitions?.[0] || {};
@@ -397,7 +478,7 @@ function espnPartido(e, slug) {
     // Otros nombres con los que lo escribe la guía (NBA: "Golden State Warriors", "Golden State").
     // En fútbol no: la ciudad ("Madrid") valdría para varios equipos.
     const a = futbol ? [] : [t.displayName, t.location].filter(x => x && x !== n);
-    return { id: +t.id || 0, n, a, l: t.logo || t.logos?.[0]?.href || "", g: +x.score || 0, co: t.color || "", co2: t.alternateColor || "" }; };
+    return { id: +t.id || 0, n, a, l: t.logo || t.logos?.[0]?.href || "", g: +(x.score?.value ?? x.score) || 0, co: t.color || "", co2: t.alternateColor || "" }; };
   const l = eq("home"), v = eq("away");
   return { id: +e.id, ini: Math.round(new Date(e.date) / 1000), estado: e.status?.type?.state || "pre",
     liga: slug, deporte: familiaDe(slug), comp: COMPETICIONES[slug]?.[0] || e.season?.name || slug, ronda: e.season?.slug || "",

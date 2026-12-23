@@ -125,6 +125,9 @@ const Conexion = {
     return this.medido && Date.now() - this.horaMedido < maxSegundos * 1000 ? this.calcular(this.medido) : null;
   },
 
+  /** Volver a medir dentro de un rato: al abrir un canal no se le pregunta nada al proveedor a la vez (algunos tardan más en darlo). */
+  refrescarLuego() { clearTimeout(this._luego); this._luego = setTimeout(() => this.refrescar(), 12_000); },
+
   /** Volver a medir y avisar (evento "conexion") para que la pantalla lo enseñe. */
   async refrescar() {
     const c = await this.ahora(0).catch(() => null);

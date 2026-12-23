@@ -8,6 +8,7 @@
    También busca las teles de casa (Nativo.buscarTeles) para mandarles vídeos y sincronizar.
    ============================================================================= */
 const http = require("http");
+const dgram = require("dgram");
 const os = require("os");
 const fs = require("fs");
 const { Bonjour } = require("bonjour-service");
@@ -36,11 +37,30 @@ function origenValido(o) {
   try { const h = new URL(o).hostname; return privada(h) || h === "localhost"; } catch (e) { return false; }
 }
 
-/** Dirección del ordenador en la Wi‑Fi (para el QR de «mandar la lista desde el móvil»). */
+/**
+ * Dirección del ordenador en la red de casa (para el QR de «mandar la lista desde el móvil»).
+ * Con máquinas virtuales, WSL, Docker o una VPN hay varias: la buena es la que usa para salir a internet
+ * (mirarSalida) y, si no se sabe, la de una tarjeta de verdad antes que la de una virtual.
+ */
+const VIRTUAL = /virtual|vbox|vmware|vmnet|vethernet|hyper-?v|wsl|docker|podman|^br-|^veth|virbr|^tun|^tap|^wg|zerotier|tailscale|vpn/i;
+let ipSalida = "";
+function mirarSalida() {
+  try {
+    const s = dgram.createSocket("udp4");
+    s.on("error", () => { try { s.close(); } catch (e) { /* ya cerrado */ } });
+    s.connect(53, "1.1.1.1", () => { try { ipSalida = s.address().address; s.close(); } catch (e) { /* sin red */ } });      // (UDP: no manda nada, solo elige la tarjeta)
+  } catch (e) { /* sin red */ }
+}
+function elegirIp(redes, salida = "") {
+  const todas = Object.entries(redes).flatMap(([nombre, l]) => (l || []).map(a => ({ ...a, nombre })))
+    .filter(a => a.family === "IPv4" && !a.internal && privada(a.address) && !a.address.startsWith("169."));
+  const reales = todas.filter(a => !VIRTUAL.test(a.nombre));
+  return (reales.find(a => a.address === salida) || reales[0] || todas.find(a => a.address === salida) || todas[0] || { address: "" }).address;
+}
 function miDireccion() {
-  for (const lista of Object.values(os.networkInterfaces()))
-    for (const a of lista || []) if (a.family === "IPv4" && !a.internal && privada(a.address) && !a.address.startsWith("169.")) return `http://${a.address}:${puerto}/`;
-  return "";
+  mirarSalida();                                             // para la próxima, por si se ha cambiado de red
+  const ip = elegirIp(os.networkInterfaces(), ipSalida);
+  return ip ? `http://${ip}:${puerto}/` : "";
 }
 
 function leerCuerpo(pet, limite = 200_000_000) {
@@ -117,6 +137,7 @@ async function atender(pet, res) {
 const nuevoBonjour = () => new Bonjour(undefined, e => registro.apuntar("Wi‑Fi (Bonjour): " + (e && e.message)));
 
 function empezar() {
+  mirarSalida();
   servidor = http.createServer(atender);
   servidor.on("error", e => {
     if (e.code === "EADDRINUSE" && puerto < PUERTO + 5) { puerto++; servidor.listen(puerto); }
@@ -161,15 +182,18 @@ const tomarListaPendiente = () => { const l = listaPendiente; listaPendiente = "
 const PAGINA_SUBIR = `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Mandar la lista</title><style>body{font-family:system-ui,sans-serif;background:#0d0f14;color:#eee;max-width:520px;margin:auto;padding:24px}
 h1{font-size:22px}input,button{width:100%;box-sizing:border-box;padding:14px;margin:8px 0;border-radius:10px;border:1px solid #333;background:#1a1d25;color:#eee;font-size:16px}
-button{background:#e5484d;color:#fff;border:0;font-weight:600}#ok{color:#7c7}</style></head><body>
+button{background:#d33b41;color:#fff;border:0;font-weight:600}button:disabled{opacity:.5}#ok{color:#7c7;font-weight:600}#ok.mal{color:#ff9094}</style></head><body>
 <h1>Mandar la lista a «__NOMBRE__»</h1>
 <p>Pega la dirección de tu lista (M3U) o elige el archivo.</p>
 <input id="url" placeholder="http://…/get.php?username=…"><button onclick="url()">Mandar dirección</button>
 <input id="f" type="file" accept=".m3u,.m3u8,.txt"><button onclick="archivo()">Mandar archivo</button><p id="ok"></p>
 <script>
-function hecho(r){document.getElementById('ok').textContent=r.ok?'✓ Mandada. Mira el ordenador.':'No se pudo mandar'}
-function url(){fetch('/lista',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({url:document.getElementById('url').value})}).then(hecho)}
-function archivo(){const f=document.getElementById('f').files[0];if(!f)return;fetch('/lista',{method:'POST',headers:{'x-nombre':encodeURIComponent(f.name)},body:f}).then(hecho)}
+function decir(t,mal){const e=document.getElementById('ok');e.textContent=t;e.className=mal?'mal':'';e.scrollIntoView({block:'nearest'})}
+async function mandar(o){const b=document.querySelectorAll('button');b.forEach(x=>x.disabled=true);decir('Mandando…');
+try{const r=await fetch('/lista',o);if(r.ok)decir('✓ Mandada. Mira el ordenador.');else{let e={};try{e=await r.json()}catch(x){}decir(e.error||'No se pudo mandar',1)}}
+catch(e){decir('El ordenador no responde: ¿estás en la misma Wi‑Fi?',1)}b.forEach(x=>x.disabled=false)}
+function url(){const u=document.getElementById('url').value.trim();if(!u)return decir('Pega antes la dirección',1);mandar({method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({url:u})})}
+function archivo(){const f=document.getElementById('f').files[0];if(!f)return decir('Elige antes el archivo',1);mandar({method:'POST',headers:{'content-type':'text/plain','x-nombre':encodeURIComponent(f.name)},body:f})}
 </script></body></html>`;
 
-module.exports = { configurar, empezar, cerrar, buscarTeles, miDireccion, nombre, ponerPendiente, tomarPendiente, tomarListaPendiente };
+module.exports = { elegirIp, configurar, empezar, cerrar, buscarTeles, miDireccion, nombre, ponerPendiente, tomarPendiente, tomarListaPendiente };

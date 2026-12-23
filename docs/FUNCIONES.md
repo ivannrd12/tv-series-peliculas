@@ -9,8 +9,9 @@ La interfaz es la misma en todos los aparatos. Lo que solo existe en algunos est
 
 - **Tu lista M3U**: pegando su dirección o eligiendo el archivo. También listas con usuario y contraseña
   del proveedor (formato *player_api* / Xtream): la app saca de ahí la guía, las carátulas y los capítulos.
-- **En la tele, sin teclear**: la tele muestra un **código QR**; lo escaneas con el móvil y le mandas la lista
-  desde allí. También puedes mandarla desde el ordenador o desde la página que abre la tele en tu red. 📺
+- **En la tele y en el ordenador, sin teclear**: la app muestra un **código QR**; lo escaneas con el móvil y le mandas la lista
+  desde allí. También puedes mandarla desde otro aparato que ya tenga la app. 📺 💻
+- **Bienvenida** la primera vez, con lo que se puede hacer en cada aparato.
 - **Perfiles** con nombre y **avatar**: cada uno con sus favoritos, vistos, «seguir viendo» y equipos.
 
 ## Ver la tele, películas y series
@@ -25,6 +26,8 @@ La interfaz es la misma en todos los aparatos. Lo que solo existe en algunos est
   En 📺 Google TV también aparece en la pantalla de inicio de la tele.
 - **Siguiente episodio automático** al acabar un capítulo.
 - **Idioma del audio y subtítulos** elegidos una vez (español, inglés u original) y cambiables durante el vídeo.
+- **Ordenar** los canales por favoritos, vistos, calidad, temática, con partido…, y filtrar pelis y series por género e
+  idioma (castellano o latino, si tu lista lo indica).
 - **Directo con pausa y retroceso** de hasta 30 minutos (configurable, o desactivado si un canal va mal).
 - **Zapping dentro del vídeo**: canal arriba/abajo, número de canal y «canal anterior».
 - **Datos técnicos en pantalla** (velocidad, reserva y reconexiones), si los quieres.
@@ -50,7 +53,8 @@ La interfaz es la misma en todos los aparatos. Lo que solo existe en algunos est
   Conference, Premier, Serie A, Bundesliga, Ligue 1… y también NBA, WNBA, NCAA, NFL y NHL.
 - **Partidos de hoy** con escudos, logo de la competición y el canal que lo emite.
 - **Carátulas de partido en los canales**: en la guía y en las secciones ves qué partido echan en cada canal.
-- **Ficha de cada equipo**: cómo va en todas las competiciones que sigues y sus próximos partidos juntos.
+- **Ficha de cada equipo**: cómo va en todas las competiciones que sigues, próximos partidos, la temporada en cifras,
+  goleadores, plantilla y su estadio. Los resultados, solo si los pides.
 - **Ficha del partido**: qué se juega cada equipo, racha, clasificación, enfrentamientos y alineaciones.
 - **Datos del partido mientras lo ves** (botón o tecla I): clasificación en directo y goles de otros partidos
   que afectan a tus equipos. Respeta los rótulos del canal: no pone marcador encima de la imagen.
@@ -60,12 +64,14 @@ La interfaz es la misma en todos los aparatos. Lo que solo existe en algunos est
 
 ## Grabar y descargar
 
+Todo junto en la sección **Guardado**. 📱 💻
+
 - **Grabar programas** 📱 💻: graba justo el programa de la guía (con un margen al principio y al final), nunca
   sin fin y con un máximo de 4 horas; comprueba el espacio libre, no deja grabar dos cosas a la vez y se
   reintenta solo si se corta. Si abres otro vídeo en ese aparato, la grabación se para (para no gastar una
   segunda conexión de tu cuenta).
   En 💻 la app tiene que estar abierta: puede quedarse junto al reloj y **abrirse sola al encender el ordenador**
-  (*Ajustes → Este aparato*). Mientras graba o descarga, el ordenador no se duerme.
+  (*Ajustes → Este ordenador*). Mientras graba o descarga, el ordenador no se duerme.
 - **Descargas** 📱 💻 de películas y capítulos para verlos sin internet; se pausan mientras se graba o
   se ve algo con la cuenta y continúan donde iban. En 💻 se guardan en *Vídeos/TV, series y películas*.
 

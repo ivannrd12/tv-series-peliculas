@@ -77,9 +77,10 @@ async function mostrarInicio(suave = false) {
     const p = partidos[+b.dataset.p];
     if (p.m) return ir("#/partido/" + p.m.id);                       // con datos de fútbol: su ficha
     if (p.ini > Date.now() / 1000 + 5 * 60)
-      return dialogoProgramaFuturo(p.canales[0], p.ini, p.equipos, () => reproducir(p.canales[0].c, 0, p.canales.map(x => x.c)));
+      return dialogoPrograma(p.canales[0], p.ini, p.equipos, () => reproducir(p.canales[0].c, 0, p.canales.map(x => x.c)));
     reproducir(p.canales[0].c, 0, p.canales.map(x => x.c));
   });
   flechasEnFilas(c);
   if (conTeclado()) restaurarFoco();
+  setTimeout(() => Bienvenida.siToca(), 600);                       // la primera vez: cómo funciona la app
 }

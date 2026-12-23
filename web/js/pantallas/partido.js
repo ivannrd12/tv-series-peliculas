@@ -62,7 +62,7 @@ async function mostrarPartido(id) {
   c.querySelectorAll("[data-ver]").forEach(b => b.onclick = () => reproducir(b.dataset.ver, 0, canales.map(k => k.c)));
   c.querySelectorAll(".fp-equipo").forEach(b => b.onclick = () => ir("#/equipo/" + Deportes.claveEquipo(+b.dataset.equipo, f.deporte).slice(2)));
   const av = c.querySelector("[data-avisar]");
-  if (av) av.onclick = () => dialogoProgramaFuturo(canales[0], Deportes.inicioEnGuia(f.id) || f.ini, `${f.local.n} - ${f.visit.n}`,
+  if (av) av.onclick = () => dialogoPrograma(canales[0], Deportes.inicioEnGuia(f.id) || f.ini, `${f.local.n} - ${f.visit.n}`,
     () => reproducir(canales[0].c, 0, canales.map(k => k.c)));
   if (conTeclado()) c.querySelector(".fp-botones .boton")?.focus();
 

@@ -1,5 +1,37 @@
 # Novedades
 
+## 3.17 — Más sencilla
+
+**Guía, grabaciones y descargas**
+
+- **Sección nueva «Guardado»** (móvil y ordenador): grabaciones y descargas juntas, con lo que ocupan, su avance y el
+  sitio que queda.
+- **Grabar, solo desde el menú**: ya no hay un botón suelto en la programación que grabe sin querer. Se toca el programa
+  y se elige «Grabar» (o «Grabar lo que queda», si ya ha empezado).
+- **La guía, en una sola fila**: los filtros son solo de canales, la hora se elige en un desplegable y los avisos
+  están en la campana.
+
+**Canales, películas y series**
+
+- **Los canales se abren antes.** En el ordenador, los que anuncian un audio que nunca llega tardaban de 5 a 7 segundos
+  y ahora alrededor de 1. En el móvil y la tele se empieza a ver con menos espera, y cambiar un canal suelto es más rápido.
+- **Más formas de ordenar los canales**: favoritos, vistos hace poco, calidad, con programación, temática, añadidos,
+  A–Z y Z–A; en Deportes, también los que tienen partido.
+- **Castellano y latino en Series**, si la lista lo distingue. Una serie que está en los dos idiomas son dos fichas.
+
+**Deportes**
+
+- **Ficha del equipo**: foto de su estadio (de Wikipedia) y sus colores, la temporada en cifras, en casa y fuera,
+  goleadores y asistentes, plantilla y últimos resultados, que solo se enseñan si los pides.
+
+**Para empezar**
+
+- **Recién instalada, todo funciona a la primera**: antes, deportes, avisos y conexión no empezaban hasta reabrir la app.
+- **Bienvenida** la primera vez: unas ventanas que explican la app. Se puede repetir en *Ajustes → Cómo funciona la app*.
+- **La lista, con un QR también en el ordenador**: se escanea con el móvil y se manda la dirección o el archivo.
+- **Ajustes más cortos**: a la vista, lo de todos los días. Lo técnico, actualizar a mano y borrar datos están en
+  *Mostrar opciones de desarrollador*.
+
 ## 3.16 — Tus equipos y la conexión, más rápida
 
 **Deportes**

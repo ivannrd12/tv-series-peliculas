@@ -38,7 +38,7 @@ async function permitirConexion() {
   const g = Grabaciones.enCurso();
   if (g) return preguntarConexion(`${ESTE_APARATO[0].toUpperCase() + ESTE_APARATO.slice(1)} está grabando <b>«${esc(g.titulo)}»</b>. Si ves otra cosa, la grabación se parará.`);
   const c = Conexion.yaSabido();                                // lo último medido: sin esperar a nadie
-  Conexion.refrescar();                                         // (y se vuelve a medir para la próxima)
+  Conexion.refrescarLuego();                                    // (y se vuelve a medir para la próxima)
   if (!c || c.libre) return true;                              // libre, o no se sabe: no molestar
   return preguntarConexion(`${c.quien === "fuera de casa" ? "Alguien está usando tu cuenta <b>fuera de casa</b>."
     : c.quien ? `Ahora mismo: <b>${esc(c.quien)}</b>.` : "Tu cuenta ya se está usando en otro sitio."} Si sigues, el proveedor cortará lo otro.`);

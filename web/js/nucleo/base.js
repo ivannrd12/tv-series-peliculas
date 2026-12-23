@@ -199,6 +199,7 @@ const Ajustes = {
     vigilarCuenta: false,                                       // avisar si usan la cuenta fuera de casa (móvil)
     deportes: true,                                             // datos de fútbol (deportes.js, ESPN)
     avisosGol: false,                                           // avisos de gol en este aparato (Goles.java / nativo/goles.js)
+    desarrollador: false,                                       // Ajustes: enseñar también lo técnico
     pantallaCompleta: true,                                     // escritorio: el vídeo se abre a pantalla completa
     tamano: localStorage.getItem("tamano") || "normal",         // tamaño de la interfaz (tele)
   }, JSON.parse(localStorage.getItem("ajustes") || "{}")),

@@ -15,12 +15,17 @@
 const SECCIONES = [
   ["Inicio", "inicio"], ["TV", "tv"], ["Deportes", "deportes"],
   ["Películas", "peliculas"], ["Series", "series"], ["Favoritos", "favoritos"], ["Guía", "lista"],
+  // Grabaciones y descargas juntas (pantallas/guardado.js): solo donde se puede (móvil y ordenador)
+  ...(ES_MOVIL && (Nativo.programarGrabacion || Nativo.descargar) ? [["Guardado", "bajar"]] : []),
 ];
 
 const ORDENES_VOD = [["recientes", "Recién añadidas"], ["nuevas", "Más nuevas"],
-  ["antiguas", "Más antiguas"], ["valoradas", "Mejor valoradas"], ["az", "A–Z"]];
+  ["antiguas", "Más antiguas"], ["valoradas", "Mejor valoradas"], ["vistos", "Vistas hace poco"], ["az", "A–Z"], ["za", "Z–A"]];
 
-const ORDENES_DIRECTO = [["lista", "Orden de la lista"], ["az", "A–Z"]];
+const ORDENES_DIRECTO = [["lista", "Orden de la lista"], ["favoritos", "Favoritos primero"], ["vistos", "Vistos hace poco"],
+  ["calidad", "Mejor calidad primero"], ["guia", "Con programación primero"], ["tema", "Por temática"], ["anadidos", "Añadidos hace poco"],
+  ["az", "A–Z"], ["za", "Z–A"]];
+const ORDENES_DEPORTES = [ORDENES_DIRECTO[0], ["partidos", "Con partido primero"], ...ORDENES_DIRECTO.slice(1)];
 
 const COLORES = ["#e5484d", "#3e8cf0", "#30a46c", "#f5a524", "#8e4ec6", "#12a594"];
 
@@ -158,6 +163,7 @@ function marco(titulo, conAtras = false) {
         if (estado.q && !antes && !history.state?.busqueda) history.pushState({ ...history.state, busqueda: 1 }, "");
         if (!estado.q && antes && history.state?.busqueda) { quitandoBusqueda = true; history.back(); }
         if (estado.seccion === "Guía") mostrarGuia();                    // buscar en la programación
+        else if (estado.seccion === "Guardado") mostrarGuardado();
         else if (estado.seccion === "Inicio") { estado.q ? mostrarSeccion("Todo", true) : mostrarInicio(); }
         else cargarItems(true);
       }, 220);

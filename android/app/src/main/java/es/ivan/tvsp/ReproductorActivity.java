@@ -256,7 +256,7 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
                 .setConnectTimeoutMs(15000).setReadTimeoutMs(60000);
 
         DefaultLoadControl reserva = directo
-                ? new DefaultLoadControl.Builder().setBufferDurationsMs(5_000, 30_000, 2_000, 5_000).build()
+                ? new DefaultLoadControl.Builder().setBufferDurationsMs(5_000, 30_000, 1_000, 5_000).build()      // empieza a verse con 1 s guardado; tras un parón, espera a tener 5 s
                 : new DefaultLoadControl.Builder().setBufferDurationsMs(30_000, 150_000, 2_500, 5_000).build();
 
         // EXTENSION_RENDERER_MODE_ON: primero los decodificadores de la caja/móvil; si alguno
@@ -523,11 +523,11 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
                 if (grabador.fallo() || System.currentTimeMillis() > limite) {
                     Diagnostico.apuntar("No se pudo abrir con pausa/retroceso: probando sin ella");
                     pararGrabador(); abrirNormal(0, 0);
-                } else if (grabador.bytesGrabados() >= 188 * 2000) {
+                } else if (grabador.bytesGrabados() >= 188 * 600) {
                     modoGrabado = true;
                     verDesde(grabador.primerByte());
                     avisar(cabecera(), "● EN DIRECTO");
-                } else reloj.postDelayed(this, 150);
+                } else reloj.postDelayed(this, 40);
             }
         });
     }
@@ -720,7 +720,7 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
 
     /**
      * Cambiar de canal. Se muestra el nombre al momento, pero no se conecta hasta que
-     * se deja de pulsar 0,7 s: si no, al pasar 5 canales seguidos se abrían 5 conexiones
+     * se deja de pulsar (0,3 s; 0,7 si se van pasando varios): si no, al pasar 5 canales seguidos se abrían 5 conexiones
      * a la cuenta y el servidor acababa rechazando o bloqueando.
      */
     private void cambiarCanal(int paso) {
@@ -732,8 +732,11 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
         avisar(cabecera(), "…");
         if (panel != null) panel.ponerTitulo(titulo);
         reloj.removeCallbacks(abrirCanalElegido);
-        reloj.postDelayed(abrirCanalElegido, 700);
+        boolean seguido = System.currentTimeMillis() - ultimoCambio < 1500;
+        ultimoCambio = System.currentTimeMillis();
+        reloj.postDelayed(abrirCanalElegido, seguido ? 700 : 300);
     }
+    private long ultimoCambio;
 
     private final Runnable abrirCanalElegido = this::abrirDirecto;
 

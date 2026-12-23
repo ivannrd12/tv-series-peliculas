@@ -18,7 +18,7 @@ async function reproducir(clave, inicio = 0, canales = null) {
   // (u ocupada grabando), se ve gratis sin preguntar nada y sin quitarle la conexión a nadie
   if (EN_APP && Abierto.urlDe(clave)) {
     const c = Conexion.yaSabido();
-    Conexion.refrescar();
+    Conexion.refrescarLuego();
     const ocupada = !reproductorAbierto() && (!!Grabaciones.enCurso() || !!(c && !c.libre));
     if (ocupada) nota("Tu cuenta está en uso: se ve la emisión gratuita oficial");
     return reproducirNativo(clave, inicio, canales, ocupada);

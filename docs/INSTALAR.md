@@ -65,7 +65,7 @@ Windows 10 u 11 de 64 bits. El reproductor (mpv) ya va incluido: no hay que inst
 
 Las grabaciones y descargas se guardan en *Vídeos\TV, series y películas*.
 
-**¿Grabas programas o quieres avisos?** La app tiene que estar abierta a esa hora. En *Ajustes → Este aparato* activa
+**¿Grabas programas o quieres avisos?** La app tiene que estar abierta a esa hora. En *Ajustes → Este ordenador* activa
 **«Abrir al encender el ordenador»**: se queda junto al reloj, sin ventana. (Igual en Linux.)
 
 ## Linux Mint, Ubuntu, Debian
@@ -97,11 +97,11 @@ Para distribuciones que no usan `.deb` (Fedora, Arch, openSUSE…). No se instal
 
 ## Primeros pasos
 
-1. **Pon tu lista**: pega la dirección M3U de tu proveedor o elige el archivo. En la tele, escanea el QR
+1. **Pon tu lista**: pega la dirección M3U de tu proveedor o elige el archivo. En la tele y en el ordenador puedes escanear el QR
    con el móvil y mándala desde allí.
 2. **Crea tu perfil** y elige avatar.
 3. Pon tu **clave de TMDB** para ver carátulas y sinopsis (ver el apartado siguiente). La app te lo
-   propone una vez; si lo dejas para luego, está en *Ajustes → Carátulas y sinopsis*.
+   propone una vez; si lo dejas para luego, está en *Ajustes → Tu lista y tu cuenta → Carátulas y sinopsis*.
 4. En **Ajustes** elige idioma de audio y subtítulos, tus **competiciones y equipos favoritos** y, si quieres,
    los avisos de gol (desactivados por defecto).
 5. Si tienes la app en la tele y en el móvil, en la misma Wi‑Fi se encuentran solos: los perfiles se
@@ -121,7 +121,7 @@ lo demás funciona igual (canales, guía, deportes, grabar…).
    - *URL de la aplicación*: la de este proyecto en GitHub · *Resumen*: «Carátulas y sinopsis para mi reproductor IPTV personal»
    - Tus datos de contacto.
 5. Copia la **Clave de la API** (*API Key*, 32 letras y números). También vale el *token de lectura*, el largo.
-6. En la app: *Ajustes → Carátulas y sinopsis*, pégala y pulsa **Guardar**. La app comprueba que funciona.
+6. En la app: *Ajustes → Tu lista y tu cuenta → Carátulas y sinopsis*, pégala y pulsa **Guardar**. La app comprueba que funciona.
 
 **En la tele no hace falta teclearla**: ponla en el móvil y llega sola a la tele de casa (y a los demás
 aparatos de la misma Wi‑Fi) al sincronizar. Si solo tienes la tele, puedes escribirla en ella usando el
@@ -151,9 +151,9 @@ Las grabaciones y descargas no se borran al desinstalar: están en tu carpeta de
 - **Un canal se corta**: en el reproductor, *Ajustes → ¿Por qué se corta?* (en el ordenador, tecla **D**) te dice si es la Wi‑Fi, internet,
   el proveedor o el canal.
 - **Sale «en uso» y nadie está viendo nada**: el proveedor puede tardar unos minutos en soltar una conexión cerrada.
-  *Ajustes → Conexión* enseña qué dice el proveedor y qué ve cada aparato de casa. Conviene tener la misma versión
+  *Ajustes → Mostrar opciones de desarrollador → Mediciones de la conexión* enseña qué dice el proveedor y qué ve cada aparato de casa. Conviene tener la misma versión
   de la app en todos.
 - **Linux sin llavero** (algunos escritorios ligeros): tu usuario y contraseña IPTV se guardan en un archivo que solo
   puede leer tu usuario, pero con un cifrado básico. Con GNOME Keyring o KWallet instalado se cifran de verdad.
-- **No salen carátulas**: falta tu clave de TMDB o no es correcta → *Ajustes → Carátulas y sinopsis*
+- **No salen carátulas**: falta tu clave de TMDB o no es correcta → *Ajustes → Tu lista y tu cuenta → Carátulas y sinopsis*
   (ver [cómo conseguirla](#carátulas-y-sinopsis-tu-clave-de-tmdb)).

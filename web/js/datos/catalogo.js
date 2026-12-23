@@ -48,11 +48,11 @@ const Catalogo = {
     return [lista[i], lista.slice(i + 1).find(p => p[0] >= lista[i][1] - 1) || null];
   },
 
-  filtrar(tipo = "Todo", q = "", cat = "", genero = "") {
+  filtrar(tipo = "Todo", q = "", cat = "", genero = "", idioma = "") {
     const palabras = normalizar(q.trim()).split(/\s+/).filter(Boolean);
     const ocultar = typeof Ajustes !== "undefined" && Ajustes.valores.ocultarCaidos;
     const base = i => (tipo === "Todo" || i.t === tipo) && (!cat || i.cat === cat) && !(ocultar && Caidos.es(i.c)) &&
-      (!genero || i.gen.includes(genero));
+      (!genero || i.gen.includes(genero)) && (!idioma || this.idioma(i) === idioma);
     this.aproximada = false;
     const exactos = this.items.filter(i => base(i) && palabras.every(p => i.b.includes(p)));
     // Casi nada con lo escrito tal cual: probar con faltas ("piratas del caribre", "barselona")
@@ -77,7 +77,18 @@ const Catalogo = {
     if (criterio === "nuevas") return l.sort((x, y) => anio(y) - anio(x) || y.o - x.o);
     if (criterio === "antiguas") return l.sort((x, y) => (!anio(x)) - (!anio(y)) || anio(x) - anio(y) || y.o - x.o);
     if (criterio === "valoradas") return l.sort((x, y) => (y.r || 0) - (x.r || 0));
-    if (criterio === "az") return l.sort((x, y) => x.b.localeCompare(y.b));
+    if (criterio === "az") return l.sort((x, y) => x.b.localeCompare(y.b, "es", { numeric: true }));
+    if (criterio === "za") return l.sort((x, y) => y.b.localeCompare(x.b, "es", { numeric: true }));
+    if (criterio === "anadidos") return l.sort((x, y) => y.o - x.o);
+    // Los de aquí abajo ponen algo delante y dejan lo demás como estaba (el orden de JavaScript es estable)
+    const primero = nota => { const n = new Map(l.map(i => [i.c, nota(i)])); return l.sort((x, y) => n.get(x.c) - n.get(y.c)); };
+    if (criterio === "favoritos") return primero(i => Perfil.esFav(i.c) ? 0 : 1);
+    if (criterio === "vistos") { const r = new Map(Perfil.rec.map((c, k) => [c, k])); return primero(i => r.has(i.c) ? r.get(i.c) : 1e6); }
+    if (criterio === "calidad") return primero(i => { const t = " " + normalizar(i.n + " " + i.g) + " ";
+      return /\b(4k|uhd|2160p?)\b/.test(t) ? 0 : /\b(fhd|full ?hd|1080p?)\b/.test(t) ? 1 : /\b(hd|720p?)\b/.test(t) ? 2 : /\b(sd|480p?|360p?)\b/.test(t) ? 4 : 3; });
+    if (criterio === "guia") return primero(i => this.ahora(i.c)[0] ? 0 : (this.epg.canales[i.c] || []).length ? 1 : 2);
+    if (criterio === "partidos") return primero(i => { const m = Deportes.enCanal(i.c); return !m ? 1e12 : (m.fav ? 0 : 1e11) + (m.enJuego ? 0 : m.ini); });
+    if (criterio === "tema") { const o = new Map(this.categorias(l[0]?.t).map(([n], k) => [n, k])); return primero(i => o.has(i.cat) ? o.get(i.cat) : 1e6); }
     return l;
   },
 
@@ -92,6 +103,14 @@ const Catalogo = {
       return 4;
     };
     return items.map((i, k) => [nota(i), k, i]).sort((x, y) => x[0] - y[0] || x[1] - y[1]).map(x => x[2]);
+  },
+
+  /** "Latino", "Castellano" o "" (la lista no lo dice). Se saca de su grupo y, si no, de su nombre. */
+  idioma(i) { return i.idi ??= idiomaDe(i.g) || idiomaDe((i.n.match(/[([|][^)\]|]*[)\]|]|\b(latino|castellano)\b/gi) || []).join(" ")); },
+  idiomas(tipo) {
+    const cuenta = { Castellano: 0, Latino: 0 };
+    for (const i of this.items) if (i.t === tipo && this.idioma(i)) cuenta[this.idioma(i)]++;
+    return cuenta;
   },
 
   categorias(tipo) {

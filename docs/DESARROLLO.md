@@ -59,7 +59,7 @@ su deporte en `COMPETICIONES` (`deporteDe`): clasificación por conferencias y v
 ni avisos de cada punto (solo el resultado final de tus favoritos). Favoritos: `e:<id>` (fútbol) o
 `e:<familia>:<id>` (`familiaDe`: el deporte, salvo WNBA y NCAA, que repiten los números de la NBA). En fútbol, un
 equipo tiene el mismo número en todas sus competiciones: `equipos()` las junta y `delEquipo()` reúne sus datos para la
-ficha del equipo (`pantallas/equipo.js`, `#/equipo/<id>`). Los partidos de la guía se emparejan con los de la API por equipos y hora
+ficha del equipo (`pantallas/equipo.js`, `#/equipo/<id>`; estadio, plantilla y resultados: `jugados`, `plantilla`, `infoEquipo`; la foto, `fotoCampo`, de Wikipedia). Los partidos de la guía se emparejan con los de la API por equipos y hora
 (`equipoEnTexto`) → carátula con escudos en el canal (`cajaPartido`, comun.js) y en «Partidos de hoy».
 Los partidos del día se guardan de TODAS las competiciones (en corto) y cada perfil filtra las que sigue
 (`c:<id>` en la parte `D`; sin elegir nada, `POR_DEFECTO`). Ficha del partido: `pantallas/partido.js`
@@ -148,9 +148,9 @@ cd escritorio && ./construir.sh --win         # Windows: instalador .exe (necesi
 ## Publicar una versión
 
 1. Pasar las pruebas y apuntar los cambios en `docs/NOVEDADES.md` (es el texto de la versión).
-2. En GitHub: **Actions → Probar y compilar → Run workflow**, escribir la versión (`3.16`) y pulsar *Run*.
-   (O con una etiqueta: `git tag v3.16 && git push origin v3.16`.) GitHub pasa las pruebas, compila Android,
-   Windows y Linux y lo publica en Releases (Android: versión 3.16, código 3160).
+2. En GitHub: **Actions → Probar y compilar → Run workflow**, escribir la versión (`3.17`) y pulsar *Run*.
+   (O con una etiqueta: `git tag v3.17 && git push origin v3.17`.) GitHub pasa las pruebas, compila Android,
+   Windows y Linux y lo publica en Releases (Android: versión 3.17, código 3170).
 
 Secretos de GitHub (*Settings → Secrets and variables → Actions*), una sola vez:
 

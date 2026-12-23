@@ -1,5 +1,5 @@
 # Prueba y compila la app en cada cambio. Para publicar una versión: en GitHub, Actions → «Probar y
-# compilar» → Run workflow → escribir la versión (3.16); o con una etiqueta (git tag v3.12 && git push --tags). Entonces
+# compilar» → Run workflow → escribir la versión (3.17); o con una etiqueta (git tag v3.12 && git push --tags). Entonces
 # además publica en "Releases": el APK (móviles y teles), el instalador de Windows y Linux (.deb y AppImage).
 #
 # Las versiones públicas NO llevan clave de TMDB: cada persona pone la suya en la app (es gratis).
@@ -15,11 +15,11 @@ on:
     branches: [main]
     tags: ["v*"]
   pull_request:
-  # Publicar desde la web: Actions → «Probar y compilar» → Run workflow → escribir la versión (3.16)
+  # Publicar desde la web: Actions → «Probar y compilar» → Run workflow → escribir la versión (3.17)
   workflow_dispatch:
     inputs:
       version:
-        description: "Versión a publicar (por ejemplo 3.16). Vacío: solo probar y compilar"
+        description: "Versión a publicar (por ejemplo 3.17). Vacío: solo probar y compilar"
         required: false
         default: ""
 

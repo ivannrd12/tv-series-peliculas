@@ -40,7 +40,7 @@ function mostrarAvisos() {
   c.querySelectorAll("[data-quitar]").forEach(b => b.onclick = () => { Avisos.quitar(b.dataset.quitar); mostrarAvisos(); });
   c.querySelectorAll("[data-ver]").forEach(b => b.onclick = () => {
     const it = Catalogo.porClave.get(b.dataset.ver), ini = +b.dataset.ini;
-    if (ini > Date.now() / 1000) return dialogoProgramaFuturo(it, ini, b.querySelector("b").textContent, () => reproducir(it.c, 0));
+    if (ini > Date.now() / 1000) return dialogoPrograma(it, ini, b.querySelector("b").textContent, () => reproducir(it.c, 0));
     reproducir(it.c, 0);
   });
 }
@@ -55,7 +55,6 @@ function elegirTipoAviso(texto) {
     }));
 }
 
-/** Un programa que aún no ha empezado: avisarme, o ver el canal ya. */
 /** Partido con datos de fútbol que echa un canal a esa hora (para ofrecer su ficha), o null. */
 function partidoDe(canal, ini) {
   if (!canal || !Deportes.partidos.length) return null;
@@ -63,19 +62,24 @@ function partidoDe(canal, ini) {
   return p ? Deportes.emparejar(p) : null;
 }
 
-function dialogoProgramaFuturo(canal, ini, titulo, verYa) {
+/** Menú de un programa de la guía: ver el canal, avisarme (si aún no ha empezado), grabar o la ficha del partido. */
+function dialogoPrograma(canal, ini, titulo, verYa) {
   const marcado = canal && Avisos.tienePrograma(canal.c, ini);
   const fin = canal && (programasDe(canal.c).find(([a]) => a === ini) || [])[1];
   const puedeGrabar = Grabaciones.disponible() && canal?.u && fin, grabando = puedeGrabar && Grabaciones.programada(canal.c, ini);
-  abrirDialogo(`<h3>${esc(titulo)}</h3><p>${esc(canal?.n || "")} · ${cuando(ini, ini + 1)}</p>
+  const emitiendo = ini <= Date.now() / 1000;
+  const ver = `<button class="dlg-opcion" data-a="ver">${icono("play")} ${emitiendo ? "Ver ahora" : "Ver el canal ahora"}</button>`;
+  abrirDialogo(`<h3>${esc(titulo)}</h3><p>${esc(canal?.n || "")} · ${emitiendo && fin ? `ahora, hasta las ${hora(fin)}` : cuando(ini, ini + 1)}</p>
     <div class="dlg-opciones">
-      ${ES_MOVIL ? `<button class="dlg-opcion" data-a="avisar">${icono("campana")} ${marcado ? "Quitar el aviso" : "Avisarme cuando empiece"}</button>` : ""}
-      ${puedeGrabar ? `<button class="dlg-opcion" data-a="grabar" ${grabando ? "disabled" : ""}>${icono("grabar")} ${grabando ? "Se va a grabar" : "Grabar"}</button>` : ""}
-      <button class="dlg-opcion" data-a="ver">${icono("play")} Ver el canal ahora</button>
+      ${emitiendo ? ver : ""}
+      ${ES_MOVIL && !emitiendo ? `<button class="dlg-opcion" data-a="avisar">${icono("campana")} ${marcado ? "Quitar el aviso" : "Avisarme cuando empiece"}</button>` : ""}
+      ${puedeGrabar ? `<button class="dlg-opcion" data-a="grabar" ${grabando ? "disabled" : ""}>${icono("grabar")} ${grabando ? (emitiendo ? "Grabándose" : "Se va a grabar") : emitiendo ? "Grabar lo que queda" : "Grabar"}</button>` : ""}
+      ${emitiendo ? "" : ver}
       ${partidoDe(canal, ini) ? `<button class="dlg-opcion" data-a="partido">${icono("deportes")} Ficha del partido</button>` : ""}
     </div>`,
     dlg => {
-      if (ES_MOVIL) dlg.querySelector('[data-a="avisar"]').onclick = () => {
+      const av = dlg.querySelector('[data-a="avisar"]');
+      if (av) av.onclick = () => {
         if (marcado) Avisos.quitar("p:" + canal.c + "|" + ini); else Avisos.anadirPrograma(canal.c, ini, titulo);
         cerrarDialogo(); nota(marcado ? "Aviso quitado" : `Te avisaré a las ${hora(ini - (Ajustes.valores.avisoAntes ?? 10) * 60)}`);
       };

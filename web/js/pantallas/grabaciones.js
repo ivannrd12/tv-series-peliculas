@@ -1,6 +1,6 @@
 /* =============================================================================
-   pantallas/grabaciones.js — «Mis grabaciones» (móvil) y el diálogo para grabar
-   un programa de la guía. La lógica: datos/grabaciones.js.
+   pantallas/grabaciones.js — El diálogo para grabar un programa de la guía.
+   La lógica: datos/grabaciones.js. La lista de lo grabado: pantallas/guardado.js.
    ============================================================================= */
 
 const ESTADOS_GRABACION = {
@@ -26,46 +26,7 @@ async function grabarPrograma(canal, ini, fin, titulo) {
         const error = Grabaciones.programar(canal, ini, fin, titulo);
         await cerrarDialogo();
         nota(error || (yaEmpezado ? "Grabando…" : `Se grabará ${cuando(ini, ini + 1).toLowerCase()}`));
-        if (location.hash === "#/grabaciones" || location.hash.startsWith("#/guia/")) repintarSinMover();   // que se vea marcada
+        if (estado.seccion === "Guardado" || location.hash.startsWith("#/guia/")) repintarSinMover();   // que se vea marcada
       };
     }, "[data-si]");
-}
-
-function mostrarGrabaciones() {
-  estado.seccion = "";
-  const c = marco("Grabaciones", true);
-  const lista = Grabaciones.lista().sort((a, b) => b.ini - a.ini);
-  const fila = g => {
-    const fecha = new Date(g.ini).toLocaleString("es-ES", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
-    const ver = ["lista", "cortada", "sin espacio"].includes(g.estado) && g.bytes > 0;
-    return `<div class="aviso-item grabacion ${g.estado === "grabando" ? "en-curso" : ""}">
-      <span class="txt"><b>${esc(g.titulo)}</b>
-        <small>${esc(g.canal)} · ${fecha} · ${ESTADOS_GRABACION[g.estado] || g.estado}${g.bytes ? " · " + mb(g.bytes) : ""}${g.motivo ? " · " + esc(g.motivo) : ""}</small></span>
-      ${ver ? `<button class="boton-icono" data-ver="${esc(g.id)}" title="Ver">${icono("play")}</button>` : ""}
-      ${g.estado === "grabando" ? `<button class="boton-icono" data-parar title="Parar">${icono("pausa")}</button>` : ""}
-      <button class="quitar" data-borrar="${esc(g.id)}" title="${g.estado === "programada" ? "Cancelar" : "Borrar"}">${icono("cerrar")}</button></div>`;
-  };
-  c.innerHTML = `<div class="avisos">
-    ${lista.length ? lista.map(fila).join("")
-      : `<p class="nota-menu">No hay grabaciones. En la <b>Guía</b>, toca un programa que aún no ha empezado
-         (o el botón ● de la programación de un canal) y elige «Grabar».</p>`}
-  </div>`;
-  c.querySelectorAll("[data-ver]").forEach(b => b.onclick = () => {
-    const g = lista.find(x => x.id === b.dataset.ver);
-    rep.datos = { clave: g.id, directo: true };                  // un archivo del móvil: sin "por dónde ibas"
-    Nativo.reproducir(JSON.stringify({ clave: g.id, titulo: g.titulo, sub: g.canal, directo: false, urls: [g.archivo],
-      inicio: 0, canales: [], teles: [], ajustes: Ajustes.valores }));
-  });
-  c.querySelector("[data-parar]")?.addEventListener("click", () => { Grabaciones.parar(); nota("Grabación parada"); setTimeout(mostrarGrabaciones, 800); });
-  c.querySelectorAll("[data-borrar]").forEach(b => b.onclick = () => {
-    const g = lista.find(x => x.id === b.dataset.borrar);
-    confirmar(g.estado === "programada" ? "Cancelar la grabación" : "Borrar la grabación",
-      g.estado === "programada" ? `No se grabará «${esc(g.titulo)}».` : `Se borrará «${esc(g.titulo)}» de ${ESTE_APARATO}.`,
-      g.estado === "programada" ? "Cancelarla" : "Borrar", () => {
-        Grabaciones.borrar(g.id);
-        setTimeout(() => { if (location.hash === "#/grabaciones") mostrarGrabaciones(); }, 300);
-      });
-  });
-  // Mientras haya una en curso, ir actualizando lo que ocupa
-  if (lista.some(g => g.estado === "grabando")) setTimeout(() => { if (location.hash === "#/grabaciones" && !$(".dialogo-capa")) mostrarGrabaciones(); }, 5000);
 }

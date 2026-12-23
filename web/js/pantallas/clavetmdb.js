@@ -101,7 +101,7 @@ function avisoClaveTmdb() {
   abrirDialogo(`<h3>¿Quieres carátulas y sinopsis?</h3>
     <p>Con una clave gratuita de TMDB verás carátulas, sinopsis, notas y en qué plataformas está cada peli o serie.
       Se tarda unos 5 minutos. Sin ella todo lo demás funciona igual.</p>
-    <p>Puedes ponerla cuando quieras en <b>Ajustes → Carátulas y sinopsis</b>.</p>
+    <p>Puedes ponerla cuando quieras en <b>Ajustes → Tu lista y tu cuenta</b>.</p>
     <div class="dlg-botones"><button class="boton" data-no>Ahora no</button><button class="boton primario" data-si>Poner mi clave</button></div>`,
     dlg => {
       dlg.querySelector("[data-no]").onclick = () => cerrarDialogo();

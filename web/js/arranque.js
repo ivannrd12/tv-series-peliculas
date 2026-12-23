@@ -13,12 +13,21 @@ async function arrancar() {
   if (ES_TELE) Sync.ahora(); else Teles.buscar();
 
   const pendiente = EN_APP && Nativo.listaPendiente ? Nativo.listaPendiente() : "";
-  if (pendiente) { await iniciarDatos(); return recibirLista(JSON.parse(pendiente)); }   // un móvil mandó su lista
-  if (!(await iniciarDatos())) return pantallaLista(true);                               // primera vez
+  if (pendiente) { await iniciarDatos(); esperarPerfil(); return recibirLista(JSON.parse(pendiente)); }   // un móvil mandó su lista
+  if (!(await iniciarDatos())) { esperarPerfil(); return pantallaLista(true); }          // primera vez
 
   if (estado.perfil) await Perfil.abrir(estado.perfil);
   await enrutar();
+  ponerEnMarcha();
+}
 
+/** Primera vez: lo de segundo plano empieza en cuanto haya lista y perfil (sin tener que cerrar y abrir la app). */
+function esperarPerfil() { Eventos.escuchar("perfil", () => { if (Catalogo.items.length) setTimeout(ponerEnMarcha, 1000); }); }
+
+let enMarcha = false;
+function ponerEnMarcha() {
+  if (enMarcha) return;
+  enMarcha = true;
   Meta.empezar();                                   // carátulas, sinopsis y notas que falten
   if (EN_APP) Abierto.empezar();                    // canales en abierto: su emisión gratuita oficial (1 vez al día)
   Vigilancia.configurar();                          // móvil: avisos si usan la cuenta fuera de casa (si está activado)

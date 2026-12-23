@@ -14,12 +14,13 @@
 const RUTAS = [
   ["ficha/", clave => mostrarFicha(clave)],
   ["s/Guía", () => mostrarGuia()],
+  ["s/Guardado", () => mostrarGuardado()],
   ["guia/", clave => mostrarGuiaCanal(clave)],
   ["ajustes", () => mostrarAjustes()],
   ["lista", () => pantallaLista()],
   ["mando", () => mostrarMando()],
   ["avisos", () => mostrarAvisos()],
-  ["grabaciones", () => mostrarGrabaciones()],
+  ["grabaciones", () => mostrarGuardado()],               // (dirección de versiones anteriores)
   ["partido/", id => mostrarPartido(id)],
   ["equipo/", clave => mostrarEquipo(clave)],
   ["s/", seccion => mostrarSeccion(seccion)],

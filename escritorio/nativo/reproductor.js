@@ -172,7 +172,7 @@ function conectar(p, tuberia, intento) {
       evento(m);
     }
   });
-  s.on("error", () => { if (p === proceso && !tubo && intento < 80) setTimeout(() => conectar(p, tuberia, intento + 1), 150); });
+  s.on("error", () => { if (p === proceso && !tubo && intento < 300) setTimeout(() => conectar(p, tuberia, intento + 1), 40); });
   s.on("close", () => { if (tubo === s) tubo = null; });
 }
 
@@ -184,6 +184,9 @@ function cargar() {
   e.entrada = null;                                         // hasta que empiece esta, lo que llegue es de la anterior
   mpv("set_property", "demuxer-max-back-bytes", bytesParaRetroceder());
   mpv("set_property", "start", e.inicio > 0 && !e.directo ? `+${Math.floor(e.inicio)}` : "none");
+  // Al abrir, mpv espera a conocer todas las pistas que anuncia el canal. Muchos anuncian alguna que no llega nunca
+  // (un segundo audio, teletexto…) y se perdían 5–7 s por eso: en directo, como mucho 1 s (0 = lo de siempre).
+  mpv("set_property", "demuxer-lavf-analyzeduration", e.directo ? 1 : 0);
   mpv("set_property", "force-media-title", e.titulo);
   mpv("loadfile", e.urls[e.intento], "replace");
   mpv("set_property", "title", e.titulo + " — TV, series y películas");
@@ -297,7 +300,9 @@ function irACanal(i) {
   infoCanal();
   clearTimeout(e.reintento); e.entrada = null;
   mpv("stop");
-  e.reintento = setTimeout(() => { if (estado === e && !cerrandose) cargar(); }, 600);
+  // (un cambio suelto, casi al momento; si se van pasando canales, se espera más)
+  const seguido = Date.now() - (e.cambio || 0) < 1500; e.cambio = Date.now();
+  e.reintento = setTimeout(() => { if (estado === e && !cerrandose) cargar(); }, seguido ? 600 : 250);
   web.llamar("alCanalReproductor", c.c);          // la web prepara «Datos del partido» del nuevo canal
 }
 
