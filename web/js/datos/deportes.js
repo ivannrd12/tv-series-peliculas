@@ -185,8 +185,19 @@ const Deportes = {
   },
   guardarDato(nombre, y) {
     this._mem[nombre] = y;
-    try { localStorage.setItem("dep:" + nombre, JSON.stringify(y)); } catch (e) { /* lleno: solo en memoria */ }
+    try { localStorage.setItem("dep:" + nombre, JSON.stringify(y)); }
+    catch (e) { this.limpiar(1); }                                 // lleno: este se queda solo en memoria
     return y;
+  },
+  /** Tirar lo guardado hace más de "dias" (partidos de días pasados…): si no, con los meses llenaría el almacén de la app. */
+  limpiar(dias = 7) {
+    try {
+      for (const k of Object.keys(localStorage)) {
+        if (!k.startsWith("dep:")) continue;
+        let t = 0; try { t = JSON.parse(localStorage.getItem(k)).t || 0; } catch (e) { /* estropeado: fuera */ }
+        if (Date.now() - t > dias * 864e5) localStorage.removeItem(k);
+      }
+    } catch (e) { /* sin almacén */ }
   },
 
   // ------------------------------------------------------------- datos
@@ -508,3 +519,5 @@ Eventos.escuchar("perfil", () => Deportes.configurarAvisosGol());
 Eventos.escuchar("teles", () => Deportes.configurarAvisosGol());
 // Al cambiar de día o con guía nueva: partidos de hoy y mañana
 Eventos.escuchar("guia", () => Deportes.actualizar().catch(() => {}));
+
+setTimeout(() => Deportes.limpiar(), 15_000);                     // con la app ya abierta, sin prisa

@@ -21,6 +21,10 @@
 - Un uso de fuera de casa se confirma en unos 40 segundos (antes, minuto y medio).
 - Si el proveedor ya ha dado por cerrado lo que veías, no se esperan los 5 minutos de margen.
 
+**En todos los aparatos**
+
+- Los datos de deportes de días pasados se borran solos (antes se iban acumulando).
+
 **Ordenador**
 
 - Al abrir un canal ya no asoma el «Drop files or URLs to play here»: pone «Abriendo…» y el nombre.

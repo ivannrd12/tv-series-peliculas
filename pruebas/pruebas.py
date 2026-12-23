@@ -898,6 +898,8 @@ def equipo(nav, srv):
     # NBA y WNBA repiten números para equipos distintos
     a.js("Deportes.alternarFavorito({ id: 9, n: 'Warriors', dep: 'basketball' })")
     R.comprobar("el 9 de la NBA no es el 9 de la WNBA", a.js("Deportes.esFavorito(9, familiaDe('nba'))") and not a.js("Deportes.esFavorito(9, familiaDe('wnba'))"))
+    a.js("localStorage.setItem('dep:dia:esp.1:2026-01-01', JSON.stringify({ t: 1, datos: [] })); Deportes.limpiar()")
+    R.comprobar("los datos de deportes viejos se borran (y los de hoy no)", a.js("!localStorage.getItem('dep:dia:esp.1:2026-01-01') && Object.keys(localStorage).some(k => k.startsWith('dep:dia:'))"))
     a.ir("#/equipo/99999", 0.8)
     R.comprobar("un equipo que no está: se explica", "No sigues ninguna competición" in a.js("$('#contenido').textContent"))
     R.sin_errores(a, "equipo"); a.cerrar()
