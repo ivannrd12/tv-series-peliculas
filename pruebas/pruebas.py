@@ -596,7 +596,7 @@ def deportes(nav, srv):
       equipoEnTexto('Rayo Vallecano', normalizar('Rayo - Betis')),
       equipoEnTexto('Barcelona', normalizar('FC Barcelona - Girona'))]""")
     R.comprobar("reconoce los equipos en la guía sin confundirlos", casos == [True, True, False, False, True, True], casos)
-    a.js("Deportes.actualizar()"); a.esperar(1.0)
+    a.js("renovarDeportes()"); a.esperar(1.0)
     R.comprobar("sin clave: los datos de fútbol funcionan desde el principio", a.js("Deportes.activo()") and a.js("Deportes.partidos.length") == 1)
     a.ir("#/ajustes", 0.8)
     R.comprobar("solo partidos de las competiciones que se siguen", a.js("Deportes.partidos.map(p => p.id)") == [1001], a.js("Deportes.partidos"))
@@ -641,7 +641,7 @@ def deportes(nav, srv):
     a.js("Deportes.actualizar()"); a.esperar(3.5)
     R.comprobar("sin red: se sigue viendo lo último guardado", a.js("Deportes.partidos.length") == 1)
     # Desactivar los datos de fútbol: nada de escudos ni peticiones
-    a.js("Ajustes.poner('deportes', false); Deportes.actualizar()"); a.esperar(0.3)
+    a.js("Ajustes.poner('deportes', false); renovarDeportes()"); a.esperar(0.3)
     R.comprobar("se pueden desactivar en Ajustes", a.js("Deportes.partidos.length") == 0 and a.js("!Deportes.enCanal(Catalogo.items.find(i => i.n === 'M+ LaLiga TV').c)"))
     R.sin_errores(a, "deportes"); R.sin_errores(b, "deportes (B)")
     a.cerrar(); b.cerrar()
@@ -652,7 +652,7 @@ def ficha_partido(nav, srv):
     print("Ficha del partido y competiciones que sigues")
     a = preparado(nav, nombre="Móvil A")
     a.js(GUIA_FALSA)
-    a.js("Deportes.actualizar()"); a.esperar(1.0)
+    a.js("renovarDeportes()"); a.esperar(1.0)
     # Competiciones: por defecto, y la Premier no sale
     R.comprobar("por defecto: LaLiga, Champions…, y no la Premier", a.js("Deportes.sigue('esp.1') && Deportes.sigue('uefa.champions') && !Deportes.sigue('eng.1')") and a.js("Deportes.partidos.length") == 1)
     a.ir("#/ajustes", 0.8)
@@ -710,7 +710,7 @@ def ficha_partido(nav, srv):
     R.sin_errores(a, "ficha del partido")
     a.cerrar()
     t = preparado(nav, tele=True, nombre="Tele")
-    t.js(GUIA_FALSA); t.js("Deportes.actualizar()"); t.esperar(1.0)
+    t.js(GUIA_FALSA); t.js("renovarDeportes()"); t.esperar(1.0)
     t.ir("#/partido/1001", 1.5)
     R.comprobar("en la tele: el foco empieza en «Ir en…»", "M+ LaLiga TV" in t.js("document.activeElement.textContent"))
     R.sin_errores(t, "ficha del partido (tele)")
@@ -727,7 +727,7 @@ def datos_partido(nav, srv):
       const c = Catalogo.items.find(i => i.n === 'M+ LaLiga TV').c;
       Catalogo.epg.canales[c] = [[0, x, 'Otro'], [x, x + 120, 'DIRECTO LaLiga EA Sports: Barcelona - Real Madrid · LaLiga EA Sports']];
       window.__iniPartido = b + x * 60; })()""")
-    a.js("Deportes.actualizar()"); a.esperar(1.0)
+    a.js("renovarDeportes()"); a.esperar(1.0)
     a.js("Deportes.alternarFavorito({ id: 533, n: 'Villarreal' })")
     a.js("""window.__vivo = [[1001, [529, 'Barcelona'], [541, 'Real Madrid'], 0, 0, 10], [1003, [533, 'Villarreal'], [543, 'Real Betis'], 0, 0, 10]]""")
     canal = a.js("Catalogo.items.find(i => i.n === 'M+ LaLiga TV').c")
@@ -793,7 +793,7 @@ def otros_deportes(nav, srv):
     a.js("""(() => { const dep = Catalogo.items.filter(i => i.d && i.t === 'Deportes');
       Catalogo.epg.canales[dep[2].c] = [[0, 200, 'Otro'], [200, 330, 'DIRECTO NBA: Los Angeles Lakers - Boston Celtics']];
       window.__iniNba = Catalogo.epg.base + 200 * 60; })()""")
-    a.js("Deportes.alternarCompeticion('nba'); Deportes.actualizar()"); a.esperar(1.2)
+    a.js("Deportes.alternarCompeticion('nba'); renovarDeportes()"); a.esperar(1.2)
     R.comprobar("la NBA se sigue como cualquier competición", a.js("Deportes.partidos.some(p => p.id === 2001 && p.deporte === 'basketball')"))
     canal = a.js("Catalogo.items.filter(i => i.d && i.t === 'Deportes')[2].c")
     R.comprobar("y su partido sale en el canal de la guía", a.js(f"Deportes.enCanal({json.dumps(canal)})?.id") == 2001)
@@ -821,7 +821,7 @@ def otros_deportes(nav, srv):
       window.__iniNba2 = Catalogo.epg.base + 240 * 60;
       const ayer = new Date(Date.now() - 864e5); window.__nbaDiaUS = `${ayer.getFullYear()}${String(ayer.getMonth() + 1).padStart(2, '0')}${String(ayer.getDate()).padStart(2, '0')}`;
       Object.keys(localStorage).filter(k => k.startsWith('dep:dia:nba:')).forEach(k => localStorage.removeItem(k)); Deportes._mem = {}; })()""")
-    a.js("Deportes.actualizar()"); a.esperar(1.2)
+    a.js("renovarDeportes()"); a.esperar(1.2)
     canal2 = a.js("Catalogo.items.filter(i => i.d && i.t === 'Deportes')[1].c")
     R.comprobar("el partido de esta madrugada, que ESPN pone en el día anterior (EE. UU.), también se trae", a.js("Deportes.partidos.some(p => p.id === 2002)"))
     R.comprobar("partido de la guía sin «DIRECTO» y con la ciudad (Golden State-Phoenix Suns)", a.js(f"(Deportes._porCanal = null, Deportes.enCanal({json.dumps(canal2)})?.id)") == 2002)
@@ -992,7 +992,7 @@ def primera_vez(nav, srv):
 def equipo(nav, srv):
     print("Ficha del equipo: todas sus competiciones juntas")
     a = preparado(nav)
-    a.js(GUIA_FALSA); a.js("Deportes.actualizar()"); a.esperar(0.8)
+    a.js(GUIA_FALSA); a.js("renovarDeportes()"); a.esperar(0.8)
     a.js("Deportes.alternarFavorito({ id: 529, n: 'Barcelona', dep: 'soccer' })"); a.ir("#/", 0.8)
     R.comprobar("tus equipos salen en Inicio", a.js("document.querySelector('.chip-equipo')?.textContent") == "Barcelona")
     a.js("document.querySelector('.chip-equipo').click()"); a.esperar(1.0)
@@ -1024,7 +1024,7 @@ def equipo(nav, srv):
     a.ir("#/equipo/99999", 0.8)
     R.comprobar("un equipo que no está: se explica", "No sigues ninguna competición" in a.js("$('#contenido').textContent"))
     R.sin_errores(a, "equipo"); a.cerrar()
-    t = preparado(nav, tele=True); t.js(GUIA_FALSA); t.js("Deportes.actualizar()"); t.esperar(0.8)
+    t = preparado(nav, tele=True); t.js(GUIA_FALSA); t.js("renovarDeportes()"); t.esperar(0.8)
     for ruta in ["#/partido/1001", "#/equipo/529"]:
         t.ir(ruta, 1.2)
         for _ in range(14): t.pag.keyboard.press("ArrowDown"); t.esperar(0.06)

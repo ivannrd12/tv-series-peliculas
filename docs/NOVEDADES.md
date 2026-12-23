@@ -24,6 +24,10 @@
 - **Ficha del equipo**: foto de su estadio (de Wikipedia) y sus colores, la temporada en cifras, en casa y fuera,
   goleadores y asistentes, plantilla y últimos resultados, que solo se enseñan si los pides.
 
+**El móvil como mando**
+
+- Las teclas pulsadas muy seguidas llegan siempre en su orden.
+
 **Para empezar**
 
 - **Recién instalada, todo funciona a la primera**: antes, deportes, avisos y conexión no empezaban hasta reabrir la app.

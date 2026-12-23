@@ -30,12 +30,21 @@ function mostrarMando() {
     <div class="m-escribir"><input id="m-texto" placeholder="Escribir en la tele (buscar)…" enterkeyhint="send"><button class="boton" id="m-enviar">Enviar</button></div>
     <p class="nota-menu" id="m-estado"></p>
   </div>`;
+  // Las órdenes van en fila, de una en una: si no, dos teclas muy seguidas podían llegar cambiadas de orden
+  const decir = t => { const e = $("#m-estado"); if (e) e.textContent = t; };
+  let fila = [], mandando = false;
   const mandar = async cuerpo => {
-    try {
-      const r = await fetch(`http://${tele.ip}:${tele.puerto || 8738}/mando`, { method: "POST",
-        headers: { "Content-Type": "application/json" }, body: JSON.stringify(cuerpo) });
-      $("#m-estado").textContent = r.ok ? "" : "La tele no ha entendido la orden";
-    } catch (e) { $("#m-estado").textContent = `${tele.nombre} no responde. ¿Está encendida y con la app?`; }
+    fila.push(cuerpo);
+    if (mandando) return;
+    mandando = true;
+    while (fila.length) {
+      try { await pedir(`http://${tele.ip}:${tele.puerto || 8738}/mando`, fila.shift(), 4000); decir(""); }
+      catch (e) {
+        if (/^HTTP/.test(e.message)) { decir("La tele no ha entendido la orden"); continue; }
+        fila = []; decir(`${tele.nombre} no responde. ¿Está encendida y con la app?`);      // lo pulsado mientras tanto ya no vale
+      }
+    }
+    mandando = false;
   };
   c.querySelectorAll("[data-o]").forEach(x => x.onclick = () => { try { navigator.vibrate?.(12); } catch (e) {} mandar({ o: x.dataset.o }); });
   c.querySelectorAll("[data-tele]").forEach(x => x.onclick = () => { localStorage.setItem("mando-tele", x.dataset.tele); mostrarMando(); });

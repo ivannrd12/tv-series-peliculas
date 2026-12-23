@@ -252,6 +252,17 @@ class Aparato:
                                                "nombre": json.dumps(nombre), "caja": PUERTO_CAJA})
         if escritorio:
             self.pag.add_init_script("window.Nativo.escritorio = true")
+        # Volver a pedir los partidos como si fuera la primera vez. La app ya los pide sola al arrancar: si esa petición
+        # llegaba antes de que la prueba preparase su partido, se quedaban los viejos (fallaba a veces en GitHub)
+        self.pag.add_init_script("""window.renovarDeportes = async () => {
+          await Promise.allSettled(Object.values(Deportes._pidiendo));
+          const viejos = new Set([...Object.keys(Deportes._mem), ...Object.keys(localStorage).filter(k => k.startsWith('dep:')).map(k => k.slice(4))].filter(k => k.startsWith('dia:')));
+          for (const k of viejos) {
+            delete Deportes._mem[k]; localStorage.removeItem('dep:' + k);
+            for (const c of Conexion.cajas()) await pedir(c + '/deportes', { k, t: 0, datos: [] }, 2000).catch(() => {});
+          }
+          return Deportes.actualizar();
+        };""")
         self.pag.goto(f"http://127.0.0.1:{PUERTO_WEB}/web/index.html")
         self.esperar(1.0)
 
