@@ -67,8 +67,8 @@ async function analizar(canal) {
   const debil = senal !== null && senal < 40;
   if (!hayRed) lineas.push("✗ Sin conexión a ninguna red");
   else if (senal !== null) lineas.push(`${debil ? "✗" : "✓"} Wi‑Fi: señal del ${senal} %`);
-  else lineas.push("✓ Conectado por cable");
-  lineas.push(mbps < 0 ? "✗ Internet no responde" : `${mbps < 8 ? "✗" : "✓"} Internet: ${mb(mbps)} Mb/s`);
+  else lineas.push("✓ Conectado a la red de casa");
+  lineas.push(mbps < 0 ? (ms < 0 ? "✗ Internet no responde" : "· No se ha podido medir la velocidad de internet") : `${mbps < 8 ? "✗" : "✓"} Internet: ${mb(mbps)} Mb/s`);
   const servidor = "el servidor del proveedor" + (host ? ` (${host})` : "");
   lineas.push(ms < 0 ? "✗ El servidor del proveedor no responde"
     : `${ms > 800 || codigo >= 400 ? "✗" : "✓"} Servidor del proveedor: responde en ${ms} ms${codigo >= 400 ? ` pero rechaza la cuenta (error ${codigo})` : ""}`);
@@ -83,7 +83,7 @@ async function analizar(canal) {
     : mbps >= 0 && mbps < 8 ? `Tu conexión a internet va lenta ahora mismo (${mb(mbps)} Mb/s). Puede que otro aparato de casa esté descargando.`
     : ms < 0 ? `Tu internet va bien, pero ${servidor} no responde. Es cosa del proveedor: espera unos minutos.`
     : [401, 403, 404].includes(codigo) ? `Tu internet va bien, pero ${servidor} rechaza la cuenta. Puede que otro aparato la esté usando o que haya caducado.`
-    : corto ? `Tu internet va bien (${mb(mbps)} Mb/s), pero el proveedor solo está enviando este canal a ${mb(canal.recibe / 1e6)} Mb/s y necesita ${mb(canal.necesita / 1e6)}. Suele pasar en partidos importantes.`
+    : corto ? `Tu internet va bien${mbps > 0 ? ` (${mb(mbps)} Mb/s)` : ""}, pero el proveedor solo está enviando este canal a ${mb(canal.recibe / 1e6)} Mb/s y necesita ${mb(canal.necesita / 1e6)}. Suele pasar en partidos importantes.`
     : ms > 800 ? `Tu internet va bien, pero ${servidor} tarda mucho en responder (${ms} ms): está saturado.`
     : canal.reconexiones >= 3 ? `Tu red y el proveedor van bien, pero este canal se ha cortado ${canal.reconexiones} veces. Parece cosa de este canal: prueba otro.`
     : "Ahora mismo todo va bien (red, internet y proveedor). El corte fue momentáneo o es cosa de este canal.";

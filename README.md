@@ -24,11 +24,11 @@ Todo se descarga de la página **[Releases](../../releases/latest)** (última ve
 - **Partidos de hoy** con escudos, competición y canal; **ficha del partido** (clasificación en directo,
   racha, alineaciones, qué se juegan) y **avisos de gol sin spoilers** (de ESPN, gratis y sin clave).
 - **Seguir viendo**, siguiente episodio automático, idioma de audio y subtítulos a elegir.
-- **Pausa y retroceso en directo** (hasta 30 minutos) y cambio de canal sin salir del vídeo.
+- **Pausa y retroceso en directo** (hasta 30 minutos), cambio de canal sin salir del vídeo y reconexión sola si se corta.
 - **Grabar programas** (justo el programa, sin grabar sin fin) en el móvil y el ordenador.
 - **Descargas** de películas y capítulos para verlos sin internet (móvil y ordenador).
 - **Perfiles** con avatar, favoritos y vistos; se sincronizan solos con la tele de casa.
-- **Enviar a la tele** lo que eliges en el móvil, y **usar el móvil como mando** (de la tele o del ordenador).
+- **Enviar a la tele** lo que eliges en el móvil o el ordenador (también por DLNA), y **usar el móvil como mando** (de la tele o del ordenador).
 - **Canales en abierto gratis** (emisiones oficiales de TDTChannels) para no gastar la conexión de tu cuenta.
 - **Tu contraseña protegida**, aviso si usan tu cuenta fuera de casa y **diagnóstico de cortes** claro.
 

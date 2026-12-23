@@ -411,9 +411,9 @@ function quitarPanel() { if (panel) mandar({ name: "osd-overlay", id: 1, format:
 
 const t = (k, q) => `<tt><font color="#ffcc66">${k.padEnd(9, "\u00a0")}</font></tt> ${q}<br>`;
 const AYUDA = "<b>Teclas</b><br><br>"
-  + t("Espacio", "Pausa") + t("◀ ▶", "10 segundos atrás / adelante") + t("▲ ▼", "Cambiar de canal (en pelis, 1 minuto)")
+  + t("Espacio", "Pausa") + t("◀ ▶", "10 segundos atrás / adelante") + t("▲ ▼", "Canal (en pelis, 1 minuto)")
   + t("0–9", "Ir a un canal por su número") + t("Retroceso", "Canal anterior") + t("Intro", "Qué estoy viendo")
-  + "<br>" + t("I", "Datos del partido") + t("A", "Cambiar el audio") + t("S", "Subtítulos") + t("P", "Forma de la imagen (rellenar, 16:9…)")
+  + "<br>" + t("I", "Datos del partido") + t("A", "Cambiar el audio") + t("S", "Subtítulos") + t("P", "Forma de la imagen (16:9, 4:3)")
   + t("F", "Pantalla completa (o doble clic)") + t("+ −", "Volumen (o la rueda del ratón)") + t("M", "Silencio")
   + "<br>" + t("D", "¿Por qué se corta?") + t("H", "Esta ayuda") + t("Esc", "Cerrar el vídeo");
 

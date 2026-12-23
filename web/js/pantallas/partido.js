@@ -41,7 +41,7 @@ async function mostrarPartido(id) {
       ${escudo(f.visit, "der")}
     </header>
     <div class="fp-botones">
-      ${canales.map(k => `<button class="boton primario" data-ver="${esc(k.c)}">${icono("play")} ${empezado ? "Ver" : "Ir"} en ${esc(k.n)}</button>`).join("")}
+      ${canales.map(k => `<button class="boton primario" data-ver="${esc(k.c)}">${icono("play")} ${empezado ? "Ver en" : "Abrir"} ${esc(k.n)}</button>`).join("")}
       ${!empezado && canales.length && (ES_MOVIL || Grabaciones.disponible()) ? `<button class="boton" data-avisar>${icono("campana")} Avisar o grabar</button>` : ""}
       ${!canales.length ? `<p class="fp-nota">No sale en la guía de ningún canal de tu lista.</p>` : ""}
     </div>
@@ -62,7 +62,7 @@ async function mostrarPartido(id) {
   const av = c.querySelector("[data-avisar]");
   if (av) av.onclick = () => dialogoProgramaFuturo(canales[0], Deportes.inicioEnGuia(f.id) || f.ini, `${f.local.n} - ${f.visit.n}`,
     () => reproducir(canales[0].c, 0, canales.map(k => k.c)));
-  if (modoTele()) c.querySelector(".fp-botones .boton")?.focus();
+  if (conTeclado()) c.querySelector(".fp-botones .boton")?.focus();
 
   // Cada bloque se rellena cuando llega lo suyo (y si ya no se está en esta ficha, nada)
   const sigue = () => estado.seccion === "Partido" && location.hash.endsWith("/" + id);

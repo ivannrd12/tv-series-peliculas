@@ -112,6 +112,8 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
     private boolean gratis;                     // urls.get(0) es la emisión gratuita oficial
     /** Este móvil está viendo algo con la cuenta ahora (lo consulta VigilaCuenta). */
     static volatile boolean usandoCuenta;
+    /** Cuándo dejó de usarla (el proveedor tarda en enterarse). */
+    static volatile long dejoDeUsar;
     private int intento;
     private final List<Canal> canales = new ArrayList<>();
     private int canalActual;
@@ -190,6 +192,7 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
         if (directo) abrirDirecto();
         else abrirNormal(0, inicioMs);
         reloj.post(refresco);
+        if (!directo) reloj.postDelayed(apuntarSitio, 60_000);
         if (enTele) avisar(null, "Mantén OK: audio, subtítulos e imagen");
     }
 
@@ -266,7 +269,11 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
                 // DefaultDataSource: internet (http) y también archivos del móvil (descargas)
                 .setMediaSourceFactory(new DefaultMediaSourceFactory(new DefaultDataSource.Factory(this, http)))
                 .setLoadControl(reserva)
+                .setHandleAudioBecomingNoisy(true)                 // al quitar los auriculares, pausa (no sigue por el altavoz)
                 .build();
+        // En el móvil: con una llamada u otra app con sonido, pausa y luego sigue
+        if (!enTele) player.setAudioAttributes(new androidx.media3.common.AudioAttributes.Builder()
+                .setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true);
         // Idioma del audio y subtítulos según los Ajustes de la app
         androidx.media3.common.TrackSelectionParameters.Builder pistas = player.getTrackSelectionParameters().buildUpon()
                 .setPreferredAudioLanguage("orig".equals(audio) ? null : audio);
@@ -464,6 +471,7 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
     /** Tele: apuntar en su receptor qué se está viendo (lo consultan los móviles de casa). */
     private void apuntarViendo(boolean viendoAlgo) {
         boolean conCuenta = viendoAlgo && !(gratis && intento == 0);   // lo gratuito no ocupa la cuenta
+        if (usandoCuenta && !conCuenta) dejoDeUsar = System.currentTimeMillis();
         usandoCuenta = conCuenta && !enTele;
         if (enTele) ReceptorService.ponerViendo(ReceptorService.nombreTele(this), conCuenta ? titulo : "");
         if (enTele) ReceptorService.marcarPartido(ReceptorService.nombreTele(this), viendoAlgo ? partidoActual : 0);
@@ -870,7 +878,7 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
     private TextView panelTexto, avisoGol;
     private String canalAvisadoWeb = "";
 
-    /** Partido (id de API-Football) del canal que se ve ahora, o 0. Lo usan Goles (no avisar de él) y la caja. */
+    /** Partido (id de ESPN) del canal que se ve ahora, o 0. Lo usan Goles (no avisar de él) y la caja. */
     static volatile long partidoActual;
 
     static void ponerPanel(String clave, String html, long partido) {
@@ -1252,10 +1260,12 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
             return;
         }
         if (player != null) {                      // peli/serie: guardar el punto y cerrar la conexión
+            guardarSitio();                        // si la tele se apaga y Android cierra la app, no se pierde
             posAlParar = player.getCurrentPosition();
             player.pause();
             player.stop();
             parado = true;
+            soltada(true);
         }
     }
 
@@ -1267,12 +1277,32 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
             parado = false;
             player.seekTo(posAlParar);
             player.prepare();
+            soltada(false);
         }
     }
+
+    /** Peli o serie en segundo plano: ya no gasta la conexión de la cuenta (y al volver, sí). Que lo sepan la caja y la web:
+     *  antes seguía saliendo «en uso» en todos los aparatos hasta que se cerraba del todo. */
+    private void soltada(boolean si) {
+        apuntarViendo(!si);
+        MainActivity.ejecutarEnWeb("window.alSoltarConexion && alSoltarConexion(" + si + ")");
+    }
+
+    /** Por dónde va la peli o el capítulo, a la web (cada minuto y al dejar de verse la app). */
+    private void guardarSitio() {
+        if (directo || player == null || terminado) return;
+        long dur = player.getDuration(), pos = player.getCurrentPosition();
+        if (dur == C.TIME_UNSET || dur <= 0 || player.getPlaybackState() == Player.STATE_IDLE) return;
+        MainActivity.ejecutarEnWeb("window.alGuardarSitio && alGuardarSitio(" + JSONObject.quote(clave) + "," + pos / 1000 + "," + dur / 1000 + ")");
+    }
+    private final Runnable apuntarSitio = new Runnable() {
+        @Override public void run() { if (player != null && player.isPlaying()) guardarSitio(); reloj.postDelayed(this, 60_000); }
+    };
 
     @Override
     protected void onDestroy() {
         super.onDestroy();
+        if (usandoCuenta) dejoDeUsar = System.currentTimeMillis();
         usandoCuenta = false;
         if (actual == this) { actual = null; partidoActual = 0; }
         DescargaServicio.pausarPorVideo(this, false);

@@ -22,6 +22,27 @@ const Tmdb = {
   },
 };
 
+/** Lo que solo hace falta en la ficha: imagen de fondo, duración y reparto (se pide al abrirla y se recuerda mientras la app está abierta). */
+const Detalle = {
+  cache: new Map(),
+  sabido(i) { return this.cache.get(i.c) || null; },
+  async de(i) {
+    if (this.cache.has(i.c)) return this.cache.get(i.c);
+    const m = Meta.datos.get(i.c);
+    if (!m || !claveTmdb()) return null;
+    const d = await Tmdb.pedir(`/${i.t === "Series" ? "tv" : "movie"}/${m[0]}`, { append_to_response: "credits" });
+    const min = d.runtime || 0;
+    const r = {
+      fondo: d.backdrop_path ? `https://image.tmdb.org/t/p/w1280${d.backdrop_path}` : "",
+      duracion: min ? (min >= 60 ? `${Math.floor(min / 60)} h ${min % 60 ? `${min % 60} min` : ""}`.trim() : `${min} min`) : "",
+      reparto: (d.credits?.cast || []).slice(0, 5).map(x => x.name),
+      direccion: (d.credits?.crew || []).filter(x => x.job === "Director").map(x => x.name).concat((d.created_by || []).map(x => x.name)).slice(0, 2),
+    };
+    this.cache.set(i.c, r);
+    return r;
+  },
+};
+
 const Donde = {
   cache: new Map(),
   /** Películas y series que coinciden con lo buscado. */

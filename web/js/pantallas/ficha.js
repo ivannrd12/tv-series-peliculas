@@ -4,7 +4,9 @@
    ============================================================================= */
 
 async function mostrarFicha(clave) {
-  const c = marco("", true);
+  const que = Catalogo.porClave.get(clave)?.t;
+  if (que === "Series" || que === "Películas") estado.seccion = que;         // en el menú, la sección de lo que se ve (aunque se venga de Inicio)
+  const c = marco(que || "", true);
   c.innerHTML = `<div class="cargando"><div class="girando"></div></div>`;
   const it = Catalogo.porClave.get(clave);
   if (!it) { c.innerHTML = `<div class="cargando">No encontrado.</div>`; return; }
@@ -25,26 +27,32 @@ async function mostrarFicha(clave) {
         pos: p ? p.pos : 0, ultimo: e.c === ultimo };
     }) }));
   }
-  $("#titulo").textContent = d.n;
   const serie = d.t === "Series";
   let epVer = null;
   if (serie) {
     const todos = d.temporadas.flatMap(t => t.eps);
-    epVer = todos.filter(e => e.p > 0).pop();
-    if (!epVer) { const i = todos.findIndex(e => e.ultimo); epVer = i >= 0 ? (todos[i + 1] || todos[i]) : todos[0]; }
+    // El que se dejó a medias más recientemente; si después se vio otro hasta el final, el siguiente a ese
+    const cuandoSe = e => Perfil.prog[e.c]?.[2] || 0;
+    const aMedias = todos.filter(e => e.p > 0).sort((a, b) => cuandoSe(b) - cuandoSe(a))[0];
+    const i = todos.findIndex(e => e.ultimo), horaUltimo = (Perfil.U[it.c]?.[1] || 0) / 1000;
+    if (aMedias && (i < 0 || todos[i] === aMedias || cuandoSe(aMedias) >= horaUltimo)) epVer = aMedias;
+    else epVer = i >= 0 ? (todos[i + 1] || todos[i]) : todos[0];
   }
   const reanudar = serie ? epVer && epVer.pos > 0 : d.pos > 0;
   const textoPlay = serie ? `${reanudar ? "Reanudar" : "Ver"} ${epVer ? epVer.t : ""}`
     : reanudar ? `Reanudar ${tiempo(d.pos)}` : "Reproducir";
   // Sin repetir: la categoría a veces es también uno de los géneros ("Drama · … · Drama")
   const grupo = d.g && !d.generos.toLowerCase().split(", ").includes(String(d.g).toLowerCase()) ? d.g : "";
-  const datos = [d.r ? "★ " + d.r : "", d.a, d.generos, d.s, grupo].filter(Boolean).join("  ·  ");
+  const mas = Detalle.sabido(it) || {};
+  const datos = [d.a, mas.duracion, d.s, d.generos, grupo].filter(Boolean).map(esc).join('<i class="sep">·</i>');
+  const gente = [mas.direccion?.length ? `<b>${serie ? "Creada por" : "Dirección"}</b> ${esc(mas.direccion.join(", "))}` : "",
+    mas.reparto?.length ? `<b>Reparto</b> ${esc(mas.reparto.join(", "))}` : ""].filter(Boolean).join("<br>");
   c.innerHTML = `<div class="ficha">
-    <div class="fondo" style="background-image:url('${esc(d.l)}')"></div>
+    <div class="fondo ${mas.fondo ? "nitido" : ""}" style="background-image:url('${esc(mas.fondo || d.l)}')"></div>
     <div class="cuerpo">
-      ${d.l ? `<img class="poster" src="${esc(d.l)}" alt="" onerror="this.style.visibility='hidden'">` : `<div class="poster"></div>`}
+      ${d.l ? `<img class="poster" src="${esc(d.l)}" alt="" onerror="this.nextElementSibling.hidden=false;this.remove()">` : ""}<div class="poster sin" ${d.l ? "hidden" : ""} style="background:linear-gradient(135deg,hsl(${colorDe(d.n)} 45% 22%),#14161c)">${esc(iniciales(d.n))}</div>
       <div style="flex:1;min-width:0">
-        <h2>${esc(d.n)}</h2><div class="datos">${esc(datos)}</div>
+        <h2>${esc(d.n)}</h2><div class="datos">${d.r ? `<span class="nota-tmdb">★ ${String(d.r).replace(".", ",")}</span>` : ""}${datos}</div>
         <div class="botones">
           <button class="boton principal" id="play">${icono("play")}${esc(textoPlay)}</button>
           ${reanudar ? `<button class="boton" id="cero">${icono("reiniciar")}Desde el principio</button>` : ""}
@@ -53,10 +61,15 @@ async function mostrarFicha(clave) {
           <button class="boton" id="trailer">${icono("trailer")}Tráiler</button>
         </div>
         ${d.sinopsis ? `<p class="sinopsis">${esc(d.sinopsis)}</p>` : ""}
+        ${gente ? `<p class="gente">${gente}</p>` : ""}
         ${serie ? `<div class="episodios"><div class="cab"><div class="fila-titulo" style="margin:0">Episodios</div>
           <select id="temp">${d.temporadas.map(t => `<option value="${t.t}">Temporada ${t.t}</option>`).join("")}</select></div>
           <div id="eps"></div></div>` : ""}
       </div></div></div>`;
+  // Fondo, duración y reparto: al llegar, se repinta sin perder el sitio (una sola vez)
+  if (!Detalle.sabido(it)) Detalle.de(it).then(x => {
+    if (x && location.hash === "#/ficha/" + encodeURIComponent(clave) && !$(".dialogo-capa") && !reproductorAbierto()) repintarSinMover();
+  }).catch(() => {});
   // Con "Ver en la tele" elegido, todo se manda a la tele (reproducir lo envía)
   $("#play").onclick = () => serie ? reproducir(epVer.c, epVer.pos || 0) : reproducir(d.c, d.pos || 0);
   if ($("#cero")) $("#cero").onclick = () => reproducir(serie ? epVer.c : d.c, 0);
@@ -114,4 +127,6 @@ async function mostrarFicha(clave) {
       estado.relojBajadas = setTimeout(() => { if (document.contains(peli || $("#eps"))) refrescarBajadas(); }, 2000);
   }
   refrescarBajadas();
+  estado.refrescarBajadas = refrescarBajadas;
 }
+Eventos.escuchar("bajadas", () => estado.refrescarBajadas?.());

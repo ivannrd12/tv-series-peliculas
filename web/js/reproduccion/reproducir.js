@@ -54,6 +54,7 @@ function reproducirNativo(clave, inicio = 0, canales = null, ocupada = false) {
     return { c, n: it.n, u: urls, a: textoAhora(c), g: gratis };
   }).filter(Boolean) : [];
   if (canales) rep.canales = canales;
+  rep.enviados = lista;                                         // lo que se le ha pasado al reproductor (ver alCanalReproductor)
   const bajada = puedeBajar() && Nativo.descargada(clave);
   const { urls, gratis } = bajada ? { urls: [bajada], gratis: false }
     : d.directo ? Abierto.urlsCanal(clave, d.url, ocupada) : { urls: urlsDe(d.url, false), gratis: false };
@@ -91,7 +92,7 @@ function datosReproduccion(clave) {
   Perfil.visto(clave);
   const [ahora, despues] = it.d ? Catalogo.ahora(clave) : [null, null], p = Perfil.progreso(clave);
   return { url: it.u, ext: extension(it.u), directo: it.d, hls: it.d ? Catalogo.candidatosHLS(it.u) : [],
-    pos: p ? p.pos : 0, titulo: it.n, sub: it.g, ahora: ahora && ahora[2], despues: despues && despues[2],
+    pos: p ? p.pos : 0, titulo: it.n, sub: it.d ? it.g : "", ahora: ahora && ahora[2], despues: despues && despues[2],
     siguiente: null, fav: Perfil.esFav(clave), clave_fav: clave };
 }
 
@@ -108,10 +109,19 @@ function publicarSeguirViendo() {
   Nativo.seguirViendo(JSON.stringify(items));
 }
 
+/** Pelis y capítulos: por dónde vas, de vez en cuando mientras se ve (por si se apaga el aparato) o al poner otra cosa encima. */
+window.alGuardarSitio = (clave, pos, dur) => Perfil.guardarProgreso(clave, pos, dur);
+
+/** Android: una peli o serie se queda en segundo plano (o vuelve): la conexión de la cuenta se suelta (o se coge otra vez). */
+window.alSoltarConexion = soltada => {
+  if (soltada && Conexion.viendoAqui) { rep.enPausa = Conexion.queAqui; Conexion.avisarViendo(""); }
+  else if (!soltada && rep.enPausa) { Conexion.avisarViendo(rep.enPausa); rep.enPausa = ""; }
+};
+
 /** Android avisa al cerrar el vídeo: se guarda por dónde ibas, se apunta qué funcionó
  *  y, si acabó un episodio, se pone el siguiente. */
 window.alSalirDelReproductor = (clave, pos, dur, terminado, resultado) => {
-  Vivo.parar();
+  Vivo.parar(); rep.enPausa = "";
   const d = rep.datos;
   // Apuntar qué ha funcionado y qué no (para ocultar o marcar lo caído)
   if (resultado) { (resultado.bien || []).forEach(c => Caidos.bien(c)); (resultado.fallos || []).forEach(c => Caidos.fallo(c)); }

@@ -36,7 +36,7 @@ Eventos.escuchar("conexion", c => pintarEstadoCuenta(c));
 async function permitirConexion() {
   if (reproductorAbierto()) return true;                       // ya se está viendo algo aquí (cambio de canal)
   const g = Grabaciones.enCurso();
-  if (g) return preguntarConexion(`Este móvil está grabando <b>«${esc(g.titulo)}»</b>. Si ves otra cosa, la grabación se parará.`);
+  if (g) return preguntarConexion(`${ESTE_APARATO[0].toUpperCase() + ESTE_APARATO.slice(1)} está grabando <b>«${esc(g.titulo)}»</b>. Si ves otra cosa, la grabación se parará.`);
   const c = Conexion.yaSabido();                                // lo último medido: sin esperar a nadie
   Conexion.refrescar();                                         // (y se vuelve a medir para la próxima)
   if (!c || c.libre) return true;                              // libre, o no se sabe: no molestar

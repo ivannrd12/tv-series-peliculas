@@ -119,7 +119,15 @@ public class GrabacionServicio extends Service {
             Grabaciones.cambiar(this, id, "estado", "grabando");
             DescargaServicio.pausarPorGrabacion(true);
             avisarCajas(g, "Grabando: " + canal);
-            aviso(titulo, "Grabando " + canal + " hasta las " + hora(hasta), true);
+            aviso(titulo, "Grabando " + canal + " hasta las " + hora(hasta) + (conDatosMoviles() ? " · ⚠ con datos móviles" : ""), true);
+            if (ReproductorActivity.usandoCuenta) ReproductorActivity.avisoPartido("● Empieza a grabarse «" + titulo + "». Si se corta lo que ves, es que tu cuenta solo admite una conexión.");
+            // Cada minuto se le recuerda a la caja que se sigue grabando: si el móvil se apaga, lo olvida a los 3 minutos
+            final android.os.Handler latido = new android.os.Handler(android.os.Looper.getMainLooper());
+            latido.postDelayed(new Runnable() { @Override public void run() {
+                if (activo != GrabacionServicio.this || parar) return;
+                avisarCajas(g, "Grabando: " + canal);
+                latido.postDelayed(this, 60_000);
+            } }, 60_000);
 
             // Corte por hora garantizado, aunque una lectura se quedara colgada
             new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
@@ -133,29 +141,14 @@ public class GrabacionServicio extends Service {
                 while (!parar && System.currentTimeMillis() < hasta) {
                     String url = Cuenta.completar(this, urls.getString(cual % urls.length()));
                     try {
-                        HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
-                        c.setRequestProperty("User-Agent", AGENTE);
-                        c.setConnectTimeout(10_000);
-                        c.setReadTimeout(20_000);
-                        conexion = c;
-                        if (c.getResponseCode() >= 400) throw new Exception("HTTP " + c.getResponseCode());
-                        long ultimoControl = 0;
-                        try (InputStream in = c.getInputStream()) {
-                            int n;
-                            while (!parar && (n = in.read(buf)) > 0) {
-                                salida.write(buf, 0, n);
-                                fallos = 0;
-                                long t = System.currentTimeMillis();
-                                if (t >= hasta) break;
-                                if (t - ultimoControl > 10_000) {
-                                    ultimoControl = t;
-                                    if (archivo.getParentFile().getUsableSpace() < LIBRE_MINIMO) {
-                                        motivoParar = "sin espacio"; parar = true;
-                                    }
-                                }
-                            }
-                        }
-                        c.disconnect();
+                        long antes = archivo.length();
+                        try {
+                            if (Hls.esHls(url)) grabarHls(url, salida, buf, hasta, archivo);
+                            else copiar(abrir(url), salida, buf, hasta, archivo);
+                        } finally { if (archivo.length() > antes) fallos = 0; }
+                        // Si el servidor cierra el canal sin error, también es un corte: esperar un poco antes de volver
+                        // a pedirlo (antes se volvía a pedir al instante, una y otra vez)
+                        if (!parar && System.currentTimeMillis() < hasta) throw new Exception("el servidor cerró el canal");
                     } catch (Exception e) {
                         if (parar || System.currentTimeMillis() >= hasta) break;
                         if (++fallos > 6) { motivoParar = "cortada"; motivo = "El servidor dejó de enviar (¿otro aparato usando la cuenta?)"; break; }
@@ -180,12 +173,89 @@ public class GrabacionServicio extends Service {
                 Grabaciones.cambiar(this, id, "motivo", motivo);
                 aviso(g.optString("titulo"), textoFinal(estadoFinal, motivo), false);
             }
-            if (g != null) avisarCajas(g, "");
+            if (g != null && !ReproductorActivity.usandoCuenta) avisarCajas(g, "");      // (si se paró para ver otra cosa, eso ya está apuntado)
             DescargaServicio.pausarPorGrabacion(false);
             activo = null;
             stopForeground(true);                                          // quita "Grabando…"; queda el aviso final
             stopSelf();
         }
+    }
+
+    private HttpURLConnection abrir(String url) throws Exception {
+        for (int i = 0; i < 6; i++) {                                    // siguiendo redirecciones, también de http a https
+            HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+            c.setInstanceFollowRedirects(false);
+            c.setRequestProperty("User-Agent", AGENTE);
+            c.setRequestProperty("Accept-Encoding", "identity");
+            c.setConnectTimeout(10_000);
+            c.setReadTimeout(20_000);
+            conexion = c;
+            int cod = c.getResponseCode();
+            if (cod / 100 == 3 && c.getHeaderField("Location") != null) { url = new URL(new URL(url), c.getHeaderField("Location")).toString(); c.disconnect(); continue; }
+            if (cod >= 400) { c.disconnect(); throw new Exception("HTTP " + cod); }
+            return c;
+        }
+        throw new Exception("demasiadas redirecciones");
+    }
+
+    private long ultimoControl;
+
+    /** Copia lo que llega al archivo hasta que se corte, toque parar o quede poco sitio. */
+    private void copiar(HttpURLConnection c, FileOutputStream salida, byte[] buf, long hasta, File archivo) throws Exception {
+        try (InputStream in = c.getInputStream()) {
+            int n;
+            while (!parar && (n = in.read(buf)) > 0) {
+                salida.write(buf, 0, n);
+                long t = System.currentTimeMillis();
+                if (t >= hasta) break;
+                if (t - ultimoControl > 10_000) {
+                    ultimoControl = t;
+                    if (archivo.getParentFile().getUsableSpace() < LIBRE_MINIMO) { motivoParar = "sin espacio"; parar = true; }
+                }
+            }
+        } finally { c.disconnect(); }
+    }
+
+    private String texto(HttpURLConnection c) throws Exception {
+        try (InputStream in = c.getInputStream()) {
+            java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream();
+            byte[] t = new byte[8192]; int n;
+            while ((n = in.read(t)) > 0 && b.size() < 2_000_000) b.write(t, 0, n);
+            return b.toString("UTF-8");
+        } finally { c.disconnect(); }
+    }
+
+    /** Canal en HLS: pedir la lista, bajar los trozos nuevos en orden y pegarlos uno detrás de otro. */
+    private void grabarHls(String url, FileOutputStream salida, byte[] buf, long hasta, File archivo) throws Exception {
+        long ultimo = -1;
+        int sinNuevos = 0;
+        while (!parar && System.currentTimeMillis() < hasta) {
+            HttpURLConnection c = abrir(url);
+            String base = c.getURL().toString();
+            Hls.Lista l = Hls.leer(texto(c), base);
+            if (l.mejor != null) { url = l.mejor; continue; }
+            if (l.cifrada) throw new Exception("el canal va cifrado y no se puede grabar");
+            int total = l.trozos.size();
+            if (total > 0 && l.trozos.get(total - 1).n < ultimo) ultimo = -1;           // el servidor ha empezado de cero
+            boolean nuevos = false;
+            for (int i = ultimo < 0 ? Math.max(0, total - 3) : 0; i < total && !parar && System.currentTimeMillis() < hasta; i++) {
+                Hls.Trozo x = l.trozos.get(i);
+                if (x.n <= ultimo) continue;
+                copiar(abrir(x.url), salida, buf, hasta, archivo);
+                ultimo = x.n; nuevos = true;
+            }
+            if (l.fin) throw new Exception("la emisión se ha cortado");
+            sinNuevos = nuevos ? 0 : sinNuevos + 1;
+            if (sinNuevos > 12) throw new Exception("la emisión se ha parado");
+            if (!parar) dormir(Math.max(1000, l.duracion * 500L));
+        }
+    }
+
+    /** ¿Se está grabando con los datos del móvil? (2 GB por hora: que se sepa) */
+    private boolean conDatosMoviles() {
+        android.net.ConnectivityManager cm = getSystemService(android.net.ConnectivityManager.class);
+        android.net.NetworkCapabilities nc = cm.getNetworkCapabilities(cm.getActiveNetwork());
+        return nc != null && nc.hasTransport(android.net.NetworkCapabilities.TRANSPORT_CELLULAR);
     }
 
     private static String textoFinal(String estado, String motivo) {
@@ -207,7 +277,7 @@ public class GrabacionServicio extends Service {
                     HttpURLConnection c = (HttpURLConnection) new URL(cajas.getString(i) + "/viendo").openConnection();
                     c.setConnectTimeout(1500); c.setReadTimeout(1500); c.setDoOutput(true);
                     c.setRequestProperty("Content-Type", "application/json");
-                    c.getOutputStream().write(new JSONObject().put("aparato", g.optString("aparato")).put("que", que)
+                    c.getOutputStream().write(new JSONObject().put("aparato", g.optString("aparato")).put("que", que).put("latido", true)
                             .toString().getBytes(StandardCharsets.UTF_8));
                     c.getResponseCode();
                     c.disconnect();

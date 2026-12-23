@@ -153,7 +153,7 @@ public class DescargaServicio extends Service {
             long hecho = f.exists() ? f.length() : 0;
             try {
                 cogerCandados();
-                HttpURLConnection c = abrir(d.getString("url"), hecho);
+                HttpURLConnection c = abrir(Cuenta.completar(this, d.getString("url")), hecho);
                 conexion = c;
                 int cod = c.getResponseCode();
                 long total;
@@ -167,6 +167,11 @@ public class DescargaServicio extends Service {
                     total = c.getContentLengthLong();
                 } else throw new Exception("HTTP " + cod);
 
+                if (total > 0 && f.getParentFile() != null && f.getParentFile().getUsableSpace() < total - hecho + 200L * 1048576) {
+                    c.disconnect(); poner(clave, "error");
+                    nm.notify(clave.hashCode(), base("No hay sitio para descargar", titulo + " (" + mb(total) + ")", -1).setOngoing(false).setAutoCancel(true).build());
+                    return;
+                }
                 d.put("total", total); guardar(clave, d);
                 poner(clave, "bajando");
                 try (InputStream in = c.getInputStream(); RandomAccessFile out = new RandomAccessFile(f, "rw")) {
@@ -175,7 +180,7 @@ public class DescargaServicio extends Service {
                     byte[] buf = new byte[256 * 1024];
                     long ultimoAviso = 0, bytesAviso = hecho, horaAviso = System.currentTimeMillis();
                     int n;
-                    while (!parar && !pausaPorVideo && (n = in.read(buf)) > 0) {
+                    while (!parar && !pausaPorVideo && !pausaPorGrabacion && (n = in.read(buf)) > 0) {
                         out.write(buf, 0, n);
                         hecho += n;
                         fallos = 0;
@@ -193,7 +198,7 @@ public class DescargaServicio extends Service {
                 }
                 c.disconnect();
                 progreso(clave, hecho);
-                if (parar || pausaPorVideo) continue;
+                if (parar || pausaPorVideo || pausaPorGrabacion) continue;
                 if (total > 0 && hecho >= total) { terminar(clave, titulo, hecho); return; }
                 if (total <= 0) { terminar(clave, titulo, hecho); return; }   // sin tamaño conocido: se acabó
                 throw new Exception("cortada al " + (hecho * 100 / total) + " %");

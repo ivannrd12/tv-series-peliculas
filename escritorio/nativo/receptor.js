@@ -54,7 +54,7 @@ function leerCuerpo(pet, limite = 200_000_000) {
 
 function responder(res, codigo, cuerpo, tipo = "application/json") {
   res.writeHead(codigo, { "content-type": tipo + "; charset=utf-8", "access-control-allow-origin": res.origen || "*",
-    "access-control-allow-headers": "content-type, x-nombre", "access-control-allow-methods": "GET, POST, OPTIONS" });
+    "access-control-allow-headers": "content-type, x-nombre", "access-control-allow-private-network": "true", "access-control-allow-methods": "GET, POST, OPTIONS" });
   res.end(cuerpo);
 }
 

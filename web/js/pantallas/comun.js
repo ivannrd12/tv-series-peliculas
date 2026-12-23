@@ -179,12 +179,30 @@ function marco(titulo, conAtras = false) {
   const q = $("#q");
   q.placeholder = estado.seccion === "Guía" ? "Buscar programas, equipos…" : `Buscar en ${estado.seccion === "Inicio" ? "todo" : estado.seccion}…`;
   if (document.activeElement !== q) q.value = estado.q;
-  $(".buscador")?.classList.toggle("oculto", ["Ajustes", "Mando", "Avisos", "Grabaciones"].includes(titulo) || estado.seccion === "Partido");   // ahí no hay nada que buscar
+  $(".buscador")?.classList.toggle("oculto", conAtras && titulo !== "Resultados");   // en una ficha, Ajustes, Avisos… no hay nada que buscar
   const viejo = $("#contenido"), nuevo = viejo.cloneNode(false);   // contenido nuevo, sin restos
   viejo.replaceWith(nuevo);
   if (modoTele() && estado.rutaPintada !== location.hash) scrollTo(0, 0);   // pantalla nueva: arriba
   estado.rutaPintada = location.hash;
   return nuevo;
+}
+
+/** Ordenador: flechas a los lados de cada fila para moverla con el ratón (en el móvil se desliza y en la tele se va con el mando). */
+function flechasEnFilas(c) {
+  if (!EN_ESCRITORIO) return;
+  c.querySelectorAll(".carril").forEach(carril => {
+    const fila = carril.querySelector(".fila");
+    if (!fila || carril.querySelector(".mover")) return;
+    const boton = (clase, signo, ic) => {
+      const b = document.createElement("div");
+      b.className = "mover " + clase; b.innerHTML = icono(ic);
+      b.onclick = () => fila.scrollBy({ left: signo * fila.clientWidth * .85, behavior: "smooth" });
+      carril.append(b); return b;
+    };
+    const izq = boton("izq", -1, "flecha_izq"), der = boton("der", 1, "flecha_der");
+    const ver = () => { izq.hidden = fila.scrollLeft < 8; der.hidden = fila.scrollLeft + fila.clientWidth > fila.scrollWidth - 8; };
+    fila.addEventListener("scroll", ver, { passive: true }); carril.addEventListener("mouseenter", ver); ver();
+  });
 }
 
 /** El avatar del perfil abierto en el botón «Cambiar perfil» (así se ve quién está viendo). */

@@ -18,7 +18,7 @@ async function grabarPrograma(canal, ini, fin, titulo) {
       Se corta sola al terminar (3 minutos de margen).</p>
     <p>Ocupará unos <b>${mb(necesita)}</b>${isFinite(libre) ? ` · libres: ${mb(libre)}` : ""}.
       Mientras se graba no se podrá ver otro canal con tu cuenta.</p>
-    ${isFinite(libre) && libre < necesita + 300e6 ? `<p class="error">No hay espacio suficiente en el móvil.</p>` : ""}
+    ${isFinite(libre) && libre < necesita + 300e6 ? `<p class="error">No hay espacio suficiente en ${ESTE_APARATO}.</p>` : ""}
     <div class="dlg-botones"><button class="boton" data-no>Cancelar</button><button class="boton primario" data-si>${icono("grabar")}Grabar</button></div>`,
     dlg => {
       dlg.querySelector("[data-no]").onclick = () => cerrarDialogo();
@@ -60,7 +60,7 @@ function mostrarGrabaciones() {
   c.querySelectorAll("[data-borrar]").forEach(b => b.onclick = () => {
     const g = lista.find(x => x.id === b.dataset.borrar);
     confirmar(g.estado === "programada" ? "Cancelar la grabación" : "Borrar la grabación",
-      g.estado === "programada" ? `No se grabará «${esc(g.titulo)}».` : `Se borrará «${esc(g.titulo)}» del móvil.`,
+      g.estado === "programada" ? `No se grabará «${esc(g.titulo)}».` : `Se borrará «${esc(g.titulo)}» de ${ESTE_APARATO}.`,
       g.estado === "programada" ? "Cancelarla" : "Borrar", () => {
         Grabaciones.borrar(g.id);
         setTimeout(() => { if (location.hash === "#/grabaciones") mostrarGrabaciones(); }, 300);

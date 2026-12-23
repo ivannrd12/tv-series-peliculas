@@ -25,6 +25,7 @@ function textoBajada(d) {
 function accionBajada(datos, d) {
   if (!d) return Nativo.descargar(JSON.stringify(datos));
   if (d.estado === "error") { Nativo.borrarDescarga(datos.clave); return Nativo.descargar(JSON.stringify(datos)); }
-  const pregunta = d.estado === "lista" ? `¿Borrar la descarga de ${ESTE_APARATO}?` : "¿Cancelar la descarga?";
-  if (confirm(pregunta)) Nativo.borrarDescarga(datos.clave);
+  const lista = d.estado === "lista";
+  confirmar(lista ? "Borrar la descarga" : "Cancelar la descarga", lista ? `Se borrará «${esc(datos.titulo)}» de ${ESTE_APARATO}.` : `Se dejará de descargar «${esc(datos.titulo)}».`,
+    lista ? "Borrar" : "Cancelarla", () => { Nativo.borrarDescarga(datos.clave); Eventos.lanzar("bajadas"); });
 }

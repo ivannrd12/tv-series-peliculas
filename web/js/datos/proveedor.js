@@ -11,7 +11,7 @@
 
 const Proveedor = {
   disponible: null,                // null: no se sabe aún · true / false
-  _estado: null, _hora: 0,
+  _estado: null, _hora: 0, _fallos: 0, _reintentar: 0,
 
   /** "http://servidor:8080" sacado de la dirección de la lista o de las entradas. */
   base() {
@@ -36,7 +36,7 @@ const Proveedor = {
    * Se guarda unos segundos para no preguntar a cada momento. frescos: segundos que vale lo guardado.
    */
   async estado(frescos = 20) {
-    if (this.disponible === false) return null;
+    if (this.disponible === false && Date.now() < this._reintentar) return null;
     if (this._estado && Date.now() - this._hora < frescos * 1000) return this._estado;
     try {
       const u = (await this.pedir()).user_info;
@@ -47,13 +47,22 @@ const Proveedor = {
         enUso: +u.active_cons || 0, maximo: +u.max_connections || 1, prueba: u.is_trial === "1",
       };
       this._hora = Date.now();
-      this.disponible = true;
+      const primera = !this.disponible;
+      this.disponible = true; this._fallos = 0;
+      if (primera) this._pidiendo.clear();                      // los capítulos que se pidieron sin contestación, otra vez
       Eventos.lanzar("cuenta");
       return this._estado;
     } catch (e) {
-      if (this.disponible === null) this.disponible = false;    // a la primera: el proveedor no lo ofrece
+      // Puede que no lo ofrezca o que ahora mismo no haya red: se vuelve a probar en un rato (cada vez más espaciado)
+      if (!this.disponible) { this.disponible = false; this._reintentar = Date.now() + Math.min(30, 2 ** this._fallos++) * 60_000; }
       return null;
     }
+  },
+
+  /** Lista nueva: puede ser otro proveedor. */
+  olvidar() {
+    Object.assign(this, { disponible: null, _estado: null, _hora: 0, _fallos: 0, _reintentar: 0, _categorias: null, _porCategoria: null });
+    this._capitulos.clear(); this._pidiendo.clear();
   },
 
   _capitulos: new Map(),             // clave de serie -> { "t|n": { titulo, resumen } }
@@ -123,3 +132,6 @@ function pedirSinNavegador(url) {
 }
 pedirSinNavegador.esperando = {};
 window.alRespuestaWeb = (id, ok, texto) => { const f = pedirSinNavegador.esperando[id]; delete pedirSinNavegador.esperando[id]; f?.(ok, texto); };
+
+let baseProveedor = null;
+Eventos.escuchar("catalogo", () => { const b = Proveedor.base(); if (baseProveedor !== null && b !== baseProveedor) Proveedor.olvidar(); baseProveedor = b; });

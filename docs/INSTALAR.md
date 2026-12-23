@@ -65,6 +65,9 @@ Windows 10 u 11 de 64 bits. El reproductor (mpv) ya va incluido: no hay que inst
 
 Las grabaciones y descargas se guardan en *Vídeos\TV, series y películas*.
 
+**¿Grabas programas o quieres avisos?** La app tiene que estar abierta a esa hora. En *Ajustes → Este aparato* activa
+**«Abrir al encender el ordenador»**: se queda junto al reloj, sin ventana. (Igual en Linux.)
+
 ## Linux Mint, Ubuntu, Debian
 
 Paquete `.deb` de 64 bits. Se instala para **todos los usuarios** del ordenador e instala solo el
@@ -145,7 +148,12 @@ Las grabaciones y descargas no se borran al desinstalar: están en tu carpeta de
 - **«Falta el reproductor mpv»** (Linux AppImage): instálalo → `sudo apt install mpv`.
 - **El móvil no encuentra la tele o el ordenador**: tienen que estar en la misma Wi‑Fi, y en Windows hay
   que permitir la app en el Firewall (redes privadas).
-- **Un canal se corta** (Android): en el reproductor, *Ajustes → ¿Por qué se corta?* te dice si es la Wi‑Fi, internet,
+- **Un canal se corta**: en el reproductor, *Ajustes → ¿Por qué se corta?* (en el ordenador, tecla **D**) te dice si es la Wi‑Fi, internet,
   el proveedor o el canal.
+- **Sale «en uso» y nadie está viendo nada**: el proveedor puede tardar unos minutos en soltar una conexión cerrada.
+  *Ajustes → Conexión* enseña qué dice el proveedor y qué ve cada aparato de casa. Conviene tener la misma versión
+  de la app en todos.
+- **Linux sin llavero** (algunos escritorios ligeros): tu usuario y contraseña IPTV se guardan en un archivo que solo
+  puede leer tu usuario, pero con un cifrado básico. Con GNOME Keyring o KWallet instalado se cifran de verdad.
 - **No salen carátulas**: falta tu clave de TMDB o no es correcta → *Ajustes → Carátulas y sinopsis*
   (ver [cómo conseguirla](#carátulas-y-sinopsis-tu-clave-de-tmdb)).

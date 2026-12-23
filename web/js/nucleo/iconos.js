@@ -34,6 +34,7 @@ const ICONOS = {
 "series": "<rect x=\"3\" y=\"7\" width=\"18\" height=\"13\" rx=\"2\"/><path d=\"M7 3.5h10M5 5.5h14\"/>",
 "favoritos": "<path d=\"M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8-5.2-2.8-5.2 2.8 1-5.8-4.3-4.1 5.9-.8z\"/>",
 "perfil": "<circle cx=\"9\" cy=\"8\" r=\"3.5\"/><path d=\"M2.5 20c.6-3.6 3.2-5.5 6.5-5.5 1.6 0 3 .4 4.1 1.2\"/><path d=\"M15.5 5.5h6l-2-2M21.5 10.5h-6l2 2\"/>",
+"ordenador": "<rect x=\"3\" y=\"4\" width=\"18\" height=\"12\" rx=\"2\"/><path d=\"M9 20h6M12 16v4\"/>",
 "movil": "<rect x=\"7\" y=\"2.5\" width=\"10\" height=\"19\" rx=\"2\"/><path d=\"M11 18.5h2\"/>",
 "mando": "<rect x=\"7\" y=\"2.5\" width=\"10\" height=\"19\" rx=\"5\"/><circle cx=\"12\" cy=\"8\" r=\"2\"/><path d=\"M10.5 13.5h3M10.5 16.5h3\"/>",
 "flecha_arriba": "<path d=\"M6 15l6-6 6 6\"/>",

@@ -14,7 +14,7 @@ async function pantallaPerfiles() {
     const p = await crearPerfil(nombre, COLORES[perfiles.length % COLORES.length]);
     elegirAvatar(p, () => entrarConPerfil(p.id));               // después, elegir su avatar
   });
-  if (modoTele()) seleccionar($(".perfil"));
+  if (conTeclado()) seleccionar($(".perfil"));
 }
 
 async function entrarConPerfil(id) {

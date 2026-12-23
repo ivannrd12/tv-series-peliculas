@@ -47,7 +47,7 @@ async function pintarPersona(texto) {
   const vistas = r.items.map(i => vista(i));
   caja.innerHTML = `<div class="fila-titulo">${icono("buscar")} Con ${esc(r.nombre)} <small class="nota-fila">${r.oficio} · en tu lista</small></div>
     <div class="carril"><div class="fila">${vistas.map(tarjeta).join("")}</div></div>`;
-  activarTarjetas(caja, vistas);
+  activarTarjetas(caja, vistas); flechasEnFilas(caja);
 }
 
 

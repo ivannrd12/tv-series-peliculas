@@ -30,8 +30,12 @@ La interfaz es la misma en todos los aparatos. Lo que solo existe en algunos est
 - **Datos técnicos en pantalla** (velocidad, reserva y reconexiones), si los quieres.
 - **Sonido Dolby/AC‑3** también en móviles que no lo traen. 📱
 - **Buscar** al instante en canales, películas, series y programas de la guía; con la **voz** en 📱 y 📺.
-- 💻 Pantalla completa o ventana (F, F11 o doble clic), teclas de mando: ↑/↓ canal, números, Retroceso
-  (canal anterior), I (datos del partido), Espacio (pausa), ←/→ (10 s), A (audio), S (subtítulos), Esc (salir).
+- **Ficha de cada peli y serie**: imagen de fondo, duración, reparto y dirección, tráiler y favorito.
+- **Si el canal se corta, se vuelve a pedir solo**, sin tocar nada.
+- 💻 Pantalla completa o ventana (F, F11 o doble clic) y teclas (**H** las enseña todas): ↑/↓ canal, números,
+  Retroceso (canal anterior), I (datos del partido), Espacio (pausa), ←/→ (10 s), A (audio), S (subtítulos),
+  P (forma de la imagen), + − (volumen), D (¿por qué se corta?), Esc (salir).
+- 💻 En los menús: flechas e Intro, Escape o el botón «atrás» del ratón para volver, `/` o Ctrl+F para buscar.
 
 ## Guía de programación
 
@@ -59,16 +63,17 @@ La interfaz es la misma en todos los aparatos. Lo que solo existe en algunos est
   sin fin y con un máximo de 4 horas; comprueba el espacio libre, no deja grabar dos cosas a la vez y se
   reintenta solo si se corta. Si abres otro vídeo en ese aparato, la grabación se para (para no gastar una
   segunda conexión de tu cuenta).
-  En 💻 la app tiene que estar abierta (puede quedarse junto al reloj, en la bandeja).
-- **Descargas** 📱 💻 de películas y capítulos para verlos sin internet; se pausan mientras se graba y
-  continúan donde iban. En 💻 se guardan en *Vídeos/TV, series y películas*.
+  En 💻 la app tiene que estar abierta: puede quedarse junto al reloj y **abrirse sola al encender el ordenador**
+  (*Ajustes → Este aparato*). Mientras graba o descarga, el ordenador no se duerme.
+- **Descargas** 📱 💻 de películas y capítulos para verlos sin internet; se pausan mientras se graba o
+  se ve algo con la cuenta y continúan donde iban. En 💻 se guardan en *Vídeos/TV, series y películas*.
 
 ## Casa conectada
 
 - **Sincronización** de perfiles, favoritos, vistos y «seguir viendo» con la tele de casa, sola y rápida.
-- **Enviar a la tele** 📱: eliges algo en el móvil y se abre en la tele (o en el ordenador). También puedes
+- **Enviar a la tele** 📱 💻: eliges algo en el móvil o el ordenador y se abre en la tele (o en el ordenador). También puedes
   mandarlo a teles por **DLNA**.
-- **Móvil como mando** 📱 de la tele 📺 o del ordenador 💻, con teclado para escribir.
+- **Móvil (u ordenador) como mando** de la tele 📺 o del ordenador 💻, con teclado para escribir.
 - **Datos compartidos**: la tele guarda los datos de fútbol y los demás aparatos los piden ahí primero.
 - Fuera de casa todo sigue funcionando, sin la tele.
 
@@ -82,7 +87,7 @@ La interfaz es la misma en todos los aparatos. Lo que solo existe en algunos est
 - **Aviso si usan tu cuenta fuera de casa** 📱 💻 (opcional): mira cada 15 minutos las conexiones abiertas y
   guarda un historial.
 - **¿Por qué se corta?**: diagnóstico claro de cortes (Wi‑Fi, internet, servidor del proveedor o el propio
-  canal), automático tras varios cortes seguidos o desde el reproductor. 📱 📺
+  canal), automático cuando el canal no va o desde el reproductor (en 💻, tecla D).
 - **Lo que no funciona**: canales, pelis y series que han fallado varias veces se ocultan o se marcan.
 
 ## Diferencias entre aparatos
@@ -93,9 +98,11 @@ La interfaz es la misma en todos los aparatos. Lo que solo existe en algunos est
 | Grabar programas | ✓ | — (para no llenarla) | ✓ |
 | Descargas | ✓ | — | ✓ |
 | Avisos de programas y de gol | ✓ | — (no molesta en la tele) | ✓ |
-| Enviar a otra tele / DLNA | ✓ | — | — |
+| Enviar a otra tele / DLNA | ✓ | — | ✓ |
 | Recibir lo que mandas desde el móvil | — | ✓ | ✓ |
 | Manejarlo con el móvil como mando | — | ✓ | ✓ |
-| Buscar con la voz | ✓ | ✓ | — |
+| Buscar con la voz | ✓ | ✓ | — (no hay reconocimiento de voz gratuito) |
 | Aviso si usan tu cuenta | ✓ | — | ✓ |
-| Diagnóstico de cortes | ✓ | ✓ | — |
+| Diagnóstico de cortes | ✓ | ✓ | ✓ |
+| Ventana flotante mientras usas otra cosa | ✓ | — | ✓ (el vídeo es una ventana aparte) |
+| Pausa y retroceso del directo | ✓ | ✓ | ✓ (en memoria: como mucho un cuarto de la del equipo) |

@@ -56,10 +56,11 @@ function seleccionar(e) {
   e.scrollIntoView({ block: "nearest", inline: "nearest" });
   // En la tele la página entera se desplaza: al llegar al primer o al último elemento,
   // llevarla del todo arriba / abajo (si no, se quedan títulos o filas a medio ver)
-  if (modoTele() && !e.closest(".lateral, .dialogo-capa, .reproductor")) {
-    const lista = seleccionables().filter(x => x.closest("#contenido"));
-    if (lista[0] === e) scrollTo({ top: 0 });
-    else if (lista[lista.length - 1] === e) scrollTo({ top: document.documentElement.scrollHeight });
+  // (en el ordenador, lo mismo con la zona de contenido, que es la que se desplaza)
+  if (conTeclado() && !e.closest(".lateral, .dialogo-capa, .reproductor")) {
+    const lista = seleccionables().filter(x => x.closest("#contenido")), c = modoTele() ? window : $("#contenido");
+    if (lista[0] === e) c.scrollTo({ top: 0 });
+    else if (lista[lista.length - 1] === e) c.scrollTo({ top: 1e7 });
   }
 }
 
@@ -96,7 +97,7 @@ document.addEventListener("keydown", e => {
   if (dir) {
     if (escribiendo && (dir === "izq" || dir === "der")) return;  // mover el cursor del texto
     e.preventDefault();
-    document.documentElement.classList.add("tele");
+    if (!modoTele()) document.documentElement.classList.add("teclado");
     const lista = seleccionables();
     if (!ya || ya === document.body || !lista.includes(ya)) return restaurarFoco();
     if (escribiendo) ya.readOnly = true;
@@ -130,7 +131,7 @@ document.addEventListener("keydown", e => {
     if (destino) seleccionar(destino);
     return;
   }
-  if (e.key === "Enter" && modoTele()) {
+  if (e.key === "Enter" && conTeclado()) {
     if (ya?.tagName === "SELECT") { e.preventDefault(); abrirDesplegable(ya); }
     else if (ya?.id === "q" && ya.readOnly) {       // el buscador solo saca el teclado al pulsar OK
       e.preventDefault(); ya.blur(); ya.dataset.abrir = "1"; ya.readOnly = false; ya.focus();
@@ -138,17 +139,43 @@ document.addEventListener("keydown", e => {
     return;
   }
   // Atrás con un teclado (en la tele lo hace el propio botón Atrás del mando)
-  if ((TECLAS_ATRAS.includes(e.key) || (e.key === "Backspace" && !escribiendo)) && modoTele() && !ES_TELE) {
-    if (escribiendo) { e.preventDefault(); ya.readOnly = true; return; }
+  if ((TECLAS_ATRAS.includes(e.key) || (e.key === "Backspace" && !escribiendo)) && !ES_TELE) {
     e.preventDefault();
+    if (escribiendo && !$(".dialogo-capa")) {                    // en el buscador: borra lo escrito y sale de él
+      if (ya.value && ya.id === "q") { ya.value = ""; ya.dispatchEvent(new Event("input")); }
+      if (conTeclado()) ya.readOnly = true;
+      ya.blur();
+      return;
+    }
+    if ($(".dialogo-capa")) return void cerrarDialogo();
+    if (["", "#/inicio"].includes(location.hash) && !estado.q) return;      // ya se está en Inicio
     reproductorAbierto() ? cerrarReproductor() : history.back();
+    return;
+  }
+  // Ordenador: "/" o Ctrl+F, a buscar
+  if (EN_ESCRITORIO && !$(".dialogo-capa") && ((e.key === "/" && !escribiendo) || (e.key.toLowerCase() === "f" && e.ctrlKey))) {
+    const q = $("#q");
+    if (q && !q.closest(".oculto")) { e.preventDefault(); q.dataset.abrir = "1"; q.readOnly = false; q.focus(); q.select(); }
   }
 });
 
 // En la tele, pasar por el buscador no debe sacar el teclado: solo al pulsar OK en él
 document.addEventListener("focusin", e => {
-  if (e.target.id !== "q" || !modoTele()) return;
+  if (e.target.id !== "q" || !conTeclado()) return;
   if (e.target.dataset.abrir) delete e.target.dataset.abrir; else e.target.readOnly = true;
 });
 
-document.addEventListener("focusout", e => { if (e.target.id === "q" && modoTele()) e.target.readOnly = true; });
+document.addEventListener("focusout", e => { if (e.target.id === "q" && conTeclado()) e.target.readOnly = true; });
+
+// Ordenador: al mover el ratón se deja el manejo con flechas (fuera el marco de "seleccionado")
+let ratonEn = null;
+document.addEventListener("mousemove", e => {
+  if (!document.documentElement.classList.contains("teclado")) return;
+  if (ratonEn && Math.hypot(e.clientX - ratonEn[0], e.clientY - ratonEn[1]) > 12) {
+    document.documentElement.classList.remove("teclado"); ratonEn = null;
+    const q = $("#q"); if (q) q.readOnly = false;
+  } else ratonEn ||= [e.clientX, e.clientY];
+});
+document.addEventListener("keydown", () => { ratonEn = null; }, true);
+// El botón «atrás» del ratón
+document.addEventListener("mouseup", e => { if (e.button === 3) { e.preventDefault(); if ($(".dialogo-capa")) cerrarDialogo(); else if (!["", "#/inicio"].includes(location.hash) || estado.q) history.back(); } });

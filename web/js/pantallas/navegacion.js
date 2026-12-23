@@ -44,7 +44,7 @@ async function enrutar() {
     app.innerHTML = `<div class="cargando">⚠ Algo ha fallado al abrir esta pantalla (${esc(e.message)}).<br><br>
       <button class="boton" onclick="location.reload()">Reintentar</button></div>`;
   }
-  if (modoTele()) restaurarFoco();                 // mando: dejar algo seleccionado
+  if (conTeclado()) restaurarFoco();                 // mando: dejar algo seleccionado
 }
 
 async function pintarRuta() {
@@ -77,7 +77,7 @@ addEventListener("popstate", async () => {
   if (reproductorAbierto()) return cerrarReproductor();
   await enrutar();
   await volverAlSitio(history.state?.sitio);
-  if (modoTele()) {                             // volver a la tarjeta de la que se salió
+  if (conTeclado()) {                             // volver a la tarjeta de la que se salió
     for (let i = 0; i < 20 && focoPorRuta[location.hash] && !elegidoEnRuta() && estado.items.length < estado.total && $("#rejilla"); i++)
       await cargarItems(false);
     restaurarFoco(true);

@@ -75,10 +75,10 @@ public class MainActivity extends Activity {
         }
 
         web = new WebView(this);
-        web.setBackgroundColor(0xFF0D0E12);          // mismo fondo oscuro que la web: sin destello blanco
+        web.setBackgroundColor(0xFF0B0D12);          // mismo fondo oscuro que la web: sin destello blanco
         // La web va dentro de un marco: el marco deja el hueco de las barras del sistema
         android.widget.FrameLayout marco = new android.widget.FrameLayout(this);
-        marco.setBackgroundColor(0xFF0D0E12);
+        marco.setBackgroundColor(0xFF0B0D12);
         marco.addView(web);
         setContentView(marco);
         // Android 15 dibuja la app debajo de la barra de estado y de la de botones:
@@ -172,8 +172,8 @@ public class MainActivity extends Activity {
         // en vez de dejar una franja negra vacía arriba
         if (!esTele(this)) {
             getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_FULLSCREEN);
-            getWindow().setStatusBarColor(0xFF0D0E12);
-            getWindow().setNavigationBarColor(0xFF0D0E12);
+            getWindow().setStatusBarColor(0xFF0B0D12);
+            getWindow().setNavigationBarColor(0xFF0B0D12);
         }
                 guardarPendiente(getIntent());
         if (esTele(this)) {
@@ -342,7 +342,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void pedirWeb(String id, String url) { pedirWebCon(id, url, "{}"); }
 
-        /** Igual, con cabeceras (p. ej. la clave de API-Football va en "x-apisports-key"). */
+        /** Igual, con cabeceras propias (para servidores que no son el del proveedor). */
         @JavascriptInterface
         public void pedirWebCon(String id, String url, String cabeceras) {
             new Thread(() -> {
@@ -425,7 +425,7 @@ public class MainActivity extends Activity {
                 if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
                         != android.content.pm.PackageManager.PERMISSION_GRANTED)
                     runOnUiThread(() -> requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 77));
-                descargas.descargar(new JSONObject(Cuenta.completar(MainActivity.this, datosJson)));
+                descargas.descargar(new JSONObject(datosJson));       // con {U} y {P}: se ponen al descargar, no se guardan
                 runOnUiThread(() -> android.widget.Toast.makeText(MainActivity.this,
                         "Descargando (solo con Wi-Fi). Lo verás en la barra de notificaciones.",
                         android.widget.Toast.LENGTH_LONG).show());

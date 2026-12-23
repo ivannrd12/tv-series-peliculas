@@ -17,7 +17,7 @@ function abrirDialogo(html, preparar, enfocar, clase = "") {
   document.body.appendChild(capa);
   preparar?.(capa.querySelector(".dialogo"));
   if (!yaHabia) history.pushState({ ...history.state, dialogo: 1 }, "");
-  seleccionar(capa.querySelector(enfocar) || capa.querySelector("button"));
+  seleccionar((enfocar && capa.querySelector(enfocar)) || capa.querySelector("button"));
 }
 
 /** repintar: volver a pintar Ajustes (algo cambió). sinHistoria: no tocar el historial.
@@ -27,6 +27,7 @@ function cerrarDialogo(repintar = false, sinHistoria = false) {
   const capa = $(".dialogo-capa");
   if (!capa) return Promise.resolve();
   capa.remove();
+  capa.alCerrar?.();
   let hecho = Promise.resolve();
   if (!sinHistoria && history.state?.dialogo) {
     cerrandoDialogo = true;

@@ -1,5 +1,53 @@
 # Novedades
 
+## 3.15 — Revisión completa
+
+Revisada la app entera, función a función, en móvil, tele, Windows y Linux.
+
+**Aspecto y manejo (en todos los aparatos)**
+
+- **Colores ordenados**: rojo para lo principal y lo que está en directo, dorado para tus favoritos, verde cuando
+  todo va bien y blanco para lo que está seleccionado. La guía ya no es un muro rojo: lo que echan ahora lleva un
+  punto y su barra de avance.
+- **Fichas de pelis y series**: imagen de fondo, duración, reparto y dirección (con tu clave de TMDB).
+- **Partidos de hoy** con los dos escudos en grande y los de tus equipos destacados en dorado.
+- **Tele**: la carátula elegida ya no tapa su propio título.
+- **Ordenador**: flechas para mover las filas con el ratón, barras de desplazamiento oscuras, carátulas mayores en
+  pantallas grandes, Escape y el botón «atrás» del ratón para volver, `/` o Ctrl+F para buscar. La ventana recuerda
+  su tamaño y su sitio.
+- **«¿Dónde lo quieres ver?»** y las preguntas de las descargas son ventanitas como las demás (se cierran con Atrás).
+- **Series**: el botón de reanudar ofrece el capítulo que dejaste más recientemente, no el último de la lista.
+
+**Ordenador (Windows y Linux)**
+
+- **Grabar funciona con cuentas de usuario y contraseña** (antes se pedía el canal sin ellas y fallaba) y también
+  con canales en HLS.
+- **Si el servidor corta un canal, se vuelve a pedir solo**: antes se quedaba la pantalla en negro.
+- Al pasar canales deprisa solo se conecta con el último, para no abrir varias conexiones a la cuenta.
+- Al **salir de la app con un vídeo abierto** se guarda por dónde ibas y se avisa en casa de que la conexión queda libre.
+- **Datos del partido** legibles, sobre una franja oscura y con desplazamiento. **Ayuda de teclas** con H.
+- **«¿Por qué se corta?»** (tecla D) y **enviar a teles por DLNA**, como en el móvil.
+- **Descargas**: siguen solas si se cortan, esperan mientras ves algo con la cuenta y avisan si no hay sitio.
+- El ordenador no se duerme mientras graba o descarga, y puede **abrirse sola al encender** (Ajustes → Este aparato).
+- En Linux sin llavero, la cuenta ya no se pierde al cerrar la app.
+- Los ajustes «Pausa y retroceso», «Cuánto se puede retroceder» y «Datos técnicos» también valen aquí.
+
+**Android (móvil y tele)**
+
+- **Conexión en uso**: una peli en segundo plano (o con la tele apagada) ya no deja la cuenta «en uso» en los demás aparatos.
+- **Por dónde ibas** se guarda cada minuto y al salir: no se pierde si se apaga la tele de golpe.
+- **Grabaciones**: valen también los canales en HLS y, si el servidor cierra el canal, se espera antes de volver a
+  pedirlo. Avisa si se está grabando con datos móviles.
+- **Móvil**: pausa al recibir una llamada o al quitar los auriculares.
+
+**Conexión, seguridad y casa**
+
+- **Aviso «usan tu cuenta fuera de casa»**: ya no salta por algo que se acaba de cerrar en casa.
+- Al cambiar de canal dentro del vídeo, en casa sale el canal nuevo.
+- Si el router le cambia la dirección a la tele, se vuelve a encontrar sola y no sale repetida.
+- Si el proveedor no contesta al abrir la app (sin red), los datos de la cuenta se vuelven a pedir más tarde.
+- La tele y el ordenador solo aceptan órdenes de la app y de tu red: una página web de internet no puede mandarles nada.
+
 ## 3.14
 
 - **Ficha del partido nueva**: cabecera con los colores de los dos equipos y cuenta atrás, y en pantallas

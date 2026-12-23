@@ -46,6 +46,8 @@ const Conexion = {
     this.mandarViendo({ partido: id });
   },
   queAqui: "",
+  /** Se ha cambiado de canal dentro del reproductor: apuntar el nuevo ("" si es gratuito: no ocupa la cuenta). */
+  cambiarViendo(que) { if (que ? que !== this.queAqui || !this.viendoAqui : this.viendoAqui) this.avisarViendo(que); },
 
   /** Qué se ve en los aparatos de casa: [{aparato, que}] (sin este), o null si no se alcanza ninguna caja.
    *  De paso apunta si otro aparato de casa acaba de dejar de ver algo (soltadoHace, en ms). */
@@ -60,6 +62,7 @@ const Conexion = {
         return otros.filter(v => v.que);                                 // (que "" = ve un partido gratis o lo acaba de dejar: no ocupa)
       } catch (e) { /* esta caja no responde: la siguiente */ }
     }
+    Teles.buscarSiToca();
     return null;
   },
 
@@ -94,7 +97,6 @@ const Conexion = {
 
   /** Volver a medir y avisar (evento "conexion") para que la pantalla lo enseñe. */
   async refrescar() {
-    if (Proveedor.disponible === false) return;
     const c = await this.ahora(0).catch(() => null);
     Eventos.lanzar("conexion", c);
   },

@@ -21,7 +21,7 @@ function mostrarAvisos() {
         <small>${a.q ? nombreDeporte(a.d) : `${esc(Catalogo.porClave.get(a.canal)?.n || "")} · ${cuando(a.ini, a.ini + 1)}`}</small></span>
         <button class="quitar" data-quitar="${esc(a.id)}" title="Quitar">${icono("cerrar")}</button></div>`).join("")
       : `<p class="nota-menu">Todavía no tienes avisos. Escribe tu equipo arriba, o en la Guía toca un programa que aún no ha empezado.</p>`}
-    <div class="fila-titulo">Próximamente (36 h)</div>
+    ${lista.length ? `<div class="fila-titulo">Próximamente (36 h)</div>` : ""}
     ${proximos.length ? proximos.map(p => `<button class="aviso-item" data-ver="${esc(p.canales[0].c)}" data-ini="${p.ini}">
         <span class="txt"><b>${esc(p.titulo)}</b><small>${cuandoEs(p)} · ${esc(p.canales.map(x => x.n).slice(0, 3).join(", "))}</small></span></button>`).join("")
       : `<p class="nota-menu">${lista.length ? "Nada en la guía de las próximas horas con tus avisos." : ""}</p>`}
@@ -99,7 +99,7 @@ window.mostrarAvisoDentro = a => {
   const quitar = () => { d.remove(); restaurarFoco(); };
   d.querySelector("[data-cerrar]").onclick = quitar;
   d.querySelector("[data-ver]").onclick = () => { d.remove(); reproducir(a.clave, 0); };
-  if (modoTele()) seleccionar(d.querySelector("[data-ver]"));
+  if (conTeclado()) seleccionar(d.querySelector("[data-ver]"));
   setTimeout(() => { if (document.contains(d)) quitar(); }, 60_000);
 };
 

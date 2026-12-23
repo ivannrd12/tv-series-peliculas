@@ -88,7 +88,7 @@ function crearReproductor() {
 /** Muestra el reproductor con su propia entrada en el historial: Atrás lo cierra. */
 function abrirCapa(r) {
   r.classList.remove("oculto");
-  if (modoTele()) document.activeElement?.blur?.();
+  if (conTeclado()) document.activeElement?.blur?.();
   if (!history.state?.rep) {
     history.replaceState({ ...history.state, sitio: guardarSitio() }, "");   // para volver luego al mismo sitio
     history.pushState({ rep: 1 }, "", location.href);

@@ -18,6 +18,14 @@
 
 const CASA = "~casa~";
 
+/** ¿Dicen lo mismo? (sin importar el orden: si no, se volvía a mandar todo a la caja aunque no hubiera cambios) */
+function iguales(a, b) {
+  if (a === b) return true;
+  if (!a || !b || typeof a !== "object" || typeof b !== "object" || Array.isArray(a) !== Array.isArray(b)) return false;
+  const k = Object.keys(a);
+  return k.length === Object.keys(b).length && k.every(x => iguales(a[x], b[x]));
+}
+
 const Sync = {
   trabajando: false, otraVez: false, ultima: 0, ultimoError: "",
   fallidos: new Set(),       // cajas que no han respondido (no se insiste hasta volver a buscar teles)
@@ -56,7 +64,7 @@ const Sync = {
       const remoto = await this.pedir(destino + "/sync");                    // { v, datos }
       const local = await this.local();
       const junto = this.juntar(local, remoto.datos || {});
-      if (JSON.stringify(junto) !== JSON.stringify(remoto.datos || {})) {
+      if (!iguales(junto, remoto.datos || {})) {
         const r = await this.pedir(destino + "/sync", { base: remoto.v || 0, datos: junto });
         if (r.conflicto) continue;
       }
@@ -128,8 +136,10 @@ const Sync = {
       if (!mio) { mio = { id: "p" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), ...datos }; cambio = true; }
       else if (mio.nombre !== p.nombre || mio.color !== p.color || (mio.avatar || "") !== datos.avatar) { mio = { ...mio, ...datos }; cambio = true; }
       nueva.push(mio);
-      const reg = this.partes(p);
-      if (JSON.stringify(reg) !== JSON.stringify(local[k] ? this.partes(local[k]) : null)) {
+      // Lo que haya cambiado aquí mientras se hablaba con la caja (un favorito, por dónde ibas…) también cuenta
+      const reg = this.partes(p), ahora = mio.id === Perfil.id ? Perfil.registro() : (await BD.leer("perfil:" + mio.id)) || {};
+      if (ahora.F) for (const q of PARTES_PERFIL) reg[q] = this.juntarMapa(reg[q], ahora[q]);
+      if (!iguales(reg, ahora.F ? this.partes(ahora) : null)) {
         await BD.guardar("perfil:" + mio.id, reg);
         if (mio.id === Perfil.id) { Perfil.usar(reg); Eventos.lanzar("perfil"); }
         cambio = true;

@@ -21,10 +21,10 @@ function tarjetaPartido(p, i) {
   const ahora = Date.now() / 1000, enJuego = p.ini <= ahora, m = p.m;
   const img = (src, cls = "") => src ? `<img class="${cls}" loading="lazy" src="${esc(src)}" alt="" onerror="this.remove()">` : "";
   return `<button class="partido ${enJuego ? "en-juego" : ""} ${m && m.fav ? "favorito" : ""}" data-p="${i}" data-clave="partido:${i}">
-    ${m ? `<div class="escudos-fila">${img(logoEquipo(m.local))}${img(logoEquipo(m.visit))}${img(logoLiga(m.liga), "comp")}</div>` : ""}
-    <span class="cuando">${enJuego ? "● EN DIRECTO" : hora(p.ini)}</span>
-    <b>${esc(p.equipos)}</b>
-    <small>${esc([p.competicion, p.fase].filter(Boolean).join(" · "))}</small>
+    <span class="cuando">${enJuego ? "● En directo" : hora(p.ini)}${m && m.fav ? `<i class="dorado">★</i>` : ""}${m ? img(logoLiga(m.liga), "comp") : ""}</span>
+    ${m ? `<span class="cara">${img(logoEquipo(m.local))}<b>${esc(m.local.n)}</b></span><span class="cara">${img(logoEquipo(m.visit))}<b>${esc(m.visit.n)}</b></span>`
+      : `<b>${esc(p.equipos)}</b>`}
+    <small>${esc([...new Set([p.competicion, p.fase].filter(Boolean))].join(" · "))}</small>
     <small class="canal">${esc(p.canales[0].n)}${p.canales.length > 1 ? ` y ${p.canales.length - 1} más` : ""}</small>
   </button>`;
 }
@@ -76,5 +76,6 @@ async function mostrarInicio(suave = false) {
       return dialogoProgramaFuturo(p.canales[0], p.ini, p.equipos, () => reproducir(p.canales[0].c, 0, p.canales.map(x => x.c)));
     reproducir(p.canales[0].c, 0, p.canales.map(x => x.c));
   });
-  if (modoTele()) restaurarFoco();
+  flechasEnFilas(c);
+  if (conTeclado()) restaurarFoco();
 }

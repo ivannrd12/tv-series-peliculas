@@ -36,8 +36,11 @@ const ES_TELE = /SmartTV|SMART-TV|Tizen|Web0S|webOS|BRAVIA|HbbTV/i.test(navigato
 const ES_MOVIL = EN_APP && !ES_TELE;
 const ESTE_APARATO = EN_ESCRITORIO ? "este ordenador" : "este móvil";
 
-// "Modo tele": se maneja con flechas y OK (también si en el móvil se usa un teclado)
+// "Modo tele": la pantalla está pensada para una tele (se desplaza la página entera, letra grande…)
 const modoTele = () => document.documentElement.classList.contains("tele");
+// Se está manejando con flechas: la tele siempre; en el ordenador, desde que se pulsa una flecha hasta que se mueve el ratón
+const conTeclado = () => modoTele() || document.documentElement.classList.contains("teclado");
+if (EN_ESCRITORIO) document.documentElement.classList.add("escritorio");
 if (ES_TELE) document.documentElement.classList.add("tele");
 
 const VERSION_APP = "3";

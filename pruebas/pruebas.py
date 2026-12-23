@@ -619,7 +619,7 @@ def deportes(nav, srv):
                 caja and caja["titulo"] == "Barcelona – Real Madrid" and caja["escudos"][0].endswith("/teamlogos/soccer/500/529.png") and caja["escudos"][1].endswith("/teamlogos/soccer/500/541.png") and caja["comp"].endswith("/leaguelogos/soccer/500/esp.1.png"), caja)
     R.comprobar("con el logo del canal y ★ por ser de un equipo favorito", caja and caja["canal"] == "http://logo/4.png" and caja["fav"] and "M+ LaLiga TV" in caja["meta"], caja)
     a.ir("#/", 1.0)
-    p = a.js("(() => { const b = document.querySelector('.partido'); return b && { esc: b.querySelectorAll('.escudos-fila img').length, fav: b.classList.contains('favorito'), txt: b.textContent } })()")
+    p = a.js("(() => { const b = document.querySelector('.partido'); return b && { esc: b.querySelectorAll('img').length, fav: b.classList.contains('favorito'), txt: b.textContent } })()")
     R.comprobar("en «Partidos de hoy», con escudos y el favorito primero", p and p["esc"] == 3 and p["fav"] and "Barcelona" in p["txt"], p)
     # Otro aparato de casa: lo coge de la caja, sin gastar consultas
     b = preparado(nav, nombre="Móvil B", perfil="Otra")
@@ -666,7 +666,7 @@ def ficha_partido(nav, srv):
     R.comprobar("«Partidos de hoy» abre la ficha del partido", a.js("location.hash") == "#/partido/1001", a.js("location.hash"))
     t = a.js("document.querySelector('.ficha-partido').innerText")
     R.comprobar("cabecera: equipos, competición y jornada; sin resultado", "Barcelona" in t and "Real Madrid" in t and "LaLiga" in t, t[:300])
-    R.comprobar("botón para verlo en su canal", "en M+ LaLiga TV" in t)
+    R.comprobar("botón para verlo en su canal", "Abrir M+ LaLiga TV" in t)
     R.comprobar("puesto y puntos bajo cada escudo", "1.º · 40 pts" in t and "2.º · 38 pts" in t)
     R.comprobar("qué se juegan, con números de verdad", "Líder con 2 pts de ventaja" in t and "A 2 pts del líder" in t and "Saca 8 pts al 5.º (fuera de puestos de Champions)" in t, t)
     R.comprobar("racha de cada uno (de ESPN, la más reciente a la derecha)", a.js("document.querySelectorAll('#fp-racha i').length") == 10 and a.js("document.querySelectorAll('#fp-racha i.r-W').length") == 8 and "a la derecha" in t)
@@ -825,6 +825,75 @@ def otros_deportes(nav, srv):
     R.comprobar("todas las competiciones con su logo", sin == [], sin)
     R.comprobar("las que ESPN no tiene no salen", a.js("!document.querySelector('.comp-fila[data-id=\"esp.w.1\"]')") and "Baloncesto" in a.js("document.querySelector('.lista-equipos').textContent"))
     R.sin_errores(a, "otros deportes")
+    a.cerrar()
+
+
+@prueba
+def segundo_plano(nav, srv):
+    print("Mientras se ve algo: por dónde ibas, la conexión en segundo plano y el canal que se ve")
+    a = preparado(nav, nombre="Móvil A")
+    viendo = lambda: [v["que"] for v in json.loads(a.pag.evaluate("fetch('http://127.0.0.1:8738/viendo').then(r => r.text())")) if v["aparato"] == "Móvil A" and v["que"]]
+    peli = a.js("Catalogo.items.find(i => i.t === 'Películas').c")
+    a.js(f"void reproducir({json.dumps(peli)}, 0)"); a.esperar(0.6)
+    titulo = a.js(f"Catalogo.porClave.get({json.dumps(peli)}).n")
+    R.comprobar("la caja sabe qué se ve", viendo() == [titulo], viendo())
+    a.js(f"alGuardarSitio({json.dumps(peli)}, 1234, 6000)"); a.esperar(0.2)
+    R.comprobar("por dónde ibas se guarda sin cerrar el vídeo", a.js(f"Perfil.progreso({json.dumps(peli)})?.pos") == 1234)
+    a.js("alSoltarConexion(true)"); a.esperar(0.4)
+    R.comprobar("peli en segundo plano: ya no sale «en uso»", viendo() == [] and not a.js("Conexion.viendoAqui"), viendo())
+    a.js("alSoltarConexion(false)"); a.esperar(0.4)
+    R.comprobar("al volver, otra vez sí", viendo() == [titulo], viendo())
+    a.js(f"alSalirDelReproductor({json.dumps(peli)}, 1300, 6000, false, null)"); a.esperar(0.4)
+    a.js("(() => { const l = Catalogo.items.filter(i => i.t === 'TV').map(i => i.c); void reproducir(l[0], 0, l); })()"); a.esperar(0.6)
+    a.js("alCanalReproductor(Catalogo.items.filter(i => i.t === 'TV')[1].c)"); a.esperar(0.4)
+    R.comprobar("al cambiar de canal dentro del vídeo, la caja dice el nuevo", viendo() == [a.js("Catalogo.items.filter(i => i.t === 'TV')[1].n")], viendo())
+    a.js("alSalirDelReproductor('x', 0, 0, false, null)"); a.esperar(0.4)
+    R.comprobar("al cerrar, nada", viendo() == [], viendo())
+    # Serie: se ofrece el capítulo que se dejó a medias más recientemente, no el último de la lista
+    a.js("""(() => { const s = Catalogo.items.find(i => i.t === 'Series'), e = s.eps; window.__s = s.c;
+      Perfil.P[e[9].c] = [600, 2400, Date.now() - 9e8]; Perfil.P[e[2].c] = [300, 2400, Date.now()]; Perfil.U[s.c] = [e[2].c, Date.now() - 1000]; Perfil.guardar(); window.__t = e[2].t; })()""")
+    a.ir("#/ficha/" + a.js("encodeURIComponent(__s)"), 0.8)
+    R.comprobar("serie: reanuda el último que se estaba viendo", a.js("document.querySelector('#play').textContent.includes(__t)"), a.js("document.querySelector('#play').textContent"))
+    R.comprobar("en la ficha, el menú marca su sección", a.js("document.querySelector('.pestanas .activo')?.dataset.s") == "Series")
+    # El proveedor no contestó la primera vez (sin red): se vuelve a probar, no se da por perdido
+    a.js("window.__proveedor = null; Proveedor.olvidar(); Conexion.medido = null"); a.js("Proveedor.estado(0)"); a.esperar(0.3)
+    mal = a.js("Proveedor.disponible")
+    a.js("window.__proveedor = { enUso: 0, maximo: 1, caduca: 0 }; Proveedor._reintentar = 0; Conexion.refrescar()"); a.esperar(0.5)
+    R.comprobar("si el proveedor no contestó a la primera, se vuelve a intentar", mal is False and a.js("Proveedor.disponible") is True)
+    # Sincronizar sin cambios no vuelve a escribir en la caja
+    a.js("Sync.ahora()"); a.esperar(0.8)
+    v = "fetch('http://127.0.0.1:8738/sync').then(r => r.json()).then(d => d.v)"
+    antes = a.js(v); a.js("Sync.ahora()"); a.esperar(0.6); a.js("Sync.ahora()"); a.esperar(0.6)
+    R.comprobar("sincronizar sin cambios no reescribe nada en la caja", a.js(v) == antes, (antes, a.js(v)))
+    # La caja cambia de dirección (router reiniciado): no queda repetida y se sigue mandando a ella
+    a.js("Teles.app = [{ nombre: 'Caja', ip: '192.168.1.77', puerto: 8738 }]; Teles.elegir('192.168.1.77'); alEncontrarTeles([{ nombre: 'Caja', ip: '127.0.0.1', puerto: 8738 }])")
+    R.comprobar("una tele con dirección nueva no sale dos veces", a.js("Teles.app.length === 1 && Teles.destino === '127.0.0.1'"), a.js("JSON.stringify(Teles.app)"))
+    a.js("Teles.elegir('')")
+    R.sin_errores(a, "segundo plano")
+    a.cerrar()
+
+
+@prueba
+def ordenador(nav, srv):
+    print("Ordenador: flechas, Escape, ratón y ventanitas")
+    a = preparado(nav)
+    a.pag.set_viewport_size({"width": 1366, "height": 820})
+    a.ir("#/s/Películas", 0.8)
+    a.pag.keyboard.press("ArrowDown"); a.pag.keyboard.press("ArrowRight"); a.esperar(0.2)
+    R.comprobar("las flechas mueven la selección sin cambiar a la pantalla de tele",
+                a.js("document.documentElement.classList.contains('teclado') && !document.documentElement.classList.contains('tele') && !!document.activeElement.closest('#contenido')"))
+    a.pag.mouse.move(400, 400); a.pag.mouse.move(500, 500); a.pag.mouse.move(600, 500); a.esperar(0.2)
+    R.comprobar("al mover el ratón se quita el marco de selección", not a.js("document.documentElement.classList.contains('teclado')"))
+    a.js("menuDestino()"); a.esperar(0.4)
+    R.comprobar("«¿Dónde lo quieres ver?» es una ventanita como las demás", a.js("!!document.querySelector('.dialogo.menu-destino [data-ip=\"\"]')"))
+    a.pag.keyboard.press("Escape"); a.esperar(0.5)
+    R.comprobar("Escape la cierra y no cambia de pantalla", not a.js("!!document.querySelector('.dialogo')") and "#/s/" in a.js("location.hash"))
+    a.ir("#/ajustes", 0.6); a.pag.keyboard.press("Escape"); a.esperar(0.6)
+    R.comprobar("Escape vuelve a la pantalla anterior", "#/s/" in a.js("location.hash"), a.js("location.hash"))
+    a.pag.click("#q"); a.pag.keyboard.type("peli 1"); a.esperar(0.6)
+    a.pag.keyboard.press("Escape"); a.esperar(0.6)
+    R.comprobar("Escape en el buscador borra lo escrito", a.js("$('#q').value") == "" and a.js("estado.q") == "")
+    R.sin_errores(a, "ordenador")
     a.cerrar()
 
 

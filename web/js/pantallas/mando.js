@@ -3,6 +3,8 @@
    Cada botón manda una orden corta a la caja (ReceptorService /mando), que la
    "pulsa" como si fuera su mando (Mando.java). También se puede escribir.
    ============================================================================= */
+Eventos.escuchar("teles", () => { if (location.hash === "#/mando" && !$(".mando") && Teles.app.length) mostrarMando(); });
+
 function mostrarMando() {
   estado.seccion = "";
   const c = marco("Mando", true);

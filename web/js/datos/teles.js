@@ -30,13 +30,15 @@ const Teles = {
     localStorage.setItem("teles_ocultas", JSON.stringify(this.ocultas));
   },
   destino: localStorage.getItem("destino") || "",       // "" = este dispositivo; si no, la IP de la tele
-  buscando: false,
+  buscando: false, ultimaBusqueda: 0,
+  /** Una caja guardada no contesta (¿el router le ha cambiado la dirección?): buscarla otra vez, sin insistir. */
+  buscarSiToca() { if (this.app.length && Date.now() - this.ultimaBusqueda > 5 * 60_000) this.buscar(); },
   elegida() { return this.lista.find(t => t.ip === this.destino) || null; },
   /** Solo en el móvil: preguntar en la Wi‑Fi qué teles hay, con la app o DLNA (tarda ~4 s).
    *  Android contesta con alEncontrarTeles. */
   buscar() {
     if (!ES_MOVIL || !Nativo.buscarTeles || this.buscando) return;
-    this.buscando = true;
+    this.buscando = true; this.ultimaBusqueda = Date.now();
     Nativo.buscarTeles();
     Eventos.lanzar("teles");
   },
@@ -49,7 +51,11 @@ window.alEncontrarTeles = lista => {
   // Las que tienen nuestra app (sin "dlna") y las DLNA, por separado.
   // Si una tele guardada no contesta ahora (apagada) se mantiene: así no desaparece de la lista
   const app = lista.filter(t => !t.dlna), dlna = lista.filter(t => t.dlna && !app.some(a => a.ip === t.ip));
-  Teles.app = [...app, ...Teles.app.filter(t => !app.some(n => n.ip === t.ip))];
+  // (si el router le ha dado otra dirección, la vieja sobra: es la misma tele, con el mismo nombre)
+  const vieja = t => app.some(n => n.ip === t.ip || n.nombre === t.nombre);
+  const elegida = Teles.elegida(), mudada = elegida && !elegida.dlna && app.find(n => n.nombre === elegida.nombre && n.ip !== elegida.ip);
+  Teles.app = [...app, ...Teles.app.filter(t => !vieja(t))];
+  if (mudada) { Teles.destino = mudada.ip; localStorage.setItem("destino", mudada.ip); }
   Teles.dlna = [...dlna, ...Teles.dlna.filter(t => !dlna.some(n => n.ip === t.ip) && !app.some(n => n.ip === t.ip))];
   localStorage.setItem("teles", JSON.stringify(Teles.app));
   localStorage.setItem("teles_dlna", JSON.stringify(Teles.dlna));

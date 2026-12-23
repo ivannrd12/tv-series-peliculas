@@ -103,15 +103,17 @@ public class ReceptorService extends Service {
             if (linea.length < 2) return;
             String metodo = linea[0], ruta = linea[1];
             long largo = 0;
-            String cab, rango = null, tipo = "", nombreArchivo = "lista.m3u";
+            String cab, rango = null, origen = null, tipo = "", nombreArchivo = "lista.m3u";
             while (!(cab = leerLinea(in)).isEmpty()) {
                 String c = cab.toLowerCase();
                 if (c.startsWith("content-length:")) largo = Long.parseLong(cab.substring(15).trim());
+                if (c.startsWith("origin:")) origen = c.substring(7).trim();
                 if (c.startsWith("range:")) rango = cab.substring(6).trim();
                 if (c.startsWith("content-type:")) tipo = c.substring(13).trim();
                 if (c.startsWith("x-nombre:")) nombreArchivo = java.net.URLDecoder.decode(cab.substring(9).trim(), "UTF-8");
             }
             OutputStream out = cliente.getOutputStream();
+            if (!origenValido(origen)) { responder(out, 403, "{}"); return; }
             if (ruta.startsWith("/relevo")) {                      // la Samsung pide un vídeo a través de la caja
                 Relevo.servir(metodo, ruta, rango, out);
                 return;
@@ -219,7 +221,7 @@ public class ReceptorService extends Service {
         catch (Exception ignorado) { }
     }
 
-    /** Qué partido (id de API-Football) se ve en ese aparato: los móviles no avisan de sus goles. */
+    /** Qué partido (id de ESPN) se ve en ese aparato: los móviles no avisan de sus goles. */
     static synchronized void marcarPartido(String aparato, long partido) {
         if (aparato == null || aparato.isEmpty()) return;
         // Aparte de "viendo": un partido en abierto (gratis) no ocupa la cuenta pero sí se está viendo
@@ -299,6 +301,18 @@ public class ReceptorService extends Service {
         }
     }
 
+    /**
+     * ¿Quién lo pide? Una página de internet abierta en un navegador de casa podría intentar mandar órdenes a la tele
+     * (cambiarle la lista, por ejemplo). El navegador dice de qué página sale: solo valen la app y la red de casa.
+     */
+    static boolean origenValido(String o) {
+        if (o == null || o.isEmpty() || o.equals("null") || o.startsWith("tvsp://") || o.equals("https://appassets.androidplatform.net")) return true;
+        try {
+            String h = new java.net.URI(o).getHost();
+            return h != null && (h.equals("localhost") || h.matches("(10|127)(\\.\\d{1,3}){3}|192\\.168(\\.\\d{1,3}){2}|169\\.254(\\.\\d{1,3}){2}|172\\.(1[6-9]|2\\d|3[01])(\\.\\d{1,3}){2}"));
+        } catch (Exception e) { return false; }
+    }
+
     private static String leerLinea(InputStream in) throws Exception {
         StringBuilder b = new StringBuilder();
         for (int c; (c = in.read()) >= 0 && c != '\n'; ) if (c != '\r') b.append((char) c);
@@ -343,7 +357,7 @@ public class ReceptorService extends Service {
     private static final String PAGINA_SUBIR = "<!DOCTYPE html><html lang=\"es\"><head><meta charset=\"utf-8\">\n"
         + "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>Mandar la lista a la tele</title>\n"
         + "<style>\n"
-        + " body{margin:0;font-family:system-ui,sans-serif;background:#0d0e12;color:#eceef2;padding:24px 18px;max-width:520px;margin:auto}\n"
+        + " body{margin:0;font-family:system-ui,sans-serif;background:#0b0d12;color:#eceef2;padding:24px 18px;max-width:520px;margin:auto}\n"
         + " h1{font-size:22px;margin:0 0 6px} p{color:#8b91a0;font-size:14px;line-height:1.5}\n"
         + " section{background:#15171d;border:1px solid #262a34;border-radius:14px;padding:16px;margin:16px 0}\n"
         + " h2{font-size:16px;margin:0 0 10px} input[type=url]{width:100%;box-sizing:border-box;padding:12px;border-radius:10px;border:1px solid #262a34;background:#1c1f27;color:inherit;font-size:15px}\n"

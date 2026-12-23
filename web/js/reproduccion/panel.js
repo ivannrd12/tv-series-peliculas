@@ -15,6 +15,8 @@ Eventos.escuchar("vivo", ({ avisos } = {}) => {
 
 /** El canal cambió dentro del reproductor (▲ ▼, números): datos del partido del nuevo canal. */
 window.alCanalReproductor = clave => {
+  const canal = (rep.enviados || []).find(x => x.c === clave);
+  if (canal) Conexion.cambiarViendo(canal.g ? "" : canal.n);                  // en casa se ve qué canal es ahora
   Vivo.empezar(clave);
   if (!Vivo.f && EN_APP && Nativo.panelPartido) Nativo.panelPartido(clave, "", "0");   // sin partido: sin botón
 };

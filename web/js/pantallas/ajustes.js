@@ -107,6 +107,8 @@ function mostrarAjustes() {
     ${grupo("Este aparato", [
       ES_TELE && EN_APP ? elegir("tamano", "Tamaño de la interfaz", "Cuánto ocupa todo en la pantalla") : "",
       Grabaciones.disponible() ? accion("grabaciones", "Mis grabaciones", (n => n ? cuenta(n, "grabación", "grabaciones") : `Programas grabados en ${ESTE_APARATO}`)(Grabaciones.lista().length)) : "",
+      EN_ESCRITORIO && Nativo.abrirAlEncender ? `<button class="aj-fila" data-accion="arranque"><span class="txt"><b>Abrir al encender el ordenador</b>
+        <small>Se queda junto al reloj, para que las grabaciones y los avisos funcionen siempre</small></span><span class="valor">${Nativo.abrirAlEncender() ? "Activado" : "Desactivado"}</span><span class="flecha-der">›</span></button>` : "",
       ES_MOVIL ? accion("mando", EN_ESCRITORIO ? "Usar el ordenador como mando" : "Usar el móvil como mando", "Para la tele con la app, en la misma Wi‑Fi") : "",
       !ES_TELE && ocultas ? accion("teles", "Volver a mostrar teles ocultas", cuenta(ocultas, "quitada", "quitadas")) : "",
       puedeBajar() ? accion("bajadas", "Borrar todas las descargas", `Pelis y capítulos guardados en ${ESTE_APARATO}`, true) : "",
@@ -173,6 +175,11 @@ const ACCIONES_AJUSTES = {
   teles: () => hechoEnAjustes(() => { Teles.ocultas = []; localStorage.setItem("teles_ocultas", "[]"); }, "Teles visibles otra vez"),
   perfil: () => salirDelPerfil(),
   avatar: () => Perfil.ficha && elegirAvatar(Perfil.ficha, () => { pintarAvatarCabecera(); mostrarAjustes(); }),
+  arranque: () => hechoEnAjustes(async () => {
+    const si = !Nativo.abrirAlEncender();
+    Nativo.ponerAbrirAlEncender(si); await new Promise(ok => setTimeout(ok, 150));
+    nota(si ? "Se abrirá sola al encender el ordenador" : "Ya no se abrirá sola");
+  }),
   mando: () => ir("#/mando"),
   avisos: () => ir("#/avisos"),
   grabaciones: () => ir("#/grabaciones"),
@@ -254,7 +261,8 @@ Eventos.escuchar("meta", refrescarTextosAjustes);
 async function elegirEquiposFavoritos() {
   abrirDialogo(`<h3>Equipos favoritos</h3><p class="cargando-equipos">Cargando equipos…</p>
     <div class="dlg-botones"><button class="boton" data-no>Cerrar</button></div>`, dlg => {
-    dlg.querySelector("[data-no]").onclick = async () => { await cerrarDialogo(); mostrarAjustes(); Eventos.lanzar("deportes"); };
+    dlg.querySelector("[data-no]").onclick = () => cerrarDialogo();
+    dlg.parentElement.alCerrar = () => setTimeout(() => { if (location.hash === "#/ajustes") mostrarAjustes(); Eventos.lanzar("deportes"); }, 60);
   }, "[data-no]");
   let equipos;
   try { equipos = await Deportes.equipos(); }
@@ -284,7 +292,7 @@ async function elegirEquiposFavoritos() {
   const input = dlg.querySelector(".buscar-equipo");
   input.addEventListener("input", () => pintar(input.value));
   pintar("");
-  if (modoTele()) dlg.querySelector(".equipo-fila")?.focus(); else input.focus();
+  if (conTeclado()) dlg.querySelector(".equipo-fila")?.focus(); else input.focus();
 }
 
 
@@ -310,7 +318,8 @@ function elegirCompeticiones() {
     <div class="buscar-comp"><input class="dlg-texto" placeholder="Buscar competición" autocomplete="off"></div>
     <div class="lista-equipos" tabindex="-1"></div>
     <div class="dlg-botones"><button class="boton" data-no>Cerrar</button></div>`, dlg => {
-    dlg.querySelector("[data-no]").onclick = async () => { await cerrarDialogo(); Deportes.actualizar().catch(() => {}); mostrarAjustes(); };
+    dlg.querySelector("[data-no]").onclick = () => cerrarDialogo();
+    dlg.parentElement.alCerrar = () => setTimeout(() => { Deportes.actualizar().catch(() => {}); if (location.hash === "#/ajustes") mostrarAjustes(); }, 60);
     const input = dlg.querySelector("input");
     input.addEventListener("input", () => pintar(input.value));
     pintar();

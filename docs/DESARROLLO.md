@@ -43,10 +43,10 @@ los pone justo antes de usarlos (`Cuenta.java`). Para pedir algo al proveedor de
 gratuitas) se baja una vez al día; `Abierto.urlsCanal()` decide si un directo se abre gratis (cuenta
 ocupada o ajuste «Siempre»). Lo gratuito no se apunta como «viendo» ni para la grabación.
 
-**Vigilancia de la cuenta** (`datos/vigilancia.js` + `VigilaCuenta.java`): opcional, solo móviles.
+**Vigilancia de la cuenta** (`datos/vigilancia.js` + `VigilaCuenta.java`): opcional, en móviles y ordenadores (`nativo/vigilancia.js`).
 Cada 15 min compara las conexiones abiertas del proveedor con lo que se ve en casa (caja `/viendo`).
 
-**Diagnóstico de cortes** (`DiagnosticoCortes.java`): Wi‑Fi, internet (3 MB de Cloudflare), servidor del
+**Diagnóstico de cortes** (`DiagnosticoCortes.java` y, en el ordenador, `nativo/diagnostico.js`): Wi‑Fi, internet (3 MB de Cloudflare), servidor del
 proveedor y lo que llega del canal frente a lo que necesita (`Grabador.bitrate()`). Se lanza solo tras
 2 cortes en 5 min, al fallar el canal y desde el reproductor: ajustes → «¿Por qué se corta?».
 
@@ -75,6 +75,27 @@ Nunca avisa de un partido que se ve en ese móvil (`ReproductorActivity.partidoA
 (caja `/viendo` → `partido`). Retraso real de la emisión: TDT del .ts (`Grabador.retrasoEmision`) o
 hora de programa del HLS → `alRetrasoMedido` → `Vivo.margen()`.
 
+**Reproductor del ordenador** (`nativo/reproductor.js`): mpv sin la configuración del usuario (`--config=no`). Un
+directo cortado (`end-file` con `eof` o `error`) se vuelve a pedir con esperas crecientes (`ESPERAS`); los avisos de un
+vídeo anterior se descartan por su `playlist_entry_id`. Si se pide abrir algo mientras mpv se cierra, se guarda en
+`porAbrir`. El panel de la derecha (partido, ayuda, diagnóstico) son rótulos ASS línea a línea (`lineasAss`).
+
+**Grabar en HLS** (`nativo/hls.js` y `Hls.java`): se lee la lista, se bajan los trozos nuevos y se pegan. La cuenta
+(`{U}`/`{P}`) se pone al pedir cada dirección; en los archivos de grabaciones y descargas nunca se guarda.
+
+**Quién puede mandar órdenes** a la tele o al ordenador (puerto 8738): `origenValido` rechaza las páginas de internet
+(cabecera `Origin`); valen la app y las direcciones de la red de casa.
+
+**Mientras se ve algo** Android y el ordenador llaman a la web con `alGuardarSitio` (por dónde vas, cada minuto),
+`alSoltarConexion` (peli en segundo plano: ya no ocupa la cuenta) y `alCanalReproductor` (canal nuevo).
+
+### Aspecto
+
+Todo sale de las variables del principio de `estilo.css` (la paleta, con el significado de cada color). Dos clases en
+`<html>` deciden el manejo: `tele` (pantalla de tele: se desplaza la página entera) y `teclado` (en el ordenador, desde
+que se pulsa una flecha hasta que se mueve el ratón: marco blanco en lo seleccionado). `modoTele()` para lo que depende
+de la pantalla; `conTeclado()` para lo que depende del foco. `escritorio` marca la app de Windows y Linux.
+
 ### Recetas
 
 - **Pantalla nueva**: un archivo en `pantallas/` con `mostrarX()` (llama a `marco("Título", true)` y rellena el contenido), una línea en `RUTAS` (`navegacion.js`) y su `<script>` en `index.html`.
@@ -91,7 +112,7 @@ hora de programa del HLS → `alRetrasoMedido` → `Vivo.margen()`.
 
 ```
 herramientas/preparar-web.sh                  # una vez (crea claves.js, aunque sea sin clave)
-cd pruebas && python3 pruebas.py              # todas (unos 3 minutos; pip install playwright)
+cd pruebas && python3 pruebas.py              # todas (unos 10 minutos; pip install playwright)
 python3 pruebas.py sincronizar avisos         # solo algunas
 ```
 
@@ -104,8 +125,8 @@ Pruebas de Android en el PC (lógica de goles y hora de emisión):
 cd android && gradle testReleaseUnitTest
 ```
 
-App de escritorio (abre la app sin pantalla, comprueba `window.Nativo` y reproduce dos canales de prueba
-con mpv; necesita mpv, ffmpeg y, en Linux, xvfb):
+App de escritorio (abre la app sin pantalla, comprueba `window.Nativo` y reproduce, corta, graba
+(.ts y HLS) y descarga vídeos de prueba con mpv; necesita mpv, ffmpeg y, en Linux, xvfb):
 
 ```
 cd escritorio && npm ci && pruebas/humo.sh
@@ -125,9 +146,9 @@ cd escritorio && ./construir.sh --win         # Windows: instalador .exe (necesi
 ## Publicar una versión
 
 1. Pasar las pruebas y apuntar los cambios en `docs/NOVEDADES.md` (es el texto de la versión).
-2. En GitHub: **Actions → Probar y compilar → Run workflow**, escribir la versión (`3.12`) y pulsar *Run*.
-   (O con una etiqueta: `git tag v3.12 && git push origin v3.12`.) GitHub pasa las pruebas, compila Android,
-   Windows y Linux y lo publica en Releases (Android: versión 3.12, código 3120).
+2. En GitHub: **Actions → Probar y compilar → Run workflow**, escribir la versión (`3.15`) y pulsar *Run*.
+   (O con una etiqueta: `git tag v3.15 && git push origin v3.15`.) GitHub pasa las pruebas, compila Android,
+   Windows y Linux y lo publica en Releases (Android: versión 3.15, código 3150).
 
 Secretos de GitHub (*Settings → Secrets and variables → Actions*), una sola vez:
 

@@ -91,6 +91,7 @@ final class DiagnosticoCortes {
             mbps = bytes * 8 / 1e6 / Math.max(0.2, (System.currentTimeMillis() - t0) / 1000.0);
             h.disconnect();
         } catch (Exception ignorado) { }
+        final int lineaInternet = r.lineas.size();
         if (mbps < 0) r.lineas.add("✗ Internet no responde");
         else r.lineas.add((mbps < 8 ? "✗" : "✓") + " Internet: " + mb(mbps) + " Mb/s");
 
@@ -115,6 +116,7 @@ final class DiagnosticoCortes {
                 h.disconnect();
             }
         } catch (Exception ignorado) { }
+        if (mbps < 0 && ms >= 0) r.lineas.set(lineaInternet, "· No se ha podido medir la velocidad de internet");   // el proveedor sí contesta
         servidor = host.isEmpty() ? "el servidor del proveedor" : "el servidor del proveedor (" + host + ")";
         if (ms < 0) r.lineas.add("✗ El servidor del proveedor no responde");
         else r.lineas.add((ms > 800 || codigo >= 400 ? "✗" : "✓") + " Servidor del proveedor: responde en " + ms + " ms"
@@ -139,7 +141,7 @@ final class DiagnosticoCortes {
         else if (ms < 0) r.conclusion = "Tu internet va bien, pero " + servidor + " no responde. Es cosa del proveedor: espera unos minutos.";
         else if (codigo == 401 || codigo == 403 || codigo == 404) r.conclusion = "Tu internet va bien, pero " + servidor
                 + " rechaza la cuenta. Puede que otro aparato la esté usando o que haya caducado.";
-        else if (canalCorto) r.conclusion = "Tu internet va bien (" + mb(mbps) + " Mb/s), pero el proveedor solo está enviando este canal a "
+        else if (canalCorto) r.conclusion = "Tu internet va bien" + (mbps > 0 ? " (" + mb(mbps) + " Mb/s)" : "") + ", pero el proveedor solo está enviando este canal a "
                 + mb(canal.recibe / 1e6) + " Mb/s" + (canal.necesita > 0 ? " y necesita " + mb(canal.necesita / 1e6) : "")
                 + ". Es cosa del proveedor (servidor saturado). Suele pasar en partidos importantes.";
         else if (ms > 800) r.conclusion = "Tu internet va bien, pero " + servidor + " tarda mucho en responder (" + ms

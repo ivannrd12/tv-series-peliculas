@@ -69,7 +69,7 @@ function pantallaLista(primera = false) {
     } catch (err) { fallo(err); }
   };
   if (ES_TELE) pintarQrLista();
-  if (modoTele()) seleccionar(primera && ES_TELE ? $("#url-lista") : $("#cargar-url"));
+  if (conTeclado()) seleccionar(primera && ES_TELE ? $("#url-lista") : $("#cargar-url"));
 }
 
 /** Tele: QR con la dirección de su página para mandar la lista (la sirve ReceptorService). */

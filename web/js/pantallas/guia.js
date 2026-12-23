@@ -54,7 +54,7 @@ async function mostrarGuia() {
     const emitiendo = a <= ahora && b > ahora;
     const hecho = emitiendo ? Math.round((ahora - a) / (b - a) * 100) : 0;
     return `<button class="guia-tarjeta ${emitiendo ? "ahora" : ""} ${i ? "luego" : ""}" data-c="${esc(it.c)}" data-ini="${a}">
-      <small>${i === 0 && emitiendo ? "Ahora · " : ""}${hora(a)} – ${hora(b)}${ES_MOVIL && Avisos.tienePrograma(it.c, a) ? " " + icono("campana", "campanita") : ""}</small>
+      <small>${i === 0 && emitiendo ? `<i class="punto-vivo" title="Ahora"></i>` : ""}${hora(a)} – ${hora(b)}${ES_MOVIL && Avisos.tienePrograma(it.c, a) ? " " + icono("campana", "campanita") : ""}</small>
       <b>${esc(titulo)}</b>
       ${emitiendo ? `<span class="progreso"><i style="width:${hecho}%"></i></span>` : ""}</button>`;
   };

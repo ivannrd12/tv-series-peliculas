@@ -24,50 +24,52 @@ function pintarDestino() {
   const t = Teles.elegida();
   b.classList.toggle("activo", !!t);
   $("#destino-nombre").textContent = t ? t.nombre : "";
-  b.title = t ? `Se verá en: ${t.nombre}` : "Ver en este dispositivo";
+  b.title = t ? `Se verá en: ${t.nombre}` : `Dónde ver (ahora: ${ESTE_APARATO})`;
 }
 
-async function menuDestino() {
+function menuDestino() {
   Teles.buscar();
-  const capa = document.createElement("div");
-  capa.className = "menu-destino";
-  document.body.appendChild(capa);
+  abrirDialogo("", () => {}, "", "menu-destino");
   pintarMenuDestino();
-  capa.onclick = e => {
-    const q = e.target.closest("[data-quitar]");
-    if (q) { Teles.quitar(q.dataset.quitar); pintarMenuDestino(); return; }
-    if (e.target.closest("#ip-tele")) return;
-    if (e.target.closest("[data-mando]")) { capa.remove(); ir("#/mando"); return; }
-    if (e.target.closest("#anadir-tele")) {
-      const ip = $("#ip-tele").value.trim();
-      if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(ip)) { nota("Escribe la IP así: 192.168.1.50"); return; }
-      Nativo.teleDlnaPorIp(ip);
-      $("#anadir-tele").textContent = "Buscando…";
-      return;
-    }
-    const b = e.target.closest("button[data-ip]");
-    if (b) Teles.elegir(b.dataset.ip);
-    if (b || e.target === capa) capa.remove();
-  };
+  seleccionar($(".menu-destino .activa"));
 }
 
 function pintarMenuDestino() {
-  const capa = $(".menu-destino");
-  const escrita = $("#ip-tele")?.value || "";          // no borrar la IP si se repinta mientras se escribe
-  const opcion = (ip, texto) => `<button data-ip="${esc(ip)}" class="${Teles.destino === ip ? "activo" : ""}">${texto}</button>`;
+  const dlg = $(".menu-destino");
+  if (!dlg) return;
+  const escrita = $("#ip-tele")?.value || "", escribiendo = document.activeElement?.id === "ip-tele";   // que no se pierda al repintar
+  const foco = document.activeElement?.dataset?.ip;
+  const opcion = (ip, ic, texto, extra = "") => `<button data-ip="${esc(ip)}" class="dlg-opcion ${Teles.destino === ip ? "activa" : ""}">
+    ${icono(ic)}<span class="crece">${esc(texto)}${extra ? `<small>${extra}</small>` : ""}</span><span class="marca">${Teles.destino === ip ? "✓" : ""}</span></button>`;
   const fila = t => t.dlna
-    ? `<div class="fila-tele">${opcion(t.ip, icono("tv") + " " + esc(t.nombre))}<button class="quitar" data-quitar="${esc(t.ip)}" title="Quitar de la lista">✕</button></div>`
-    : opcion(t.ip, icono("tv") + " " + esc(t.nombre));
+    ? `<div class="fila-tele">${opcion(t.ip, "tv", t.nombre, "Sin la app (DLNA)")}<button class="quitar boton-icono" data-quitar="${esc(t.ip)}" title="Quitar de la lista">${icono("cerrar")}</button></div>`
+    : opcion(t.ip, t.pc ? "ordenador" : "tv", t.nombre);
   const porIp = EN_APP && !ES_TELE && Nativo.teleDlnaPorIp
-    ? `<div class="anadir-ip"><input id="ip-tele" inputmode="decimal" value="${esc(escrita)}" placeholder="IP de otra tele (192.168.1.50)"><button id="anadir-tele">Añadir</button></div>` : "";
-  capa.innerHTML = `<div class="caja"><h3>¿Dónde lo quieres ver?</h3>
-    ${opcion("", icono("movil") + " En este dispositivo")}
-    ${Teles.lista.map(fila).join("")}
-    ${Teles.app.length ? `<button data-mando>${icono("mando")} Usar el móvil como mando</button>` : ""}
-    ${Teles.buscando ? `<p class="nota-menu">Buscando teles en la Wi‑Fi…</p>` : ""}
+    ? `<div class="fila-campo"><input id="ip-tele" inputmode="decimal" value="${esc(escrita)}" placeholder="IP de otra tele (192.168.1.50)" autocomplete="off"><button class="boton" id="anadir-tele">Añadir</button></div>` : "";
+  dlg.innerHTML = `<h3>¿Dónde lo quieres ver?</h3>
+    <div class="dlg-opciones">${opcion("", EN_ESCRITORIO ? "ordenador" : "movil", `En ${ESTE_APARATO}`)}${Teles.lista.map(fila).join("")}
+    ${Teles.app.length ? `<button class="dlg-opcion" data-mando>${icono("mando")}<span class="crece">Usar ${EN_ESCRITORIO ? "el ordenador" : "el móvil"} como mando</span></button>` : ""}</div>
+    ${Teles.buscando ? `<p class="nota-menu"><span class="girando mini"></span> Buscando teles en la Wi‑Fi…</p>` : ""}
     ${Teles.lista.length || Teles.buscando ? "" : `<p class="nota-menu">No hay ninguna tele todavía. Abre la app en la tele (en la misma Wi‑Fi) y aparecerá aquí.</p>`}
     ${porIp}
-  </div>`;
+    <div class="dlg-botones"><button class="boton" data-no>Cerrar</button></div>`;
+  dlg.querySelectorAll("[data-ip]").forEach(b => b.onclick = () => { Teles.elegir(b.dataset.ip); cerrarDialogo(); });
+  dlg.querySelectorAll("[data-quitar]").forEach(b => b.onclick = () => Teles.quitar(b.dataset.quitar));     // (avisa con "teles" y se repinta)
+  dlg.querySelector("[data-no]").onclick = () => cerrarDialogo();
+  const mando = dlg.querySelector("[data-mando]");
+  if (mando) mando.onclick = async () => { await cerrarDialogo(); ir("#/mando"); };
+  const anadir = $("#anadir-tele");
+  if (anadir) {
+    anadir.onclick = () => {
+      const ip = $("#ip-tele").value.trim();
+      if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(ip)) return nota("Escribe la IP así: 192.168.1.50");
+      anadir.textContent = "Buscando…";
+      Nativo.teleDlnaPorIp(ip);
+    };
+    $("#ip-tele").onkeydown = e => { if (e.key === "Enter") anadir.click(); };
+  }
+  if (escribiendo) $("#ip-tele")?.focus();
+  else if (foco != null) seleccionar(dlg.querySelector(`[data-ip="${CSS.escape(foco)}"]`));
 }
 
 /** Manda a la tele elegida lo que se quiere ver (la tele abre la app y lo reproduce). */
@@ -87,6 +89,6 @@ async function enviarATele(clave, inicio = 0) {
     await pedir(`http://${t.ip}:${t.puerto}/ver`, { clave, inicio }, 5000);
     nota(`Enviado a ${t.nombre}`);
   } catch (e) {
-    nota(`${t.nombre} no responde. ¿Está encendida la caja?`);
+    nota(`${t.nombre} no responde. ¿Está ${t.pc ? "encendido y con la app abierta" : "encendida"}?`);
   }
 }

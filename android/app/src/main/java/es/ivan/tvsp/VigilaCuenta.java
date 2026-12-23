@@ -38,6 +38,9 @@ public class VigilaCuenta extends BroadcastReceiver {
 
     private static SharedPreferences prefs(Context c) { return c.getSharedPreferences("vigila", Context.MODE_PRIVATE); }
 
+    /** Lo que puede tardar el proveedor en dar por cerrada una conexión. */
+    private static final long SOLTAR = 5 * 60_000L;
+
     /** Lo manda la web al cambiar el ajuste (y al abrir la app): {activa, api, cajas, nombre}. */
     static void configurar(Context c, String json) {
         try {
@@ -104,6 +107,13 @@ public class VigilaCuenta extends BroadcastReceiver {
         String nombre = p.getString("nombre", "");
         boolean yo = ReproductorActivity.usandoCuenta || GrabacionServicio.grabando();
 
+        // Lo que se acaba de cerrar en casa sigue contando unos minutos para el proveedor: eso no es nadie de fuera
+        int recientes = !yo && System.currentTimeMillis() - ReproductorActivity.dejoDeUsar < SOLTAR ? 1 : 0;
+        for (int k = 0; casa != null && k < casa.length(); k++) {
+            JSONObject v = casa.getJSONObject(k);
+            if (v.optString("que").isEmpty() && v.has("hace") && v.optLong("hace") < SOLTAR && !v.optString("aparato").equals(nombre)) recientes++;
+        }
+
         int conocidos = 0;
         StringBuilder quien = new StringBuilder();
         if (casa != null) {
@@ -120,6 +130,7 @@ public class VigilaCuenta extends BroadcastReceiver {
         } else if (yo) { conocidos = 1; quien.append("Este móvil"); }
 
         int extra = enUso - conocidos;
+        if (casa != null && extra > 0 && extra <= recientes) return CONFIRMAR;      // aún no se sabe: mirar otra vez en un momento
         boolean fuera = casa != null && extra > 0;
         String donde;
         if (enUso <= 0) donde = "";

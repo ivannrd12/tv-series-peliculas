@@ -174,6 +174,20 @@ async function pruebaReproductor() {
   des.borrarDescarga("d1");
   nativo.llamar("reproducir", [JSON.stringify({ clave: "c1", titulo: "Canal 1", directo: true, urls: [b + "/canal1.ts"], canales: [{ c: "c1", n: "Canal 1", u: [b + "/canal1.ts"] }, { c: "c2", n: "Canal 2", u: [b + "/canal2.ts"] }], ajustes: { pantallaCompleta: false } })]);
   await espera(2500); rep._pulsar("UP"); await espera(2500); rep._pulsar("BS"); await espera(2500);
+  // Una tele DLNA de mentira: se lee su ficha, se le manda el vídeo y se queda reproduciendo
+  const dlna = require("./nativo/dlna"), ordenes = [];
+  const tele = require("http").createServer((q, res) => {
+    let c = ""; q.on("data", x => { c += x; }); q.on("end", () => {
+      if (q.url === "/ficha.xml") return res.end('<root><device><friendlyName>[TV] Cocina &amp; más</friendlyName><serviceList><service><serviceType>urn:schemas-upnp-org:service:AVTransport:1</serviceType><controlURL>/ctl</controlURL></service></serviceList></device></root>');
+      ordenes.push(/#(\w+)/.exec(q.headers.soapaction)[1]); if (c.includes("CurrentURI>")) ordenes.url = c;
+      res.end("<u:R><CurrentTransportState>PLAYING</CurrentTransportState></u:R>");
+    });
+  });
+  await new Promise(ok => tele.listen(0, "127.0.0.1", ok));
+  const f = `http://127.0.0.1:${tele.address().port}/ficha.xml`, ft = dlna.leerFicha(await (await fetch(f)).text(), f);
+  const enviado = await dlna.enviar({ ...ft, urls: [b + "/peli.mp4?a=1&b=2"], titulo: "Peli <1>", inicio: 65, directo: false, relevos: [] });
+  tele.close();
+  r.dlna = enviado && ft.nombre === "Cocina & más" && ["SetAVTransportURI", "Play", "Seek"].every(x => ordenes.includes(x)) && ordenes.url.includes("a=1&amp;b=2");
   await ventana.webContents.executeJavaScript("__salidas = []; 1");
   rep._pulsar("q"); await espera(2000);
   const s = await ventana.webContents.executeJavaScript("__salidas");
