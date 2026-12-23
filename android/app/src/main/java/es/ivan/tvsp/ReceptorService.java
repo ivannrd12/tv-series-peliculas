@@ -157,7 +157,7 @@ public class ReceptorService extends Service {
             if (ruta.startsWith("/viendo")) {
                 if (metodo.equals("POST")) {
                     JSONObject d = new JSONObject(new String(leerTodo(in, largo), StandardCharsets.UTF_8));
-                    ponerViendo(d.optString("aparato"), d.optString("que"));
+                    ponerViendo(d.optString("aparato"), d.optString("que"), d.optBoolean("latido"));
                     if (d.has("partido")) marcarPartido(d.optString("aparato"), d.optLong("partido"));
                     responder(out, 200, "{\"ok\":true}");
                 } else responder(out, 200, listaViendo());
@@ -204,14 +204,18 @@ public class ReceptorService extends Service {
     private static final java.util.Map<String, JSONObject> viendo = new java.util.HashMap<>();
 
     /** que = "" para decir que ya no ve nada. */
-    static synchronized void ponerViendo(String aparato, String que) {
+    static synchronized void ponerViendo(String aparato, String que) { ponerViendo(aparato, que, false); }
+
+    /** latido: ese aparato lo repite cada minuto mientras ve algo; si deja de llegar 3 min, se olvida
+     *  (se apagó, se colgó o perdió la Wi‑Fi sin avisar). Los que no lo repiten se olvidan a las 4 h. */
+    static synchronized void ponerViendo(String aparato, String que, boolean latido) {
         if (aparato == null || aparato.isEmpty()) return;
         if (que == null || que.isEmpty()) {
             if (viendo.remove(aparato) != null) soltados.put(aparato, System.currentTimeMillis());
             return;
         }
         soltados.remove(aparato);
-        try { viendo.put(aparato, new JSONObject().put("aparato", aparato).put("que", que).put("t", System.currentTimeMillis())); }
+        try { viendo.put(aparato, new JSONObject().put("aparato", aparato).put("que", que).put("t", System.currentTimeMillis()).put("latido", latido)); }
         catch (Exception ignorado) { }
     }
 
@@ -226,13 +230,15 @@ public class ReceptorService extends Service {
     private static final java.util.Map<String, Long> soltados = new java.util.HashMap<>();
 
     private static synchronized String listaViendo() {
-        long limite = System.currentTimeMillis() - 4 * 3600_000L;
+        long ahoraMs = System.currentTimeMillis(), limite = ahoraMs - 4 * 3600_000L, limiteLatido = ahoraMs - 3 * 60_000L;
         org.json.JSONArray l = new org.json.JSONArray();
         java.util.Iterator<JSONObject> it = viendo.values().iterator();
         java.util.Set<String> conPartido = new java.util.HashSet<>();
         while (it.hasNext()) {
             JSONObject v = it.next();
-            if (v.optLong("t") < limite) { it.remove(); continue; }
+            if (v.optLong("t") < (v.optBoolean("latido") ? limiteLatido : limite)) {
+                it.remove(); soltados.put(v.optString("aparato"), ahoraMs); continue;
+            }
             long[] p = partidos.get(v.optString("aparato"));
             JSONObject copia;
             try { copia = new JSONObject(v.toString()); if (p != null) { copia.put("partido", p[0]); conPartido.add(v.optString("aparato")); } }

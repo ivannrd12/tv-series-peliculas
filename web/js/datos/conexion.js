@@ -29,13 +29,21 @@ const Conexion = {
     this.queAqui = que || "";
     if (!que) { this.ultimoMio = Date.now(); setTimeout(() => this.refrescar(), 8000); }
     if (ES_TELE || !EN_APP) return;
-    for (const c of this.cajas()) pedir(c + "/viendo", { aparato: this.miNombre(), que }, 2000).catch(() => {});
+    this.mandarViendo();
+    // Mientras se ve algo se repite cada minuto ("latido"): si este aparato se apaga o se cuelga sin
+    // avisar, la caja lo olvida a los 3 min en vez de dejarlo "viendo" horas
+    clearInterval(this._latido);
+    if (que) this._latido = setInterval(() => this.mandarViendo(), 60_000);
+  },
+  mandarViendo(extra = {}) {
+    for (const c of this.cajas())
+      pedir(c + "/viendo", { aparato: this.miNombre(), que: this.queAqui, latido: true, ...extra }, 2000).catch(() => {});
   },
 
   /** Qué partido se ve en este móvil (0 = ninguno): para que los avisos de gol de casa no lo destripen. */
   apuntarPartido(id) {
     if (ES_TELE || !EN_APP) return;                     // la tele lo apunta desde Android
-    for (const c of this.cajas()) pedir(c + "/viendo", { aparato: this.miNombre(), que: this.queAqui || "", partido: id }, 2000).catch(() => {});
+    this.mandarViendo({ partido: id });
   },
   queAqui: "",
 
@@ -64,8 +72,20 @@ const Conexion = {
     const [estado, casa] = await Promise.all([Proveedor.estado(frescos), this.enCasa()]);
     if (!estado) return null;
     this.medido = { estado, casa }; this.horaMedido = Date.now();
-    return this.calcular(this.medido);
+    // Un uso que nadie de casa explica tiene que seguir ahí un rato para creérselo (ver CONFIRMAR)
+    const base = this.calcular(this.medido, false);
+    if (base.enUso > 0 && !(casa && casa.length)) this.sinExplicarDesde = this.sinExplicarDesde || this.horaMedido;
+    else this.sinExplicarDesde = 0;
+    const r = this.calcular(this.medido);
+    this.historial = [{ t: this.horaMedido, proveedor: `${estado.enUso}/${estado.maximo}`, casa: casa ? casa.map(v => `${v.aparato}: ${v.que}`) : null,
+      aqui: this.viendoAqui ? "viendo" : this.ultimoMio ? `cerró hace ${Math.round((Date.now() - this.ultimoMio) / 1000)} s` : "nada",
+      otro: this.soltadoHace != null ? `otro aparato cerró hace ${Math.round(this.soltadoHace / 1000)} s` : "",
+      sale: r.libre ? "libre" : `en uso${r.quien ? ": " + r.quien : ""}` }, ...this.historial].slice(0, 20);
+    return r;
   },
+  historial: [],                    // las últimas mediciones (Ajustes → Conexión), para ver qué pasa
+  sinExplicarDesde: 0,              // desde cuándo el proveedor cuenta un uso que nadie de casa explica
+  CONFIRMAR: 90_000,                // ese uso cuenta si dura esto: los proveedores a veces cuentan de más un momento
 
   /** Lo último medido, al instante (o null si es viejo o no hay). Es lo que se usa antes de reproducir. */
   yaSabido(maxSegundos = 120) {
@@ -95,8 +115,10 @@ const Conexion = {
    *   · Viendo algo aquí y nadie más en casa: todo lo que cuenta el proveedor es lo mío (a veces cuenta
    *     una conexión de más al abrir un canal) → libre.
    *   · Recién cerrado aquí o en otro aparato de casa (la caja lo dice: "hace") y nadie ve nada → libre.
+   *   · Un uso que nadie de casa explica solo sale si dura más de CONFIRMAR (los proveedores a veces
+   *     cuentan una conexión de más un momento: al bajar la lista, al abrir un canal…).
    */
-  calcular({ estado, casa }) {
+  calcular({ estado, casa }, confirmar = true) {
     const otros = casa ? casa.length : 0;                     // aparatos de casa viendo algo (sin este)
     const recienMio = Date.now() - this.ultimoMio < this.SOLTAR;
     const recienOtro = this.soltadoHace != null && this.soltadoHace + (Date.now() - this.horaMedido) < this.SOLTAR;
@@ -104,6 +126,8 @@ const Conexion = {
     if (this.viendoAqui) enUso = casa && !otros ? 0 : Math.max(0, enUso - 1);
     else if (casa && !otros && (recienMio || recienOtro)) enUso = 0;
     else if (recienMio) enUso = Math.max(0, enUso - 1);      // fuera de casa: lo mío, como mucho una
+    // Uso sin explicar (nadie de casa ve nada): solo si se mantiene CONFIRMAR ms seguidos
+    if (confirmar && enUso > 0 && !otros && (!this.sinExplicarDesde || this.horaMedido - this.sinExplicarDesde < this.CONFIRMAR)) enUso = 0;
     let quien = "";
     if (otros) quien = casa.map(v => `${v.aparato} · ${v.que}`).join(", ");
     else if (enUso > 0 && casa) quien = "fuera de casa";      // en casa nadie ve nada, pero está en uso

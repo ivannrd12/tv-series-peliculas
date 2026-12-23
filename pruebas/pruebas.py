@@ -8,6 +8,7 @@ Cada prueba abre aparatos limpios (sin datos guardados). Al final dice cuántas
 comprobaciones han ido bien y cuáles no. Pasarlas antes de cada versión.
 """
 import json
+import re
 import sys
 
 from playwright.sync_api import sync_playwright
@@ -389,9 +390,16 @@ def conexion(nav, srv):
     a.js("window.__proveedor.enUso = 1; Conexion.ultimoMio = 0"); a.esperar(0.2); a.js("Conexion.refrescar()"); a.esperar(0.3)
     R.comprobar("lo que otro aparato acaba de dejar de ver no sale «en uso»", "Conexión libre" in linea(), linea())
     # En casa nadie ve nada (ni acaba de ver) pero la cuenta está en uso -> fuera de casa
-    a.js("Conexion.SOLTAR = 0; Conexion.refrescar()"); a.esperar(0.3)
+    a.js("Conexion.SOLTAR = 0; Conexion.CONFIRMAR = 0; Conexion.refrescar()"); a.esperar(0.3)
     R.comprobar("«En uso: fuera de casa» si en casa nadie ve nada", "fuera de casa" in linea(), linea())
+    a.js("Conexion.SOLTAR = 300000; Conexion.CONFIRMAR = 90000")
+    # Un uso que nadie explica (el proveedor cuenta de más un momento) no sale enseguida: tiene que durar
+    a.js("Conexion.SOLTAR = 0; Conexion.sinExplicarDesde = 0; Conexion.refrescar()"); a.esperar(0.3)
+    R.comprobar("un uso sin explicar no sale «en uso» hasta que dura un rato", "Conexión libre" in linea(), linea())
+    a.js("Conexion.sinExplicarDesde = Date.now() - 120000; Conexion.refrescar()"); a.esperar(0.3)
+    R.comprobar("si sigue ahí, sí", "fuera de casa" in linea(), linea())
     a.js("Conexion.SOLTAR = 300000")
+    R.comprobar("el detalle de la conexión guarda lo medido", a.js("Conexion.historial.length") > 0 and "proveedor" in json.dumps(a.js("Conexion.historial[0]")))
     # Viendo algo en este aparato y nadie más en casa: aunque el proveedor cuente 2 (pasa al abrir un canal), libre
     a.js("Conexion.viendoAqui = true; window.__proveedor.enUso = 2; Conexion.refrescar()"); a.esperar(0.3)
     R.comprobar("viendo aquí, lo que cuenta el proveedor es lo mío: no sale «en uso»", "Conexión libre" in linea(), linea())
@@ -494,6 +502,7 @@ def abierto(nav, srv):
     print("Canales en abierto: emisión gratuita oficial sin gastar la conexión")
     a = preparado(nav, nombre="Móvil A")
     a.esperar(0.5)
+    a.js("Conexion.CONFIRMAR = 0")          # (aquí el «ocupada» simulado vale desde la primera medida)
     R.comprobar("descarga la lista de TDTChannels al abrir", a.js("Abierto.cuantos()") == 2, a.js("Abierto.canales"))
     R.comprobar("sin YouTube ni duplicados (vale la nacional)", a.js("Abierto.canales.la1") == "https://rtve.falso/la1/main.m3u8" and a.js("!Abierto.canales.antena3"))
     R.comprobar("«ES: LA 1 HD», «TVE La 1» y «La 1 HD» son el mismo canal",
@@ -662,7 +671,13 @@ def ficha_partido(nav, srv):
     R.comprobar("qué se juegan, con números de verdad", "Líder con 2 pts de ventaja" in t and "A 2 pts del líder" in t and "Saca 8 pts al 5.º (fuera de puestos de Champions)" in t, t)
     R.comprobar("racha de cada uno (de ESPN, la más reciente a la derecha)", a.js("document.querySelectorAll('#fp-racha i').length") == 10 and a.js("document.querySelectorAll('#fp-racha i.r-W').length") == 8 and "a la derecha" in t)
     R.comprobar("clasificación con los dos marcados y zonas", a.js("document.querySelectorAll('#fp-tabla tr.marcado').length") == 2 and a.js("!!document.querySelector('#fp-tabla tr.zona-descenso')"))
-    R.comprobar("últimos enfrentamientos", "Real Madrid 2 – 3 Barcelona" in t, t)
+    t1 = re.sub(r"\s+", " ", a.js("document.querySelector('#fp-h2h').innerText"))
+    R.comprobar("últimos enfrentamientos", "Real Madrid 2 – 3 Barcelona" in t1, t1)
+    R.comprobar("también los de antes (fútbol: headToHeadGames)", "Barcelona 2 – 1 Real Madrid" in t1, t1)
+    R.comprobar("cara a cara de la temporada con barras", a.js("document.querySelectorAll('#fp-cara .fp-cara').length") >= 4)
+    a.pag.set_viewport_size({"width": 1366, "height": 800}); a.esperar(0.3)
+    R.comprobar("en pantalla ancha, dos columnas", a.js("getComputedStyle(document.querySelector('.fp-rejilla')).gridTemplateColumns.split(' ').length") == 2)
+    R.comprobar("y no los que aún no se han jugado", "0 – 0" not in t and "2027" not in t, t)
     R.comprobar("alineaciones: aún no, y dice cuándo", "Salen unos 40 minutos antes" in t)
     # Qué se juegan en otras zonas
     ctx = a.js("Deportes.clasificacion('esp.1').then(t => [contextoEquipo(t, t[5]), contextoEquipo(t, t[6]), contextoEquipo(t, t[4])])")

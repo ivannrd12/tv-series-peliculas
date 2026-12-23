@@ -53,7 +53,8 @@ function crearVentana() {
   ventana = new BrowserWindow({
     width: 1360, height: 860, minWidth: 820, minHeight: 560, backgroundColor: "#0d0f14",
     title: "TV, series y películas", icon: path.join(__dirname, "icono.png"), autoHideMenuBar: true, show: false,
-    webPreferences: { preload: path.join(__dirname, "puente.js"), contextIsolation: true, sandbox: false, spellcheck: false },
+    webPreferences: { preload: path.join(__dirname, "puente.js"), contextIsolation: true, sandbox: false, spellcheck: false,
+      backgroundThrottling: false }        // con mpv delante la ventana queda detrás: los relojes (latido, avisos) siguen a su ritmo,
   });
   ventana.removeMenu();
   ventana.once("ready-to-show", () => ventana.show());

@@ -1,5 +1,19 @@
 # Novedades
 
+## 3.14
+
+- **Ficha del partido nueva**: cabecera con los colores de los dos equipos y cuenta atrás, y en pantallas
+  anchas dos columnas: a la izquierda qué se juegan, forma, enfrentamientos y alineaciones; a la derecha
+  una comparativa de la temporada con barras («cara a cara») y la clasificación. Sin resultados (sin spoilers).
+- **Últimos enfrentamientos**: solo los ya jugados (antes salían el de hoy y los próximos), y en fútbol
+  también los de temporadas anteriores.
+- **«En uso»**: un uso que no explica ningún aparato de casa tiene que durar más de minuto y medio para
+  salir (los proveedores cuentan de más un momento); cada aparato repite cada minuto lo que está viendo, y
+  si se apaga sin avisar la tele lo olvida a los 3 minutos. En **Ajustes → Conexión** se ve lo medido.
+- **Equipos favoritos**: siguen saliendo (para poder quitarlos) aunque dejes de seguir su competición.
+- **Partidos**: se actualizan cada 30 minutos y al cambiar de día, y al seguir una competición se traen
+  sus partidos al momento.
+
 ## 3.13
 
 - **«En uso» fiable**: lo que estás viendo en ese aparato nunca sale como «en uso» (aunque el proveedor cuente

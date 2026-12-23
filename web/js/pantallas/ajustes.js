@@ -82,7 +82,7 @@ function mostrarAjustes() {
         esc(Deportes.favoritos().map(e => e.n).join(", ")) || "Ninguno todavía") : "",
     ])}
     ${Proveedor.disponible === false ? "" : grupo("Tu cuenta", [
-      info("Conexión", `<span id="aj-conexion">Comprobando…</span>`),
+      accion("conexion-detalle", "Conexión", `<span id="aj-conexion">Comprobando…</span>`),
       info("Caduca", `<span id="aj-caduca">…</span>`),
       Vigilancia.disponible() ? elegir("vigilarCuenta", "Avisar si usan mi cuenta fuera de casa", "Se mira cada 15 minutos, aunque la app esté cerrada") : "",
       Vigilancia.disponible() && (Ajustes.valores.vigilarCuenta || Vigilancia.historial().length)
@@ -188,6 +188,7 @@ const ACCIONES_AJUSTES = {
   "deportes-favoritos": () => elegirEquiposFavoritos(),
   "deportes-competiciones": () => elegirCompeticiones(),
   tmdb: () => pedirClaveTmdb(),
+  "conexion-detalle": () => detalleConexion(),
   "act-lista": () => hechoEnAjustes(async () => {
     nota("Descargando la lista…");
     nota(await Lista.actualizarSiToca(true) ? "Lista actualizada" : "No se pudo descargar la lista");
@@ -253,11 +254,14 @@ Eventos.escuchar("meta", refrescarTextosAjustes);
 async function elegirEquiposFavoritos() {
   abrirDialogo(`<h3>Equipos favoritos</h3><p class="cargando-equipos">Cargando equipos…</p>
     <div class="dlg-botones"><button class="boton" data-no>Cerrar</button></div>`, dlg => {
-    dlg.querySelector("[data-no]").onclick = async () => { await cerrarDialogo(); mostrarAjustes(); };
+    dlg.querySelector("[data-no]").onclick = async () => { await cerrarDialogo(); mostrarAjustes(); Eventos.lanzar("deportes"); };
   }, "[data-no]");
   let equipos;
   try { equipos = await Deportes.equipos(); }
-  catch (e) { const p = $(".cargando-equipos"); if (p) p.textContent = "No se pudieron cargar: " + e.message; return; }
+  catch (e) { equipos = []; if (!Deportes.favoritos().length) { const p = $(".cargando-equipos"); if (p) p.textContent = "No se pudieron cargar: " + e.message; return; } }
+  // Los favoritos siempre salen (para poder quitarlos), aunque ya no se siga su competición
+  for (const f of Deportes.favoritos())
+    if (!equipos.some(e => e.id === f.id && e.dep === f.dep)) equipos.push({ id: f.id, n: f.n, l: f.l, dep: f.dep, liga: "No sigues su competición" });
   const dlg = $(".dialogo");
   if (!dlg || !$(".cargando-equipos")) return;                     // ya se cerró
   const fila = e => `<button class="equipo-fila ${Deportes.esFavorito(e.id, e.dep) ? "elegido" : ""}" data-id="${esc(Deportes.claveEquipo(e.id, e.dep))}">
@@ -319,4 +323,21 @@ function elegirCompeticiones() {
       if (foco) $(`.comp-fila[data-id="${foco}"]`)?.focus();
     }, 300); });
   }, ".comp-fila");
+}
+
+
+/** Qué ha medido la app (Ajustes → Conexión): lo que dice el proveedor, lo que dice la caja y lo que sale. */
+async function detalleConexion() {
+  await Conexion.refrescar();
+  const fila = h => `<li><b>${new Date(h.t).toLocaleTimeString("es-ES")}</b> · proveedor ${esc(h.proveedor)} · casa: ${
+    h.casa ? (h.casa.length ? esc(h.casa.join(", ")) : "nadie") : "sin caja"} · aquí: ${esc(h.aqui)}${h.otro ? " · " + esc(h.otro) : ""} → <b>${esc(h.sale)}</b></li>`;
+  abrirDialogo(`<h3>Conexión de la cuenta</h3>
+    <p>«Proveedor» es lo que cuenta tu proveedor (en uso / máximo). «Casa» es lo que apunta cada aparato en la tele.
+      Lo que estás viendo en este aparato, o lo que se acaba de cerrar, no cuenta como «en uso».</p>
+    <ul class="dlg-historial">${Conexion.historial.map(fila).join("") || "<li>Todavía sin medir</li>"}</ul>
+    <div class="dlg-botones"><button class="boton" data-si>Medir otra vez</button><button class="boton primario" data-no>Cerrar</button></div>`,
+    dlg => {
+      dlg.querySelector("[data-no]").onclick = () => cerrarDialogo();
+      dlg.querySelector("[data-si]").onclick = async () => { await cerrarDialogo(); detalleConexion(); };
+    }, "[data-no]");
 }

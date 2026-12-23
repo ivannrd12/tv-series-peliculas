@@ -32,7 +32,10 @@ async function arrancar() {
   Proveedor.estado();                               // ¿el proveedor dice cómo está la cuenta? (caducidad…)
   setInterval(() => { if (!document.hidden) Sync.ahora(); }, ES_TELE ? 60_000 : 120_000);
   Conexion.vigilar();                               // móvil: ¿la conexión está libre? (cada 30 s, en segundo plano)
-  setInterval(() => { Guia.actualizar(); Lista.actualizarSiToca(); if (EN_APP) Abierto.empezar(); Deportes.actualizar().catch(() => {}); }, 3 * 3600_000);
+  setInterval(() => { Guia.actualizar(); Lista.actualizarSiToca(); if (EN_APP) Abierto.empezar(); }, 3 * 3600_000);
+  // Partidos: cada 30 min (lo ya guardado vale 30 min, así que casi nunca se pregunta a ESPN) y al cambiar el día
+  let diaDeportes = hoyTexto();
+  setInterval(() => { if (!document.hidden || hoyTexto() !== diaDeportes) { diaDeportes = hoyTexto(); Deportes.actualizar().catch(() => {}); } }, 30 * 60_000);
   window.revisarPendiente();                        // tele: ¿llegó algo desde un móvil?
 }
 

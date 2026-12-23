@@ -51,7 +51,7 @@ class Caja(http.server.BaseHTTPRequestHandler):
         cuerpo = json.loads(self.rfile.read(int(self.headers["content-length"])))
         if self.path.startswith("/viendo"):
             if cuerpo.get("que"):
-                viendo[cuerpo["aparato"]] = {"aparato": cuerpo["aparato"], "que": cuerpo["que"]}
+                viendo[cuerpo["aparato"]] = {"aparato": cuerpo["aparato"], "que": cuerpo["que"], "latido": bool(cuerpo.get("latido"))}
                 soltados.pop(cuerpo["aparato"], None)
             elif viendo.pop(cuerpo.get("aparato"), None):
                 soltados[cuerpo["aparato"]] = time.time()

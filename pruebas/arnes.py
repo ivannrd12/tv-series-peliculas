@@ -126,7 +126,8 @@ window.Nativo = {
   // ESPN simulado (deportes.js): window.__apiLlamadas cuenta las peticiones
   pedirWeb: (id, url) => url.includes('site.api.espn.com') ? setTimeout(() => {
     window.__apiLlamadas = (window.__apiLlamadas || 0) + 1;
-    const eq = (id, n) => ({ id: String(id), displayName: n, shortDisplayName: n });
+    const COLORES = { 529: ['a50044', '004d98'], 541: ['febe10', 'ffffff'], 9: ['1d428a', 'ffc72c'], 21: ['1d1160', 'e56020'] };
+    const eq = (id, n) => ({ id: String(id), displayName: n, shortDisplayName: n, color: (COLORES[id] || [])[0], alternateColor: (COLORES[id] || [])[1] });
     const ev = (id, ini, l, v, estado = 'pre', gl = 0, gv = 0, min = '') => ({ id: String(id), date: new Date(ini * 1000).toISOString(),
       season: { slug: 'regular-season' }, status: { displayClock: min, type: { state: estado } },
       competitions: [{ competitors: [{ homeAway: 'home', team: eq(l[0], l[1]), score: String(gl) }, { homeAway: 'away', team: eq(v[0], v[1]), score: String(gv) }] }] });
@@ -169,8 +170,13 @@ window.Nativo = {
     } else if (url.includes('/summary')) {
       const juegos = (id, res) => ({ team: { id: String(id) }, events: [...res].map((g, k) => ({ gameDate: `2026-11-0${k + 1}T20:00Z`, gameResult: g })) });
       r = { lastFiveGames: [juegos(529, 'WWDWW'), juegos(541, 'WWWLW')],
-        seasonseries: [{ type: 'head-to-head', events: [{ date: '2026-04-20T19:00Z', competitionName: 'LaLiga',
-          competitors: [{ homeAway: 'home', team: eq(541, 'Real Madrid'), score: '2' }, { homeAway: 'away', team: eq(529, 'Barcelona'), score: '3' }] }] }],
+        seasonseries: [{ type: 'head-to-head', events: [{ date: '2026-04-20T19:00Z', competitionName: 'LaLiga', statusType: { completed: true, state: 'post' },
+          competitors: [{ homeAway: 'home', team: eq(541, 'Real Madrid'), score: '2' }, { homeAway: 'away', team: eq(529, 'Barcelona'), score: '3' }] },
+          // el de hoy y uno que aún no se ha jugado: no son "enfrentamientos anteriores"
+          { id: '9999', date: '2027-03-01T19:00Z', competitionName: 'LaLiga', statusType: { completed: false, state: 'pre' },
+          competitors: [{ homeAway: 'home', team: eq(529, 'Barcelona'), score: '0' }, { homeAway: 'away', team: eq(541, 'Real Madrid'), score: '0' }] }] }],
+        headToHeadGames: [{ team: eq(529, 'Barcelona'), events: [{ id: '777', gameDate: '2025-10-26T15:15Z', leagueName: 'LaLiga',
+          homeTeamId: '529', awayTeamId: '541', homeTeamScore: '2', awayTeamScore: '1', opponent: { id: '541', displayName: 'Real Madrid' } }] }],
         rosters: window.__alineaciones || [] };
     }
     alRespuestaWeb(id, true, JSON.stringify(r));

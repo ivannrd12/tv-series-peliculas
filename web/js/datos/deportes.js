@@ -139,6 +139,9 @@ const Deportes = {
     Perfil.guardar();
     this.repartir();
     this.configurarAvisosGol();
+    // Una competición nueva: traer ya sus partidos (si se quita, basta con repartir)
+    clearTimeout(this._traer);
+    if (on) this._traer = setTimeout(() => this.actualizar().catch(() => {}), 1500);
     return on;
   },
 
@@ -339,11 +342,11 @@ function espnPartido(e, slug) {
     // Otros nombres con los que lo escribe la guía (NBA: "Golden State Warriors", "Golden State").
     // En fútbol no: la ciudad ("Madrid") valdría para varios equipos.
     const a = futbol ? [] : [t.displayName, t.location].filter(x => x && x !== n);
-    return { id: +t.id || 0, n, a, l: t.logo || "", g: +x.score || 0 }; };
+    return { id: +t.id || 0, n, a, l: t.logo || "", g: +x.score || 0, co: t.color || "", co2: t.alternateColor || "" }; };
   const l = eq("home"), v = eq("away");
   return { id: +e.id, ini: Math.round(new Date(e.date) / 1000), estado: e.status?.type?.state || "pre",
     liga: slug, deporte: deporteDe(slug), comp: COMPETICIONES[slug]?.[0] || e.season?.name || slug, ronda: e.season?.slug || "",
-    local: { id: l.id, n: l.n, a: l.a, l: l.l }, visit: { id: v.id, n: v.n, a: v.a, l: v.l }, goles: [l.g, v.g], min: e.status?.displayClock || "" };
+    local: { id: l.id, n: l.n, a: l.a, l: l.l, co: l.co, co2: l.co2 }, visit: { id: v.id, n: v.n, a: v.a, l: v.l, co: v.co, co2: v.co2 }, goles: [l.g, v.g], min: e.status?.displayClock || "" };
 }
 
 /**
@@ -360,11 +363,16 @@ function espnTabla(j, slug = "") {
   for (const gr of grupos) {
     const lista = (gr.standings?.entries || []).map(x => {
       const st = Object.fromEntries((x.stats || []).map(k => [k.name || k.type, +k.value || 0]));
+      // Lo que viene como texto ("12-3", "W4"): balance en casa, fuera, últimos 10 y racha
+      const txt = {};
+      for (const k of x.stats || []) for (const n of [k.name, k.type]) if (n) txt[String(n).toLowerCase()] = k.summary || k.displayValue || "";
       return { pos: st.rank || st.playoffSeed || 0, id: +x.team?.id || 0, n: x.team?.shortDisplayName || x.team?.displayName || "?",
         l: x.team?.logos?.[0]?.href || "", pts: futbol ? st.points || 0 : st.wins || 0,
         pj: st.gamesPlayed || (st.wins || 0) + (st.losses || 0) + (st.ties || 0), g: st.wins || 0, e: st.ties || 0, p: st.losses || 0,
         dg: st.pointDifferential || 0, pct: st.winPercent || 0, grupo: futbol ? "" : gr.abbreviation || gr.name || "",
-        zona: x.note?.description || "" };
+        zona: x.note?.description || "",
+        gf: st.pointsFor || 0, gc: st.pointsAgainst || 0, ppg: st.avgPointsFor || 0, oppg: st.avgPointsAgainst || 0,
+        casa: txt.home || "", fuera: txt.road || txt.away || "", l10: txt.lasttengames || txt.l10 || "", racha: txt.streak || "" };
     });
     // Sin puesto (algunas tablas): por victorias
     if (lista.some(r => !r.pos)) lista.sort((a, b) => b.pct - a.pct || b.g - a.g).forEach((r, i) => { r.pos = i + 1; });
@@ -387,15 +395,38 @@ function espnResumen(j, f) {
     const evs = [...(t.events || [])].sort((a, b) => new Date(a.gameDate) - new Date(b.gameDate));
     racha[+t.team?.id] = evs.map(x => ({ W: "W", D: "D", L: "L" })[x.gameResult] || "").join("");
   }
+  // Enfrentamientos: solo los ya jugados (la serie de la NBA trae también el de hoy y los que quedan)
+  const jugado = x => {
+    const st = x.statusType || x.status?.type || {};
+    if (st.completed === true || st.state === "post") return true;
+    if (st.completed === false || st.state === "pre" || st.state === "in") return false;
+    return new Date(x.date || x.gameDate) / 1000 < Date.now() / 1000 - 4 * 3600;        // sin estado: por la fecha
+  };
   const serie = (j.seasonseries || []).find(x => /head/i.test(x.type || "")) || (j.seasonseries || [])[0];
-  const h2h = (serie?.events || []).map(x => {
+  const deSerie = (serie?.events || []).filter(x => String(x.id) !== String(f.id) && jugado(x)).map(x => {
     const eq = lado => (x.competitors || []).find(k => k.homeAway === lado) || {};
     const l = eq("home"), v = eq("away");
     return { ini: Math.round(new Date(x.date) / 1000), comp: x.competitionName || "",
       local: { id: +l.team?.id || 0, n: l.team?.shortDisplayName || l.team?.displayName || "?", l: l.team?.logo || "" },
       visit: { id: +v.team?.id || 0, n: v.team?.shortDisplayName || v.team?.displayName || "?", l: v.team?.logo || "" },
       goles: [l.score ?? "-", v.score ?? "-"] };
-  }).sort((a, b) => b.ini - a.ini).slice(0, 5);
+  });
+  // Fútbol: ESPN los da en "headToHeadGames" (desde un equipo: rival, quién jugaba en casa y el marcador)
+  const deH2H = [];
+  for (const g of j.headToHeadGames || []) {
+    const yo = { id: +g.team?.id || 0, n: g.team?.shortDisplayName || g.team?.displayName || "?", l: g.team?.logo || g.team?.logos?.[0]?.href || "" };
+    for (const x of g.events || []) {
+      if (String(x.id) === String(f.id) || !jugado(x)) continue;
+      const r = x.opponent || {}, rival = { id: +r.id || 0, n: r.shortDisplayName || r.displayName || "?", l: r.logo || r.logos?.[0]?.href || "" };
+      const enCasa = x.homeTeamId ? String(x.homeTeamId) === String(yo.id) : x.atVs !== "@";
+      const [gl, gv] = [x.homeTeamScore, x.awayTeamScore];
+      deH2H.push({ ini: Math.round(new Date(x.gameDate || x.date) / 1000), comp: x.leagueName || x.leagueAbbreviation || "",
+        local: enCasa ? yo : rival, visit: enCasa ? rival : yo, goles: [gl ?? "-", gv ?? "-"] });
+    }
+  }
+  const vistos = new Set();
+  const h2h = [...deSerie, ...deH2H].sort((a, b) => b.ini - a.ini)
+    .filter(x => { const k = x.ini + ":" + x.local.id; return !vistos.has(k) && vistos.add(k); }).slice(0, 5);
   const alineaciones = (j.rosters || []).filter(r => (r.roster || []).length).map(r => ({
     equipo: +r.team?.id || 0, formacion: r.formation || "", entrenador: r.coach?.[0]?.displayName || "",
     titulares: r.roster.filter(p => p.starter).map(p => [p.jersey || "", p.athlete?.displayName || "?", p.position?.abbreviation || ""]),
