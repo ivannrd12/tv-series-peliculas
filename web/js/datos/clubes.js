@@ -84,9 +84,9 @@ const Clubes = {
 function Clubes_llave(t) { return normalizar(t.replace(/&amp;/g, "&")).replace(/[^a-z0-9]+/g, " ").trim(); }
 /** Un número fijo para cada texto. */
 function numeroDe(t) { let h = 2166136261; for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 16777619); return h >>> 0; }
-/** "Unió Esportiva Santboiana" → "UES" · "Teruel" → "TER" */
+/** "Unió Esportiva Santboiana" → "UES" · "Teruel" → "TER" · "Leeds United" → "LEE" */
 function siglas(n) {
-  const p = Clubes_llave(n).split(" ").filter(x => x && !/^(de|del|la|el|los|las|fc|cf|cd|ud|sd|rcd|club|y)$/.test(x));
-  return (p.length > 2 ? p.map(x => x[0]).join("").slice(0, 3) : (p.length ? p : [Clubes_llave(n)]).sort((a, b) => b.length - a.length)[0].slice(0, 3)).toUpperCase();
+  const todas = Clubes_llave(n).split(" ").filter(Boolean), p = todas.filter(x => !/^(de|del|la|el|los|las|y|al|as|ac|afc|ca|cb|cd|cf|fc|rc|rcd|sc|sd|ssc|ud|us|club|real|united|city|town|rovers|basket|rugby|futsal)$/.test(x));
+  return (p.length > 2 ? p.map(x => x[0]).join("").slice(0, 3) : (p.find(x => x.length > 2) || p[0] || todas.join("")).slice(0, 3)).toUpperCase();
 }
 const COLORES_ESCUDO = [["1b4fa0", "ffffff"], ["c8102e", "ffffff"], ["0a7a45", "ffffff"], ["6a1b3d", "e4c17a"], ["111111", "ffffff"], ["f28c00", "111111"], ["0b2a5b", "ffd200"], ["4b2683", "ffffff"], ["5bb5e8", "0b2a5b"], ["b01f5b", "ffffff"]];

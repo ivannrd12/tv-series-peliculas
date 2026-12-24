@@ -1668,6 +1668,8 @@ def mas_deportes(nav, srv):
     R.comprobar("lo que no son partidos (motor, esquí), en su fila", "Gran Premio de Abu Dabi" in a.js("[...document.querySelectorAll('.programa .titulo')].map(e => e.innerText).join()"))
     r = a.js("['Copa del mundo de esquí alpino M', 'Liga Endesa', 'Abierto de Escocia de snooker', 'Premier League', 'Copa del Rey Mapfre', 'ASOBAL', ''].map(t => deporteGuia(t))")
     R.comprobar("reconoce de qué deporte es cada competición", r == ["", "baloncesto", "", "futbol", "futbol", "balonmano", "otro"], r)
+    r = a.js("['Leeds United', 'Real Ávila', 'Al Nasser', 'Unió Esportiva Santboiana', 'Teruel', 'AC'].map(siglas)")
+    R.comprobar("siglas de un club que no está en ninguna parte", r == ["LEE", "AVI", "NAS", "UES", "TER", "AC"], r)
     r = a.js("['NFL', 'NBA', 'Premier League', 'LALIGA HYPERMOTION', 'LALIGA EA SPORTS', 'Liga Saudí', 'UEFA Conference League', 'Serie A Calcio', 'Liga Endesa', 'Copa del Rey de baloncesto', 'Liga francesa (F)'].map(t => ligaDeLaGuia(t))")
     R.comprobar("y qué competición de ESPN es", r == ["nfl", "nba", "eng.1", "esp.2", "esp.1", "ksa.1", "uefa.europa.conf", "ita.1", "", "", ""], r)
     # Próximos días
