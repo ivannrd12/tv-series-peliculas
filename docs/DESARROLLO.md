@@ -10,6 +10,7 @@ escritorio/     app de Windows y Linux (Electron): puente.js es window.Nativo, n
                 y el vídeo lo reproduce mpv, controlado por su conexión JSON (nativo/reproductor.js)
 pruebas/        pruebas automáticas (móvil, tele y navegador simulados)
 herramientas/   preparar-web.sh: crea web/js/nucleo/claves.js con la clave de TMDB
+                iconos.py y graficos.py: el icono, y las letras e iconos de los reproductores nativos
 .github/        compila y publica todo en GitHub (construir.yml)
 ```
 
@@ -43,14 +44,14 @@ los pone justo antes de usarlos (`Cuenta.java`). Para pedir algo al proveedor de
 gratuitas) se baja una vez al día; `Abierto.urlsCanal()` decide si un directo se abre gratis (cuenta
 ocupada o ajuste «Siempre»). Lo gratuito no se apunta como «viendo» ni para la grabación.
 
-**Fuentes** (`datos/fuentes.js`): lo que no es la lista principal (canales gratis, otras listas, cine gratis, tus vídeos, Jellyfin).
+**Fuentes** (`datos/fuentes.js`): lo que no es la lista principal (canales gratis, otras listas, tus vídeos, Jellyfin).
 Cada una guarda un paquete con el mismo formato que `Lista.procesar` y su id va dentro de las claves (`live:gratis~TDT|La 1`).
 `Catalogo.recomponer()` lo junta todo; los elementos llevan `fu` (id de la fuente) y no gastan la cuenta principal
 (`Fuentes.aparte(clave)`). Su usuario y contraseña van como `{U:id}` / `{P:id}`. Para una fuente nueva: un archivo que haga el
 paquete, `Fuentes.poner(...)` y una fila en `pantallas/fuentes.js`.
 
-**Cine gratis** (`datos/cinegratis.js`): no se fía de la etiqueta de dominio público de Internet Archive (la pone cualquiera): solo
-hasta 1930, o desde 2003 con licencia Creative Commons.
+**Imágenes** (`datos/imagenes.js`): `Img` pide cada imagen al tamaño justo de la pantalla y dice cuál poner si una falla; `Color` saca
+el color de un logo o un escudo (una vez, y lo guarda) y lo oscurece lo necesario para que se lea el texto blanco.
 
 **Actualizar la app** (`datos/actualizar.js` + `Actualizador.java` / `nativo/actualizar.js`): la web mira la última versión en la API de
 GitHub y la parte nativa descarga (solo de este repositorio), comprueba el SHA-256 que publica GitHub (y en Android, la firma) e
@@ -74,7 +75,7 @@ ni avisos de cada punto (solo el resultado final de tus favoritos). Favoritos: `
 `e:<familia>:<id>` (`familiaDe`: el deporte, salvo WNBA y NCAA, que repiten los números de la NBA). En fútbol, un
 equipo tiene el mismo número en todas sus competiciones: `equipos()` las junta y `delEquipo()` reúne sus datos para la
 ficha del equipo (`pantallas/equipo.js`, `#/equipo/<id>`; estadio, plantilla y resultados: `jugados`, `plantilla`, `infoEquipo`; la foto, `fotoCampo`, de Wikipedia). Los partidos de la guía se emparejan con los de la API por equipos y hora
-(`equipoEnTexto`) → carátula con escudos en el canal (`cajaPartido`, comun.js) y en «Partidos de hoy».
+(`equipoEnTexto`) → carátula con los dos colores en el canal (`duelo`, comun.js) y en «Partidos de hoy».
 Los partidos del día se guardan de TODAS las competiciones (en corto) y cada perfil filtra las que sigue
 (`c:<id>` en la parte `D`; sin elegir nada, `POR_DEFECTO`). Ficha del partido: `pantallas/partido.js`
 (`#/partido/<id>`): qué se juegan (`contextoEquipo`), racha, clasificación, enfrentamientos y alineaciones.
@@ -107,7 +108,8 @@ hora de programa del HLS → `alRetrasoMedido` → `Vivo.margen()`.
 **Reproductor del ordenador** (`nativo/reproductor.js`): mpv sin la configuración del usuario (`--config=no`). Un
 directo cortado (`end-file` con `eof` o `error`) se vuelve a pedir con esperas crecientes (`ESPERAS`); los avisos de un
 vídeo anterior se descartan por su `playlist_entry_id`. Si se pide abrir algo mientras mpv se cierra, se guarda en
-`porAbrir`. El panel de la derecha (partido, ayuda, diagnóstico) son rótulos ASS línea a línea (`lineasAss`).
+`porAbrir`. Los controles son de la app: `mpv-config/scripts/telon.lua` (barra, rótulo del canal y avisos), que recibe el
+programa y los datos con `script-message`; si no contesta al abrir, se vuelve a los de mpv. El panel de la derecha (partido, ayuda, diagnóstico) son rótulos ASS línea a línea (`lineasAss`).
 
 **Grabar en HLS** (`nativo/hls.js` y `Hls.java`): se lee la lista, se bajan los trozos nuevos y se pegan. La cuenta
 (`{U}`/`{P}`) se pone al pedir cada dirección; en los archivos de grabaciones y descargas nunca se guarda.
@@ -120,7 +122,15 @@ vídeo anterior se descartan por su `playlist_entry_id`. Si se pide abrir algo m
 
 ### Aspecto
 
-Todo sale de las variables del principio de `estilo.css` (la paleta, con el significado de cada color). Dos clases en
+La idea: negro de sala de cine, y el color lo pone el contenido (la foto, el logo del canal, los escudos). El rojo solo dice «en
+directo», «por dónde vas» o «estás aquí»; los botones principales son blancos. Títulos en Archivo estrecha y gruesa; iconos de Phosphor
+rellenos. Lo que se mueve usa solo `transform` y `opacity`, para que vaya fluido en una tele barata; con «reducir movimiento» no hay
+animaciones.
+
+Las mismas letras e iconos están en los reproductores nativos: si se cambia uno en `nucleo/iconos.js` hay que pasar
+`herramientas/graficos.py` (hace los `ic_*.xml` de Android y `controles-iconos.lua` de mpv). El icono de la app, `herramientas/iconos.py`.
+
+Todo sale de las variables del principio de `estilo.css` (la paleta, con el significado de cada color, y los tamaños de las tarjetas). Dos clases en
 `<html>` deciden el manejo: `tele` (pantalla de tele: se desplaza la página entera) y `teclado` (en el ordenador, desde
 que se pulsa una flecha hasta que se mueve el ratón: marco blanco en lo seleccionado). `modoTele()` para lo que depende
 de la pantalla; `conTeclado()` para lo que depende del foco. `escritorio` marca la app de Windows y Linux.
@@ -141,7 +151,7 @@ de la pantalla; `conTeclado()` para lo que depende del foco. `escritorio` marca 
 
 ```
 herramientas/preparar-web.sh                  # una vez (crea claves.js, aunque sea sin clave)
-cd pruebas && python3 pruebas.py              # todas (unos 10 minutos; pip install playwright)
+cd pruebas && python3 pruebas.py              # todas (unos 15 minutos; pip install playwright)
 python3 pruebas.py sincronizar avisos         # solo algunas
 ```
 
@@ -175,9 +185,9 @@ cd escritorio && ./construir.sh --win         # Windows: instalador .exe (necesi
 ## Publicar una versión
 
 1. Pasar las pruebas y apuntar los cambios en `docs/NOVEDADES.md` (es el texto de la versión).
-2. En GitHub: **Actions → Probar y compilar → Run workflow**, escribir la versión (`3.20`) y pulsar *Run*.
-   (O con una etiqueta: `git tag v3.20 && git push origin v3.20`.) GitHub pasa las pruebas, compila Android,
-   Windows y Linux y lo publica en Releases (Android: versión 3.20, código 3200).
+2. En GitHub: **Actions → Probar y compilar → Run workflow**, escribir la versión (`3.21`) y pulsar *Run*.
+   (O con una etiqueta: `git tag v3.21 && git push origin v3.21`.) GitHub pasa las pruebas, compila Android,
+   Windows y Linux y lo publica en Releases (Android: versión 3.21, código 3210).
 
 Secretos de GitHub (*Settings → Secrets and variables → Actions*), una sola vez:
 

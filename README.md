@@ -1,6 +1,8 @@
-# TV, series y películas
+# Telón
 
-App gratuita para ver **canales oficiales en abierto, cine libre y tus propias listas IPTV (M3U)** con guía de programación, carátulas, perfiles,
+*Antes «TV, series y películas».*
+
+App gratuita para ver **canales oficiales en abierto y tus propias listas IPTV (M3U)** con guía de programación, carátulas, perfiles,
 grabaciones y datos de fútbol en directo. Funciona sin servidor ni PC encendido: todo vive en cada aparato.
 
 | Aparato | Descarga | Cómo se instala |
@@ -14,12 +16,13 @@ grabaciones y datos de fútbol en directo. Funciona sin servidor ni PC encendido
 Todo se descarga de la página **[Releases](../../releases/latest)** (última versión).
 
 > **Importante:** la app **no trae ni busca contenido de pago**. Sin lista enseña las emisiones gratuitas de las
-> propias cadenas y cine de dominio público o con licencia libre; lo demás es lo que tú añadas. Usa únicamente
-> contenido que tengas derecho a ver.
+> propias cadenas; lo demás es lo que tú añadas. Usa únicamente contenido que tengas derecho a ver.
 
 ## Qué puede hacer (resumen)
 
-- **Funciona sin lista**: canales oficiales en abierto por países y cine libre de Internet Archive, para ver o descargar.
+- **Funciona sin lista**: canales oficiales en abierto de 19 países.
+- **La misma interfaz en todo**: cartelera a pantalla completa, canales y partidos con sus colores, y todo a mano con el dedo, el
+  mando, el ratón o el teclado.
 - **Todo junto**: varias listas a la vez, tus propios vídeos y tu servidor Jellyfin.
 - **Se actualiza sola** desde la app (Android, Windows y Linux), comprobando cada descarga.
 - **Directos, películas y series** de tu lista, ordenados por secciones, con carátulas, sinopsis y notas
@@ -61,5 +64,5 @@ instalador de Windows; su código está en github.com/mpv-player/mpv), [Electron
 FFmpeg de [Jellyfin](https://github.com/jellyfin/jellyfin-androidx-media) (FFmpeg, LGPL/GPL), qrcode.js (MIT) y
 hls.js (Apache 2.0). Datos de [TMDB](https://www.themoviedb.org) (esta app usa su API pero no está
 respaldada ni certificada por TMDB), de JustWatch (a través de TMDB) y de ESPN. Direcciones de canales en abierto de
-[TDTChannels](https://github.com/LaQuay/TDTChannels) y [Free-TV/IPTV](https://github.com/Free-TV/IPTV); cine libre de
-[Internet Archive](https://archive.org).
+[TDTChannels](https://github.com/LaQuay/TDTChannels) y [Free-TV/IPTV](https://github.com/Free-TV/IPTV). Letra
+[Archivo](https://github.com/Omnibus-Type/Archivo) (OFL) e iconos [Phosphor](https://phosphoricons.com) (MIT).

@@ -104,7 +104,7 @@ function pintarBusqueda() {
     caja.innerHTML = cab + rejillaVacia(tipo === "Canales" ? "canales" : "carteles");
     llenarRejilla($("#contenido"));
   } else if (tipo === "Programas") {
-    caja.innerHTML = cab + avisarme + listaProgramas(programas.slice(0, 150));
+    caja.innerHTML = cab + avisarme + (programas.length ? listaProgramas(programas.slice(0, 150)) : `<div class="cargando">Nada en la programación con «${esc(q)}».</div>`);
   } else {
     const fila = (titulo, items, t) => ({ titulo, items: items.slice(0, 20).map(i => vista(i)), t });
     const suelta = todo[0] && normalizar(todo[0].n) === normalizar(q) ? todo[0].t : "";          // se ha escrito el nombre justo: eso, lo primero
@@ -152,6 +152,7 @@ const tecladoTele = () => `<div class="teclado-tele"><div class="t-teclas">${[..
 function activarTecladoTele(c) {
   c.querySelectorAll("[data-t]").forEach(b => b.onclick = () => {
     const q = $("#q"), t = b.dataset.t;
+    c.querySelector(".ultima")?.classList.remove("ultima"); if (b.closest(".t-teclas")) b.classList.add("ultima");      // (a la que se vuelve desde los resultados)
     if (t === "voz") return escucharVoz();
     q.value = t === "borrar" ? q.value.slice(0, -1) : t === "todo" ? "" : (q.value + t).replace(/^\s+/, "");
     q.dispatchEvent(new Event("input"));

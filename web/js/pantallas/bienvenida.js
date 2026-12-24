@@ -8,10 +8,10 @@ const Bienvenida = {
     const tele = ES_TELE, pc = EN_ESCRITORIO, movil = ES_MOVIL && !pc;
     const k = t => `<kbd>${t}</kbd>`;
     return [
-      ["tv", "Bienvenido", `Canales, deportes, películas y series, cada cosa en su sitio: tu lista, los canales gratis o las dos cosas.`, [
-        "Cada persona de casa tiene su <b>perfil</b>, con sus favoritos y por dónde va en cada serie.",
+      ["tv", "Te damos la bienvenida a Telón", `Canales, deportes, películas y series, cada cosa en su sitio: tu lista, los canales gratis o las dos cosas.`, [
+        "Cada persona de casa tiene su perfil. En tu avatar está <b>Lo mío</b>: favoritos, avisos y ajustes.",
         "En <b>Inicio</b> sale lo que dejaste a medias, lo que echan ahora y los partidos de hoy.",
-        "Arriba puedes <b>buscar</b> cualquier cosa, aunque la escribas con alguna falta."]],
+        "En <b>Buscar</b> encuentras cualquier cosa, aunque la escribas con alguna falta."]],
       ["play", "Ver un canal", "Entra en Directo y elige un canal. Mientras lo ves:", [
         tele ? `${k("▲")} ${k("▼")} cambian de canal y los números van directos a uno.` : pc ? `${k("▲")} ${k("▼")} cambian de canal, ${k("Espacio")} para y ${k("F")} pone la pantalla completa.` : "Desliza hacia arriba o hacia abajo para cambiar de canal.",
         tele ? `${k("◀")} ${k("▶")} retroceden y avanzan, también en directo.` : pc ? `${k("◀")} ${k("▶")} retroceden y avanzan, también en directo. Con ${k("H")} ves todas las teclas.` : "Toca dos veces a un lado para retroceder o avanzar 10 segundos, también en directo.",
@@ -21,7 +21,7 @@ const Bienvenida = {
         "Filtra por idioma o género y ordena por fecha, nota o nombre.",
         `${tele ? `Mantén ${k("OK")}` : pc ? "Clic derecho" : "Deja el dedo puesto"} sobre una peli, una serie o un canal para guardarlo en <b>Lo mío</b> y mucho más.`]],
       ["lista", "La guía", "Está en <b>Directo → Guía</b>: qué echan ahora y después en cada canal.", [
-        "Cambia la hora en el desplegable para ver qué habrá más tarde.",
+        "Elige la hora para ver qué habrá más tarde.",
         "Toca el nombre de un canal para ver toda su programación.",
         movil || pc ? `Toca un programa que aún no ha empezado para que te <b>avise</b> o para <b>grabarlo</b>.` : "Busca un programa o un equipo y verás a qué hora y dónde lo echan."]],
       movil || pc ? ["bajar", "Guardado", `En <b>Lo mío → Guardado</b>, lo que tienes en ${ESTE_APARATO} para verlo sin internet.`, [

@@ -135,6 +135,9 @@ document.addEventListener("keydown", e => {
     const zona = horizontal ? lista : lista.filter(e => !!e.closest(".lateral") === enMenu);
     // ◀ ▶ solo a algo que esté a la misma altura: si no hay nada a ese lado, NO se baja ni se sube
     if (!destino) destino = vecino(ya, dir, zona, horizontal);
+    // Buscar en la tele: del teclado en pantalla se pasa a los resultados con ▶ y se vuelve con ◀, estén a la altura que estén
+    if (dir === "der" && !destino && ya.closest(".teclado-tele")) destino = lista.find(e => e.matches(".b-res :is(.tarjeta, .partido, .resultado, .chip-equipo, .tema, .reciente)") && e.getBoundingClientRect().bottom > 60);
+    if (dir === "izq" && ya.closest(".b-res") && (!destino || destino.closest(".lateral, .teclado-tele"))) destino = $(".t-teclas .ultima") || $(".t-teclas button:nth-child(6)") || destino;
     // ◀ hacia el menú (o sin nada a la izquierda): siempre a la sección activa, esté donde esté
     if (dir === "izq" && !enDialogo && !enMenu && (!destino || destino.closest(".lateral")))
       destino = $(".lateral .nav.activo") || $(".lateral .nav") || destino;
@@ -162,10 +165,11 @@ document.addEventListener("keydown", e => {
     reproductorAbierto() ? cerrarReproductor() : history.back();
     return;
   }
-  // Ordenador: "/" o Ctrl+F, a buscar
-  if (EN_ESCRITORIO && !$(".dialogo-capa") && ((e.key === "/" && !escribiendo) || (e.key.toLowerCase() === "f" && e.ctrlKey))) {
-    const q = $("#q");
-    if (q && !q.closest(".oculto")) { e.preventDefault(); q.dataset.abrir = "1"; q.readOnly = false; q.focus(); q.select(); }
+  // Con teclado de verdad: "/" o Ctrl+F, a buscar
+  if (!ES_TELE && estado.perfil && $(".marco") && !$(".dialogo-capa") && ((e.key === "/" && !escribiendo) || (e.key.toLowerCase() === "f" && e.ctrlKey))) {
+    e.preventDefault();
+    if (estado.seccion !== "Buscar") ir("#/buscar");
+    const q = $("#q"); q.dataset.abrir = "1"; q.readOnly = false; q.focus(); q.select();
   }
 });
 

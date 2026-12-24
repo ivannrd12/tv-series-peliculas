@@ -33,7 +33,7 @@
 
     <!-- usesCleartextTraffic: deja usar "http://" (el PC y muchos canales no usan https) -->
     <application
-        android:label="TV, series y películas"
+        android:label="Telón"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:banner="@drawable/banner"

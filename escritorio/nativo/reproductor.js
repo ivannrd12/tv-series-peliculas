@@ -234,7 +234,7 @@ function evento(m) {
     texto("", 1);
     if (e.directo && !e.reconectando) infoCanal(); else if (!e.reconectando) telon("controles");
     e.reconectando = false;
-    for (const s of e.datos.subtitulos || []) mpv("sub-add", s.u, "auto", s.n || "Subtítulos");        // archivos .srt aparte (cine gratis)
+    for (const s of e.datos.subtitulos || []) mpv("sub-add", s.u, "auto", s.n || "Subtítulos");        // archivos .srt aparte (tu servidor)
     if (e.directo && e.datos.ajustes?.stats && !e.conDatos) { e.conDatos = true; mpv("script-binding", "stats/display-stats-toggle"); }
     if (memoria.ayudas < 3) { memoria.ayudas++; almacen.guardar("reproductor", memoria); setTimeout(() => { if (estado === e && !panel) texto("Pulsa H para ver todas las teclas", 4000); }, 5000); }
   } else if (m.event === "end-file") {

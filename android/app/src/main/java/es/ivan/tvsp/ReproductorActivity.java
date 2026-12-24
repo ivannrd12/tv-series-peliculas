@@ -81,7 +81,7 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
     private static final long MARGEN_DIRECTO = 8_000;
 
     // gratis: la primera dirección es la emisión oficial gratuita (canal en abierto): no gasta la cuenta
-    // libre: es de otra fuente (otra lista, cine gratis, tu servidor): ninguna de sus direcciones gasta la cuenta
+    // libre: es de otra fuente (otra lista, tu servidor): ninguna de sus direcciones gasta la cuenta
     private static class Canal { String clave, nombre, ahora, programa, luego; long ini, fin, iniLuego; boolean gratis, libre; List<String> urls = new ArrayList<>(); }
     private static class Tele { String nombre, ip, dlna; int puerto; }   // dlna: tele sin nuestra app (Samsung)
 

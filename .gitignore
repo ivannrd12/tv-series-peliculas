@@ -15,3 +15,5 @@ __pycache__/
 *.jks
 *.keystore
 .DS_Store
+# Lo que crean las pruebas
+pruebas/datos/*.AppImage

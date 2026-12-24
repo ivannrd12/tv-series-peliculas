@@ -22,7 +22,7 @@ Necesitas Android 7 o superior.
    archivos que uses (solo hace falta la primera vez).
 4. Si sale un aviso de **Play Protect** («aplicación no reconocida»), pulsa *Más detalles → Instalar de todas
    formas*. Sale porque la app no está en Google Play, no porque tenga nada malo.
-5. Abre **TV, series y películas** y acepta las notificaciones si quieres avisos de programas o de gol.
+5. Abre **Telón** y acepta las notificaciones si quieres avisos de programas o de gol.
 
 ## Tele (Google TV / Android TV)
 
@@ -79,7 +79,7 @@ reproductor mpv si no lo tienes.
    ```
    sudo apt install ./TVSP-*-linux-amd64.deb
    ```
-3. Ábrela desde el menú: **TV, series y películas** (o escribiendo `tvsp` en una terminal).
+3. Ábrela desde el menú: **Telón** (o escribiendo `tvsp` en una terminal).
 
 Las grabaciones y descargas se guardan en *Vídeos/TV, series y películas* de cada usuario.
 
@@ -97,7 +97,7 @@ Para distribuciones que no usan `.deb` (Fedora, Arch, openSUSE…). No se instal
 
 ## Primeros pasos
 
-1. **Elige cómo empezar**: *Empezar sin lista* (canales gratis y cine libre) o pon la tuya: pega la dirección M3U de tu proveedor o elige el archivo. En la tele y en el ordenador puedes escanear el QR
+1. **Elige cómo empezar**: *Empezar sin lista* (canales gratis) o pon la tuya: pega la dirección M3U de tu proveedor o elige el archivo. En la tele y en el ordenador puedes escanear el QR
    con el móvil y mándala desde allí.
 2. **Crea tu perfil** y elige avatar.
 3. Pon tu **clave de TMDB** para ver carátulas y sinopsis (ver el apartado siguiente). La app te lo
@@ -117,7 +117,7 @@ lo demás funciona igual (canales, guía, deportes, grabar…).
 2. Entra en **[Ajustes → API](https://www.themoviedb.org/settings/api)** y pulsa *Crear / Request an API key*.
 3. Elige **Developer** (uso personal, no comercial) y acepta las condiciones.
 4. Rellena el formulario. Unas respuestas que valen:
-   - *Tipo de uso*: Personal · *Nombre de la aplicación*: TV, series y películas
+   - *Tipo de uso*: Personal · *Nombre de la aplicación*: Telón
    - *URL de la aplicación*: la de este proyecto en GitHub · *Resumen*: «Carátulas y sinopsis para mi reproductor IPTV personal»
    - Tus datos de contacto.
 5. Copia la **Clave de la API** (*API Key*, 32 letras y números). También vale el *token de lectura*, el largo.

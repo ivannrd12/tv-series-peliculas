@@ -3,17 +3,27 @@
 La interfaz es la misma en todos los aparatos. Lo que solo existe en algunos está marcado:
 📱 móvil Android · 📺 tele (Google TV / Android TV) · 💻 ordenador (Windows y Linux).
 
-> La app no incluye contenido: reproduce la lista M3U que le des (de tu proveedor).
+> La app no incluye contenido: reproduce la lista M3U que le des (de tu proveedor) y las emisiones gratuitas de las cadenas.
 
 ## Empezar
 
-- **Sin lista**: «Empezar sin lista» pone los canales que las cadenas emiten en abierto y el cine gratis. Puedes añadir la tuya después.
+- **Sin lista**: «Empezar sin lista» pone los canales que las cadenas emiten en abierto. Puedes añadir la tuya después.
 - **Tu lista M3U**: pegando su dirección o eligiendo el archivo. También listas con usuario y contraseña
   del proveedor (formato *player_api* / Xtream): la app saca de ahí la guía, las carátulas y los capítulos.
 - **En la tele y en el ordenador, sin teclear**: la app muestra un **código QR**; lo escaneas con el móvil y le mandas la lista
   desde allí. También puedes mandarla desde otro aparato que ya tenga la app. 📺 💻
 - **Bienvenida** la primera vez, con lo que se puede hacer en cada aparato.
 - **Perfiles** con nombre y **avatar**: cada uno con sus favoritos, vistos, «seguir viendo» y equipos.
+
+## Los apartados
+
+- **Inicio**: cartelera con lo mejor de ahora (tus partidos, lo que dejaste a medias, cine y series), «Seguir viendo», los partidos de
+  hoy, lo que echan ahora en tus canales y tus series.
+- **Directo**: canales por temas, con el programa que echan, y la **Guía**.
+- **Deportes**: hoy, mañana y los próximos días, y tus equipos.
+- **Cine y series**: películas, series, géneros y lo nuevo.
+- **Buscar**: canales, partidos, equipos, programas, películas y series a la vez. En 📺, con teclado en pantalla o con la voz.
+- **Lo mío** (tu avatar): favoritos, vistos, guardado, avisos, perfiles y ajustes.
 
 ## Ver la tele, películas y series
 
@@ -30,11 +40,11 @@ La interfaz es la misma en todos los aparatos. Lo que solo existe en algunos est
 - **Ordenar** los canales por favoritos, vistos, calidad, temática, con partido…, y filtrar pelis y series por género e
   idioma (castellano o latino, si tu lista lo indica).
 - **Directo con pausa y retroceso** de hasta 30 minutos (configurable, o desactivado si un canal va mal).
-- **Zapping dentro del vídeo**: canal arriba/abajo, número de canal y «canal anterior».
+- **Zapping dentro del vídeo**: canal arriba/abajo, número de canal y «canal anterior», con el programa que echan y el siguiente.
 - **Datos técnicos en pantalla** (velocidad, reserva y reconexiones), si los quieres.
 - **Sonido Dolby/AC‑3** también en móviles que no lo traen. 📱
 - **Buscar** al instante en canales, películas, series y programas de la guía; con la **voz** en 📱 y 📺.
-- **Ficha de cada peli y serie**: imagen de fondo, duración, reparto y dirección, tráiler y favorito.
+- **Ficha de cada peli y serie**: imagen de fondo, duración, reparto con fotos y dirección, tráiler, títulos parecidos y favorito.
 - **Si el canal se corta, se vuelve a pedir solo**, sin tocar nada.
 - 💻 Pantalla completa o ventana (F, F11 o doble clic) y teclas (**H** las enseña todas): ↑/↓ canal, números,
   Retroceso (canal anterior), I (datos del partido), Espacio (pausa), ←/→ (10 s), A (audio), S (subtítulos),
@@ -48,8 +58,6 @@ La interfaz es la misma en todos los aparatos. Lo que solo existe en algunos est
 - **Canales gratis**: emisiones oficiales de 19 países y, en España, las de tu autonomía. La app mira desde tu casa cuáles
   funcionan y esconde los demás. Los que solo emiten en YouTube o en su web se abren allí.
 - **Varias listas a la vez**, cada una con su cuenta (cifrada). Se pueden apagar un rato sin borrarlas.
-- **Cine gratis**: clásicos hasta 1930 de dominio público y obras con licencia Creative Commons de Internet Archive. Se busca por
-  nombre e idioma, y se ven o se descargan (solo archivos de vídeo, directamente de su servidor).
 - **Tus vídeos**: una carpeta de este aparato, con las series y las películas ordenadas. 📱 💻
 - **Tu servidor Jellyfin**: se entra con un código, sin escribir la contraseña en la app.
 - **También en**: la ficha de una peli o serie dice en qué plataformas está en España (JustWatch, con tu clave de TMDB).
@@ -79,7 +87,7 @@ La interfaz es la misma en todos los aparatos. Lo que solo existe en algunos est
 
 ## Grabar y descargar
 
-Todo junto en la sección **Guardado**. 📱 💻
+Todo junto en **Lo mío → Guardado**. 📱 💻
 
 - **Grabar programas** 📱 💻: graba justo el programa de la guía (con un margen al principio y al final), nunca
   sin fin y con un máximo de 4 horas; comprueba el espacio libre, no deja grabar dos cosas a la vez y se

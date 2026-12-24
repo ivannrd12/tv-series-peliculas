@@ -18,7 +18,7 @@ const Destacado = {
   dePartido(p) {
     const m = p.m, enJuego = p.ini <= Date.now() / 1000, donde = p.canales[0]?.n;
     return { clave: "partido:" + m.id, tipo: "partido", vivo: enJuego, m, titulo: `${m.local.n} – ${m.visit.n}`, hora: hora(p.ini),
-      meta: [enJuego ? "" : `${cuando(p.ini, p.ini + 1).split(" ")[0]} a las ${hora(p.ini)}`, donde ? `en ${donde}` : ""].filter(Boolean).join(" "), texto: [p.competicion, p.fase].filter(Boolean).join(", "),
+      meta: [enJuego ? "" : `${cuando(p.ini, p.ini + 1).split(" ")[0]} a las ${hora(p.ini)}`, donde ? `en ${donde}` : ""].filter(Boolean).join(" "), texto: [...new Set([p.competicion, p.fase].filter(Boolean))].join(", "),
       botones: [enJuego && p.canales.length ? ["play", "Ver el partido", () => reproducir(p.canales[0].c, 0, p.canales.map(x => x.c))] : null, ["ficha", enJuego ? "Ficha" : "Ver la ficha", () => ir("#/partido/" + m.id)]].filter(Boolean) };
   },
   /** Una tarjeta (lo que devuelve vista()): canal, peli, serie o capítulo a medias. */
@@ -69,7 +69,7 @@ const Destacado = {
   html(lista) {
     this.lista = lista; this.i = 0;
     if (!lista.length) return "";
-    return `<section class="destacado" id="destacado"><div class="d-fondos">${this.fondo(lista[0])}</div><div class="d-datos ${lista[0].tipo}">${this.texto(lista[0])}</div>
+    return `<section class="destacado" id="destacado"><div class="d-fondos">${this.fondo(lista[0])}</div><div class="d-datos de-${lista[0].tipo}">${this.texto(lista[0])}</div>
       ${lista.length > 1 ? `<div class="d-puntos">${lista.map((d, i) => `<button data-punto="${i}" class="${i ? "" : "activo"}" title="${esc(d.titulo)}"><i></i></button>`).join("")}</div>` : ""}</section>`;
   },
 
@@ -80,7 +80,7 @@ const Destacado = {
     s.dataset.clave = d.clave; this.actual = d;
     this.poner(s, this.fondo(d));
     const datos = s.querySelector(".d-datos");
-    datos.innerHTML = this.texto(d); datos.className = "d-datos cambia " + d.tipo; this.botones(datos, d);
+    datos.innerHTML = this.texto(d); datos.className = "d-datos cambia de-" + d.tipo; this.botones(datos, d);
     setTimeout(() => datos.classList.remove("cambia"), 420);
     if (punto >= 0) { this.i = punto; s.querySelectorAll("[data-punto]").forEach((b, i) => b.classList.toggle("activo", i === punto)); }
     this.completar(d);
