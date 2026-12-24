@@ -43,6 +43,20 @@ los pone justo antes de usarlos (`Cuenta.java`). Para pedir algo al proveedor de
 gratuitas) se baja una vez al día; `Abierto.urlsCanal()` decide si un directo se abre gratis (cuenta
 ocupada o ajuste «Siempre»). Lo gratuito no se apunta como «viendo» ni para la grabación.
 
+**Fuentes** (`datos/fuentes.js`): lo que no es la lista principal (canales gratis, otras listas, cine gratis, tus vídeos, Jellyfin).
+Cada una guarda un paquete con el mismo formato que `Lista.procesar` y su id va dentro de las claves (`live:gratis~TDT|La 1`).
+`Catalogo.recomponer()` lo junta todo; los elementos llevan `fu` (id de la fuente) y no gastan la cuenta principal
+(`Fuentes.aparte(clave)`). Su usuario y contraseña van como `{U:id}` / `{P:id}`. Para una fuente nueva: un archivo que haga el
+paquete, `Fuentes.poner(...)` y una fila en `pantallas/fuentes.js`.
+
+**Cine gratis** (`datos/cinegratis.js`): no se fía de la etiqueta de dominio público de Internet Archive (la pone cualquiera): solo
+hasta 1930, o desde 2003 con licencia Creative Commons.
+
+**Actualizar la app** (`datos/actualizar.js` + `Actualizador.java` / `nativo/actualizar.js`): la web mira la última versión en la API de
+GitHub y la parte nativa descarga (solo de este repositorio), comprueba el SHA-256 que publica GitHub (y en Android, la firma) e
+instala. Por eso los nombres de los archivos de cada versión no se pueden cambiar, y las notas salen de los puntos («- ») del
+primer apartado de `docs/NOVEDADES.md`: cortos.
+
 **Vigilancia de la cuenta** (`datos/vigilancia.js` + `VigilaCuenta.java`): opcional, en móviles y ordenadores (`nativo/vigilancia.js`).
 Cada 15 min compara las conexiones abiertas del proveedor con lo que se ve en casa (caja `/viendo`).
 
@@ -161,9 +175,9 @@ cd escritorio && ./construir.sh --win         # Windows: instalador .exe (necesi
 ## Publicar una versión
 
 1. Pasar las pruebas y apuntar los cambios en `docs/NOVEDADES.md` (es el texto de la versión).
-2. En GitHub: **Actions → Probar y compilar → Run workflow**, escribir la versión (`3.18`) y pulsar *Run*.
-   (O con una etiqueta: `git tag v3.18 && git push origin v3.18`.) GitHub pasa las pruebas, compila Android,
-   Windows y Linux y lo publica en Releases (Android: versión 3.18, código 3180).
+2. En GitHub: **Actions → Probar y compilar → Run workflow**, escribir la versión (`3.20`) y pulsar *Run*.
+   (O con una etiqueta: `git tag v3.20 && git push origin v3.20`.) GitHub pasa las pruebas, compila Android,
+   Windows y Linux y lo publica en Releases (Android: versión 3.20, código 3200).
 
 Secretos de GitHub (*Settings → Secrets and variables → Actions*), una sola vez:
 

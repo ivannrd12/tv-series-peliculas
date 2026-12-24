@@ -83,7 +83,7 @@ function abrir(datosJson) {
   const canales = (d.canales || []).filter(c => c.u && c.u.length);
   estado = {
     datos: d, clave: d.clave, titulo: d.titulo + (d.sub ? " · " + d.sub : ""), urls: d.urls || [], intento: 0,
-    gratis: !!d.gratis, directo: !!d.directo, canales, actual: Math.max(0, canales.findIndex(c => c.c === d.clave)),
+    gratis: !!d.gratis, libre: !!d.libre, directo: !!d.directo, canales, actual: Math.max(0, canales.findIndex(c => c.c === d.clave)),
     previo: -1, pos: 0, dur: 0, terminado: false, bien: new Set(), fallos: new Set(), inicio: d.inicio || 0,
     entrada: null, cortes: 0, seguidos: 0, vistoDesde: 0, recibe: [], necesita: 0,
   };
@@ -211,6 +211,7 @@ function evento(m) {
     e.inicio = 0; e.vistoDesde = Date.now();
     if (e.directo && !e.reconectando) infoCanal(); else texto("", 1);
     e.reconectando = false;
+    for (const s of e.datos.subtitulos || []) mpv("sub-add", s.u, "auto", s.n || "Subtítulos");        // archivos .srt aparte (cine gratis)
     if (e.directo && e.datos.ajustes?.stats && !e.conDatos) { e.conDatos = true; mpv("script-binding", "stats/display-stats-toggle"); }
     if (memoria.ayudas < 3) { memoria.ayudas++; almacen.guardar("reproductor", memoria); setTimeout(() => { if (estado === e && !panel) texto("Pulsa H para ver todas las teclas", 4000); }, 5000); }
   } else if (m.event === "end-file") {
@@ -282,7 +283,7 @@ function seCorto(razon) {
 function infoCanal() {
   const e = estado, c = e.canales[e.actual];
   const n = c ? `${e.actual + 1}. ` : "";
-  texto(`${n}${c ? c.n : e.titulo}${e.gratis ? "  ·  emisión gratuita" : ""}${c && c.a ? "\n" + c.a : ""}`, 4000);
+  texto(`${n}${c ? c.n : e.titulo}${e.gratis && !e.libre ? "  ·  emisión gratuita" : ""}${c && c.a ? "\n" + c.a : ""}`, 4000);
 }
 
 function irACanal(i) {
@@ -291,7 +292,7 @@ function irACanal(i) {
   i = ((i % e.canales.length) + e.canales.length) % e.canales.length;
   if (i !== e.actual) e.previo = e.actual;
   const c = e.canales[i];
-  Object.assign(e, { actual: i, clave: c.c, titulo: c.n, urls: c.u, intento: 0, gratis: !!c.g,
+  Object.assign(e, { actual: i, clave: c.c, titulo: c.n, urls: c.u, intento: 0, gratis: !!c.g, libre: !!c.l,
     cortes: 0, seguidos: 0, vistoDesde: 0, reconectando: false, recibe: [], necesita: 0 });
   quitarPanel();
   usaLaCuenta();

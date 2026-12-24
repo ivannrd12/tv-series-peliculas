@@ -18,6 +18,8 @@ const vigilancia = require("./vigilancia");
 const receptor = require("./receptor");
 const dlna = require("./dlna");
 const arranque = require("./arranque");
+const actualizar = require("./actualizar");
+const carpeta = require("./carpeta");
 
 let mostrar = () => {};
 let partidoActual = 0;          // id del partido del canal que se ve (para no avisar de sus goles)
@@ -57,6 +59,11 @@ const FUNCIONES = {
   seguirViendo: () => {},                                  // (solo Google TV)
   abrirAlEncender: () => arranque.activo(),
   ponerAbrirAlEncender: si => arranque.poner(si),
+  // Actualizar la app y tus vídeos
+  tipoInstalacion: () => actualizar.tipo(),
+  actualizar: json => { actualizar.empezar(json); },
+  elegirCarpeta: () => { carpeta.elegir(); },
+  videosDeCarpeta: id => { carpeta.videos(id).then(l => web.llamar("alVideosDeCarpeta", id, l)); },
   // Vídeo
   reproducir: json => reproductor.abrir(json),
   panelPartido: (clave, html, partido) => {
@@ -74,6 +81,7 @@ const FUNCIONES = {
   pendiente: () => receptor.tomarPendiente(),
   // Cuenta protegida
   guardarCuenta: (u, p) => cuenta.guardar(u, p),
+  guardarCuentaDe: (id, u, p) => cuenta.guardarDe(id, u, p),
   hayCuenta: () => cuenta.hay(),
   completar: texto => cuenta.completar(texto),
   // Grabaciones
@@ -126,6 +134,7 @@ function empezar(opciones) {
   } });
   receptor.configurar({ mostrar, ordenAlReproductor: o => reproductor.orden(o) });
   receptor.empezar();
+  actualizar.limpiar();
   grabaciones.empezar();
   avisos.empezar();
   goles.empezar();

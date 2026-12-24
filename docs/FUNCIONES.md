@@ -7,6 +7,7 @@ La interfaz es la misma en todos los aparatos. Lo que solo existe en algunos est
 
 ## Empezar
 
+- **Sin lista**: «Empezar sin lista» pone los canales que las cadenas emiten en abierto y el cine gratis. Puedes añadir la tuya después.
 - **Tu lista M3U**: pegando su dirección o eligiendo el archivo. También listas con usuario y contraseña
   del proveedor (formato *player_api* / Xtream): la app saca de ahí la guía, las carátulas y los capítulos.
 - **En la tele y en el ordenador, sin teclear**: la app muestra un **código QR**; lo escaneas con el móvil y le mandas la lista
@@ -42,9 +43,20 @@ La interfaz es la misma en todos los aparatos. Lo que solo existe en algunos est
   programación, grabar, descargar, verlo en otro aparato, quitarlo de «Seguir viendo»…
 - 💻 En los menús: flechas e Intro, Escape o el botón «atrás» del ratón para volver, `/` o Ctrl+F para buscar.
 
+## Más contenido (Ajustes → Listas y contenido)
+
+- **Canales gratis**: emisiones oficiales de 19 países y, en España, las de tu autonomía. La app mira desde tu casa cuáles
+  funcionan y esconde los demás. Los que solo emiten en YouTube o en su web se abren allí.
+- **Varias listas a la vez**, cada una con su cuenta (cifrada). Se pueden apagar un rato sin borrarlas.
+- **Cine gratis**: clásicos hasta 1930 de dominio público y obras con licencia Creative Commons de Internet Archive. Se busca por
+  nombre e idioma, y se ven o se descargan (solo archivos de vídeo, directamente de su servidor).
+- **Tus vídeos**: una carpeta de este aparato, con las series y las películas ordenadas. 📱 💻
+- **Tu servidor Jellyfin**: se entra con un código, sin escribir la contraseña en la app.
+- **También en**: la ficha de una peli o serie dice en qué plataformas está en España (JustWatch, con tu clave de TMDB).
+
 ## Guía de programación
 
-- **Guía por canales** en cuadrícula, con las mismas categorías que las secciones.
+- **En Directo → Guía**: por horas en la tele y el ordenador; en el móvil, una línea por canal con lo de ahora y lo siguiente.
 - **Qué echan ahora y después** en cada canal y **buscador de programas**.
 - **Avisos de programas**: marcas un programa, o escribes su nombre para que te avise siempre que salga (o solo en
   directo), a la hora o unos minutos antes; tocando el aviso se abre el canal. 📱 💻
@@ -105,6 +117,8 @@ Todo junto en la sección **Guardado**. 📱 💻
 | Función | 📱 Móvil | 📺 Tele | 💻 Ordenador |
 |---|:-:|:-:|:-:|
 | Ver directos, pelis y series, guía, deportes | ✓ | ✓ | ✓ |
+| Actualizar desde la app | ✓ | ✓ | ✓ |
+| Tus vídeos (una carpeta) | ✓ | — | ✓ |
 | Grabar programas | ✓ | — (para no llenarla) | ✓ |
 | Descargas | ✓ | — | ✓ |
 | Avisos de equipos y programas | ✓ | — (no molesta en la tele) | ✓ |

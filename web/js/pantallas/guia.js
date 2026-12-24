@@ -32,8 +32,9 @@ async function mostrarGuia() {
   const proximas = [];
   for (let t = Math.ceil(ahora / 3600) * 3600, i = 0; i < 14; i++, t += 3600) proximas.push(t);
   let momento = proximas.includes(elegido.hora) ? elegido.hora : 0;
-  const horas = `<select id="guia-hora" title="A qué hora">${[[0, "Ahora"], ...proximas.map(t => [t, horaCorta(t)])].map(([v, t]) =>
-    `<option value="${v}" ${v === momento ? "selected" : ""}>${t}</option>`).join("")}</select>`;
+  const pos = proximas.indexOf(momento);                                          // −1: ahora
+  const horas = `<button class="boton-icono g-mover" data-mover="-1" title="Antes" ${pos < 0 ? "disabled" : ""}>${icono("flecha_izq")}</button><select id="guia-hora" title="A qué hora">${[[0, "Ahora"], ...proximas.map(t => [t, horaCorta(t)])].map(([v, t]) =>
+    `<option value="${v}" ${v === momento ? "selected" : ""}>${t}</option>`).join("")}</select><button class="boton-icono g-mover" data-mover="1" title="Más tarde" ${pos === proximas.length - 1 ? "disabled" : ""}>${icono("flecha_der")}</button>`;
 
   const lista = canalesGuia(tipo, cat);
   const claves = lista.map(i => i.c);
@@ -41,34 +42,52 @@ async function mostrarGuia() {
     ${lista.length ? `<div class="guia2" id="guia-filas"></div><div class="cargando" id="mas"></div>`
       : `<div class="cargando">No hay programación para estos canales todavía.</div>`}`;
   alPulsar();
+  c.querySelectorAll("[data-mover]").forEach(b => b.onclick = () => {
+    const d = +b.dataset.mover, n = pos + d; guardar({ hora: n < 0 ? 0 : proximas[n] });
+    if (conTeclado()) seleccionar($(`[data-mover="${d}"]:not([disabled])`) || $("#guia-hora"));
+  });
   $("#guia-hora").onchange = e => { guardar({ hora: +e.target.value }); if (conTeclado()) $("#guia-hora")?.focus(); };
   if (!lista.length) return;
 
-  // Cada canal: lo que dan en el momento elegido y los dos programas siguientes,
-  // en tarjetas del mismo tamaño (los títulos se leen enteros aunque el programa dure 5 min)
-  const t = momento || ahora;
-  const tarjeta = (it, [a, b, titulo], i) => {
-    const emitiendo = a <= ahora && b > ahora;
-    const hecho = emitiendo ? Math.round((ahora - a) / (b - a) * 100) : 0;
-    return `<button class="guia-tarjeta ${emitiendo ? "ahora" : ""} ${i ? "luego" : ""}" data-c="${esc(it.c)}" data-ini="${a}">
-      <small>${i === 0 && emitiendo ? `<i class="punto-vivo" title="Ahora"></i>` : ""}${hora(a)} – ${hora(b)}${ES_MOVIL && Avisos.tienePrograma(it.c, a) ? " " + icono("campana", "campanita") : ""}</small>
-      <b>${esc(titulo)}</b>
-      ${emitiendo ? `<span class="progreso"><i style="width:${hecho}%"></i></span>` : ""}</button>`;
+  // Móvil: una línea por canal (lo de ahora, por dónde va y lo siguiente). Tele y ordenador: parrilla por horas.
+  const t = momento || ahora, compacta = innerWidth < 821 || innerHeight < 521;
+  const horasVistas = innerWidth >= 1500 ? 4 : modoTele() ? 2.5 : 3, t0 = Math.floor(t / 1800) * 1800, t1 = t0 + horasVistas * 3600, ancho = t1 - t0;
+  const campana = (it, a) => ES_MOVIL && Avisos.tienePrograma(it.c, a) ? " " + icono("campana", "campanita") : "";
+  const hecho = (a, b) => Math.round((ahora - a) / (b - a) * 100), alAire = (a, b) => a <= ahora && b > ahora;
+  const logo = it => `<span class="g-logo">${it.l ? `<img src="${esc(Catalogo.imagen(it.l))}" alt="" loading="lazy" decoding="async" onerror="this.nextElementSibling.hidden=false;this.remove()"><i hidden>${esc(iniciales(it.n))}</i>` : `<i>${esc(iniciales(it.n))}</i>`}</span>`;
+  const linea = (it, progs) => {
+    const i = progs.findIndex(([, b]) => b > t), p = progs[i], s = progs[i + 1];
+    return `<button class="guia-canal" data-canal="${esc(it.c)}" title="${esc(it.n)}: toda su programación">${logo(it)}</button>
+      ${!p ? `<span class="guia-vacio">${esc(it.n)} · sin datos</span>` : `<button class="guia-tarjeta ${alAire(p[0], p[1]) ? "ahora" : ""}" data-c="${esc(it.c)}" data-ini="${p[0]}">
+        <small class="g-canal">${esc(it.n)}<span>${alAire(p[0], p[1]) ? `quedan ${minutos((p[1] - ahora) / 60)}` : hora(p[0])}${campana(it, p[0])}</span></small><b>${esc(p[2])}</b>
+        ${alAire(p[0], p[1]) ? `<span class="progreso"><i style="width:${hecho(p[0], p[1])}%"></i></span>` : ""}${s ? `<small>${hora(s[0])} ${esc(s[2])}</small>` : ""}</button>`}`;
+  };
+  const parrilla = (it, progs) => {
+    let x = t0, html = "";
+    for (const [a, b, titulo] of progs) {
+      if (b <= t0 || a >= t1) continue;
+      const ini = Math.max(a, t0), fin = Math.min(b, t1), w = (fin - ini) / ancho * 100;
+      if (ini > x + 60) html += `<span class="g-hueco" style="width:${((ini - x) / ancho * 100).toFixed(2)}%"></span>`;
+      if (w < .8) { continue; }
+      html += `<button class="guia-tarjeta ${alAire(a, b) ? "ahora" : ""} ${w < 7 ? "corta" : ""}" style="width:${w.toFixed(2)}%" data-c="${esc(it.c)}" data-ini="${a}" title="${esc(titulo)} · ${hora(a)} – ${hora(b)}">
+        <b>${esc(titulo)}</b><small>${hora(a)}${campana(it, a)}</small></button>`;
+      x = fin;
+    }
+    return `<button class="guia-canal" data-canal="${esc(it.c)}" title="Toda su programación">${logo(it)}<span class="g-nombre">${esc(it.n)}</span></button><div class="g-pista">${html || `<span class="guia-vacio">Sin datos</span>`}</div>`;
   };
   let hechas = 0;
   const filas = $("#guia-filas");
+  filas.classList.add(compacta ? "compacta" : "parrilla");
+  if (!compacta) {
+    const marcas = Array.from({ length: horasVistas * 2 }, (_, i) => t0 + i * 1800);
+    filas.insertAdjacentHTML("beforebegin", `<div class="g-horas"><span class="g-esquina">${momento ? horaCorta(momento) : "Ahora"}</span><div class="g-pista">${marcas.map(m => `<span style="width:${100 / marcas.length}%">${hora(m)}</span>`).join("")}</div></div>`);
+    if (ahora > t0 && ahora < t1) filas.style.setProperty("--ahora", (ahora - t0) / ancho);
+    filas.classList.toggle("con-ahora", ahora > t0 && ahora < t1);
+  }
   const pintar = () => {
-    const tanda = lista.slice(hechas, hechas + 30);
+    const tanda = lista.slice(hechas, hechas + (hechas ? 30 : 14));             // primero lo que se ve; el resto, en cuanto se asome
     hechas += tanda.length;
-    filas.insertAdjacentHTML("beforeend", tanda.map(it => {
-      const progs = programasDe(it.c);
-      let i = progs.findIndex(([, b]) => b > t);
-      const tres = i < 0 ? [] : progs.slice(i, i + 3);
-      return `<div class="guia-fila">
-        <button class="guia-canal" data-canal="${esc(it.c)}"><span>${esc(it.n)}</span><small>Ver programación ›</small></button>
-        ${tres.length ? tres.map((p, k) => tarjeta(it, p, k)).join("") : `<span class="guia-vacio">Sin datos</span>`}
-      </div>`;
-    }).join(""));
+    filas.insertAdjacentHTML("beforeend", tanda.map(it => `<div class="guia-fila">${(compacta ? linea : parrilla)(it, programasDe(it.c))}</div>`).join(""));
     if (hechas >= lista.length) $("#mas")?.remove();
   };
   pintar();

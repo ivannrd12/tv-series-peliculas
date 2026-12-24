@@ -86,7 +86,7 @@ function restaurarFoco(forzar = false) {
   const c = focoPorRuta[location.hash];
   const guardado = c && [...app.querySelectorAll("[data-clave],[data-c]")]
     .find(e => (e.dataset.clave || e.dataset.c) === c);
-  seleccionar(guardado || $("#play") || $("#contenido .tarjeta") || $(".perfil")
+  seleccionar(guardado || $("#play") || $("#destacado .principal") || $("#contenido .tarjeta") || $(".perfil")
     || seleccionables().find(e => e.matches("[data-s].activo"))
     || seleccionables().find(e => e.closest("#contenido") && !e.matches("input")) || seleccionables()[0]);        // (pantallas sin nada de eso: que las flechas no se queden mudas)
 }

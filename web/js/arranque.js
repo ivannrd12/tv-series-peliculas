@@ -29,6 +29,9 @@ function ponerEnMarcha() {
   if (enMarcha) return;
   enMarcha = true;
   Meta.empezar();                                   // carátulas, sinopsis y notas que falten
+  setTimeout(avisarVersion, 6000);                  // ¿hay una versión nueva de la app?
+  setInterval(() => { if (!document.hidden) avisarVersion(); }, 6 * 3600_000);
+  setTimeout(() => { Fuentes.actualizar(); Gratis.comprobar().catch(() => {}); }, 8000);      // las demás listas, cada 12 h
   if (EN_APP) Abierto.empezar();                    // canales en abierto: su emisión gratuita oficial (1 vez al día)
   Vigilancia.configurar();                          // móvil: avisos si usan la cuenta fuera de casa (si está activado)
   setTimeout(avisoClaveTmdb, 4000);                 // sin clave de TMDB: explicarlo una vez
@@ -41,7 +44,7 @@ function ponerEnMarcha() {
   Proveedor.estado();                               // ¿el proveedor dice cómo está la cuenta? (caducidad…)
   setInterval(() => { if (!document.hidden) Sync.ahora(); }, ES_TELE ? 60_000 : 120_000);
   Conexion.vigilar();                               // móvil: ¿la conexión está libre? (cada 30 s, en segundo plano)
-  setInterval(() => { Guia.actualizar(); Lista.actualizarSiToca(); if (EN_APP) Abierto.empezar(); }, 3 * 3600_000);
+  setInterval(() => { Guia.actualizar(); Lista.actualizarSiToca().then(() => Fuentes.actualizar()); if (EN_APP) Abierto.empezar(); }, 3 * 3600_000);
   // Partidos: cada 30 min (lo ya guardado vale 30 min, así que casi nunca se pregunta a ESPN) y al cambiar el día
   let diaDeportes = hoyTexto();
   setInterval(() => { if (!document.hidden || hoyTexto() !== diaDeportes) { diaDeportes = hoyTexto(); Deportes.actualizar().catch(() => {}); } }, 30 * 60_000);

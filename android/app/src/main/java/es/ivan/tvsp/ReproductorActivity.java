@@ -81,7 +81,8 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
     private static final long MARGEN_DIRECTO = 8_000;
 
     // gratis: la primera dirección es la emisión oficial gratuita (canal en abierto): no gasta la cuenta
-    private static class Canal { String clave, nombre, ahora; boolean gratis; List<String> urls = new ArrayList<>(); }
+    // libre: es de otra fuente (otra lista, cine gratis, tu servidor): ninguna de sus direcciones gasta la cuenta
+    private static class Canal { String clave, nombre, ahora; boolean gratis, libre; List<String> urls = new ArrayList<>(); }
     private static class Tele { String nombre, ip, dlna; int puerto; }   // dlna: tele sin nuestra app (Samsung)
 
     private ExoPlayer player;
@@ -109,6 +110,8 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
     private String clave, titulo, ahora = "";
     private boolean directo, terminado;
     private List<String> urls = new ArrayList<>();
+    private boolean libre;                      // de otra fuente: nunca gasta la cuenta
+    private final List<JSONObject> subtitulos = new ArrayList<>();       // archivos .srt/.vtt aparte: {u, n}
     private boolean gratis;                     // urls.get(0) es la emisión gratuita oficial
     /** Este móvil está viendo algo con la cuenta ahora (lo consulta VigilaCuenta). */
     static volatile boolean usandoCuenta;
@@ -160,13 +163,15 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
             }
             inicioMs = (long) (d.optDouble("inicio", 0) * 1000);
             urls = lista(d.getJSONArray("urls"));
-            gratis = d.optBoolean("gratis");
+            gratis = d.optBoolean("gratis"); libre = d.optBoolean("libre");
+            JSONArray ss = d.optJSONArray("subtitulos");
+            for (int i = 0; ss != null && i < ss.length(); i++) subtitulos.add(ss.getJSONObject(i));
             JSONArray cs = d.optJSONArray("canales");
             for (int i = 0; cs != null && i < cs.length(); i++) {
                 JSONObject c = cs.getJSONObject(i);
                 Canal k = new Canal();
                 k.clave = c.getString("c"); k.nombre = c.getString("n");
-                k.urls = lista(c.getJSONArray("u")); k.ahora = c.optString("a"); k.gratis = c.optBoolean("g");
+                k.urls = lista(c.getJSONArray("u")); k.ahora = c.optString("a"); k.gratis = c.optBoolean("g"); k.libre = c.optBoolean("l");
                 if (k.clave.equals(clave)) canalActual = canales.size();
                 canales.add(k);
             }
@@ -209,6 +214,11 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
         vista.setShowBuffering(PlayerView.SHOW_BUFFERING_ALWAYS);
         vista.setShowPreviousButton(false);
         vista.setShowNextButton(false);
+        android.view.View linea = vista.findViewById(androidx.media3.ui.R.id.exo_progress);
+        if (linea instanceof androidx.media3.ui.DefaultTimeBar) {        // tele: la línea de tiempo, con el rojo de la app
+            ((androidx.media3.ui.DefaultTimeBar) linea).setPlayedColor(PanelTactil.ACENTO);
+            ((androidx.media3.ui.DefaultTimeBar) linea).setScrubberColor(0xFFFFFFFF);
+        }
         vista.setShowRewindButton(false);
         vista.setShowFastForwardButton(false);
         vista.setShowSubtitleButton(false);
@@ -406,11 +416,21 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
         listoAbierto = false;
         intento = i;
         apuntarViendo(true);
-        if (gratis && i == 0) Diagnostico.apuntar("Abriendo " + titulo + " (emisión gratuita oficial: no gasta la cuenta)");
+        if (gratis && !libre && i == 0) Diagnostico.apuntar("Abriendo " + titulo + " (emisión gratuita oficial: no gasta la cuenta)");
         String url = urls.get(i);
         MediaItem.Builder item = new MediaItem.Builder().setUri(url);
         if (url.contains(".m3u8")) item.setMimeType(MimeTypes.APPLICATION_M3U8);
         else if (directo) item.setMimeType(MimeTypes.VIDEO_MP2T);
+        if (!subtitulos.isEmpty()) {
+            List<MediaItem.SubtitleConfiguration> l = new ArrayList<>();
+            for (JSONObject s : subtitulos) {
+                String u = s.optString("u"), n = s.optString("n");
+                l.add(new MediaItem.SubtitleConfiguration.Builder(Uri.parse(u)).setLabel(n)
+                        .setMimeType(u.endsWith(".vtt") ? MimeTypes.TEXT_VTT : MimeTypes.APPLICATION_SUBRIP)
+                        .setLanguage(n.matches("(?i).*(espa|spanish|castell|[._-]es\\b|[._-]spa\\b).*") ? "es" : n.matches("(?i).*(english|[._-]en\\b|[._-]eng\\b).*") ? "en" : null).build());
+            }
+            item.setSubtitleConfigurations(l);
+        }
         player.setMediaItem(item.build(), posMs);
         player.prepare();
         player.play();
@@ -470,7 +490,7 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
 
     /** Tele: apuntar en su receptor qué se está viendo (lo consultan los móviles de casa). */
     private void apuntarViendo(boolean viendoAlgo) {
-        boolean conCuenta = viendoAlgo && !(gratis && intento == 0);   // lo gratuito no ocupa la cuenta
+        boolean conCuenta = viendoAlgo && !(gratis && (libre || intento == 0));   // lo gratuito no ocupa la cuenta
         if (usandoCuenta && !conCuenta) dejoDeUsar = System.currentTimeMillis();
         usandoCuenta = conCuenta && !enTele;
         if (enTele) ReceptorService.ponerViendo(ReceptorService.nombreTele(this), conCuenta ? titulo : "");
@@ -488,7 +508,7 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
             pararGrabador(); fallosSeguidos = 0;
             if (panel != null) panel.ponerTitulo(titulo);
             abrirNormal(0, 0);
-            avisar(cabecera(), "Emisión gratuita · no gasta tu cuenta");
+            avisar(cabecera(), libre ? (ahora == null ? "" : ahora) : "Emisión gratuita · no gasta tu cuenta");
             return;
         }
         apuntarViendo(true);
@@ -726,7 +746,7 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
     private void cambiarCanal(int paso) {
         canalActual = (canalActual + paso + canales.size()) % canales.size();
         Canal c = canales.get(canalActual);
-        clave = c.clave; titulo = c.nombre; urls = c.urls; ahora = c.ahora; gratis = c.gratis;
+        clave = c.clave; titulo = c.nombre; urls = c.urls; ahora = c.ahora; gratis = c.gratis; libre = c.libre;
         pararGrabador();
         player.stop();
         avisar(cabecera(), "…");

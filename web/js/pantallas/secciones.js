@@ -19,10 +19,12 @@ async function mostrarSeccion(nombre, busquedaGlobal = false) {
   if (busquedaGlobal) { const q = $("#q"); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
   const vod = ["Películas", "Series"].includes(nombre), directo = ["TV", "Deportes"].includes(nombre);
   let filtros = { categorias: [], generos: [] };
+  const conDeportes = nombre === "TV" ? Catalogo.items.filter(i => i.t === "Deportes").length : 0;       // en Directo están también los de deportes
   if (vod || directo) filtros = { categorias: Catalogo.categorias(nombre), generos: vod ? Catalogo.generos(nombre) : [] };
   const guardado = localStorage.getItem("orden:" + nombre);
   // El filtro elegido (chip y género) se recuerda: al volver de un canal o una ficha sigue puesto
   const previo = FILTROS[nombre] || {};
+  if (conDeportes) filtros.categorias.push(["Deportes", conDeportes]);
   if (previo.cat && !filtros.categorias.some(([n]) => n === previo.cat)) previo.cat = "";
   estado.filtros = { cat: previo.cat || "", genero: previo.genero || "", idioma: "", orden: guardado || "" };
   const ordenes = vod ? ORDENES_VOD : nombre === "Deportes" ? ORDENES_DEPORTES : directo ? ORDENES_DIRECTO : [];
@@ -32,13 +34,15 @@ async function mostrarSeccion(nombre, busquedaGlobal = false) {
   if (conIdioma) estado.filtros.idioma = idi[previo.idioma] ? previo.idioma : "";
   const chipsIdioma = !conIdioma ? "" : `<div class="chips">${[["", "Todas"], ["Castellano", "Castellano", idi.Castellano], ["Latino", "Latino", idi.Latino]]
     .map(([v, t, k]) => `<button class="chip ${v === estado.filtros.idioma ? "activo" : ""}" data-idioma="${v}">${t}${v ? `<small>${k}</small>` : ""}</button>`).join("")}</div>`;
-  c.innerHTML = `${busquedaGlobal ? `<div id="persona"></div><div id="donde"></div>` : ""}<div class="filtros">
+  const partidos = nombre === "Deportes" && !estado.q ? partidosConDatos() : [];
+  c.innerHTML = `${busquedaGlobal ? `<div id="persona"></div><div id="donde"></div>` : ""}${partidos.length ? filaPartidos(partidos) : ""}${nombre === "Deportes" && !estado.q ? filaEquipos() + `<div class="fila-titulo">Canales</div>` : ""}<div class="filtros">
       ${filtros.categorias.length > 1 ? `<div class="chips">${[["", "Todos"]].concat(filtros.categorias.map(([n, k]) => [n, n, k]))
         .map(([v, t, k]) => `<button class="chip ${v === estado.filtros.cat ? "activo" : ""}" data-cat="${esc(v)}">${esc(t)}${k ? `<small>${k}</small>` : ""}</button>`).join("")}</div>` : ""}${chipsIdioma}
       ${filtros.generos.length ? `<select id="genero"><option value="">Todos los géneros</option>${filtros.generos.map(g => `<option ${g === estado.filtros.genero ? "selected" : ""}>${esc(g)}</option>`).join("")}</select>` : ""}
       ${ordenes.length ? `<select id="orden">${ordenes.map(([v, t]) => `<option value="${v}" ${v === guardado ? "selected" : ""}>${t}</option>`).join("")}</select>` : ""}
     </div><div class="aviso-resultados" id="aviso-busqueda"></div><div class="rejilla ${directo ? "canales" : ""}" id="rejilla"></div>
     <div class="cargando" id="mas"></div>`;
+  if (nombre === "Deportes") { activarPartidos(c, partidos); flechasEnFilas(c); }
   c.querySelectorAll("[data-idioma]").forEach(b => b.onclick = () => {
     const v = b.dataset.idioma;
     if (v && !idi[v]) return nota(`En tu lista no hay ${nombre.toLowerCase()} marcadas como ${v === "Latino" ? "latino" : "castellano"}`);
@@ -79,17 +83,22 @@ async function cargarItems(reiniciar) {
   if (reiniciar) {                       // filtrar y ordenar aquí mismo, en el dispositivo
     let lista;
     if (estado.tipo === "Favoritos") {
-      lista = Perfil.fav.map(c => Catalogo.porClave.get(c)).filter(Boolean);
+      lista = Perfil.fav.map(c => Catalogo.porClave.get(c)).filter(Boolean).sort((a, b) => b.d - a.d);       // los canales, juntos y primero
+      if (estado.q) { const ok = new Set(Catalogo.filtrar("Todo", estado.q).map(i => i.c)); lista = lista.filter(i => ok.has(i.c)); }
+    } else if (estado.tipo === "Vistos") {
+      const suya = c => Catalogo.episodios.get(c)?.serie || Catalogo.porClave.get(c);
+      lista = [...new Set([...Perfil.seguirViendo().map(([c]) => suya(c)), ...Perfil.rec.map(suya)].filter(Boolean))];
       if (estado.q) { const ok = new Set(Catalogo.filtrar("Todo", estado.q).map(i => i.c)); lista = lista.filter(i => ok.has(i.c)); }
     } else {
-      lista = Catalogo.filtrar(estado.tipo, estado.q, estado.filtros.cat, estado.filtros.genero, estado.filtros.idioma);
+      const deportes = estado.tipo === "TV" && estado.filtros.cat === "Deportes";
+      lista = Catalogo.filtrar(deportes ? "Deportes" : estado.tipo, estado.q, deportes ? "" : estado.filtros.cat, estado.filtros.genero, estado.filtros.idioma);
       lista = Catalogo.ordenar(lista, estado.filtros.orden || (["TV", "Deportes"].includes(estado.tipo) ? "lista" : "recientes"));
       // Al buscar, primero lo que se llama justo así o empieza así ("peli 1" antes que "peli 31")
       if (estado.q && !estado.filtros.orden) lista = Catalogo.porRelevancia(lista, estado.q);
     }
     estado.lista = lista;
   }
-  const r = { total: estado.lista.length, items: estado.lista.slice(desde, desde + 90).map(i => vista(i)) };
+  const r = { total: estado.lista.length, items: estado.lista.slice(desde, desde + (desde ? 90 : 42)).map(i => vista(i)) };
   const rejilla = $("#rejilla");
   if (!rejilla) { estado.cargandoMas = false; return; }
   if (reiniciar) { estado.items = []; rejilla.innerHTML = ""; $("#contenido").scrollTop = 0; if (modoTele()) scrollTo(0, 0); }
@@ -103,7 +112,7 @@ async function cargarItems(reiniciar) {
   if (aviso) aviso.innerHTML = estado.q && Catalogo.aproximada
     ? `No hay nada exacto con <b>«${esc(estado.q)}»</b>: estos son los más parecidos.` : "";
   const mas = $("#mas");
-  mas.textContent = estado.items.length < r.total ? "Cargando más…" : (r.total ? "" : "Nada por aquí.");
+  mas.textContent = estado.items.length < r.total ? "Cargando más…" : (r.total ? "" : ({ Favoritos: "Aún no tienes favoritos. Deja pulsado un canal, una peli o una serie para guardarlo aquí.", Vistos: "Lo que vayas viendo saldrá aquí." })[estado.q ? "" : estado.tipo] || "Nada por aquí.");
   estado.cargandoMas = false;
   // Si el final sigue a la vista (pantalla grande o scroll rápido), volver a vigilarlo
   // para que salte otra vez y cargue el siguiente bloque (antes se quedaba "pensando").

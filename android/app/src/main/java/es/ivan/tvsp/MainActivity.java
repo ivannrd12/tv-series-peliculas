@@ -47,6 +47,7 @@ public class MainActivity extends Activity {
     private static final int PEDIR_VIDEO = 1;
     private static final int PEDIR_VOZ = 2;
     private static final int PEDIR_ARCHIVO = 3;
+    private static final int PEDIR_CARPETA = 4;
     private android.webkit.ValueCallback<Uri[]> alElegirArchivo;
     private volatile String listaPendiente;
 
@@ -70,6 +71,7 @@ public class MainActivity extends Activity {
         viva = this;
         ajustes = getSharedPreferences("ajustes", MODE_PRIVATE);
         descargas = new Descargas(this);
+        Actualizador.limpiar(this);
         if (!esTele(this)) {
             try { descargas.reanudar(); } catch (Exception ignorado) { }
         }
@@ -280,6 +282,32 @@ public class MainActivity extends Activity {
         public boolean guardarCuenta(String usuario, String clave) {
             try { Cuenta.guardar(MainActivity.this, usuario, clave); return true; } catch (Exception e) { return false; }
         }
+        /** La de otra lista ("" y "" la borra): en las direcciones, {U:id} y {P:id}. */
+        @JavascriptInterface
+        public boolean guardarCuentaDe(String id, String usuario, String clave) {
+            try { Cuenta.guardarDe(MainActivity.this, id, usuario, clave); return true; } catch (Exception e) { return false; }
+        }
+        // --- Actualizar la app (Actualizador.java; web/js/datos/actualizar.js)
+        @JavascriptInterface
+        public String tipoInstalacion() { return "android"; }
+        @JavascriptInterface
+        public void actualizar(String json) { Actualizador.empezar(MainActivity.this, json); }
+        // --- Tus vídeos (móvil): CarpetaVideos.java y web/js/datos/misvideos.js
+        @JavascriptInterface
+        public void elegirCarpeta() {
+            runOnUiThread(() -> {
+                try { startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), PEDIR_CARPETA); }
+                catch (Exception e) { ejecutarEnWeb("window.alElegirCarpeta && alElegirCarpeta(null)"); }
+            });
+        }
+        @JavascriptInterface
+        public void videosDeCarpeta(String id) {
+            new Thread(() -> {
+                JSONArray l = CarpetaVideos.videos(MainActivity.this, id);
+                ejecutarEnWeb("window.alVideosDeCarpeta && alVideosDeCarpeta(" + JSONObject.quote(id) + "," + (l == null ? "null" : l.toString()) + ")");
+            }).start();
+        }
+
         // --- Grabaciones (móvil): Grabaciones.java y GrabacionServicio.java
         @JavascriptInterface
         public String programarGrabacion(String json) {
@@ -548,6 +576,13 @@ public class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int peticion, int resultado, Intent datos) {
         super.onActivityResult(peticion, resultado, datos);
+        if (peticion == PEDIR_CARPETA) {
+            String r = "null";
+            if (resultado == RESULT_OK && datos != null && datos.getData() != null)
+                try { r = CarpetaVideos.recordar(this, datos.getData()).toString(); } catch (Exception ignorado) { }
+            ejecutarEnWeb("window.alElegirCarpeta && alElegirCarpeta(" + r + ")");
+            return;
+        }
         if (peticion == PEDIR_ARCHIVO) {                   // archivo elegido -> a la web
             if (alElegirArchivo != null) {
                 Uri u = datos == null || resultado != RESULT_OK ? null : datos.getData();

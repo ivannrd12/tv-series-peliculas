@@ -13,6 +13,13 @@
 const rep = { datos: null, hls: null, canales: [], guardar: null, ocultar: null };
 
 async function reproducir(clave, inicio = 0, canales = null) {
+  const it = Catalogo.porClave.get(clave);
+  if (it?.web && !it.u) return abrirOficial(it);                   // solo se ve en YouTube o en la web de la cadena
+  if (Fuentes.aparte(clave)) {                                    // de otra fuente: tu cuenta no se toca, no hay nada que preguntar
+    if (!(await CineGratis.preparar(clave))) return;
+    if (ES_MOVIL && Teles.elegida()) return enviarATele(clave, inicio);
+    return EN_APP ? reproducirNativo(clave, inicio, canales) : reproducirWeb(clave, inicio, canales);
+  }
   if (ES_MOVIL && Teles.elegida()) return enviarATele(clave, inicio);
   // Canal en abierto con emisión gratuita oficial (datos/abierto.js): si la cuenta está ocupada
   // (u ocupada grabando), se ve gratis sin preguntar nada y sin quitarle la conexión a nadie
@@ -49,25 +56,34 @@ function reproducirNativo(clave, inicio = 0, canales = null, ocupada = false) {
   const lista = d.directo ? (canales || rep.canales || [clave]).map(c => {
     const it = Catalogo.porClave.get(c);
     if (!it || !it.u) return null;
-    const { urls, gratis } = Abierto.urlsCanal(c, it.u, ocupada);
+    const { urls, gratis, libre } = Abierto.urlsCanal(c, it.u, ocupada);
     if (ocupada && !gratis && c !== clave) return null;
-    return { c, n: it.n, u: urls, a: textoAhora(c), g: gratis };
+    return { c, n: it.n, u: urls, a: textoAhora(c), g: gratis, l: !!libre };
   }).filter(Boolean) : [];
   if (canales) rep.canales = canales;
   rep.enviados = lista;                                         // lo que se le ha pasado al reproductor (ver alCanalReproductor)
   const bajada = puedeBajar() && Nativo.descargada(clave);
-  const { urls, gratis } = bajada ? { urls: [bajada], gratis: false }
-    : d.directo ? Abierto.urlsCanal(clave, d.url, ocupada) : { urls: urlsDe(d.url, false), gratis: false };
+  const { urls, gratis, libre } = bajada ? { urls: [bajada], gratis: false }
+    : d.directo ? Abierto.urlsCanal(clave, d.url, ocupada) : { urls: urlsDe(d.url, false), gratis: Fuentes.aparte(clave), libre: Fuentes.aparte(clave) };
   // Lo gratuito no ocupa la cuenta: no se apunta como «viendo» (no cuenta para la conexión)
   if (!gratis) Conexion.avisarViendo(d.sub && !d.directo ? `${d.titulo} · ${d.sub}` : d.titulo);
   Nativo.reproducir(JSON.stringify({
-    clave, titulo: d.titulo, sub: d.sub || "", directo: d.directo, gratis,
+    clave, titulo: d.titulo, sub: d.sub || "", directo: d.directo, gratis, libre: !!libre, subtitulos: d.subtitulos || [],
     urls,
     inicio, canales: lista, ahora: d.directo ? textoAhora(clave) : "",
     teles: ES_MOVIL ? Teles.lista : [],          // móvil: botón "mandar a la tele" en el reproductor
     ajustes: Ajustes.valores,                    // idioma de audio, subtítulos, minutos de directo
   }));
   if (d.directo) Vivo.empezar(clave);            // «Datos del partido» (panel.js)
+}
+
+/** Un canal que la cadena solo emite en su web o en YouTube: se abre allí. */
+function abrirOficial(it) {
+  if (!/^https?:\/\//i.test(it.web)) return;                      // solo páginas web: nada de otros programas
+  const yt = /youtu/i.test(it.web);
+  nota(`«${it.n}» se abre en ${yt ? "YouTube" : "la web de la cadena"}`);
+  Perfil.visto(it.c);
+  abrirFuera(it.web);
 }
 
 /** "Ahora: Telediario (hasta 21:30) · Después: El tiempo" para el rótulo del canal. */
@@ -92,7 +108,7 @@ function datosReproduccion(clave) {
   Perfil.visto(clave);
   const [ahora, despues] = it.d ? Catalogo.ahora(clave) : [null, null], p = Perfil.progreso(clave);
   return { url: it.u, ext: extension(it.u), directo: it.d, hls: it.d ? Catalogo.candidatosHLS(it.u) : [],
-    pos: p ? p.pos : 0, titulo: it.n, sub: it.d ? it.g : "", ahora: ahora && ahora[2], despues: despues && despues[2],
+    pos: p ? p.pos : 0, titulo: it.n, sub: it.d ? it.g : "", subtitulos: it.subtitulos, ahora: ahora && ahora[2], despues: despues && despues[2],
     siguiente: null, fav: Perfil.esFav(clave), clave_fav: clave };
 }
 
@@ -149,6 +165,11 @@ window.revisarPendiente = async () => {
     if (id) { estado.perfil = id; await Perfil.abrir(id); }
   }
   if (partido) return alPulsarAviso({ partido });               // de una notificación
+  // De otra fuente que aquí no está: el cine gratis se puede averiguar; lo demás, hay que añadirlo también en este aparato
+  if (!Catalogo.porClave.has(clave) && !Catalogo.episodios.has(clave)) {
+    if (!String(clave).startsWith("mov:cine~")) return nota("Eso no está en este aparato. Añádelo en Ajustes → Listas y contenido");
+    if (!(await CineGratis.preparar(clave))) return;
+  }
   // Directos: los canales del mismo grupo, para poder cambiar con ▲ ▼
   const it = Catalogo.porClave.get(clave);
   const canales = it?.d ? Catalogo.items.filter(i => i.d && i.g === it.g).map(i => i.c) : null;

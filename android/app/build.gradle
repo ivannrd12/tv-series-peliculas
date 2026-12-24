@@ -9,7 +9,7 @@ android {
         minSdk 24          // Android 7 o superior (cualquier Google TV / Android TV actual)
         targetSdk 35
         // En GitHub la versión sale de la etiqueta (v3.11 → "3.11", código 3110). Debe subir siempre.
-        def v = System.getenv("TVSP_VERSION") ?: "3.18"
+        def v = System.getenv("TVSP_VERSION") ?: "3.20"
         def n = (v.tokenize('.') + ['0', '0', '0'])[0..2].collect { it.toInteger() }
         versionName v
         versionCode Math.max(46, n[0] * 1000 + n[1] * 10 + n[2])

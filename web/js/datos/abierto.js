@@ -66,6 +66,7 @@ const Abierto = {
 
   /** Dirección gratuita de un canal de la lista (por su nombre), o "". */
   urlDe(clave) {
+    if (Fuentes.aparte(clave)) return "";                                 // ya es gratis o de otra lista
     if (!this.canales || Ajustes.valores.abierto === "nunca") return "";
     if (this._porClave.has(clave)) return this._porClave.get(clave);
     const it = Catalogo.porClave.get(clave);
@@ -83,6 +84,8 @@ const Abierto = {
    * Devuelve { urls, gratis } (gratis: se abre primero la emisión gratuita).
    */
   urlsCanal(clave, url, ocupada) {
+    const it = Catalogo.porClave.get(clave);
+    if (it?.fu) return { urls: [...urlsDe(url, true), ...(it.alt || [])], gratis: true, libre: it.fu !== "gratis" };   // no gasta tu cuenta
     const libre = this.urlDe(clave), cuenta = urlsDe(url, true);
     if (!libre) return { urls: cuenta, gratis: false };
     if (Ajustes.valores.abierto === "siempre") return { urls: [libre, ...cuenta], gratis: true };

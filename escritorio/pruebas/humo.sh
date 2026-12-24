@@ -16,7 +16,13 @@ PY=python3; command -v python3 >/dev/null && python3 -c "" 2>/dev/null || PY=pyt
 if [ -z "${XVFB+x}" ]; then XVFB=""; command -v xvfb-run >/dev/null && [ -z "$DISPLAY" -o -n "$CI" ] && XVFB="xvfb-run -a"; fi
 $PY -m http.server 9555 --bind 127.0.0.1 --directory ../pruebas/datos >/dev/null 2>&1 &
 SERVIDOR=$!
-trap 'kill $SERVIDOR 2>/dev/null' EXIT
+# Para probar «Actualizar la app»: un AppImage de mentira que se cambia por otro descargado del servidor local
+NUEVA=../pruebas/datos/TVSP-9.9-prueba.AppImage; VIEJA=$(mktemp)
+trap 'kill $SERVIDOR 2>/dev/null; rm -f ../pruebas/datos/TVSP-9.9-prueba.AppImage' EXIT
+printf 'version nueva' > "$NUEVA"; printf 'version vieja' > "$VIEJA"
+HUELLA=$($PY -c 'import hashlib; print(hashlib.sha256(b"version nueva").hexdigest())')
+export TVSP_PRUEBA_ACTUALIZAR="http://127.0.0.1:9555/" TVSP_PRUEBA_APPIMAGE="$VIEJA"
+command -v cygpath >/dev/null && export TVSP_PRUEBA_APPIMAGE=$(cygpath -w "$VIEJA")
 sleep 1
 export TVSP_PRUEBA=1 TVSP_PRUEBA_ESPERA=3000
 export TVSP_PRUEBA_JS='(async () => {
@@ -37,8 +43,20 @@ export TVSP_PRUEBA_JS='(async () => {
   Nativo.borrarGrabacion("g1");
   r.borrada = JSON.parse(Nativo.grabaciones()).length === 0;
   r.ts_primero = urlsDe("http://h.tv/u/p/123", true)[0] === "http://h.tv/u/p/123";   // mpv: la original antes que HLS
+  // Otra cuenta, para otra lista
+  Nativo.guardarCuentaDe("l1", "ana", "otra\"clave"); r.otra_cuenta = Nativo.completar("{U:l1}/{P:l1}/{U}/{U:l2}") === "ana/otra\\\"clave/ivan/{U:l2}";
+  // Tus vídeos: una carpeta
+  r.carpeta = await new Promise(ok => { window.alVideosDeCarpeta = (id, l) => ok(Array.isArray(l) && l.length === 0); Nativo.videosDeCarpeta("mpv-config"); });
+  // Actualizar: de otro sitio, no; con otra huella, no; la buena, sí
+  const actualizar = d => new Promise(ok => { window.alActualizar = (e, v) => { if (e === "error" || e === "hecho") setTimeout(ok, 50, e + ":" + v); }; Nativo.actualizar(JSON.stringify(d)); });
+  const url = "http://127.0.0.1:9555/TVSP-9.9-prueba.AppImage";
+  r.tipo = Nativo.tipoInstalacion() === "appimage";
+  r.no_de_otro_sitio = (await actualizar({ url: "http://127.0.0.2:9555/TVSP-9.9-prueba.AppImage", sha256: "HUELLA" })).includes("oficial");
+  r.no_con_otra_huella = (await actualizar({ url, sha256: "0".repeat(64) })).includes("dañado");
+  r.actualiza = (await actualizar({ url, sha256: "HUELLA" })).startsWith("hecho");
   return r;
 })()'
+TVSP_PRUEBA_JS=${TVSP_PRUEBA_JS//HUELLA/$HUELLA}
 LOG=$(mktemp)
 timeout 90 $XVFB $ELECTRON . --no-sandbox > "$LOG" 2>&1 || true
 [ -n "$TVSP_VERBOSO" ] && cat "$LOG"
@@ -52,6 +70,9 @@ mal = [k for k, v in r.items() if v in (False, 0, None)] + (["errores: " + "; ".
 print("✓ escritorio: todo bien" if not mal and r else "✗ escritorio: " + ", ".join(mal or ["sin resultado"]))
 sys.exit(1 if mal or not r else 0)
 PY
+
+[ "$(cat "$VIEJA")" = "version nueva" ] && echo "✓ actualizar: el archivo es el nuevo" || { echo "✗ actualizar: el archivo no ha cambiado"; exit 1; }
+unset TVSP_PRUEBA_APPIMAGE
 
 # --- 2) El reproductor (mpv) ---
 if { ! command -v mpv >/dev/null && [ ! -f mpv/mpv.exe ]; } || ! command -v ffmpeg >/dev/null; then echo "(sin mpv o ffmpeg: no se prueba el reproductor)"; exit 0; fi

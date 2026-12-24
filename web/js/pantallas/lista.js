@@ -8,9 +8,11 @@ function pantallaLista(primera = false) {
   const f = Lista.fuente;
   const html = `<div class="lista-config">
     ${primera ? `<div class="logo grande">TV, series<br>y <b>películas</b></div>
-      <h1>Añade tu lista</h1>
-      <p class="explica">La app funciona con <b>tu propia lista M3U</b>, la que te da tu proveedor de televisión.
-        Solo se guarda en este aparato.</p>` : `<p class="explica">${f ? `Ahora: <b>${esc(f.tipo === "url" ? Cuenta.ocultar(f.url) : f.nombre)}</b>
+      <h1>¿Cómo quieres empezar?</h1>
+      ${EN_APP ? `<button class="lista-opcion sin-lista" id="sin-lista"><span class="sl-icono">${icono("tv")}</span><span class="crece"><b>Empezar sin lista</b>
+        <small>Canales oficiales en abierto y cine libre. Gratis, sin cuenta. Luego puedes añadir lo tuyo.</small></span>${icono("flecha_der")}</button>
+      <p class="separa"><span>o añade tu lista</span></p>` : ""}
+      <p class="explica">La lista M3U es la que te da tu proveedor de televisión. Solo se guarda en este aparato.</p>` : `<p class="explica">${f ? `Ahora: <b>${esc(f.tipo === "url" ? Cuenta.ocultar(f.url) : f.nombre)}</b>
         ${f.entradas ? ` · ${f.entradas.toLocaleString("es-ES")} entradas` : ""}` : "Todavía no hay ninguna lista."}</p>`}
     ${ES_TELE || EN_ESCRITORIO ? `<section class="lista-opcion desde-movil">
       <h2>Desde el móvil${ES_TELE ? " (lo más cómodo)" : ""}</h2>
@@ -44,13 +46,19 @@ function pantallaLista(primera = false) {
   const avance = n => avisar(`<div class="girando"></div> Leyendo la lista… ${n.toLocaleString("es-ES")} entradas`);
   const hecho = async paquete => {
     const n = c => paquete.items.filter(i => i[1] === c).length;
-    nota(`Lista cargada: ${n("T") + n("D")} canales, ${n("P")} películas y ${n("S")} series`);
+    if (paquete) nota(`Lista cargada: ${n("T") + n("D")} canales, ${n("P")} películas y ${n("S")} series`);
     if (!(await perfilesDisponibles()).length || !estado.perfil) { estado.perfil = ""; return enrutar(); }
     if (primera) await Perfil.abrir(estado.perfil);
     ir("#/inicio", { reemplazar: primera });
   };
   const fallo = e => avisar(`⚠ ${esc(e.message || e)}`, "error");
 
+  if ($("#sin-lista")) $("#sin-lista").onclick = async () => {
+    avisar(`<div class="girando"></div> Buscando los canales en abierto…`);
+    $("#sin-lista").disabled = true;
+    try { const n = await Gratis.actualizar(); nota(`${n} canales en abierto. Comprobando cuáles funcionan aquí…`); await hecho(null); }
+    catch (e) { fallo(e); $("#sin-lista").disabled = false; }
+  };
   $("#cargar-url").onclick = async () => {
     const url = $("#url-lista").value.trim();
     if (!url) return $("#url-lista").focus();
@@ -70,7 +78,7 @@ function pantallaLista(primera = false) {
     } catch (err) { fallo(err); }
   };
   if (ES_TELE || EN_ESCRITORIO) pintarQrLista();
-  if (conTeclado()) seleccionar(primera && ES_TELE ? $("#url-lista") : $("#cargar-url"));
+  if (conTeclado()) seleccionar($("#sin-lista") || (primera && ES_TELE ? $("#url-lista") : $("#cargar-url")));
 }
 
 /** Tele y ordenador: QR con la dirección de su página para mandar la lista (la sirve ReceptorService / nativo/receptor.js). */

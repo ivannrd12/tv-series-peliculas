@@ -76,10 +76,11 @@ function mostrarAjustes() {
       accion("avatar", "Avatar y color", Perfil.ficha ? esc(Perfil.ficha.nombre) : ""),
       accion("perfil", "Cambiar de perfil"),
     ])}
-    ${grupo("Tu lista y tu cuenta", [
+    ${grupo("Tu contenido y tu cuenta", [
       Proveedor.disponible === false ? "" : info("Conexión", `<span id="aj-conexion">Comprobando…</span>`),
       Proveedor.disponible === false ? "" : info("Caduca", `<span id="aj-caduca">…</span>`),
-      accion("lista", "Cambiar de lista", Lista.fuente ? (Lista.fuente.tipo === "url" ? "Desde una dirección" : esc(Lista.fuente.nombre || "Archivo"))
+      accion("fuentes", "Listas y contenido", resumenFuentes()),
+      accion("lista", Lista.fuente ? "Cambiar tu lista principal" : "Añadir tu lista", Lista.fuente ? (Lista.fuente.tipo === "url" ? "Desde una dirección" : esc(Lista.fuente.nombre || "Archivo"))
         + (Lista.fuente.fecha ? " · cargada el " + new Date(Lista.fuente.fecha).toLocaleString("es-ES", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "") : ""),
       ES_MOVIL ? accion("mandar-lista", "Mandar mi lista a otro aparato", "A una tele o un ordenador con la app, en la misma Wi‑Fi") : "",
       accion("tmdb", "Carátulas y sinopsis: clave de TMDB", { propia: "Usando tu clave", incluida: "Usando la clave incluida en la app" }[ClaveTmdb.origen()] || "Sin clave: pon la tuya (es gratis)"),
@@ -90,7 +91,8 @@ function mostrarAjustes() {
         "Se queda junto al reloj, para que las grabaciones y los avisos funcionen siempre", Nativo.abrirAlEncender()) : "",
       HAY_MANDO ? accion("mando", "Usar el móvil como mando", "De la tele y del ordenador con la app, en la misma Wi‑Fi") : "",
       accion("bienvenida", "Cómo funciona la app", "Un repaso rápido a todo lo que puedes hacer"),
-      info("Versión", `Web ${VERSION_APP}${EN_APP && Nativo.version ? ` · App ${esc(Nativo.version())}` : ""}`),
+      Actualizar.puede() ? accion("actualizar", "Actualizar la app", `Tienes la ${esc(Nativo.version())}${Actualizar.nueva() ? ` · <b class="hay-nueva">Hay una nueva: la ${esc(Actualizar.nueva().version)}</b>` : ""}`)
+        : info("Versión", EN_APP && Nativo.version ? esc(Nativo.version()) : `Web ${VERSION_APP}`),
       interruptor("desarrollador", "Mostrar opciones de desarrollador", "Ajustes técnicos, actualizar a mano y borrar datos", dev),
     ])}
     ${!dev ? "" : `<h1 class="aj-dev">Opciones de desarrollador</h1>
@@ -199,6 +201,12 @@ const ACCIONES_AJUSTES = {
   bienvenida: () => Bienvenida.abrir(),
   desarrollador: () => { Ajustes.poner("desarrollador", !Ajustes.valores.desarrollador); mostrarAjustes(); },
   lista: () => ir("#/lista"),
+  fuentes: () => ir("#/fuentes"),
+  actualizar: async () => {
+    nota("Mirando si hay una versión nueva…");
+    try { const v = await Actualizar.mirar(true); if (v) dialogoActualizar(v); else nota("Ya tienes la última versión"); }
+    catch (e) { nota("No se ha podido mirar. ¿Hay internet?"); }
+  },
   "mandar-lista": () => mandarListaATele(),
   sync: () => hechoEnAjustes(async () => {
     nota("Sincronizando…");

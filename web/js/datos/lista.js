@@ -185,7 +185,7 @@ const Lista = {
     if (!paquete.items.length) throw new Error("La lista no tiene ningún canal, película ni serie");
     const version = String(Date.now());
     // Capítulos que antes no estaban (solo de series que ya había: si se cambia de lista no cuenta)
-    const antes = new Map(Catalogo.items.filter(i => i.eps).map(i => [i.c, new Set(i.eps.map(e => e.c))]));
+    const antes = new Map(Catalogo.items.filter(i => i.eps && !i.fu).map(i => [i.c, new Set(i.eps.map(e => e.c))]));
     fuente = { ...fuente };
     Cuenta.proteger(paquete, fuente);                  // usuario y contraseña, fuera (ver cuenta.js)
     await BD.guardar("paquete", { version, datos: paquete });
@@ -209,10 +209,17 @@ const Lista = {
   async desdeUrl(url, avance) {
     url = url.trim();
     if (!/^https?:\/\//i.test(url)) throw new Error("La dirección tiene que empezar por http:// o https://");
-    await this.bajar(url);
-    const paquete = await this.leerDescargada(avance);
+    const paquete = await this.leerDeUrl(url, avance);
     await this.usar(paquete, { tipo: "url", url });
     return paquete;
+  },
+
+  /** Descargar y leer una lista (de una en una: el archivo de paso es el mismo para todas). */
+  _turno: Promise.resolve(),
+  leerDeUrl(url, avance) {
+    const r = this._turno.then(async () => { await this.bajar(url); return this.leerDescargada(avance); });
+    this._turno = r.catch(() => {});
+    return r;
   },
 
   /** La lista que ya está guardada en la app (la ha mandado un móvil a esta tele). */
@@ -255,7 +262,7 @@ const Lista = {
   /** Si la lista es una dirección y hace más de 12 h que se descargó, volver a hacerlo (sin molestar). */
   async actualizarSiToca(forzar = false) {
     const f = this.fuente;
-    if (!f || f.tipo !== "url") return false;
+    if (!f || f.tipo !== "url" || !Catalogo.principal) return false;
     if (!forzar && Date.now() - (f.fecha || 0) < 12 * 3600e3) return false;
     try { await this.desdeUrl(f.url); return true; } catch (e) { return false; }
   },

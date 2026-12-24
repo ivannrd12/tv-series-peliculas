@@ -16,24 +16,35 @@
 const Catalogo = {
   version: "", items: [], porClave: new Map(), episodios: new Map(), epg: { base: 0, canales: {} },
 
-  cargar(paquete) {
-    this.items = paquete.items.map(f => {
-      const [c, t, n, l, a, cat, g, u, o, gen, r, sin] = f;
-      const tipo = TIPOS[t];
-      return { c, t: tipo, n, l, a, cat, g, u, o, gen: gen ? gen.split(",") : [], r, sin,
-        d: tipo === "TV" || tipo === "Deportes", b: normalizar(`${n} ${a} ${g}`) };
-    });
+  principal: null,                 // tu lista de siempre (o null si se usa la app sin lista)
+  cargar(paquete) { this.principal = paquete; this.recomponer(); },
+
+  /** Junta tu lista con las demás fuentes (datos/fuentes.js). */
+  recomponer() {
+    const todo = [["", this.principal], ...Fuentes.activas().map(f => [f.id, Fuentes.paquetes.get(f.id)])].filter(x => x[1]);
+    const mios = new Set();                             // los canales de tu lista: los gratuitos iguales no se repiten
+    const paquete = { eps: Object.assign({}, ...todo.map(x => x[1].eps)), epg: this.principal?.epg };
+    this.items = todo.flatMap(([fu, p]) => p.items.map(f => {
+      const [c, t, n, l, a, cat, g, u, o, gen, r, sin, mas] = f;
+      const tipo = TIPOS[t], d = tipo === "TV" || tipo === "Deportes";
+      if (d && !fu && Fuentes.paquetes.has("gratis")) mios.add(canonCanal(n));
+      if (fu === "gratis" && mios.has(canonCanal(n))) return null;
+      const i = { c, t: tipo, n, l, a, cat, g, u, o, gen: gen ? gen.split(",") : [], r, sin, d, b: normalizar(`${n} ${a} ${g}`) };
+      if (fu) { i.fu = fu; Object.assign(i, mas); }      // alt: otras direcciones · web: solo se ve fuera (YouTube, la web de la cadena)
+      return i;
+    }).filter(Boolean));
     this.porClave = new Map(this.items.map(i => [i.c, i]));
     this.episodios = new Map();                         // clave de episodio -> {serie, ep}
     for (const [clave, eps] of Object.entries(paquete.eps)) {
       const serie = this.porClave.get(clave), nombre = clave.slice(4);
-      serie.eps = eps.map(([t, n, u]) => ({ c: `ep:${nombre}|${t}|${n}`, temp: t, n, u,
+      if (!serie) continue;
+      serie.eps = eps.map(([t, n, u, tit]) => ({ c: `ep:${nombre}|${t}|${n}`, temp: t, n, u, tit,
         t: `S${String(t).padStart(2, "0")} E${String(n).padStart(2, "0")}` }));
       serie.temps = [...new Set(serie.eps.map(e => e.temp))];
       serie.s = `${serie.temps.length}T · ${serie.eps.length} ep`;
       serie.eps.forEach((e, i) => this.episodios.set(e.c, { serie, ep: e, i }));
     }
-    this.epg = paquete.epg || { base: 0, canales: {} };
+    if (paquete.epg?.base || !this.epg.base) this.epg = paquete.epg || { base: 0, canales: {} };
   },
 
   imagen(l, tam = "w342") { return l && l[0] === "~" ? `https://image.tmdb.org/t/p/${tam}/${l.slice(1)}` : l; },
@@ -183,9 +194,10 @@ const Caidos = {
 async function iniciarDatos() {
   await Lista.protegerGuardada();                  // versiones anteriores: tapar la contraseña
   const guardado = await BD.leer("paquete").catch(() => null);
-  if (!guardado) return false;
-  Catalogo.cargar(guardado.datos);
-  Catalogo.version = guardado.version;
+  await Fuentes.cargar();
+  if (!guardado && !Fuentes.activas().length) return false;
+  Catalogo.cargar(guardado?.datos || null);
+  Catalogo.version = guardado?.version || "sin-lista";
   await Meta.cargar();
   await Novedades.cargar();
   await Guia.cargarGuardada();

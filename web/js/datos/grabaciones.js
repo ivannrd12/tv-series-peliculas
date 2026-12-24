@@ -30,8 +30,8 @@ const Grabaciones = {
     return Nativo.programarGrabacion(JSON.stringify({
       id: this.idDe(canal.c, ini), titulo, canal: canal.n, clave: canal.c,
       ini: Math.max(ini, ahora), fin,
-      urls: [canal.u, ...Catalogo.candidatosHLS(canal.u)],     // la original (.ts) primero: es la que mejor se graba
-      cajas: Conexion.cajas(), aparato: Conexion.miNombre(),
+      urls: [canal.u, ...Catalogo.candidatosHLS(canal.u).filter(u => u !== canal.u), ...(canal.alt || [])],     // la original (.ts) primero: es la que mejor se graba
+      cajas: canal.fu ? [] : Conexion.cajas(), aparato: Conexion.miNombre(),       // (lo de otra fuente no ocupa tu cuenta: no hay nada que decir en casa)
     }));
   },
 

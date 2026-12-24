@@ -1,5 +1,22 @@
 # Novedades
 
+## 3.20 — Interfaz nueva, canales gratis y actualización desde la app
+
+- **Interfaz nueva** en móvil, tele y ordenador, con los mismos cinco apartados: Inicio, Directo, Deportes, Cine y series y Lo mío.
+- **Se actualiza desde la app**: avisa cuando hay una versión nueva, comprueba la descarga y la instala.
+- **Empezar sin lista**: canales oficiales en abierto de 19 países y, en España, los de tu autonomía.
+- **Cine gratis** para ver o descargar: clásicos de dominio público y obras con licencia libre.
+- **Varias listas a la vez**, tus propios vídeos y tu servidor Jellyfin.
+- **Guía por horas** en la tele y el ordenador; en el móvil, una línea por canal.
+- **Fichas** con la imagen a lo ancho, lo que te queda de cada capítulo y en qué plataformas está.
+
+**Detalles**
+
+En la tele el menú son iconos y los nombres salen al entrar en él. El destacado de Inicio enseña lo que tengas seleccionado
+cuando te paras en ello, y las pantallas se abren igual o más rápido que en la 3.18.
+
+Para pasar de la 3.18 a la 3.20 hay que instalarla a mano una última vez.
+
 ## 3.18 — Más partidos, avisos nuevos y clic derecho
 
 **Partidos que no se detectaban**

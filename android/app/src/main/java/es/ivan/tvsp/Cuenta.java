@@ -45,12 +45,52 @@ final class Cuenta {
         usuario = u; clave = p;
     }
 
+    // --- Las cuentas de las demás listas (web/js/datos/fuentes.js): en las direcciones van como {U:id} y {P:id}
+    private static final java.util.regex.Pattern OTRAS = java.util.regex.Pattern.compile("\\{([UP]):(\\w+)\\}");
+    private static final java.util.Map<String, String[]> otras = new java.util.HashMap<>();
+
+    static synchronized void guardarDe(Context c, String id, String u, String p) throws Exception {
+        otras.remove(id);
+        if (u.isEmpty() && p.isEmpty()) { prefs(c).edit().remove("iv:" + id).remove("datos:" + id).apply(); return; }
+        Cipher cifra = Cipher.getInstance("AES/GCM/NoPadding");
+        cifra.init(Cipher.ENCRYPT_MODE, llave());
+        byte[] x = cifra.doFinal(new JSONObject().put("u", u).put("p", p).toString().getBytes(StandardCharsets.UTF_8));
+        prefs(c).edit().putString("iv:" + id, Base64.encodeToString(cifra.getIV(), Base64.NO_WRAP))
+                .putString("datos:" + id, Base64.encodeToString(x, Base64.NO_WRAP)).apply();
+        otras.put(id, new String[]{u, p});
+    }
+
+    private static String[] de(Context c, String id) {
+        if (otras.containsKey(id)) return otras.get(id);
+        String[] r = null;
+        String iv = prefs(c).getString("iv:" + id, null), datos = prefs(c).getString("datos:" + id, null);
+        if (iv != null && datos != null) try {
+            Cipher cifra = Cipher.getInstance("AES/GCM/NoPadding");
+            cifra.init(Cipher.DECRYPT_MODE, llave(), new GCMParameterSpec(128, Base64.decode(iv, Base64.NO_WRAP)));
+            JSONObject j = new JSONObject(new String(cifra.doFinal(Base64.decode(datos, Base64.NO_WRAP)), StandardCharsets.UTF_8));
+            r = new String[]{j.getString("u"), j.getString("p")};
+        } catch (Exception ignorado) { }
+        otras.put(id, r);
+        return r;
+    }
+
+    private static String completarOtras(Context c, String texto) {
+        java.util.regex.Matcher m = OTRAS.matcher(texto);
+        StringBuffer s = new StringBuffer();
+        while (m.find()) {
+            String[] x = de(c, m.group(2));
+            m.appendReplacement(s, java.util.regex.Matcher.quoteReplacement(x == null ? m.group() : seguro(x["U".equals(m.group(1)) ? 0 : 1])));
+        }
+        return m.appendTail(s).toString();
+    }
+
     static synchronized boolean hay(Context c) { return cargar(c); }
 
-    static synchronized void borrar(Context c) { prefs(c).edit().clear().apply(); usuario = clave = null; }
+    static synchronized void borrar(Context c) { prefs(c).edit().remove("iv").remove("datos").apply(); usuario = clave = null; }
 
     /** Cambia "{U}" y "{P}" por el usuario y la contraseña (también dentro de un JSON). */
     static synchronized String completar(Context c, String texto) {
+        if (texto != null && (texto.contains("{U:") || texto.contains("{P:"))) texto = completarOtras(c, texto);
         if (texto == null || !texto.contains("{U}") && !texto.contains("{P}") || !cargar(c)) return texto;
         return texto.replace("{U}", seguro(usuario)).replace("{P}", seguro(clave));
     }

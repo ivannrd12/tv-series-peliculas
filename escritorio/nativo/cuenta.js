@@ -42,23 +42,41 @@ function leer() {
   return enMemoria;
 }
 
+// Las cuentas de las demás listas (web/js/datos/fuentes.js): en las direcciones, {U:id} y {P:id}
+const archivoOtras = () => path.join(app.getPath("userData"), "cuentas.bin");
+let otras = null;
+function leerOtras() {
+  if (otras) return otras;
+  sePuedeCifrar();
+  try { otras = JSON.parse(safeStorage.decryptString(fs.readFileSync(archivoOtras()))); } catch (e) { otras = {}; }
+  return otras;
+}
+function guardarDe(id, usuario, clave) {
+  const o = leerOtras();
+  if (usuario || clave) o[id] = { u: usuario, p: clave }; else delete o[id];
+  if (!sePuedeCifrar()) throw new Error("sin almacén seguro");
+  fs.writeFileSync(archivoOtras(), safeStorage.encryptString(JSON.stringify(o)), { mode: 0o600 });
+  return true;
+}
+
 const hay = () => !!leer();
 
 /** Cambia {U} y {P} por los de verdad (también dentro de un JSON). */
 function completar(texto) {
-  const c = leer();
-  if (!c || typeof texto !== "string") return texto;
+  if (typeof texto !== "string") return texto;
   const esc = v => JSON.stringify(String(v)).slice(1, -1);     // que no rompa un JSON (como en Android)
+  if (/\{[UP]:/.test(texto)) texto = texto.replace(/\{([UP]):(\w+)\}/g, (t, k, id) => { const x = leerOtras()[id]; return x ? esc(x[k.toLowerCase()]) : t; });
+  const c = leer();
+  if (!c) return texto;
   return texto.split("{U}").join(esc(c.u)).split("{P}").join(esc(c.p));
 }
 
 /** Quita el usuario y la contraseña de un texto que se va a enseñar o apuntar (mensajes de error de mpv…). */
 function ocultar(texto) {
-  const c = leer();
-  if (!c || !texto) return texto;
+  if (!texto) return texto;
   let r = texto;
-  for (const v of [c.p, c.u]) if (v && v.length > 2) for (const x of [v, encodeURIComponent(v)]) r = r.split(x).join("•••");
+  for (const v of [leer(), ...Object.values(leerOtras())].filter(Boolean).flatMap(c => [c.p, c.u])) if (v && v.length > 2) for (const x of [v, encodeURIComponent(v)]) r = r.split(x).join("•••");
   return r;
 }
 
-module.exports = { guardar, hay, completar, ocultar };
+module.exports = { guardar, guardarDe, hay, completar, ocultar };

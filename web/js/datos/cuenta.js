@@ -40,35 +40,41 @@ const Cuenta = {
     return { u, p };
   },
 
-  /** Cambia el usuario y la contraseña de un texto por {U} y {P}. */
-  tapar(texto, c) {
+  /** Cambia el usuario y la contraseña de un texto por {U} y {P} (o {U:id} y {P:id}: los de otra lista, ver fuentes.js). */
+  tapar(texto, c, id = "") {
+    const U = id ? `{U:${id}}` : "{U}", P = id ? `{P:${id}}` : "{P}";
     if (!texto || !c) return texto;
     const e = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     return texto
-      .replace(new RegExp(`/${e(c.u)}/${e(c.p)}/`, "g"), "/{U}/{P}/")
-      .replace(new RegExp(`([?&](?:username|user)=)${e(encodeURIComponent(c.u))}(?=&|$)`, "g"), "$1{U}")
-      .replace(new RegExp(`([?&](?:password|pass)=)${e(encodeURIComponent(c.p))}(?=&|$)`, "g"), "$1{P}");
+      .replace(new RegExp(`/${e(c.u)}/${e(c.p)}/`, "g"), `/${U}/${P}/`)
+      .replace(new RegExp(`([?&](?:username|user)=)${e(encodeURIComponent(c.u))}(?=&|$)`, "g"), "$1" + U)
+      .replace(new RegExp(`([?&](?:password|pass)=)${e(encodeURIComponent(c.p))}(?=&|$)`, "g"), "$1" + P);
   },
 
   /** Tapa usuario y contraseña en todo el paquete y la dirección; los guarda aparte. Devuelve true si había. */
-  proteger(paquete, fuente) {
+  proteger(paquete, fuente, id = "") {
     const c = this.deDireccion(fuente?.url || "") || this.deEntradas(paquete);
     if (!c) return false;
-    for (const i of paquete.items) if (i[7]) i[7] = this.tapar(i[7], c);
-    for (const lista of Object.values(paquete.eps)) for (const e of lista) e[2] = this.tapar(e[2], c);
-    if (fuente?.url) fuente.url = this.tapar(fuente.url, c);
-    this.guardar(c);
+    for (const i of paquete.items) if (i[7]) i[7] = this.tapar(i[7], c, id);
+    for (const lista of Object.values(paquete.eps)) for (const e of lista) e[2] = this.tapar(e[2], c, id);
+    if (fuente?.url) fuente.url = this.tapar(fuente.url, c, id);
+    this.guardar(c, id);
     return true;
   },
 
-  guardar(c) {
+  guardar(c, id = "") {
+    if (id) {
+      if (EN_APP && Nativo.guardarCuentaDe && Nativo.guardarCuentaDe(id, c.u, c.p)) { localStorage.removeItem("cuenta:" + id); return; }
+      localStorage.setItem("cuenta:" + id, JSON.stringify(c)); return;
+    }
     if (EN_APP && Nativo.guardarCuenta && Nativo.guardarCuenta(c.u, c.p)) { localStorage.removeItem("cuenta"); return; }
     localStorage.setItem("cuenta", JSON.stringify(c));          // navegador: no hay almacén cifrado
   },
 
   /** Lo contrario de tapar: para lo que tiene que salir del aparato tal cual. */
   completar(texto) {
-    if (!texto || !/\{[UP]\}/.test(texto)) return texto;
+    if (!texto || !/\{[UP](:\w+)?\}/.test(texto)) return texto;
+    texto = texto.replace(/\{([UP]):(\w+)\}/g, (t, k, id) => { const x = JSON.parse(localStorage.getItem("cuenta:" + id) || "null"); return x ? encodeURIComponent(x[k.toLowerCase()]) : t; });
     if (EN_APP && Nativo.completar) return Nativo.completar(texto);
     const c = JSON.parse(localStorage.getItem("cuenta") || "null");
     return c ? texto.replaceAll("{U}", encodeURIComponent(c.u)).replaceAll("{P}", encodeURIComponent(c.p)) : texto;
@@ -76,7 +82,7 @@ const Cuenta = {
 
   /** Para enseñar una dirección en pantalla: sin usuario ni contraseña. */
   ocultar(texto) {
-    return (texto || "").replace(/\{[UP]\}/g, "•••").replace(/([?&](?:username|password|user|pass)=)[^&]*/gi, "$1•••");
+    return (texto || "").replace(/\{[UP](:\w+)?\}/g, "•••").replace(/([?&](?:username|password|user|pass)=)[^&]*/gi, "$1•••");
   },
 
   /** ¿Hay algo sin proteger (de versiones anteriores)? */

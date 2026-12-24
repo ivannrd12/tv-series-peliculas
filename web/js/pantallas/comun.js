@@ -12,12 +12,25 @@
    Las rutas (#/inicio, #/s/Películas, #/ficha/<clave>…) están en navegacion.js.
    ============================================================================= */
 
-const SECCIONES = [
-  ["Inicio", "inicio"], ["TV", "tv"], ["Deportes", "deportes"],
-  ["Películas", "peliculas"], ["Series", "series"], ["Favoritos", "favoritos"], ["Guía", "lista"],
-  // Grabaciones y descargas juntas (pantallas/guardado.js): solo donde se puede (móvil y ordenador)
-  ...(ES_MOVIL && (Nativo.programarGrabacion || Nativo.descargar) ? [["Guardado", "bajar"]] : []),
+/** El menú: el mismo en el móvil (abajo), la tele y el ordenador (a la izquierda). [nombre, icono, sus pestañas]
+ *  Cada pestaña: [sección (estado.seccion), texto, ruta]. La primera es la que se abre; después, la última usada. */
+const HAY_GUARDADO = ES_MOVIL && !!(Nativo.programarGrabacion || Nativo.descargar);
+const MENU = [
+  ["Inicio", "inicio", [["Inicio", "", "#/inicio"]]],
+  ["Directo", "tv", [["TV", "Canales", "#/s/TV"], ["Guía", "Guía", "#/s/Guía"]]],
+  ["Deportes", "deportes", [["Deportes", "", "#/s/Deportes"]]],
+  ["Cine y series", "peliculas", [["Cine", "Destacado", "#/cine"], ["Películas", "Películas", "#/s/Películas"], ["Series", "Series", "#/s/Series"], ["Cine gratis", "Gratis", "#/gratis"]]],
+  ["Lo mío", "favoritos", [["Favoritos", "Favoritos", "#/s/Favoritos"], ["Vistos", "Vistos", "#/s/Vistos"],
+    // Grabaciones y descargas juntas (pantallas/guardado.js): solo donde se puede (móvil y ordenador)
+    ...(HAY_GUARDADO ? [["Guardado", "Guardado", "#/s/Guardado"]] : [])]],
 ];
+/** El apartado del menú al que pertenece una sección ("Guía" → "Directo"). */
+const menuDe = seccion => MENU.find(([, , p]) => p.some(([s]) => s === seccion)) || null;
+/** A dónde lleva un botón del menú: la última pestaña que se usó en él. */
+function rutaMenu(nombre) {
+  const m = MENU.find(([n]) => n === nombre), ultima = localStorage.getItem("pestana:" + nombre);
+  return (m[2].find(([s]) => s === ultima) || m[2][0])[2];
+}
 
 const ORDENES_VOD = [["recientes", "Recién añadidas"], ["nuevas", "Más nuevas"],
   ["antiguas", "Más antiguas"], ["valoradas", "Mejor valoradas"], ["vistos", "Vistas hace poco"], ["az", "A–Z"], ["za", "Z–A"]];
@@ -42,9 +55,12 @@ const estado = {
 function vista(i, extra = {}) {
   const prog = Perfil.progreso(extra.c || i.c);
   const [ahora] = i.d ? Catalogo.ahora(i.c) : [null];
+  const min = ahora ? (Date.now() / 1000 - Catalogo.epg.base) / 60 : 0;
   return Object.assign({ c: i.c, t: i.t, n: i.n, l: Catalogo.imagen(i.l), a: i.a, g: i.cat || i.g,
     d: i.d, u: i.u, f: Perfil.esFav(i.c), s: i.s, r: i.r, k: Caidos.es(i.c),
-    p: prog ? prog.pos / prog.dur : 0, e: ahora ? ahora[2] : "", m: i.d ? Deportes.enCanal(i.c) : null }, extra);
+    p: prog ? prog.pos / prog.dur : 0, falta: prog ? prog.dur - prog.pos : 0, e: ahora ? ahora[2] : "", web: i.u ? "" : i.web,
+    // lo que echan ahora: por dónde va y cuántos minutos le quedan
+    pa: ahora ? Math.min(1, (min - ahora[0]) / Math.max(1, ahora[1] - ahora[0])) : 0, qa: ahora ? Math.max(1, Math.ceil(ahora[1] - min)) : 0, m: i.d ? Deportes.enCanal(i.c) : null }, extra);
 }
 
 /**
@@ -63,6 +79,9 @@ function cajaPartido(it) {
     </div>`;
 }
 
+/** 45 → "45 min" · 95 → "1 h 35 min" */
+const minutos = m => (m = Math.max(1, Math.round(m)), m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ""}`);
+
 function tarjeta(it) {
   const canal = it.d;
   if (canal && it.m) {
@@ -76,13 +95,17 @@ function tarjeta(it) {
   // (Antes se veían un instante cada vez que se cambiaba de pestaña, hasta que cargaba la imagen.)
   const marca = `<div class="marca" style="background:linear-gradient(135deg,hsl(${colorDe(it.n)} 45% 22%),#14161c)${it.l ? ";visibility:hidden" : ""}">${esc(iniciales(it.n))}</div>`;
   const img = it.l ? `<img loading="lazy" decoding="async" src="${esc(it.l)}" alt="" onerror="this.previousElementSibling.style.visibility='visible';this.remove()">` : "";
-  const meta = it.nov ? it.nov : it.ep ? it.ep : canal ? (it.e ? "▸ " + it.e : "En directo")
+  const queda = it.falta > 60 ? `quedan ${minutos(it.falta / 60)}` : "";
+  const meta = it.nov ? it.nov : it.ep ? [it.ep, queda].filter(Boolean).join(" · ") : canal ? (it.web ? (/youtu/i.test(it.web) ? "En YouTube" : "En la web de la cadena") : it.e || "En directo")
+    : it.p && queda ? queda[0].toUpperCase() + queda.slice(1)
     : [it.a, it.r ? "★ " + it.r : "", it.s].filter(Boolean).join(" · ") || it.g;
   return `<button class="tarjeta ${canal ? "canal" : ""} ${it.k ? "caida" : ""}" data-clave="${esc(it.c)}" data-ep="${it.ep ? 1 : ""}">
     <div class="caja">${marca}${img}
       ${it.s && !canal ? `<span class="etiqueta">${esc(it.s)}</span>` : ""}
       ${it.f ? `<span class="fav">★</span>` : ""}
       ${it.k ? `<span class="caido">⚠ No funciona</span>` : ""}
+      ${canal && it.web ? `<span class="fuera">${icono("ampliar")}</span>` : ""}
+      ${canal && it.e ? `<span class="queda">${minutos(it.qa)}</span><div class="progreso aire"><i style="width:${Math.round(it.pa * 100)}%"></i></div>` : ""}
       ${it.p ? `<div class="progreso"><i style="width:${Math.round(it.p * 100)}%"></i></div>` : ""}
     </div>
     <div class="titulo">${esc(it.n)}</div><div class="meta">${esc(meta)}</div></button>`;
@@ -92,6 +115,7 @@ function activarTarjetas(contenedor, items) {
   contenedor.querySelectorAll(".tarjeta").forEach(b => b.addEventListener("click", () => {
     const it = items.find(x => x.c === b.dataset.clave);
     if (!it) return;
+    if (it.fila && !Catalogo.porClave.has(it.c)) return CineGratis.abrir(it);           // cine gratis que aún no se había abierto
     if (it.d) reproducir(it.c, 0, items.filter(x => x.d).map(x => x.c));
     else if (it.ep) reproducir(it.c, -1);                 // episodio de "Seguir viendo": reanudar
     else ir("#/ficha/" + encodeURIComponent(it.c));
@@ -120,32 +144,35 @@ function abrirDesplegable(s) {
  *  el título y el contenido. Así al pasar de una pestaña a otra no parpadea la pantalla. */
 function marco(titulo, conAtras = false) {
   if (!$(".marco")) {
-    const nav = SECCIONES.map(([n, ic]) => `<button class="nav" data-s="${n}">${icono(ic)}${n}</button>`).join("");
-    const tabs = SECCIONES.map(([n, ic]) => `<button data-s="${n}">${icono(ic)}${n === "Películas" ? "Pelis" : n}</button>`).join("");
+    const nav = MENU.map(([n, ic]) => `<button class="nav" data-s="${n}">${icono(ic)}<span>${n}</span></button>`).join("");
+    const tabs = MENU.map(([n, ic]) => `<button data-s="${n}">${icono(ic)}<span>${n}</span></button>`).join("");
     app.innerHTML = `<div class="marco">
-      <aside class="lateral"><div class="logo">TV, series<br>y <b>películas</b></div>
-        <div class="logo-sub">CENTRO MULTIMEDIA</div>${nav}
-        <div class="pie"><button id="ir-ajustes">${icono("ajustes")} Ajustes</button>
-          <button id="cambiar">${icono("perfil")} Cambiar perfil</button>
-          ${EN_APP ? `<button id="salir-app">${icono("cerrar")} Salir de la app</button>` : ""}</div></aside>
+      <aside class="lateral"><div class="logo"><span>TV, series<br>y <b>películas</b></span></div>${nav}
+        <div class="pie"><button id="ir-ajustes">${icono("ajustes")}<span>Ajustes</span></button>
+          <button id="cambiar"></button>
+          ${EN_APP ? `<button id="salir-app">${icono("cerrar")}<span>Salir de la app</span></button>` : ""}</div></aside>
       <main class="zona">
         <header class="cabecera">
           <button class="boton-icono oculto" id="atras" title="Volver">${icono("volver")}</button>
           <h1 id="titulo"></h1><span class="contador" id="contador"></span>
           <label class="buscador">${icono("buscar")}<input id="q" type="search" enterkeyhint="search">
             ${HAY_VOZ ? `<button class="voz" id="voz" type="button" title="Buscar con la voz">${icono("voz")}</button>` : ""}</label>
+          <button class="boton-icono oculto-escritorio" id="abrir-buscar" title="Buscar">${icono("buscar")}</button>
           ${ES_TELE ? "" : `<button class="boton-icono destino" id="destino" title="Dónde ver">${icono("tv")}<span id="destino-nombre"></span></button>`}
           <button class="boton-icono oculto-escritorio" id="ajustes2" title="Ajustes">${icono("ajustes")}</button>
           <button class="boton-icono oculto-escritorio" id="cambiar2" title="Cambiar perfil">${icono("perfil")}</button>
         </header>
         ${EN_APP ? `<div class="estado-cuenta" id="estado-cuenta"></div>` : ""}
+        <div class="sub-pestanas" id="sub"></div>
         <div class="contenido" id="contenido"></div>
       </main></div>
       <nav class="pestanas">${tabs}</nav>`;
     app.querySelectorAll("[data-s]").forEach(b => b.onclick = () => {
       estado.q = ""; $("#q").value = "";
-      ir(b.dataset.s === "Inicio" ? "#/inicio" : "#/s/" + encodeURIComponent(b.dataset.s));
+      ir(rutaMenu(b.dataset.s));
     });
+    $("#abrir-buscar").onclick = () => { $(".cabecera").classList.add("buscando"); $("#q").focus(); };
+    $("#q").addEventListener("blur", () => { if (!$("#q").value) $(".cabecera").classList.remove("buscando"); });
     $("#cambiar").onclick = $("#cambiar2").onclick = salirDelPerfil;
     $("#ir-ajustes").onclick = $("#ajustes2").onclick = () => ir("#/ajustes");
     if (EN_APP) $("#salir-app").onclick = () => Nativo.salir();     // cerrar la app
@@ -164,6 +191,8 @@ function marco(titulo, conAtras = false) {
         if (!estado.q && antes && history.state?.busqueda) { quitandoBusqueda = true; history.back(); }
         if (estado.seccion === "Guía") mostrarGuia();                    // buscar en la programación
         else if (estado.seccion === "Guardado") mostrarGuardado();
+        else if (estado.seccion === "Cine gratis") mostrarCineGratis();
+        else if (estado.seccion === "Cine") { estado.q ? mostrarSeccion("Todo", true) : mostrarCine(); }
         else if (estado.seccion === "Inicio") { estado.q ? mostrarSeccion("Todo", true) : mostrarInicio(); }
         else cargarItems(true);
       }, 220);
@@ -172,7 +201,19 @@ function marco(titulo, conAtras = false) {
   // Actualizar solo lo que cambia
   pintarAvatarCabecera();
   pintarEstadoCuenta();
-  app.querySelectorAll("[data-s]").forEach(b => b.classList.toggle("activo", b.dataset.s === estado.seccion));
+  const menu = menuDe(estado.seccion), suyas = menu && !conAtras ? menu[2] : [];
+  app.querySelectorAll("[data-s]").forEach(b => b.classList.toggle("activo", b.dataset.s === menu?.[0]));
+  if (suyas.length > 1) localStorage.setItem("pestana:" + menu[0], estado.seccion);
+  // Las pestañas del apartado (Directo: Canales y Guía…). Solo se tocan si cambian: así no se pierde lo seleccionado
+  const sub = $("#sub"), firma = suyas.length > 1 ? menu[0] : "";
+  if (sub.dataset.de !== firma) {
+    sub.dataset.de = firma;
+    sub.innerHTML = firma ? suyas.map(([s, t, r]) => `<button data-sub="${s}" data-r="${r}">${t}</button>`).join("") : "";
+    sub.querySelectorAll("button").forEach(b => b.onclick = () => { olvidarBusqueda(); ir(b.dataset.r); });
+  }
+  sub.querySelectorAll("button").forEach(b => b.classList.toggle("activo", b.dataset.sub === estado.seccion));
+  if (!conAtras && menu) titulo = menu[0];
+  document.documentElement.dataset.pantalla = estado.seccion;
   $("#titulo").textContent = titulo;
   $("#contador").textContent = "";
   $("#atras").classList.toggle("oculto", !conAtras);
@@ -183,9 +224,10 @@ function marco(titulo, conAtras = false) {
   $("#cambiar2").classList.toggle("solo-inicio", titulo !== "Inicio");
   $("#ajustes2").classList.toggle("solo-inicio", titulo !== "Inicio");
   const q = $("#q");
-  q.placeholder = estado.seccion === "Guía" ? "Buscar programas, equipos…" : `Buscar en ${estado.seccion === "Inicio" ? "todo" : estado.seccion}…`;
+  q.placeholder = estado.seccion === "Guía" ? "Buscar programas, equipos…" : estado.seccion === "Cine gratis" ? "Buscar cine gratis…" : `Buscar en ${["Inicio", "Cine"].includes(estado.seccion) ? "todo" : estado.seccion === "TV" ? "canales" : estado.seccion}…`;
   if (document.activeElement !== q) q.value = estado.q;
-  $(".buscador")?.classList.toggle("oculto", conAtras && titulo !== "Resultados");   // en una ficha, Ajustes, Avisos… no hay nada que buscar
+  for (const b of [".buscador", "#abrir-buscar"]) $(b)?.classList.toggle("oculto", conAtras && titulo !== "Resultados");
+  $(".cabecera").classList.toggle("buscando", !!estado.q || document.activeElement === q);   // en una ficha, Ajustes, Avisos… no hay nada que buscar
   const viejo = $("#contenido"), nuevo = viejo.cloneNode(false);   // contenido nuevo, sin restos
   viejo.replaceWith(nuevo);
   if (modoTele() && estado.rutaPintada !== location.hash) scrollTo(0, 0);   // pantalla nueva: arriba
@@ -215,7 +257,7 @@ function flechasEnFilas(c) {
 function pintarAvatarCabecera() {
   if (!$(".marco") || !Perfil.ficha) return;
   $("#cambiar2").innerHTML = avatarHTML(Perfil.ficha, true);
-  $("#cambiar").innerHTML = `${avatarHTML(Perfil.ficha, true)} Cambiar perfil`;
+  $("#cambiar").innerHTML = `${avatarHTML(Perfil.ficha, true)}<span>${esc(Perfil.ficha.nombre)}<small>Cambiar perfil</small></span>`;
   $("#cambiar2").title = `${Perfil.ficha.nombre} · Cambiar perfil`;
 }
 

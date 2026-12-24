@@ -15,6 +15,9 @@ const RUTAS = [
   ["ficha/", clave => mostrarFicha(clave)],
   ["s/Guía", () => mostrarGuia()],
   ["s/Guardado", () => mostrarGuardado()],
+  ["cine", () => mostrarCine()],
+  ["gratis", () => mostrarCineGratis()],
+  ["fuentes", () => mostrarFuentes()],
   ["guia/", clave => mostrarGuiaCanal(clave)],
   ["ajustes", () => mostrarAjustes()],
   ["lista", () => pantallaLista()],
@@ -56,7 +59,7 @@ async function pintarRuta() {
   // (abrir una ficha desde los resultados no la quita: al volver siguen los resultados)
   if (estado.q && estado.rutaBusqueda !== location.hash && !h.startsWith("ficha/")) olvidarBusqueda();
   for (const [inicio, pintar] of RUTAS) if (h.startsWith(inicio)) return pintar(h.slice(inicio.length));
-  if (estado.q) { estado.seccion = "Inicio"; return mostrarSeccion("Todo", true); }   // resultados de buscar en Inicio
+  if (estado.q) { estado.seccion = "Inicio";  return mostrarSeccion("Todo", true); }   // resultados de buscar en Inicio
   return mostrarInicio();
 }
 

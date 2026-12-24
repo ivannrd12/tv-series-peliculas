@@ -1,0 +1,53 @@
+/* =============================================================================
+   datos/actualizar.js — ¿Hay una versión nueva de la app? Avisar e instalarla sin salir de ella.
+
+   Se mira la última versión publicada en GitHub (como mucho cada 12 h). Si es más nueva y
+   trae el archivo de este aparato con su huella SHA-256, se ofrece. La descarga, las
+   comprobaciones y la instalación las hace la app nativa (Actualizador.java en Android,
+   nativo/actualizar.js en el ordenador), que solo acepta archivos de este repositorio.
+   Nunca se instala nada sin que se pulse «Actualizar».
+   ============================================================================= */
+
+const Actualizar = {
+  API: "https://api.github.com/repos/ivannrd12/tv-series-peliculas/releases/latest",
+  PAGINA: "https://github.com/ivannrd12/tv-series-peliculas/releases/latest",
+  ARCHIVO: { android: /^TVSP-[\d.]+-android\.apk$/, win: /-win-x64\.exe$/, deb: /-linux-amd64\.deb$/, appimage: /-linux-x86_64\.AppImage$/ },
+  tipo: () => (EN_APP && Nativo.tipoInstalacion ? Nativo.tipoInstalacion() : ""),
+  puede() { return !!this.ARCHIVO[this.tipo()]; },
+
+  /** ¿a es más nueva que b? "3.20" > "3.9" */
+  mayor(a, b) {
+    const n = v => String(v).replace(/^v/, "").split(".").map(x => parseInt(x) || 0), x = n(a), y = n(b);
+    for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0);
+    return false;
+  },
+  /** De lo que contesta GitHub, lo que interesa a este aparato (o null). */
+  leer(r, tipo = this.tipo()) {
+    const a = (r.assets || []).find(x => this.ARCHIVO[tipo]?.test(x.name)), sha = /^sha256:([0-9a-f]{64})$/i.exec(a?.digest || "");
+    if (!a || !sha || r.draft || r.prerelease) return null;
+    return { version: String(r.tag_name).replace(/^v/, ""), url: a.browser_download_url, sha256: sha[1], tam: a.size, notas: this.notas(r.body || "", r.tag_name) };
+  },
+  /** Las novedades de esa versión (el primer apartado de docs/NOVEDADES.md), en puntos cortos. */
+  notas(md, version) {
+    const trozo = md.split(/^## /m).find(t => t.startsWith(String(version).replace(/^v/, "")) || t.startsWith("v" + String(version).replace(/^v/, ""))) || md;
+    return [...trozo.matchAll(/^- +(.+)$/gm)].map(m => m[1].replace(/\*\*|`/g, "").replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")).slice(0, 8);
+  },
+
+  get sabida() { try { return JSON.parse(localStorage.getItem("version-nueva") || "null"); } catch (e) { return null; } },
+  /** La versión que se puede instalar ya (o null si esta es la última). */
+  nueva() { const s = this.sabida; return s?.v && s.tipo === this.tipo() && this.mayor(s.v.version, Nativo.version()) ? s.v : null; },
+
+  async mirar(forzar = false) {
+    if (!this.puede()) return null;
+    const s = this.sabida;
+    if (forzar || !s || Date.now() - s.t > 12 * 3600e3) {
+      const v = this.leer(JSON.parse(await pedirSinNavegador(this.API, { Accept: "application/vnd.github+json", "User-Agent": "TVSP" })));
+      localStorage.setItem("version-nueva", JSON.stringify({ t: Date.now(), tipo: this.tipo(), v }));
+      Eventos.lanzar("version");
+    }
+    return this.nueva();
+  },
+};
+
+/** Lo que contesta la app nativa mientras actualiza (se pinta en pantallas/actualizar.js). */
+window.alActualizar = (estado, valor) => Eventos.lanzar("actualizando", { estado, valor });

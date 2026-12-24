@@ -422,9 +422,9 @@ def novedades(nav, srv):
             f.write('\n#EXTINF:-1 tvg-name="Serie 0 S09 E01" group-title="SERIES NETFLIX",Serie 0 S09 E01\nhttp://srv/series/u/p/99999.mkv\n')
         a.js("Lista.actualizarSiToca(true)"); a.esperar(2.0)
         a.ir("#/inicio")
-        R.comprobar("fila «Capítulos nuevos» en Inicio", a.js("document.querySelector('.fila-titulo')?.textContent") == "Capítulos nuevos")
+        R.comprobar("fila «Capítulos nuevos» en Inicio", "Capítulos nuevos" in a.js("[...document.querySelectorAll('.fila-titulo')].map(t => t.textContent)"))
         a.ir("#/ficha/" + a.js(f"encodeURIComponent({json.dumps(serie)})")); a.js("history.back()"); a.esperar(0.8)
-        R.comprobar("desaparece al abrir la serie", a.js("document.querySelector('.fila-titulo')?.textContent") != "Capítulos nuevos")
+        R.comprobar("desaparece al abrir la serie", "Capítulos nuevos" not in a.js("[...document.querySelectorAll('.fila-titulo')].map(t => t.textContent)"))
         R.sin_errores(a, "novedades")
         a.cerrar()
     finally:
@@ -1005,7 +1005,7 @@ def segundo_plano(nav, srv):
       Perfil.P[e[9].c] = [600, 2400, Date.now() - 9e8]; Perfil.P[e[2].c] = [300, 2400, Date.now()]; Perfil.U[s.c] = [e[2].c, Date.now() - 1000]; Perfil.guardar(); window.__t = e[2].t; })()""")
     a.ir("#/ficha/" + a.js("encodeURIComponent(__s)"), 0.8)
     R.comprobar("serie: reanuda el último que se estaba viendo", a.js("document.querySelector('#play').textContent.includes(__t)"), a.js("document.querySelector('#play').textContent"))
-    R.comprobar("en la ficha, el menú marca su sección", a.js("document.querySelector('.pestanas .activo')?.dataset.s") == "Series")
+    R.comprobar("en la ficha, el menú marca su sección", a.js("document.querySelector('.pestanas .activo')?.dataset.s") == "Cine y series")
     # El proveedor no contestó la primera vez (sin red): se vuelve a probar, no se da por perdido
     a.js("window.__proveedor = null; Proveedor.olvidar(); Conexion.medido = null"); a.js("Proveedor.estado(0)"); a.esperar(0.3)
     mal = a.js("Proveedor.disponible")
@@ -1031,7 +1031,7 @@ def guia_y_guardado(nav, srv):
     a.js(GUIA_FALSA); a.ir("#/s/Guía", 0.8)
     R.comprobar("una sola fila: canales, hora y avisos", a.js("document.querySelectorAll('#contenido .chips').length") == 1 and a.js("document.querySelectorAll('#contenido .chip').length") == 3
                 and a.js("!!document.querySelector('#guia-hora') && !!document.querySelector('.campana-avisos')"))
-    ys = a.js("[...document.querySelectorAll('.guia-barra > *')].map(e => { const r = e.getBoundingClientRect(); return Math.round(r.top + r.height / 2); })")
+    ys = a.js("[...document.querySelectorAll('.guia-barra > *')].filter(e => e.offsetWidth).map(e => { const r = e.getBoundingClientRect(); return Math.round(r.top + r.height / 2); })")
     R.comprobar("y a la misma altura", max(ys) - min(ys) <= 4, ys)
     antes = a.js("document.querySelector('.guia-tarjeta b').textContent")
     a.js("(() => { const s = document.querySelector('#guia-hora'); s.selectedIndex = 4; s.dispatchEvent(new Event('change')); })()"); a.esperar(0.5)
@@ -1247,6 +1247,241 @@ def navegador(nav, srv):
     R.comprobar("Atrás lo cierra", not a.js("reproductorAbierto()"))
     R.sin_errores(a, "navegador")
     a.cerrar()
+
+
+# --------------------------------------------------------------------- 3.20
+TDT_JSON = {"countries": [{"name": "Spain", "ambits": [
+    {"name": "Generalistas", "channels": [
+        {"name": "La 1", "web": "https://www.rtve.es/play", "logo": "", "options": [{"format": "m3u8", "url": "https://falso/la1-mal.m3u8"}, {"format": "m3u8", "url": "https://falso/la1.m3u8"}]},
+        {"name": "Trece", "web": "https://www.trecetv.es", "options": [{"format": "m3u8", "url": "https://falso/trece.m3u8"}]},
+        {"name": "Ten", "web": "https://www.tentv.es", "options": [{"format": "youtube", "url": "https://www.youtube.com/watch?v=abc"}]},
+        {"name": "Canal Roto", "options": [{"format": "m3u8", "url": "https://falso/roto-mal.m3u8"}]}]},
+    {"name": "Castilla y León", "channels": [{"name": "La 8 Burgos", "options": [{"format": "m3u8", "url": "https://falso/la8.m3u8"}]}]},
+    {"name": "Galicia", "channels": [{"name": "TVG", "options": [{"format": "m3u8", "url": "https://falso/tvg.m3u8"}]}]},
+    {"name": "Religiosos", "channels": [{"name": "Otro", "options": [{"format": "m3u8", "url": "https://falso/o.m3u8"}]}]}]}]}
+MUNDO = """#EXTM3U
+#EXTINF:-1 tvg-name="Canal 7" tvg-logo="https://i/x.png" group-title="Argentina",Canal 7 Ⓖ
+https://falso/canal7.m3u8
+#EXTINF:-1 group-title="Argentina",Canal Tubo
+https://www.youtube.com/c/tubo/live
+#EXTINF:-1 group-title="Italy",Rai 1
+https://falso/rai1.m3u8
+"""
+ARCHIVE = {"response": {"numFound": 3, "docs": [
+    {"identifier": "Prueba_1920", "title": "Charlie Chaplin's \"La prueba\"", "year": 1920},
+    {"identifier": "Malo_Sexy", "title": "Erotic movie", "year": 1925},
+    {"identifier": "../raro", "title": "Raro", "year": 1925}]}}
+METADATOS = {"metadata": {"title": "La prueba", "year": "1920", "description": "<p>Una sinopsis</p>"}, "files": [
+    {"name": "virus.exe", "size": "9000000"}, {"name": "peli.ogv", "size": "9000000", "height": "240"},
+    {"name": "peli grande.mp4", "size": "500000000", "height": "720"}, {"name": "peli.es.srt", "size": "3000"}]}
+VERSION = {"tag_name": "v9.1", "body": "# Novedades\n\n## 9.1 — Mucho\n\n- **Uno** nuevo\n- Dos\n\n## 9.0\n\n- Viejo", "assets": [
+    {"name": "TVSP-9.1-android.apk", "size": 10485760, "digest": "sha256:" + "a" * 64, "browser_download_url": "https://github.com/ivannrd12/tv-series-peliculas/releases/download/v9.1/TVSP-9.1-android.apk"},
+    {"name": "TVSP-9.1.0-win-x64.exe", "size": 1, "digest": "sha256:" + "b" * 64, "browser_download_url": "https://github.com/x.exe"},
+    {"name": "TVSP-9.1.0-linux-amd64.deb", "size": 1, "digest": None, "browser_download_url": "https://github.com/x.deb"}]}
+
+
+def red_320(a, version="3.20"):
+    """Internet de mentira para lo de la 3.20 (canales, cine y versiones) y lo que la app nativa sabe hacer nuevo."""
+    a.pag.evaluate(r"""([tdt, mundo, arch, meta, ver, v]) => {
+      window.__pedidas = []; const antes = pedirSinNavegador;
+      window.pedirSinNavegador = async (u, c) => { __pedidas.push(u);
+        if (u.includes('tv.json')) return JSON.stringify(tdt);
+        if (u.includes('Free-TV')) return mundo;
+        if (u.includes('advancedsearch')) return JSON.stringify(arch);
+        if (u.includes('archive.org/metadata')) return JSON.stringify(meta);
+        if (u.includes('api.github.com')) return JSON.stringify(ver);
+        if (u.startsWith('https://falso/')) { if (u.includes('mal')) throw new Error('HTTP 404'); return '#EXTM3U\n'; }
+        return antes(u, c); };
+      window.pedirSinNavegador.esperando = antes.esperando;
+      window.__cuentas = {}; Nativo.guardarCuentaDe = (id, u, p) => { __cuentas[id] = { u, p }; return true; };
+      const completar = Nativo.completar; Nativo.completar = t => completar(t).replace(/\{([UP]):(\w+)\}/g, (x, k, id) => __cuentas[id] ? __cuentas[id][k.toLowerCase()] : x);
+      Nativo.tipoInstalacion = () => 'android'; Nativo.version = () => v; Nativo.actualizar = j => { window.__actualiza = JSON.parse(j); };
+    }""", [TDT_JSON, MUNDO, ARCHIVE, METADATOS, VERSION, version])
+
+
+@prueba
+def sin_lista(nav, srv):
+    print("Empezar sin lista: canales oficiales en abierto")
+    for tele in (False, True):
+        a = Aparato(nav, tele=tele); red_320(a)
+        q = "tele" if tele else "móvil"
+        a.js("Gratis.opciones = { paises: ['Spain', 'Argentina'], zona: 'Castilla y León' }")
+        a.pag.click("#sin-lista"); a.esperar(1.5)
+        a.crear_perfil() if a.js("!document.querySelector('.perfil[data-id]')") else a.pag.click(".perfil[data-id]"); a.esperar(1.5)
+        R.comprobar(f"{q}: llega a Inicio sin lista", a.js("location.hash") == "#/inicio" and a.js("!Catalogo.principal"))
+        n = a.js("Catalogo.items.map(i => i.n)")
+        R.comprobar("nacionales, su zona y el otro país; nada de Galicia ni religiosos", sorted(n) == sorted(["La 1", "Trece", "Ten", "Canal Roto", "La 8 Burgos", "Canal 7", "Canal Tubo"]), n)
+        R.comprobar("la dirección que no va se cambia por la que sí", a.js("Catalogo.items.find(i => i.n === 'La 1').u") == "https://falso/la1.m3u8")
+        a.ir("#/s/TV", 1)
+        t = a.js("[...document.querySelectorAll('#rejilla .titulo')].map(x => x.textContent)")
+        R.comprobar("los que no funcionan se esconden", "Canal Roto" not in t and "La 1" in t, t)
+        a.js("void reproducir(Catalogo.items.find(i => i.n === 'La 1').c)"); a.esperar(.5)
+        r = a.js("window.__reproducido")
+        R.comprobar("se ve sin gastar ninguna cuenta", r["gratis"] and r["urls"][0] == "https://falso/la1.m3u8" and not a.js("Conexion.viendoAqui"), r)
+        a.js("window.__fuera = ''; abrirFuera = u => { __fuera = u; }; void reproducir(Catalogo.items.find(i => i.n === 'Ten').c)"); a.esperar(.3)
+        R.comprobar("el que solo emite en YouTube se abre en YouTube", "youtube.com" in a.js("__fuera"))
+        a.js("location.reload()"); a.esperar(1.5)
+        R.comprobar("al volver a abrir la app siguen ahí", a.js("Catalogo.items.length") == 7)
+        a.ir("#/ajustes"); a.ir("#/s/Guía"); a.ir("#/s/Deportes"); a.ir("#/cine"); a.ir("#/s/Favoritos")
+        R.sin_errores(a, "sin lista " + q); a.cerrar(); srv.reiniciar_caja()
+
+
+@prueba
+def varias_listas(nav, srv):
+    print("Varias listas a la vez, cada una con su cuenta")
+    a = preparado(nav); red_320(a)
+    antes = a.js("Catalogo.items.length")
+    a.js(r"""window.__m3u = '#EXTM3U\n#EXTINF:-1 group-title="TDT",La 1\nhttp://otro:80/live/pepe/clave9/1.ts\n#EXTINF:-1 group-title="Cine",Peli X (2001)\nhttp://otro:80/movie/pepe/clave9/2.mkv\n#EXTINF:-1 group-title="Series",Mia S01 E01\nhttp://otro:80/series/pepe/clave9/3.mkv';
+      Lista.leerDeUrl = async () => Lista.procesar(new Response(__m3u).body); void 0""")
+    a.ir("#/fuentes"); a.pag.click("[data-anadir=url]"); a.esperar(.4)
+    a.pag.fill("#fu-nombre", "Pueblo"); a.pag.fill("#fu-url", "http://otro:80/get.php?username=pepe&password=clave9&type=m3u"); a.pag.click(".dialogo [data-si]"); a.esperar(1.2)
+    R.comprobar("se junta con la de siempre", a.js("Catalogo.items.length") == antes + 3, a.js("Catalogo.items.length"))
+    todo = a.js("Promise.all([BD.leer('paquete:' + Fuentes.lista[0].id)]).then(x => JSON.stringify(x) + localStorage.getItem('fuentes'))")
+    R.comprobar("su usuario y su contraseña no se quedan a la vista", "clave9" not in todo and "pepe" not in todo and "{P:" in todo)
+    R.comprobar("y la cuenta de la principal no se toca", a.js("Object.values(__cuentas)[0].p") == "clave9" and a.js("(window.__cuenta || {}).p") != "clave9")
+    c = a.js("Catalogo.items.find(i => i.fu && i.n === 'La 1').c")
+    a.js(f"void reproducir({json.dumps(c)})"); a.esperar(.4)
+    R.comprobar("al ver algo de la otra, no se cuenta como uso de la principal", not a.js("Conexion.viendoAqui") and "{P:" in a.js("__reproducido.urls[0]"))
+    R.comprobar("al salir hacia el reproductor se pone la suya", "clave9" in a.js("Nativo.completar(__reproducido.urls[0])"))
+    R.comprobar("sus series tienen capítulos", a.js("Catalogo.items.find(i => i.n === 'Mia').eps.length") == 1)
+    a.js(f"Perfil.alternarFav({json.dumps(c)})")
+    a.ir("#/fuentes"); a.pag.click("[data-alternar]"); a.esperar(.6)
+    R.comprobar("apagarla la esconde", a.js("Catalogo.items.length") == antes)
+    a.pag.click("[data-alternar]"); a.esperar(.6)
+    R.comprobar("y encenderla la devuelve, con sus favoritos", a.js("Catalogo.items.length") == antes + 3 and a.js(f"Perfil.esFav({json.dumps(c)})"))
+    a.pag.click("[data-quitar]"); a.esperar(.3); a.pag.click(".dialogo [data-si]"); a.esperar(.8)
+    R.comprobar("quitarla la borra", a.js("Catalogo.items.length") == antes and a.js("Fuentes.lista.length") == 0)
+    a.js("Gratis.opciones = { paises: ['Spain'], zona: '' }; void 0"); a.js("Gratis.actualizar()"); a.esperar(.6)
+    R.comprobar("canales gratis con lista: no se repite La 1", a.js("Catalogo.items.filter(i => canonCanal(i.n) === 'la1').length") == 1 and a.js("Catalogo.items.some(i => i.n === 'Trece')"))
+    R.sin_errores(a, "varias listas"); a.cerrar()
+
+
+@prueba
+def cine_gratis(nav, srv):
+    print("Cine gratis: buscar, ver y descargar, solo lo libre y solo vídeo")
+    a = preparado(nav); red_320(a)
+    a.js("window.__baja = []; Nativo.descargar = j => { __baja.push(JSON.parse(j)); }; void 0")
+    a.ir("#/gratis", 1.2)
+    R.comprobar("sale la selección y lo buscado", a.js("document.querySelectorAll('#gratis-seleccion .tarjeta').length") > 20 and a.js("document.querySelectorAll('#gratis-rejilla .tarjeta').length") == 1)
+    R.comprobar("fuera lo de adultos y los identificadores raros", "La prueba" in a.pag.inner_text("#gratis-rejilla") and "Erotic" not in a.pag.inner_text("#gratis-rejilla"))
+    q = a.js("CineGratis.consulta('luna (mala) OR x', 'es')")
+    R.comprobar("solo se pregunta por lo libre, y lo escrito no cambia la pregunta", "creativecommons" in q and "language:(spa" in q and "(mala)" not in q, q)
+    a.pag.select_option("#idioma-gratis", "mudo"); a.esperar(.8)
+    R.comprobar("filtrar por idioma vuelve a preguntar", "publicdomain" in a.js("decodeURIComponent(__pedidas.filter(u => u.includes('advancedsearch')).at(-1))"))
+    a.pag.click("#gratis-rejilla .tarjeta"); a.esperar(1.2)
+    R.comprobar("abre su ficha con la sinopsis", a.js("location.hash").startswith("#/ficha/") and "Una sinopsis" in a.pag.inner_text("#contenido"))
+    a.pag.click("#play"); a.esperar(.5); r = a.js("__reproducido")
+    R.comprobar("se elige el MP4 y sus subtítulos, nunca el .exe", r["urls"] == ["https://archive.org/download/Prueba_1920/peli%20grande.mp4"] and r["subtitulos"][0]["u"].endswith("peli.es.srt"), r["urls"])
+    a.pag.click("#bajar"); a.esperar(.3)
+    R.comprobar("descargar baja ese vídeo", a.js("__baja[0].url").endswith(".mp4") and a.js("__baja[0].ext") == "mp4")
+    c = a.js("Catalogo.items.find(i => i.fu === 'cine').c")
+    a.js(f"Perfil.guardarProgreso({json.dumps(c)}, 600, 4000)"); a.ir("#/inicio")
+    R.comprobar("sale en Seguir viendo", a.js("aMedias().length") == 1)
+    R.comprobar("un archivo sin vídeos no se abre", a.js("CineGratis.elegirArchivo([{name:'a.exe',size:9e6},{name:'b.zip',size:9e6}])") is None)
+    R.sin_errores(a, "cine gratis"); a.cerrar()
+
+
+@prueba
+def actualizar_app(nav, srv):
+    print("Actualizar desde la app")
+    a = preparado(nav); red_320(a)
+    m = lambda x, y: a.js(f"Actualizar.mayor('{x}', '{y}')")
+    R.comprobar("3.20 es más que 3.9 y que 3.19; 3.20.0 no es más que 3.20", m("3.20", "3.9") and m("v3.20", "3.19") and not m("3.20.0", "3.20") and m("4.0", "3.99"))
+    a.js("avisarVersion()"); a.esperar(.8)
+    t = a.js("document.querySelector('.dialogo')?.innerText || ''")
+    R.comprobar("avisa con sus novedades (solo las de esa versión)", "9.1" in t and "Uno nuevo" in t and "Viejo" not in t, t)
+    a.pag.click(".dialogo [data-si]"); a.esperar(.3); d = a.js("window.__actualiza")
+    R.comprobar("descarga el archivo de este aparato, con su huella", d["url"].endswith("android.apk") and d["sha256"] == "a" * 64)
+    a.js("alActualizar('bajando', '42')"); R.comprobar("enseña el progreso", "42" in a.pag.inner_text("#act-texto"))
+    a.js("alActualizar('permiso', '')"); R.comprobar("explica el permiso de Android", "permiso" in a.pag.inner_text("#act-texto") and "seguir" in a.pag.inner_text(".dialogo"))
+    a.js("alActualizar('error', 'Se ha cortado')"); R.comprobar("un fallo se dice y deja reintentar", "cortado" in a.pag.inner_text("#act-texto") and "Reintentar" in a.pag.inner_text(".dialogo"))
+    a.js("cerrarDialogo()"); a.esperar(.4)
+    R.comprobar("queda el aviso en Inicio", a.js("!!document.querySelector('[data-version]')"))
+    a.js("avisarVersion()"); a.esperar(.5)
+    R.comprobar("pero la ventanita no sale dos veces", not a.js("!!document.querySelector('.dialogo')"))
+    R.comprobar("sin huella no se ofrece", a.pag.evaluate("v => Actualizar.leer(v, 'deb')", VERSION) is None)
+    a.js("Nativo.version = () => '9.1'"); R.comprobar("con la última no se ofrece nada", a.js("Actualizar.nueva()") is None)
+    a.js("Nativo.tipoInstalacion = () => ''"); R.comprobar("desde el código tampoco", not a.js("Actualizar.puede()"))
+    R.sin_errores(a, "actualizar"); a.cerrar()
+
+
+@prueba
+def mis_videos_y_jellyfin(nav, srv):
+    print("Tus vídeos y tu Jellyfin")
+    a = preparado(nav); red_320(a)
+    a.js("""Nativo.elegirCarpeta = () => setTimeout(() => alElegirCarpeta({ id: 'content://x', nombre: 'Pelis' }), 20);
+      Nativo.videosDeCarpeta = id => setTimeout(() => alVideosDeCarpeta(id, [{ n: 'Mi.Peli.2019.1080p.mkv', r: '', u: 'content://1' }, { n: 'Rara S02E03.mkv', r: 'Series', u: 'content://2' },
+        { n: '05 - Fin.mp4', r: 'Otra serie/Temporada 1', u: 'content://3' }, { n: 'Rara 2x01.mkv', r: 'Series', u: 'content://4' }]), 20)""")
+    n = a.js("MisVideos.anadir()")
+    x = a.js("Catalogo.items.filter(i => i.fu).map(i => [i.t, i.n, i.a, (i.eps || []).map(e => e.t)])")
+    R.comprobar("la peli, con su año; los capítulos, en su serie y en orden", n == 4 and ["Películas", "Mi Peli", "2019", []] in x and ["Series", "Rara", "", ["S02 E01", "S02 E03"]] in x and ["Series", "Otra serie", "", ["S01 E05"]] in x, x)
+    R.comprobar("direcciones de Jellyfin", a.js("['192.168.1.5', 'http://casa:9000/web/index.html', 'https://jf.es/', 'x y'].map(t => Jellyfin.direccion(t))")[:3] == ["http://192.168.1.5:8096", "http://casa:9000", "https://jf.es"])
+    pide = []
+    def jf(r):
+        u = r.request.url; pide.append((r.request.method, u, r.request.headers.get("authorization", "")))
+        c = ({"ProductName": "Jellyfin Server", "ServerName": "Casa"} if "/Public" in u else {"Code": "123456", "Secret": "sss"} if "Initiate" in u
+             else {"Authenticated": sum("Connect?" in p[1] for p in pide) > 1} if "Connect?" in u else {"User": {"Id": "u1"}, "AccessToken": "tokensecreto"} if "AuthenticateWith" in u
+             else {"Items": [{"Id": "m1", "Type": "Movie", "Name": "Peli JF", "ProductionYear": 2020, "ImageTags": {"Primary": "x"}, "MediaSources": [{"Id": "ms1", "Container": "mkv"}]}, {"Id": "s1", "Type": "Series", "Name": "Serie JF"}]} if "Movie" in u
+             else {"Items": [{"Id": "e1", "SeriesId": "s1", "ParentIndexNumber": 1, "IndexNumber": 1, "Name": "El inicio", "MediaSources": [{"Id": "e1"}]}]})
+        cab = {"Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*, authorization, content-type"}
+        r.fulfill(status=200, headers=cab, content_type="application/json", body=json.dumps(c) if r.request.method != "OPTIONS" else "")
+    a.ctx.route("http://192.168.1.9:8096/**", jf)
+    a.ir("#/fuentes"); a.pag.click("[data-anadir=jellyfin]"); a.esperar(.3); a.pag.fill("#jf-url", "192.168.1.9"); a.pag.click(".dialogo [data-si]"); a.pag.wait_for_timeout(1200)       # (esperar así: si no, la red de mentira no contesta)
+    R.comprobar("enseña el código", "123456" in a.pag.inner_text(".dialogo"), [a.pag.inner_text(".dialogo"), pide])
+    a.pag.wait_for_timeout(8000)
+    R.comprobar("al aceptarlo se añade solo", a.js("Catalogo.items.filter(i => i.cat === 'Casa').map(i => i.n)") == ["Peli JF", "Serie JF"], a.js("Fuentes.lista"))
+    R.comprobar("el permiso no queda a la vista", "tokensecreto" not in a.js("BD.leer('paquete:' + Fuentes.lista.at(-1).id).then(x => JSON.stringify(x) + JSON.stringify(localStorage))"))
+    a.ir("#/ficha/" + a.js("encodeURIComponent(Catalogo.items.find(i => i.n === 'Serie JF').c)"), 1)
+    R.comprobar("los capítulos con su título", "El inicio" in a.pag.inner_text("#eps"))
+    a.js("void reproducir(Catalogo.items.find(i => i.n === 'Peli JF').c)"); a.esperar(.3)
+    R.comprobar("se ve directamente de tu servidor", a.js("Nativo.completar(__reproducido.urls[0])").startswith("http://192.168.1.9:8096/Videos/m1/stream.mkv?static=true") and "tokensecreto" in a.js("Nativo.completar(__reproducido.urls[0])"))
+    R.sin_errores(a, "tus vídeos y Jellyfin"); a.cerrar()
+
+
+@prueba
+def interfaz_nueva(nav, srv):
+    print("Menú de cinco, destacado y guía en móvil, tele y ordenador")
+    for que in ("movil", "tele", "pc"):
+        a = preparado(nav, tele=que == "tele", escritorio=que == "pc")
+        if que == "pc": a.pag.set_viewport_size({"width": 1366, "height": 820})
+        a.js(GUIA_FALSA); a.js("Perfil.P[Catalogo.items.find(i => i.t === 'Películas').c] = [900, 6000, Date.now()]; Perfil.guardar()")
+        zona = ".pestanas" if que == "movil" else ".lateral"
+        R.comprobar(f"{que}: los mismos cinco apartados", a.js(f"[...document.querySelectorAll('{zona} [data-s]')].map(b => b.dataset.s)") == ["Inicio", "Directo", "Deportes", "Cine y series", "Lo mío"])
+        a.js("delete focoPorRuta['#/inicio']; document.activeElement?.blur()"); a.ir("#/inicio", 1)
+        R.comprobar("el destacado sigue lo que dejaste a medias", "quedan 1 h 25 min" in a.pag.inner_text("#destacado"), a.pag.inner_text("#destacado"))
+        a.js("document.querySelector('#destacado [data-boton=\"0\"]').click()"); a.esperar(.4)
+        R.comprobar("y su botón lo pone por donde iba", round(a.js("__reproducido.inicio")) == 900)
+        a.js("document.querySelectorAll('#destacado [data-punto]')[1].click()"); a.esperar(.5)
+        R.comprobar("se pasa a otro con los puntos", "directo" in a.pag.inner_text("#destacado .d-sobre").lower())
+        a.js(f"document.querySelector('{zona} [data-s=Directo]').click()"); a.esperar(.6)
+        a.js("document.querySelector('[data-sub=\"Guía\"]').click()"); a.esperar(.6)
+        R.comprobar("la Guía está dentro de Directo", a.js(f"document.querySelector('{zona} .activo').dataset.s") == "Directo" and a.js("!!document.querySelector('.guia2 ." + ("guia-tarjeta" if que == "movil" else "g-pista") + "')"))
+        a.js(f"document.querySelector('{zona} [data-s=\"Inicio\"]').click()"); a.esperar(.6); a.js(f"document.querySelector('{zona} [data-s=Directo]').click()"); a.esperar(.6)
+        R.comprobar("y se recuerda la pestaña que usas", a.js("estado.seccion") == "Guía")
+        if que != "movil":
+            r = a.js("[...document.querySelectorAll('.guia-fila')].slice(0, 6).every(f => { const b = [...f.querySelectorAll('.g-pista > *')], p = f.querySelector('.g-pista').getBoundingClientRect(); return b.every((x, i) => { const r = x.getBoundingClientRect(); return r.right <= p.right + 2 && (!i || r.left >= b[i-1].getBoundingClientRect().right - 1); }); })")
+            R.comprobar("los programas no se pisan ni se salen", r)
+            a.js("document.querySelector('[data-mover=\"1\"]').click()"); a.esperar(.5)
+            R.comprobar("se avanza de hora", a.js("+document.querySelector('#guia-hora').value > 0"))
+        else:
+            R.comprobar("caben 9 canales o más en la pantalla", (844 - 210) / a.js("document.querySelector('.guia-fila').getBoundingClientRect().height") >= 9, a.js("document.querySelector('.guia-fila').getBoundingClientRect().height"))
+        if que == "tele":
+            a.js("sessionStorage.clear()"); a.ir("#/inicio", 1); a.js("document.querySelector('#contenido .tarjeta').focus()"); a.esperar(.2)
+            antes = a.js("document.querySelector('#destacado').dataset.clave")
+            for _ in range(3): a.pag.keyboard.press("ArrowRight"); a.esperar(.1)
+            R.comprobar("al moverse deprisa el destacado no cambia", a.js("document.querySelector('#destacado').dataset.clave") == antes)
+            a.esperar(1)
+            R.comprobar("al pararse, enseña lo seleccionado", a.js("document.querySelector('#destacado').dataset.clave === document.activeElement.dataset.clave"))
+            for _ in range(8):
+                a.pag.keyboard.press("ArrowDown"); a.esperar(.12)
+                tapado = a.js("(() => { const b = document.activeElement, r = b.getBoundingClientRect(), d = document.querySelector('.portada').getBoundingClientRect(); return b.matches('.tarjeta') && (r.top < d.bottom - 14 || r.bottom > innerHeight + 2); })()")
+                if tapado: break
+            R.comprobar("lo seleccionado nunca queda tapado por el destacado", not tapado, a.js("document.activeElement.dataset.clave"))
+            a.js("document.querySelector('.lateral .nav').focus()"); a.esperar(.2)
+            R.comprobar("al entrar en el menú salen los nombres", a.js("document.querySelector('.lateral').getBoundingClientRect().width") > 200)
+        ancho = a.js("[document.documentElement.scrollWidth, innerWidth]")
+        R.comprobar("nada se sale por los lados", ancho[0] <= ancho[1], ancho)
+        R.sin_errores(a, que); a.cerrar(); srv.reiniciar_caja()
 
 
 # =====================================================================

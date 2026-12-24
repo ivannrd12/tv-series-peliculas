@@ -10,6 +10,11 @@ async function mostrarFicha(clave) {
   c.innerHTML = `<div class="cargando"><div class="girando"></div></div>`;
   const it = Catalogo.porClave.get(clave);
   if (!it) { c.innerHTML = `<div class="cargando">No encontrado.</div>`; return; }
+  if (it.fu === "cine" && !it.u) {                        // cine gratis: averiguar cuál es su vídeo (para verlo y descargarlo)
+    await CineGratis.preparar(clave);
+    if (location.hash !== "#/ficha/" + encodeURIComponent(clave)) return;
+    if (Catalogo.porClave.get(clave)?.u) return mostrarFicha(clave);
+  }
   Novedades.visto(it.c);                                   // ya se ha visto que hay capítulos nuevos
   // Sin carátula/sinopsis todavía: buscarla ya en TMDB y repintar la ficha si sigue abierta
   if (!Meta.datos.has(it.c)) Meta.ahora(it).then(hay => {
@@ -23,7 +28,7 @@ async function mostrarFicha(clave) {
     const ultimo = Perfil.ult[it.c];
     d.temporadas = it.temps.map(t => ({ t, eps: it.eps.filter(e => e.temp === t).map(e => {
       const p = Perfil.progreso(e.c);
-      return { c: e.c, n: e.n, t: e.t, u: e.u, x: extension(e.u), p: p ? p.pos / p.dur : 0,
+      return { c: e.c, n: e.n, t: e.t, u: e.u, x: extension(e.u), tit: e.tit, p: p ? p.pos / p.dur : 0, falta: p ? p.dur - p.pos : 0,
         pos: p ? p.pos : 0, ultimo: e.c === ultimo };
     }) }));
   }
@@ -47,7 +52,7 @@ async function mostrarFicha(clave) {
   const datos = [d.a, mas.duracion, d.s, d.generos, grupo].filter(Boolean).map(esc).join('<i class="sep">·</i>');
   const gente = [mas.direccion?.length ? `<b>${serie ? "Creada por" : "Dirección"}</b> ${esc(mas.direccion.join(", "))}` : "",
     mas.reparto?.length ? `<b>Reparto</b> ${esc(mas.reparto.join(", "))}` : ""].filter(Boolean).join("<br>");
-  c.innerHTML = `<div class="ficha">
+ c.innerHTML = `<div class="ficha ${mas.fondo ? "con-fondo" : ""}">
     <div class="fondo ${mas.fondo ? "nitido" : ""}" style="background-image:url('${esc(mas.fondo || d.l)}')"></div>
     <div class="cuerpo">
       ${d.l ? `<img class="poster" src="${esc(d.l)}" alt="" onerror="this.nextElementSibling.hidden=false;this.remove()">` : ""}<div class="poster sin" ${d.l ? "hidden" : ""} style="background:linear-gradient(135deg,hsl(${colorDe(d.n)} 45% 22%),#14161c)">${esc(iniciales(d.n))}</div>
@@ -62,6 +67,8 @@ async function mostrarFicha(clave) {
         </div>
         ${d.sinopsis ? `<p class="sinopsis">${esc(d.sinopsis)}</p>` : ""}
         ${gente ? `<p class="gente">${gente}</p>` : ""}
+        ${it.fu ? `<p class="gente origen">${esc({ cine: "Cine gratis de Internet Archive", gratis: "Canal oficial en abierto" }[it.fu] || "De «" + (Fuentes.de(it.fu)?.nombre || "") + "»")}</p>` : ""}
+        <div id="tambien"></div>
         ${serie ? `<div class="episodios"><div class="cab"><div class="fila-titulo" style="margin:0">Episodios</div>
           <select id="temp">${d.temporadas.map(t => `<option value="${t.t}">Temporada ${t.t}</option>`).join("")}</select></div>
           <div id="eps"></div></div>` : ""}
@@ -70,6 +77,7 @@ async function mostrarFicha(clave) {
   if (!Detalle.sabido(it)) Detalle.de(it).then(x => {
     if (x && location.hash === "#/ficha/" + encodeURIComponent(clave) && !$(".dialogo-capa") && !reproductorAbierto()) repintarSinMover();
   }).catch(() => {});
+  pintarTambien(it);
   // Con "Ver en la tele" elegido, todo se manda a la tele (reproducir lo envía)
   $("#play").onclick = () => serie ? reproducir(epVer.c, epVer.pos || 0) : reproducir(d.c, d.pos || 0);
   if ($("#cero")) $("#cero").onclick = () => reproducir(serie ? epVer.c : d.c, 0);
@@ -85,11 +93,11 @@ async function mostrarFicha(clave) {
     const pintar = () => {
       const t = d.temporadas.find(x => String(x.t) === sel.value);
       const info = Proveedor.capitulosSabidos(it.c);           // título y resumen del proveedor (si los da)
-      $("#eps").innerHTML = t.eps.map(e => { const x = info[`${t.t}|${e.n}`] || {}; return `<button class="episodio" data-c="${esc(e.c)}" data-pos="${e.pos}" data-u="${esc(e.u)}" data-x="${esc(e.x)}">
+      $("#eps").innerHTML = t.eps.map(e => { const x = info[`${t.t}|${e.n}`] || (e.tit ? { titulo: limpiarTituloCapitulo(e.tit, d.n) } : {}); return `<button class="episodio" data-c="${esc(e.c)}" data-pos="${e.pos}" data-u="${esc(e.u)}" data-x="${esc(e.x)}">
         <span class="num">${e.n}</span><span style="flex:1;min-width:0"><span class="titulo-ep">${esc(e.t)}${x.titulo ? ` · ${esc(x.titulo)}` : ""}</span>
         ${x.resumen ? `<small class="resumen-ep">${esc(x.resumen)}</small>` : ""}
         ${e.p ? `<div class="barra"><i style="width:${Math.round(e.p * 100)}%"></i></div>` : ""}</span>
-        <span class="visto">${e.p ? Math.round(e.p * 100) + " %" : e.ultimo ? "✓ último visto" : ""}</span>
+        <span class="visto">${e.p ? "quedan " + minutos(e.falta / 60) : e.ultimo ? "✓ último visto" : ""}</span>
         ${puedeBajar() ? `<span class="bajar" data-bajar="${esc(e.c)}"></span>` : ""}
         ${icono("play")}</button>`; }).join("");
       $("#eps").querySelectorAll(".episodio").forEach(b => b.onclick = ev => {
@@ -106,7 +114,7 @@ async function mostrarFicha(clave) {
     if (epVer) sel.value = String(d.temporadas.find(t => t.eps.some(e => e.c === epVer.c)).t);
     sel.onchange = pintar; pintar();
     // Títulos y resúmenes de los capítulos (del proveedor): cuando lleguen, repintar los episodios
-    Proveedor.capitulosDe(it).then(hay => { if (hay && document.contains(sel)) pintar(); });   // (si la ficha se repintó, la nueva ya los usa)
+    if (!it.fu) Proveedor.capitulosDe(it).then(hay => { if (hay && document.contains(sel)) pintar(); });   // (si la ficha se repintó, la nueva ya los usa)
   }
   // Descargas: pintar su estado y, mientras alguna se esté bajando, actualizar cada 2 s
   function refrescarBajadas() {
@@ -129,4 +137,16 @@ async function mostrarFicha(clave) {
   refrescarBajadas();
   estado.refrescarBajadas = refrescarBajadas;
 }
+/** «Dónde verla»: en qué plataformas está ahora mismo en España (TMDB, con datos de JustWatch). */
+async function pintarTambien(it) {
+  const m = Meta.datos.get(it.c), caja = $("#tambien");
+  if (!m || !caja || !claveTmdb()) return;
+  const p = await Donde.plataformas(it.t === "Series" ? "tv" : "movie", m[0]).catch(() => null);
+  if (!p || !document.contains(caja)) return;
+  const grupo = (texto, l) => { const u = [...new Map((l || []).map(x => [x.provider_name, x])).values()].slice(0, 6);
+    return u.length ? `<div class="tb-grupo"><span>${texto}</span>${u.map(x => `<img src="https://image.tmdb.org/t/p/w92${esc(x.logo_path || "")}" alt="${esc(x.provider_name)}" title="${esc(x.provider_name)}" loading="lazy" onerror="this.replaceWith(this.alt)">`).join("")}</div>` : ""; };
+  const html = grupo("Con suscripción", p.flatrate) + grupo("Gratis", [...(p.free || []), ...(p.ads || [])]) + grupo("Alquiler o compra", [...(p.rent || []), ...(p.buy || [])]);
+  if (html) caja.innerHTML = `<div class="tambien"><h3>También en</h3>${html}<small>Datos de JustWatch, a través de TMDB</small></div>`;
+}
+
 Eventos.escuchar("bajadas", () => estado.refrescarBajadas?.());

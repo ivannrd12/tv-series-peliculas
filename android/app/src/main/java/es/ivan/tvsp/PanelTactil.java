@@ -39,6 +39,8 @@ public class PanelTactil {
     }
 
     private static final long OCULTAR = 3500;
+    /** El rojo de la app (--acento-boton en web/estilo.css). */
+    static final int ACENTO = 0xFFD33B41;
 
     private final Activity act;
     private final Acciones acc;
@@ -57,7 +59,8 @@ public class PanelTactil {
         this.acc = acc;
 
         capa = new FrameLayout(act);
-        capa.setBackgroundColor(0x66000000);
+        // Oscuro arriba y abajo (donde están los botones) y limpio en el centro, como en el resto de la app
+        capa.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0xCC0B0D12, 0x330B0D12, 0x330B0D12, 0xE60B0D12}));
         capa.setOnClickListener(v -> ocultar());           // tocar fuera de los botones = esconder
         padre.addView(capa, new FrameLayout.LayoutParams(-1, -1));
 
@@ -79,6 +82,7 @@ public class PanelTactil {
         centro.setGravity(Gravity.CENTER);
         centro.addView(grande(androidx.media3.ui.R.drawable.exo_ic_rewind, v -> { acc.saltar(-10_000); mostrar(); }));
         playPausa = grande(androidx.media3.ui.R.drawable.exo_icon_pause, v -> { acc.pausa(); mostrar(); });
+        playPausa.setBackground(redondo(ACENTO));                 // el botón principal, como en toda la app
         centro.addView(playPausa);
         centro.addView(grande(androidx.media3.ui.R.drawable.exo_ic_forward, v -> { acc.saltar(10_000); mostrar(); }));
         capa.addView(centro, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
@@ -89,6 +93,9 @@ public class PanelTactil {
         abajo.addView(tiempo);
         barra = new SeekBar(act);
         barra.setMax(1000);
+        barra.setProgressTintList(android.content.res.ColorStateList.valueOf(ACENTO));
+        barra.setThumbTintList(android.content.res.ColorStateList.valueOf(Color.WHITE));
+        barra.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(0x99FFFFFF));
         barra.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar s, int p, boolean delUsuario) { if (delUsuario) mostrar(); }
             @Override public void onStartTrackingTouch(SeekBar s) { arrastrando = true; reloj.removeCallbacks(ocultar); }
@@ -175,7 +182,7 @@ public class PanelTactil {
         barra.setEnabled(fraccion >= 0);
         tiempo.setText(izq);
         duracion.setText(der);
-        directo.setBackground(redondo(enDirecto ? 0xFFE5484D : 0x55FFFFFF));
+        directo.setBackground(redondo(enDirecto ? ACENTO : 0x55FFFFFF));
     }
 
     public void liberar() { reloj.removeCallbacksAndMessages(null); }
