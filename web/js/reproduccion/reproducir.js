@@ -57,7 +57,7 @@ function reproducirNativo(clave, inicio = 0, canales = null, ocupada = false) {
     if (!it || !it.u) return null;
     const { urls, gratis, libre } = Abierto.urlsCanal(c, it.u, ocupada);
     if (ocupada && !gratis && c !== clave) return null;
-    return { c, n: it.n, u: urls, a: textoAhora(c), g: gratis, l: !!libre };
+    return { c, n: it.n, u: urls, a: textoAhora(c), g: gratis, l: !!libre, ...programaAhora(c) };
   }).filter(Boolean) : [];
   if (canales) rep.canales = canales;
   rep.enviados = lista;                                         // lo que se le ha pasado al reproductor (ver alCanalReproductor)
@@ -83,6 +83,12 @@ function abrirOficial(it) {
   nota(`«${it.n}» se abre en ${yt ? "YouTube" : "la web de la cadena"}`);
   Perfil.visto(it.c);
   abrirFuera(it.web);
+}
+
+/** Lo mismo, por partes, para el faldón de la tele: qué echan (pt), de cuándo a cuándo (pi, pf) y lo siguiente (ps, desde psi). */
+function programaAhora(clave) {
+  const p = Catalogo.programa(clave), [, s] = Catalogo.ahora(clave), b = Catalogo.epg.base;
+  return { ...(p ? { pt: p.t, pi: p.ini, pf: p.fin } : {}), ...(s ? { ps: `${tituloPrograma(s[2])}, a las ${hora(b + s[0] * 60)}`, psi: b + s[0] * 60 } : {}) };
 }
 
 /** "Ahora: Telediario (hasta 21:30) · Después: El tiempo" para el rótulo del canal. */

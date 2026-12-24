@@ -3,7 +3,8 @@
 
    mpv abre todo lo que mandan los proveedores IPTV (.ts, HLS, MKV, sonido Dolby…).
    Se maneja por su "IPC" (una tubería con mensajes JSON) y con un input.conf propio
-   (mpv-config/input.conf) que convierte las teclas en mensajes para aquí:
+   (mpv-config/input.conf) que convierte las teclas en mensajes para aquí. Los controles
+   que se ven encima del vídeo son nuestros: mpv-config/scripts/telon.lua.
      ▲ ▼ / RePág AvPág   cambiar de canal (en pelis y series: saltar 1 minuto)
      0–9                 ir al canal por su número       Retroceso   canal anterior
      I                   «Datos del partido»              Esc         cerrar el panel / salir
@@ -38,7 +39,7 @@ function rutaMpv() {
   return null;
 }
 // (mpv no puede leer dentro del paquete app.asar: esta carpeta va desempaquetada, ver asarUnpack)
-const confMpv = () => path.join(__dirname, "..", "mpv-config", "input.conf").replace(`app.asar${path.sep}`, `app.asar.unpacked${path.sep}`);
+const carpetaMpv = () => path.join(__dirname, "..", "mpv-config").replace(`app.asar${path.sep}`, `app.asar.unpacked${path.sep}`);
 
 let proceso = null, tubo = null, buffer = "", sigId = 1;
 let estado = null;            // lo que se está viendo (ver abrir())
@@ -70,7 +71,10 @@ function mandar(command) {
   if (!tubo) return;
   try { tubo.write(JSON.stringify({ command, request_id: sigId++ }) + "\n"); } catch (e) { /* mpv cerrándose */ }
 }
-const texto = (t, ms = 3000) => mpv("show-text", t, ms);
+/** Los controles son nuestros (mpv-config/scripts/telon.lua). Si no contestan, los de serie de mpv. */
+let conTelon = false;
+const telon = (orden, ...x) => { if (conTelon) mpv("script-message-to", "telon", orden, ...x.map(String)); return conTelon; };
+const texto = (t, ms = 3000) => { if (!telon("aviso", t, ms)) mpv("show-text", t, ms); };
 
 /**
  * Nativo.reproducir(json): {clave, titulo, sub, directo, gratis, urls[], inicio, canales[{c,n,u,a,g}], ahora, ajustes}
@@ -97,13 +101,13 @@ function abrir(datosJson) {
   try { if (!WIN) fs.unlinkSync(tuberia); } catch (e) { /* no había */ }
   const a = d.ajustes || {};
   const args = [
-    "--config=no",                                   // ni la configuración ni los scripts de otro mpv del usuario
+    `--config-dir=${carpetaMpv()}`,                   // la nuestra (controles, letra y teclas), no la de otro mpv del usuario
     `--input-ipc-server=${tuberia}`, "--idle=yes", "--force-window=immediate", "--keep-open=no", "--ytdl=no",
-    `--input-conf=${confMpv()}`, `--user-agent=${AGENTE}`, "--osc=yes",
-    "--script-opts=osc-idlescreen=no",               // sin el logo y el «Drop files or URLs to play here» mientras se conecta
+    `--user-agent=${AGENTE}`, "--osc=no", "--osd-bar=no", "--osd-font=Telon Texto", "--osd-font-size=32", "--osd-border-size=2",
+    "--script-opts=osc-idlescreen=no",               // (por si hubiera que usar los controles de serie) sin el logo de mpv mientras se conecta
     "--cache=yes", "--hwdec=auto-safe",
     "--demuxer-max-bytes=200MiB", `--volume=${memoria.volumen}`,
-    "--network-timeout=20", "--hls-bitrate=max", "--msg-level=all=warn", "--title=TV, series y películas",
+    "--network-timeout=20", "--hls-bitrate=max", "--msg-level=all=warn", "--title=Telón",
     "--stream-lavf-o-append=reconnect=1", "--stream-lavf-o-append=reconnect_streamed=1", "--stream-lavf-o-append=reconnect_delay_max=5",
     ...(a.audio === "orig" ? [] : [`--alang=${idiomas(a.audio || "es")}`]), "--sub-auto=fuzzy",
     ...(a.subs && a.subs !== "no" ? [`--slang=${idiomas(a.subs)}`] : ["--sid=no"]),      // subtítulos: solo si se quieren
@@ -161,6 +165,7 @@ function conectar(p, tuberia, intento) {
     tubo = s; buffer = "";
     if (cerrandose) { mpv("quit"); return; }                // se cerró antes de llegar a abrirse
     for (const [i, n] of OBSERVAR.entries()) mpv("observe_property", i + 1, n);
+    preguntarTelon(p, 0);
     cargar();
   });
   s.on("data", t => {
@@ -176,6 +181,22 @@ function conectar(p, tuberia, intento) {
   s.on("close", () => { if (tubo === s) tubo = null; });
 }
 
+/** ¿Están nuestros controles? El script tarda un momento en cargarse. Si en 5 s no contesta, los de serie. */
+function preguntarTelon(p, n) {
+  if (p !== proceso || conTelon) return;
+  if (n > 25) { registro.apuntar("Los controles propios no han contestado: se usan los de mpv"); mpv("set_property", "osc", true); return; }
+  mpv("script-message-to", "telon", "hola");
+  setTimeout(() => preguntarTelon(p, n + 1), n < 10 ? 60 : 300);
+}
+/** Lo que enseñan los controles: título, capítulo o programa, horas y botones que tocan. */
+function decirDatos() {
+  const e = estado;
+  if (!e) return;
+  const c = e.canales[e.actual], d = e.datos;
+  telon("datos", JSON.stringify({ titulo: e.directo ? (c ? c.n : d.titulo) : d.titulo, sub: d.sub || "", directo: e.directo, canales: e.canales.length,
+    ...(c && e.directo ? { numero: e.canales.length > 1 ? e.actual + 1 : undefined, programa: c.pt, ini: c.pi, fin: c.pf, luego: c.ps, luegoIni: c.psi } : {}), partido: paneles.has(e.clave) }));
+}
+
 /** Abrir lo que toca (con la posición de inicio, si es una peli o un capítulo). */
 function cargar() {
   const e = estado;
@@ -189,8 +210,9 @@ function cargar() {
   mpv("set_property", "demuxer-lavf-analyzeduration", e.directo ? 1 : 0);
   mpv("set_property", "force-media-title", e.titulo);
   mpv("loadfile", e.urls[e.intento], "replace");
-  mpv("set_property", "title", e.titulo + " — TV, series y películas");
-  if (!e.reconectando && !e.seguidos) texto(`Abriendo ${e.titulo}…`, 8000);      // (al empezar lo sustituye el nombre del canal)
+  mpv("set_property", "title", e.titulo + " — Telón");
+  decirDatos();
+  if (!e.reconectando && !e.seguidos) texto(e.directo ? "Conectando…" : `Abriendo ${e.titulo}…`, 8000);      // (se quita al empezar)
 }
 
 function evento(m) {
@@ -209,7 +231,8 @@ function evento(m) {
   } else if (m.event === "file-loaded") {
     e.bien.add(e.clave); e.fallos.delete(e.clave);
     e.inicio = 0; e.vistoDesde = Date.now();
-    if (e.directo && !e.reconectando) infoCanal(); else texto("", 1);
+    texto("", 1);
+    if (e.directo && !e.reconectando) infoCanal(); else if (!e.reconectando) telon("controles");
     e.reconectando = false;
     for (const s of e.datos.subtitulos || []) mpv("sub-add", s.u, "auto", s.n || "Subtítulos");        // archivos .srt aparte (cine gratis)
     if (e.directo && e.datos.ajustes?.stats && !e.conDatos) { e.conDatos = true; mpv("script-binding", "stats/display-stats-toggle"); }
@@ -267,13 +290,13 @@ function seCorto(razon) {
     e.seguidos++; e.reconectando = e.cortes > 0;
     if (!seVeia) e.intento = 0;
     registro.apuntar(seVeia ? `El servidor cortó «${e.titulo}» (${razon}): se vuelve a pedir` : `«${e.titulo}» no abre: otro intento (${e.seguidos})`);
-    texto("↻ Reconectando…", espera + 4000);
+    texto("Reconectando…", espera + 4000);
     e.reintento = setTimeout(() => { if (estado === e && !cerrandose) cargar(); }, espera);
     return;
   }
   e.fallos.add(e.clave); if (!e.cortes) e.bien.delete(e.clave);
   registro.apuntar(`No se puede reproducir: ${e.titulo}`);
-  texto(`⚠ No se puede reproducir «${e.titulo}».` + (e.directo && e.canales.length > 1 ? "\nPrueba otro canal con ▲ ▼" : ""), 8000);
+  texto(`No se puede reproducir «${e.titulo}».` + (e.directo && e.canales.length > 1 ? "\nPrueba otro canal con ▲ ▼" : ""), 8000);
   if (e.directo) porQueSeCorta(true);
   else setTimeout(() => { if (estado === e) salir(); }, 4000);
 }
@@ -282,6 +305,8 @@ function seCorto(razon) {
 
 function infoCanal() {
   const e = estado, c = e.canales[e.actual];
+  decirDatos();
+  if (telon("canal")) return e.gratis && !e.libre ? texto("Emisión gratuita: no gasta tu cuenta", 4000) : undefined;
   const n = c ? `${e.actual + 1}. ` : "";
   texto(`${n}${c ? c.n : e.titulo}${e.gratis && !e.libre ? "  ·  emisión gratuita" : ""}${c && c.a ? "\n" + c.a : ""}`, 4000);
 }
@@ -310,6 +335,7 @@ function irACanal(i) {
 /** Teclas de mpv-config/input.conf (y órdenes del mando del móvil). */
 function tecla(accion, valor) {
   const e = estado;
+  if (accion === "listo") { if (!conTelon) { conTelon = true; decirDatos(); if (e && e.directo && !e.vistoDesde) telon("canal"); } return; }
   if (!e) return;
   if (panel && (accion === "canal" || accion === "rueda")) return moverPanel(accion === "rueda" ? -Number(valor) * 2 : -Number(valor) * 6);
   switch (accion) {
@@ -326,7 +352,7 @@ function tecla(accion, valor) {
       tNumero = setTimeout(() => { const n = parseInt(numero, 10); numero = ""; if (n >= 1 && n <= e.canales.length) irACanal(n - 1); else texto("No hay canal " + n); }, 1400);
       break;
     case "anterior": if (e.previo >= 0) irACanal(e.previo); break;
-    case "info": if (e.directo) infoCanal(); else mpv("show-progress"); break;
+    case "info": if (e.directo) infoCanal(); else if (!telon("controles")) mpv("show-progress"); break;
     case "panel": panel && panel.tipo === "partido" ? quitarPanel() : ponerPanel(); break;
     case "ayuda": panel && panel.tipo === "ayuda" ? quitarPanel() : abrirPanel("ayuda", AYUDA); break;
     case "diagnostico": porQueSeCorta(); break;
@@ -352,6 +378,7 @@ const paneles = new Map();       // clave del canal → HTML ("" = sin partido)
 function panelPartido(clave, html) {
   if (!html) paneles.delete(clave);
   else { paneles.set(clave, html); if (paneles.size > 40) paneles.delete(paneles.keys().next().value); }
+  if (estado && clave === estado.clave) telon("partido", html ? "si" : "no");
   if (estado && clave === estado.clave && panel && panel.tipo === "partido") html ? ponerPanel() : quitarPanel();
 }
 
@@ -365,7 +392,7 @@ function lineasAss(html, ancho = CARACTERES) {
   const e = { b: 0, small: 0, tt: 0, color: [] };
   const estilo = () => {
     const c = (e.color.at(-1) || "#ffffff").replace("#", "");
-    return `{\\b${e.b ? 1 : 0}\\fs${e.small ? 15 : 19}\\fn${e.tt ? MONO : "sans-serif"}\\1c&H${c.slice(4, 6)}${c.slice(2, 4)}${c.slice(0, 2)}&}`;
+    return `{\\b${e.b ? 1 : 0}\\fs${e.small ? 15 : 19}\\fn${e.tt ? MONO : "Telon Texto"}\\1c&H${c.slice(4, 6)}${c.slice(2, 4)}${c.slice(0, 2)}&}`;
   };
   const saltar = () => { lineas.push(actual); actual = ""; largo = 0; };
   for (const [, etiqueta, texto] of String(html).matchAll(/<([^>]+)>|([^<]+)/g)) {
@@ -408,11 +435,11 @@ function pintarPanel() {
   const max = Math.max(0, panel.lineas.length - VISIBLES);
   panel.desde = Math.max(0, Math.min(max, panel.desde));
   const ancho = Math.round(ALTO * osd.w / osd.h), franja = Math.min(ANCHO, ancho - 20), x = ancho - franja;
-  const ev = [`{\\an7\\pos(${x},0)\\bord0\\shad0\\1c&H181310&\\1a&H16&\\p1}m 0 0 l ${franja} 0 l ${franja} ${ALTO} l 0 ${ALTO}{\\p0}`];
+  const ev = [`{\\an7\\pos(${x},0)\\bord0\\shad0\\1c&H120E10&\\1a&H16&\\p1}m 0 0 l ${franja} 0 l ${franja} ${ALTO} l 0 ${ALTO}{\\p0}`];
   panel.lineas.slice(panel.desde, panel.desde + VISIBLES).forEach((l, i) => {
     if (l) ev.push(`{\\an7\\pos(${x + 20},${18 + i * LINEA})\\q2\\bord0\\shad0}${l}`);
   });
-  const pie = (max ? `▲ ▼ mover (${Math.round(panel.desde / max * 100)} %)  ·  ` : "") + "Esc cerrar";
+  const pie = (max ? `▲ ▼ mover (${Math.round(panel.desde / max * 100)} %)     ` : "") + "Esc cerrar";
   ev.push(`{\\an7\\pos(${x + 20},${ALTO - 34})\\q2\\bord0\\shad0\\fs15\\1c&HA69FA0&}${pie}`);
   mandar({ name: "osd-overlay", id: 1, format: "ass-events", data: ev.join("\n"), res_x: ancho, res_y: ALTO, z: 10 });
 }
@@ -436,7 +463,7 @@ async function porQueSeCorta(solo = false) {
   const r = await diagnostico.analizar({ url: e.urls[e.intento] || e.urls[0], recibe: media(e.recibe.slice(-30)), necesita: e.necesita, reconexiones: e.cortes });
   if (estado !== e) return;
   const esc = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
-  if (solo) texto(`⚠ No se puede reproducir «${e.titulo}».\n${r.conclusion}`, 12_000);
+  if (solo) texto(`No se puede reproducir «${e.titulo}».\n${r.conclusion}`, 12_000);
   else if (panel && panel.tipo === "diagnostico")
     abrirPanel("diagnostico", `<b>¿Por qué se corta?</b><br><br><font color="#ffcc66">${esc(r.conclusion)}</font><br><br>${r.lineas.map(esc).join("<br>")}`);
 }
@@ -446,7 +473,7 @@ function avisoPartido(t) {
   if (!proceso) return;
   const l = lineasAss(t, 90);
   mandar({ name: "osd-overlay", id: 2, format: "ass-events", res_y: ALTO, z: 5,
-    data: l.map((x, i) => `{\\an8\\pos(${Math.round(ALTO * osd.w / osd.h / 2)},${24 + i * 28})\\q2\\bord4\\3c&H383226&}${x}`).join("\n"), res_x: Math.round(ALTO * osd.w / osd.h) });
+    data: l.map((x, i) => `{\\an8\\pos(${Math.round(ALTO * osd.w / osd.h / 2)},${24 + i * 28})\\q2\\bord10\\3c&H120E10&}${x}`).join("\n"), res_x: Math.round(ALTO * osd.w / osd.h) });
   clearTimeout(tAviso);
   tAviso = setTimeout(() => mandar({ name: "osd-overlay", id: 2, format: "none", data: "" }), 10_000);
 }
@@ -457,7 +484,7 @@ function terminar() {
   const e = estado, otra = porAbrir;
   if (e) clearTimeout(e.reintento);
   if (otra) guardarSitio();
-  proceso = null; tubo = null; buffer = ""; panel = null; cerrandose = false; porAbrir = null; estado = null;
+  proceso = null; tubo = null; conTelon = false; buffer = ""; panel = null; cerrandose = false; porAbrir = null; estado = null;
   if (otra) return abrir(otra);                             // se pidió otra cosa mientras se cerraba
   alCerrarse();
   let hecho = Promise.resolve();

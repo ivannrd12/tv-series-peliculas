@@ -40,7 +40,7 @@ public class GolesServicio extends Service {
         if (Build.VERSION.SDK_INT >= 26)
             nm.createNotificationChannel(new NotificationChannel("goles-siguiendo", "Siguiendo partidos", NotificationManager.IMPORTANCE_MIN));
         Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(this, "goles-siguiendo") : new Notification.Builder(this);
-        Notification n = b.setSmallIcon(android.R.drawable.star_on).setContentTitle("Siguiendo los partidos de tus equipos")
+        Notification n = b.setSmallIcon(R.drawable.ic_telon).setContentTitle("Siguiendo los partidos de tus equipos")
                 .setContentText("Te avisaré de los goles (Ajustes → Deportes para quitarlo)").setOngoing(true).build();
         if (Build.VERSION.SDK_INT >= 34) startForeground(NOTI, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC);
         else startForeground(NOTI, n);

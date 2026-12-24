@@ -295,7 +295,7 @@ public class GrabacionServicio extends Service {
         if (Build.VERSION.SDK_INT >= 26)
             nm.createNotificationChannel(new NotificationChannel("grabaciones", "Grabaciones", NotificationManager.IMPORTANCE_LOW));
         Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(this, "grabaciones") : new Notification.Builder(this);
-        b.setSmallIcon(android.R.drawable.ic_btn_speak_now).setContentTitle(titulo).setContentText(texto)
+        b.setSmallIcon(R.drawable.ic_telon).setContentTitle(titulo).setContentText(texto)
                 .setOngoing(enCurso).setOnlyAlertOnce(true)
                 .setContentIntent(PendingIntent.getActivity(this, 3, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE));
         if (enCurso) {

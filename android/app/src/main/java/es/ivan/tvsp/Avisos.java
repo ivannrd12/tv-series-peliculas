@@ -84,7 +84,7 @@ public class Avisos extends BroadcastReceiver {
             PendingIntent pi = PendingIntent.getActivity(c, a.optString("id").hashCode(), abrir,
                     PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
             Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(c, CANAL) : new Notification.Builder(c);
-            b.setSmallIcon(android.R.drawable.ic_popup_reminder)
+            b.setSmallIcon(R.drawable.ic_telon)
                     .setContentTitle(a.optString("titulo"))
                     .setContentText(a.optString("texto"))
                     .setStyle(new Notification.BigTextStyle().bigText(a.optString("texto")))

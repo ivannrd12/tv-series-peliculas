@@ -6,7 +6,11 @@
 <script>
   // App en la tele: la web se dibuja con un ancho fijo y Android la ajusta a la pantalla.
   // Más ancho = todo más pequeño (Ajustes → Tamaño de la interfaz).
+  function alCambiarMargenes(arriba, abajo) {       // móvil: lo que ocupan la barra de estado y la de botones (MainActivity.java)
+    var e = document.documentElement.style; e.setProperty("--barra-t", (arriba || 0) + "px"); e.setProperty("--barra-b", (abajo || 0) + "px");
+  }
   try {
+    if (window.Nativo && Nativo.margenes && Nativo.margenes()) alCambiarMargenes.apply(null, Nativo.margenes().split(",").map(Number));
     if (window.Nativo && Nativo.esTele && Nativo.esTele()) {
       var ancho = { pequeno: 1600, normal: 1280, grande: 960 }[localStorage.getItem("tamano") || "normal"] || 1280;
       document.querySelector('meta[name="viewport"]').setAttribute("content", "width=" + ancho + ", user-scalable=no");

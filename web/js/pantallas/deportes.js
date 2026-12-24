@@ -24,7 +24,7 @@ async function mostrarDeportes() {
   const c = marco("Deportes", false, { cartel: destacados.length > 0 });
   const bloque = (l, titulo, id, desde) => filaPartidos(l, titulo, id, "", desde);
   c.innerHTML = `${Destacado.html(destacados)}<div class="debajo">
-    ${bloque(vivos, "Jugándose ahora", "partidos-ahora", 0)}${bloque(luego, vivos.length ? "Más tarde" : "Partidos de hoy", "partidos", vivos.length)}
+    ${vivos.length > 3 ? bloque(vivos, "Jugándose ahora", "partidos-ahora", 0) + bloque(luego, "Más tarde", "partidos", vivos.length) : bloque([...vivos, ...luego], "Partidos de hoy", "partidos", 0)}
     ${filaEquipos()}${bloque(manana, "Mañana", "partidos-manana", vivos.length + luego.length)}
     ${Deportes.activo() && !Deportes.favoritos().length ? `<button class="invita" data-equipos>${icono("estrella")}<span><b>Elige tus equipos</b><small>Sus partidos saldrán los primeros, con su ficha y sus avisos</small></span></button>` : ""}
     <div class="fila-titulo">Canales de deportes</div>${rejillaHTML("Deportes")}</div>`;

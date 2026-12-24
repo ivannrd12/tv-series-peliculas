@@ -12,7 +12,7 @@ function mostrarMio() {
   const filas = [{ titulo: "Seguir viendo", items: seguir }, { titulo: "Tus canales", items: fav.filter(i => i.d).map(i => vista(i)), ver: "#/s/Favoritos" },
     { titulo: "Tus películas y series", items: fav.filter(i => !i.d).map(i => vista(i)), ver: "#/s/Favoritos" },
     { titulo: "Vistos hace poco", items: rec.sort((a, b) => a.d - b.d).map(i => vista(i)), ver: "#/s/Vistos" }].filter(x => x.items.length);
-  c.innerHTML = `<div class="mio-cab"><button id="mio-avatar" title="Cambiar el avatar">${avatarHTML(f)}</button>
+  c.innerHTML = `<div class="mio-arriba"><div class="mio-cab"><button id="mio-avatar" title="Cambiar el avatar">${avatarHTML(f)}</button>
       <div><h2>${esc(f.nombre || "")}</h2><p>${[fav.length ? n(fav.length, "favorito", "favoritos") : "", seguir.length ? `${seguir.length} a medias` : ""].filter(Boolean).join(" y ") || "Aquí irá quedando lo tuyo"}</p>
         <button class="boton" id="cambiar">${icono("gente")}Cambiar de perfil</button></div></div>
     <div class="accesos">
@@ -21,7 +21,7 @@ function mostrarMio() {
       ${HAY_MANDO ? acceso("#/mando", "mando", "Mando", "Maneja la tele o el ordenador") : ""}
       ${acceso("#/fuentes", "lista", "Listas y contenido", resumenFuentes())}
       ${acceso("#/ajustes", "ajustes", "Ajustes", "Reproducción, deportes y aspecto")}
-      ${EN_APP && !EN_ESCRITORIO ? acceso("salir", "cerrar", "Salir de la app", "") : ""}</div>
+      ${EN_APP && !EN_ESCRITORIO ? acceso("salir", "cerrar", "Salir de la app", "") : ""}</div></div>
     ${filas.map(filaHTML).join("")}`;
   activarFilas(c, filas);
   c.querySelectorAll("[data-ir]").forEach(b => b.onclick = () => b.dataset.ir === "salir" ? Nativo.salir() : ir(b.dataset.ir));

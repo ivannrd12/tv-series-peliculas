@@ -65,6 +65,17 @@ public class MainActivity extends Activity {
     private volatile String pendiente;
     private Descargas descargas;
 
+    /** Lo que ocupan las barras del sistema, en píxeles de la web. Se guarda: así la próxima vez ya se pinta bien desde el principio. */
+    private void ponerMargenes(int arriba, int abajo) {
+        float d = getResources().getDisplayMetrics().density;
+        String m = Math.round(arriba / d) + "," + Math.round(abajo / d);
+        if (m.equals(margenes)) return;
+        margenes = m;
+        ajustes.edit().putString("margenes", m).apply();
+        if (web != null) web.evaluateJavascript("window.alCambiarMargenes && alCambiarMargenes(" + m + ")", null);
+    }
+    private volatile String margenes = "";
+
     @Override
     protected void onCreate(Bundle guardado) {
         super.onCreate(guardado);
@@ -77,25 +88,28 @@ public class MainActivity extends Activity {
         }
 
         web = new WebView(this);
-        web.setBackgroundColor(0xFF0B0D12);          // mismo fondo oscuro que la web: sin destello blanco
+        web.setBackgroundColor(0xFF000000);          // mismo fondo oscuro que la web: sin destello blanco
         // La web va dentro de un marco: el marco deja el hueco de las barras del sistema
         android.widget.FrameLayout marco = new android.widget.FrameLayout(this);
-        marco.setBackgroundColor(0xFF0B0D12);
+        marco.setBackgroundColor(0xFF000000);
         marco.addView(web);
         setContentView(marco);
-        // Android 15 dibuja la app debajo de la barra de estado y de la de botones:
-        // se deja ese hueco libre para que no tapen el menú de abajo ni la cabecera.
+        // La imagen va de borde a borde, también por debajo de la barra de estado y de la de botones: lo que
+        // ocupan se le dice a la web (--barra-t y --barra-b en estilo.css), que deja ese sitio a sus botones.
+        // El teclado sí empuja la pantalla hacia arriba. (En Android 10 y anteriores, como siempre: con hueco.)
+        if (Build.VERSION.SDK_INT >= 30) {
+            getWindow().setDecorFitsSystemWindows(false);
+            getWindow().setStatusBarColor(0);
+            getWindow().setNavigationBarColor(0);
+        }
         marco.setOnApplyWindowInsetsListener((v, ins) -> {
-            int izq, arr, der, aba;
             if (Build.VERSION.SDK_INT >= 30) {
                 android.graphics.Insets i = ins.getInsets(android.view.WindowInsets.Type.systemBars()
                         | android.view.WindowInsets.Type.displayCutout());
-                izq = i.left; arr = i.top; der = i.right; aba = i.bottom;
-            } else {
-                izq = ins.getSystemWindowInsetLeft(); arr = ins.getSystemWindowInsetTop();
-                der = ins.getSystemWindowInsetRight(); aba = ins.getSystemWindowInsetBottom();
-            }
-            v.setPadding(izq, arr, der, aba);
+                int teclado = ins.getInsets(android.view.WindowInsets.Type.ime()).bottom;
+                v.setPadding(i.left, 0, i.right, teclado);
+                ponerMargenes(i.top, teclado > 0 ? 0 : i.bottom);
+            } else v.setPadding(ins.getSystemWindowInsetLeft(), ins.getSystemWindowInsetTop(), ins.getSystemWindowInsetRight(), ins.getSystemWindowInsetBottom());
             return ins;
         });
 
@@ -174,8 +188,8 @@ public class MainActivity extends Activity {
         // en vez de dejar una franja negra vacía arriba
         if (!esTele(this)) {
             getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_FULLSCREEN);
-            getWindow().setStatusBarColor(0xFF0B0D12);
-            getWindow().setNavigationBarColor(0xFF0B0D12);
+            getWindow().setStatusBarColor(0xFF000000);
+            getWindow().setNavigationBarColor(0xFF000000);
         }
                 guardarPendiente(getIntent());
         if (esTele(this)) {
@@ -551,6 +565,10 @@ public class MainActivity extends Activity {
                 runOnUiThread(() -> web.evaluateJavascript(js, null));
             }).start();
         }
+
+        /** "arriba,abajo": lo que ocupan las barras del sistema (index.html). */
+        @JavascriptInterface
+        public String margenes() { return Build.VERSION.SDK_INT >= 30 ? ajustes.getString("margenes", "") : ""; }
 
         @JavascriptInterface
         public void salir() {
