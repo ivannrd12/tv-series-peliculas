@@ -79,8 +79,8 @@ async function mostrarDeportes() {
   const hoy = partidosConDatos(), ya = Date.now() / 1000, mas = masDeporte();
   const vivos = hoy.filter(p => p.ini <= ya), luego = hoy.filter(p => p.ini > ya);
   const filas = vivos.length > 3 ? [["Jugándose ahora", vivos], ...filasDeHoy(luego)] : filasDeHoy([...vivos, ...luego]), todos = filas.flatMap(([, l]) => l);
-  // Arriba: el de tu equipo; si no, lo que se está jugando, y si no, lo siguiente
-  const conDatos = [...vivos, ...luego].filter(p => p.m), destacados = [...conDatos.filter(p => p.m.fav), ...conDatos.filter(p => !p.m.fav)].slice(0, 5).map(p => Destacado.dePartido(p));
+  // Arriba: el de tu equipo; luego los de lo que sigues (primero lo que se está jugando) y, si faltan, los demás
+  const peso = p => p.m.fav ? 0 : Deportes.sigue(p.m.liga) ? 1 : 2, destacados = [...vivos, ...luego].filter(p => p.m).sort((a, b) => peso(a) - peso(b)).slice(0, 5).map(p => Destacado.dePartido(p));
   const c = marco("Deportes", false, { cartel: destacados.length > 0 });
   let n = 0;
   const [primera, ...otras] = filas.map(([titulo, l], i) => { const h = filaPartidos(l, titulo, "partidos" + (i || ""), "", n); n += l.length; return h; });

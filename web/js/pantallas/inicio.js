@@ -135,7 +135,7 @@ async function mostrarInicio(suave = false) {
   const primeros = (tipo, orden) => Catalogo.ordenar(Catalogo.filtrar(tipo), orden).slice(0, 24).map(i => vista(i));
   const novedades = Novedades.delPerfil().map(([c, { n }]) => P.has(c)
     ? vista(P.get(c), { nov: n === 1 ? "1 capítulo nuevo" : `${n} capítulos nuevos` }) : null).filter(Boolean);
-  const seguir = aMedias(), partidos = partidosConDatos(), noche = estaNoche();
+  const seguir = aMedias(), partidos = partidosConDatos().slice(0, 24), noche = estaNoche();
   // Cada cosa, una sola vez: el canal que da un partido sale en «Partidos de hoy», y tus canales van los primeros de «Ahora en directo»
   const conPartido = new Set(partidos.flatMap(p => p.canales.map(k => k.c))), todosAhora = canalesAhora(16).map(i => vista(i)), ahora = todosAhora.filter(i => !(i.m && conPartido.has(i.c)));
   const favoritos = Perfil.fav.map(item).filter(Boolean).slice(0, 40), yaSale = new Set(todosAhora.map(i => i.c));
