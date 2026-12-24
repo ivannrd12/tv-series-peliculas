@@ -53,15 +53,15 @@ function mostrarAjustes() {
   const ocultas = Teles.ocultas.length;
 
   const dev = !!Ajustes.valores.desarrollador;
-  const interruptor = (id, titulo, ayuda, si) => `<button class="aj-fila" data-accion="${id}"><span class="txt"><b>${titulo}</b>${ayuda ? `<small>${ayuda}</small>` : ""}</span>
-      <span class="interruptor ${si ? "si" : ""}" role="switch" aria-checked="${!!si}"></span></button>`;
+  const interruptor = (id, titulo, ayuda, si) => `<button class="aj-fila" data-accion="${id}" role="switch" aria-checked="${!!si}"><span class="txt"><b>${titulo}</b>${ayuda ? `<small>${ayuda}</small>` : ""}</span>
+      <span class="interruptor ${si ? "si" : ""}"></span></button>`;
 
   // Primero, lo que usa cualquiera. Lo técnico y lo que borra datos, detrás de «Opciones de desarrollador».
   c.innerHTML = `<div class="ajustes">
     ${grupo("Reproducción", [
       elegir("audio", "Idioma del audio", "Si el vídeo trae varios"),
       elegir("subs", "Subtítulos", "Se ponen solos si el vídeo los trae"),
-      elegir("siguiente", "Siguiente episodio automático"),
+      elegir("siguiente", "Siguiente capítulo automático", "Al acabar uno, se pone el que viene"),
       EN_APP ? elegir("retroceso", "Pausa y retroceso en directo", "Para parar un canal o volver atrás") : "",
       EN_ESCRITORIO ? elegir("pantallaCompleta", "Abrir el vídeo a pantalla completa", "Con F o doble clic se cambia mientras lo ves") : "",
     ])}
@@ -140,7 +140,7 @@ function mostrarAjustes() {
 /** «Burgos, Real Betis · 2 programas» (o qué se puede hacer, si no hay ninguno). */
 function resumenAvisos() {
   const eq = Avisos.algoDeEquipos() ? Avisos.equipos().map(e => e.n) : [], n = Avisos.lista().length - Avisos.programas().length, p = Avisos.programas().length;
-  return [esc(eq.join(", ")), n ? cuenta(n, "partido suelto", "partidos sueltos") : "", p ? cuenta(p, "programa", "programas") : ""].filter(Boolean).join(" · ")
+  return [esc(eq.join(", ")), n ? cuenta(n, "partido suelto", "partidos sueltos") : "", p ? cuenta(p, "programa", "programas") : ""].filter(Boolean).join(", ")
     || "Partidos, goles, tus programas… Ahora, ninguno";
 }
 
@@ -233,7 +233,7 @@ const ACCIONES_AJUSTES = {
     const dia = t => { const d = new Date(t), hoy = new Date(); const ayer = new Date(hoy - 864e5);
       return d.toDateString() === hoy.toDateString() ? "Hoy" : d.toDateString() === ayer.toDateString() ? "Ayer"
         : d.toLocaleDateString("es-ES", { weekday: "short", day: "numeric", month: "short" }); };
-    const filas = h.map(e => `<li class="${e.fuera ? "fuera" : ""}"><b>${dia(e.desde)} · ${hora(e.desde / 1000)}–${e.hasta ? hora(e.hasta / 1000) : "ahora"}</b>
+    const filas = h.map(e => `<li class="${e.fuera ? "fuera" : ""}"><b>${dia(e.desde)}, ${hora(e.desde / 1000)}–${e.hasta ? hora(e.hasta / 1000) : "ahora"}</b>
       <span>${e.fuera ? "⚠ " : ""}${esc(e.donde)}</span></li>`).join("");
     abrirDialogo(`<h3>Historial de uso de la cuenta</h3>
       ${filas ? `<ul class="historial-cuenta" tabindex="0">${filas}</ul>` : `<p>Todavía no se ha apuntado nada. Se mira cada 15 minutos mientras esté activado.</p>`}
@@ -321,9 +321,9 @@ async function elegirEquiposFavoritos() {
 
 /** Competiciones que sigue el perfil: la lista por grupos, con buscador. Las que sigues, con ✓. */
 function elegirCompeticiones() {
-  const fila = (id, n) => `<button class="equipo-fila comp-fila ${Deportes.sigue(id) ? "elegido" : ""}" data-id="${esc(id)}">
+  const fila = (id, n) => `<button class="equipo-fila comp-fila ${Deportes.sigue(id) ? "elegido" : ""}" aria-pressed="${!!Deportes.sigue(id)}" data-id="${esc(id)}">
       ${logoLiga(id) ? `<img src="${esc(logoLiga(id))}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">` : `<span class="sin-logo"></span>`}<span>${esc(n)}</span>
-      <b class="estrella">${Deportes.sigue(id) ? "✓" : "＋"}</b></button>`;
+      <b class="marca-si">${Deportes.sigue(id) ? "✓" : "＋"}</b></button>`;
   const pintar = (filtro = "") => {
     const f = normalizar(filtro), grupos = {};
     for (const [id, [n, g]] of Object.entries(COMPETICIONES))

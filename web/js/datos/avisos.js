@@ -192,7 +192,7 @@ const Avisos = {
         const cuandoEs = aTiempo ? `Empieza a las ${hora(p.ini)}` : "Ya ha empezado";
         return { id: String(p.id).slice(0, 80), t: Math.round((p.ini - antes) * 1000), ini: p.ini,
           titulo: p.partido ? p.titulo : cuandoEs + sin(p),
-          texto: p.partido ? [cuandoEs, p.partido.comp, donde].filter(Boolean).join(" · ") : `En ${donde}${p.motivo ? " · Aviso: " + p.motivo : ""}`,
+          texto: p.partido ? [cuandoEs, p.partido.comp, donde].filter(Boolean).join(", ") : `En ${donde}${p.motivo ? ". Aviso: " + p.motivo : ""}`,
           clave: p.canales[0]?.c || "",
           // De un partido: los escudos y su ficha (allí se elige canal)
           ...(p.partido ? { partido: p.partido.id, logos: [p.partido.local, p.partido.visit].map(logoEquipo) } : {}) };

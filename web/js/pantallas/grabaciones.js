@@ -14,9 +14,9 @@ async function grabarPrograma(canal, ini, fin, titulo) {
   const { necesita, libre } = Grabaciones.espacio(ini, fin);
   const yaEmpezado = ini <= Date.now() / 1000;
   abrirDialogo(`<h3>Grabar «${esc(titulo)}»</h3>
-    <p>${esc(canal.n)} · ${yaEmpezado ? `desde ahora hasta las ${hora(fin)}` : `${cuando(ini, ini + 1)} – ${hora(fin)}`}.
+    <p>${esc(canal.n)}, ${yaEmpezado ? `desde ahora hasta las ${hora(fin)}` : `${cuando(ini, ini + 1)} – ${hora(fin)}`}.
       Se corta sola al terminar (3 minutos de margen).</p>
-    <p>Ocupará unos <b>${mb(necesita)}</b>${isFinite(libre) ? ` · libres: ${mb(libre)}` : ""}.
+    <p>Ocupará unos <b>${mb(necesita)}</b>${isFinite(libre) ? ` y te quedan ${mb(libre)}` : ""}.
       Mientras se graba no se podrá ver otro canal con tu cuenta.</p>
     ${isFinite(libre) && libre < necesita + 300e6 ? `<p class="error">No hay espacio suficiente en ${ESTE_APARATO}.</p>` : ""}
     <div class="dlg-botones"><button class="boton" data-no>Cancelar</button><button class="boton primario" data-si>${icono("grabar")}Grabar</button></div>`,

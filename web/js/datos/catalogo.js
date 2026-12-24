@@ -10,7 +10,7 @@
      c clave · t tipo (TV/Deportes/Películas/Series) · n nombre · l logo/carátula
      a año · cat categoría · g grupo de la lista · u dirección · o orden en la lista
      gen géneros · r nota · sin sinopsis · d ¿directo? · b texto para buscar
-     (series) eps · temps · s ("2T · 12 ep")
+     (series) eps · temps · s ("2T, 12 ep")
    ============================================================================= */
 
 const Catalogo = {
@@ -42,7 +42,7 @@ const Catalogo = {
       serie.eps = eps.map(([t, n, u, tit]) => ({ c: `ep:${nombre}|${t}|${n}`, temp: t, n, u, tit,
         t: `S${String(t).padStart(2, "0")} E${String(n).padStart(2, "0")}` }));
       serie.temps = [...new Set(serie.eps.map(e => e.temp))];
-      serie.s = `${serie.temps.length}T · ${serie.eps.length} ep`;
+      serie.s = `${serie.temps.length}T, ${serie.eps.length} ep`;
       serie.eps.forEach((e, i) => this.episodios.set(e.c, { serie, ep: e, i }));
     }
     if (paquete.epg?.base || !this.epg.base) this.epg = paquete.epg || { base: 0, canales: {} };

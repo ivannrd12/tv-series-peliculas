@@ -82,7 +82,7 @@ function restaurarFoco(forzar = false) {
   const ya = document.activeElement;
   const valido = ya && ya !== document.body && document.contains(ya) && seVe(ya);
   if (reproductorAbierto() || $(".dialogo-capa") || (valido && !forzar)) return;
-  seleccionar(elegidoEnRuta() || $("#play") || $("#destacado .principal") || $(".t-teclas button") || $("#guia-filas .guia-tarjeta") || $("#contenido :is(.tarjeta, .partido, .fp-botones .boton, .resultado, .acceso, .aj-fila)") || $(".perfil")
+  seleccionar(elegidoEnRuta() || $("#play") || $("#destacado .principal") || $(".t-teclas button") || $("#guia-filas .guia-tarjeta") || $("#contenido :is(.tarjeta, .partido, .fp-botones .boton, .resultado, .acceso, .aj-fila)") || $("#contenido .vacio .boton") || $(".perfil") || $("#contenido .chip.activo") || $("#sub .activo")
     || seleccionables().find(e => e.matches("[data-s].activo"))
     || seleccionables().find(e => e.closest("#contenido") && !e.matches("input")) || seleccionables()[0]);        // (pantallas sin nada de eso: que las flechas no se queden mudas)
 }

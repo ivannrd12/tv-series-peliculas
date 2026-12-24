@@ -8,7 +8,7 @@ const Bienvenida = {
     const tele = ES_TELE, pc = EN_ESCRITORIO, movil = ES_MOVIL && !pc;
     const k = t => `<kbd>${t}</kbd>`;
     return [
-      ["tv", "Te damos la bienvenida a Telón", `Canales, deportes, películas y series, cada cosa en su sitio: tu lista, los canales gratis o las dos cosas.`, [
+      ["tv", "Esto es Telón", `Canales, deportes, películas y series, cada cosa en su sitio: tu lista, los canales gratis o las dos cosas.`, [
         "Cada persona de casa tiene su perfil. En tu avatar está <b>Lo mío</b>: favoritos, avisos y ajustes.",
         "En <b>Inicio</b> sale lo que dejaste a medias, lo que echan ahora y los partidos de hoy.",
         "En <b>Buscar</b> encuentras cualquier cosa, aunque la escribas con alguna falta."]],

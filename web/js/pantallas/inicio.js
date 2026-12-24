@@ -20,7 +20,7 @@ Eventos.escuchar("guia", () => { if (enPortada()) repintarSinMover(() => mostrar
 /** La tarjeta de un partido: el duelo si hay datos (colores y escudos); si no, los nombres en un bloque de color. */
 function tarjetaPartido(p, i) {
   const enJuego = p.ini <= Date.now() / 1000, m = p.m, mas = p.canales.length > 1 ? ` y ${p.canales.length - 1} más` : "", canal = p.canales[0]?.n || "";
-  if (m) return `<button class="partido ${enJuego ? "en-juego" : ""} ${m.fav ? "favorito" : ""}" data-p="${i}" data-clave="partido:${i}" aria-label="${esc(`${m.local.n} – ${m.visit.n}`)}">${duelo({ ...m, ini: p.ini, enJuego }, { canal, mas })}</button>`;
+  if (m) return `<button class="partido ${enJuego ? "en-juego" : ""} ${m.fav ? "favorito" : ""}" data-p="${i}" data-clave="partido:${i}" aria-label="${esc(`${m.local.n} – ${m.visit.n}, ${enJuego ? "en directo" : hora(p.ini)}${canal ? ", " + canal : ""}`)}">${duelo({ ...m, ini: p.ini, enJuego }, { canal, mas })}</button>`;
   const [a, b] = p.equipos.split(SEPARA_EQUIPOS), color = Color.deNombre(p.competicion || p.equipos);
   return `<button class="partido ${enJuego ? "en-juego" : ""}" data-p="${i}" data-clave="partido:${i}"><div class="caja duelo sin-datos" style="--c1:${color};--c2:${Color.deNombre(b || a)}">
     <span class="lado izq"><b>${esc(a)}</b></span><span class="vs">${enJuego ? `<i class="directo">En directo</i>` : hora(p.ini)}</span><span class="lado der"><b>${esc(b || "")}</b></span>
@@ -82,6 +82,22 @@ function canalesAhora(n = 12) {
   return [...res.values()];
 }
 
+/** «Esta noche»: lo más largo con foto que empieza en la franja de máxima audiencia en cada canal (los tuyos, primero). De madrugada y ya empezada la noche, nada. */
+function estaNoche(n = 16, d = new Date()) {
+  const ahora = d.getTime() / 1000;
+  if (d.getHours() < 6) return [];
+  const ini = d.setHours(20, 50, 0, 0) / 1000, fin = ini + 3.2 * 3600, P = Catalogo.porClave, res = new Map(), titulos = new Set();
+  const meter = i => {
+    if (!i?.d || res.size >= n || res.has(i.c) || !Catalogo.extra[i.c]) return;
+    const p = programasDe(i.c).filter(([a, b]) => a >= Math.max(ini, ahora) && a <= fin && b - a >= 2400 && Catalogo.extra[i.c][a]?.[0]).sort((x, y) => (y[1] - y[0]) - (x[1] - x[0]))[0];
+    if (!p || titulos.has(p[2]) || partidoDe(i, p[0])) return;
+    titulos.add(p[2]); res.set(i.c, { c: `prog:${i.c}|${p[0]}`, prog: p, de: i, n: tituloPrograma(p[2]), foto: Guia.foto(Catalogo.extra[i.c][p[0]][0]), l: Catalogo.logo(i) });
+  };
+  Perfil.fav.forEach(c => meter(P.get(c))); Perfil.rec.forEach(c => meter(P.get(c)));
+  for (const i of Catalogo.items) { if (res.size >= n) break; if (i.t === "TV") meter(i); }
+  return res.size < 4 ? [] : [...res.values()].sort((a, b) => a.prog[0] - b.prog[0]);
+}
+
 /** Una fila de tarjetas con su título; ver: a dónde lleva «Ver todo»; clase: "diez" (con el puesto en grande). */
 /** Cuántas tarjetas de esas se ven de una vez (y una más). */
 const caben = it => Math.ceil(innerWidth / (it.d || it.ancha ? 236 : innerWidth < 700 ? 116 : 148)) + 1;
@@ -120,24 +136,27 @@ async function mostrarInicio(suave = false) {
   const primeros = (tipo, orden) => Catalogo.ordenar(Catalogo.filtrar(tipo), orden).slice(0, 24).map(i => vista(i));
   const novedades = Novedades.delPerfil().map(([c, { n }]) => P.has(c)
     ? vista(P.get(c), { nov: n === 1 ? "1 capítulo nuevo" : `${n} capítulos nuevos` }) : null).filter(Boolean);
-  const seguir = aMedias(), ahora = canalesAhora(16).map(i => vista(i)), partidos = partidosConDatos();
-  const favoritos = Perfil.fav.map(item).filter(Boolean).slice(0, 40);
+  const seguir = aMedias(), partidos = partidosConDatos(), noche = estaNoche();
+  // Cada cosa, una sola vez: el canal que da un partido sale en «Partidos de hoy», y tus canales van los primeros de «Ahora en directo»
+  const conPartido = new Set(partidos.flatMap(p => p.canales.map(k => k.c))), todosAhora = canalesAhora(16).map(i => vista(i)), ahora = todosAhora.filter(i => !(i.m && conPartido.has(i.c)));
+  const favoritos = Perfil.fav.map(item).filter(Boolean).slice(0, 40), yaSale = new Set(todosAhora.map(i => i.c));
   const filas = [
     ahora.length ? { titulo: "Ahora en directo", items: ahora, ver: "#/s/TV" } : { titulo: "Canales", items: hay("TV") ? primeros("TV", "lista") : [], ver: "#/s/TV" },
     { titulo: "Seguir viendo", items: seguir },
+    { titulo: "Esta noche", items: noche, ver: "#/s/Guía" },
     { titulo: "Capítulos nuevos", items: novedades },
     { titulo: "Descargas", ver: "#/s/Guardado", items: Object.values(bajadas()).map(b => {
       if (P.has(b.clave)) return vista(P.get(b.clave));
       const x = Catalogo.episodios.get(b.clave);
       return x ? vista(x.serie, { c: b.clave, ep: x.ep.t, ancha: true, fondo: fondoDe(x.serie) }) : null;
     }).filter(Boolean) },
-    { titulo: "Tus canales", items: favoritos.filter(i => i.d).map(i => vista(i)), ver: "#/s/Favoritos" },
+    { titulo: ahora.length ? "Más canales tuyos" : "Tus canales", items: favoritos.filter(i => i.d && !yaSale.has(i.c)).map(i => vista(i)), ver: "#/s/Favoritos" },
     { titulo: "Películas recién añadidas", items: hay("Películas") ? primeros("Películas", "recientes") : [], ver: "#/s/Películas" },
     { titulo: "Tu lista de pelis y series", items: favoritos.filter(i => !i.d).map(i => vista(i)), ver: "#/s/Favoritos" },
     { titulo: "Series", items: hay("Series") ? primeros("Series", "recientes") : [], ver: "#/s/Series" },
-    { titulo: "Vistos hace poco", items: Perfil.rec.map(item).filter(Boolean).slice(0, 20).filter((i, n, l) => l.length > 2 || !i.d).sort((a, b) => a.d - b.d).map(i => vista(i)), ver: "#/s/Vistos" },
+    { titulo: "Vistos hace poco", items: Perfil.rec.map(item).filter(i => i && !(i.d && yaSale.has(i.c))).slice(0, 20).sort((a, b) => a.d - b.d).map(i => vista(i)), ver: "#/s/Vistos" },
   ].filter(f => f.items.length);
-  const destacados = Destacado.elegir({ partidos, seguir, ahora, nuevo: paraDestacar() }), nueva = Actualizar.nueva();
+  const destacados = Destacado.elegir({ partidos, seguir, ahora: todosAhora, nuevo: paraDestacar() }), nueva = Actualizar.nueva();
   const firma = JSON.stringify([Deportes.activo() ? Deportes.favoritos().map(e => e.dep + e.id) : [], nueva?.version, destacados.map(d => [d.clave, d.titulo, d.vivo, d.foto]),
     partidos.map(p => [p.equipos, p.ini <= Date.now() / 1000, p.m ? p.m.id : 0, !!p.m?.fav]),
     filas.map(f => [f.titulo, f.items.map(x => [x.c, x.f, Math.round((x.p || 0) * 50), x.e, x.foto, x.l, x.m ? x.m.id : 0])])]);
@@ -145,7 +164,8 @@ async function mostrarInicio(suave = false) {
   estado.firmaInicio = firma;
   const c = marco("Inicio", false, { cartel: destacados.length > 0 }), [primera, ...resto] = filas;
   c.innerHTML = `${Destacado.html(destacados)}<div class="debajo">${nueva ? `<button class="aviso-version" data-version>${icono("bajar")}<span><b>Versión ${esc(nueva.version)} disponible</b><small>Toca para actualizar sin salir de la app</small></span></button>` : ""}
-    ${primera ? filaHTML(primera, 0) : ""}${filaPartidos(partidos, "Partidos de hoy", "partidos", "#/s/Deportes")}${filaEquipos()}${resto.map((f, i) => filaHTML(f, i + 1)).join("")}</div>`;
+    ${primera ? filaHTML(primera, 0) : ""}${filaPartidos(partidos, "Partidos de hoy", "partidos", "#/s/Deportes")}${filaEquipos()}${resto.map((f, i) => filaHTML(f, i + 1)).join("")}
+    ${filas.length ? "" : vacioHTML("tv", "Aún no hay nada que ver", "Añade los canales que emiten en abierto, que son gratis, o la lista de tu proveedor.", "Añadir contenido", "#/fuentes")}</div>`;
   activarFilas(c, filas);
   activarPartidos(c, partidos);
   Destacado.activar(c, destacados, filas.flatMap(f => f.items));

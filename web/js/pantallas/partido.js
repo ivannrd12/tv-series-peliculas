@@ -25,7 +25,7 @@ async function mostrarPartido(id, pedido = false) {
     await Deportes.actualizar().catch(() => {});
     return location.hash.endsWith("/" + id) ? mostrarPartido(id, true) : undefined;
   }
-  if (!f) { c.innerHTML = `<p class="vacio">Este partido ya no está en los datos de hoy ni de mañana.</p>`; return; }
+  if (!f) { c.innerHTML = vacioHTML("deportes", "Este partido ya no está", "Solo se guardan los de hoy y los próximos días.", "Ver los partidos", "#/s/Deportes"); return; }
   const canales = Deportes.canalesDe(f.id);
   const ahora = Date.now() / 1000, empezado = f.ini <= ahora;
   const futbol = esFutbol(f.liga);
@@ -36,6 +36,7 @@ async function mostrarPartido(id, pedido = false) {
   // Colores de cada equipo (los da ESPN) para la cabecera y las barras de la comparativa
   const c1 = Color.tono(colorEquipo(f.local.co, f.local.co2), .34), c2 = Color.tono(colorEquipo(f.visit.co, f.visit.co2, colorEquipo(f.local.co, f.local.co2)), .34);
   c.innerHTML = `<div class="ficha-partido" style="--c1:${c1};--c2:${c2}">
+    <h1 class="leido">${esc(f.local.n)} – ${esc(f.visit.n)}</h1>
     <header class="fp-cabecera">
       ${escudo(f.local, "izq")}
       <div class="fp-centro">
@@ -127,7 +128,7 @@ async function mostrarPartido(id, pedido = false) {
     poner("#fp-otras", [f.local, f.visit].map(e => {
       const l = tablas.map(([n, t]) => [n, t.find(r => r.id === e.id)]).filter(([, r]) => r);
       return l.length ? `<div class="fp-juega"><img src="${esc(logoEquipo(e))}" alt=""><div><b>${esc(e.n)}</b>
-        ${l.map(([n, r]) => `<span>${esc(n)}: ${r.pos}.º · ${r.pts} pts</span>`).join("")}</div></div>` : "";
+        ${l.map(([n, r]) => `<span>${esc(n)}: ${r.pos}.º, ${r.pts} pts</span>`).join("")}</div></div>` : "";
     }).join(""));
   }).catch(() => {});
 
@@ -135,16 +136,16 @@ async function mostrarPartido(id, pedido = false) {
   if (futbol) Promise.all([f.local, f.visit].map(e => Deportes.plantilla(f.liga, e.id).catch(() => []))).then(l => {
     const top = l.map(p => p.filter(j => j.goles > 0).sort((a, b) => b.goles - a.goles).slice(0, 4));
     if (!top[0].length && !top[1].length) return;
-    poner("#fp-mejores", `<div class="eq-mejores">${[f.local, f.visit].map((e, i) => `<div><h3>${esc(e.n)}</h3>${top[i].map(j => `<p><span>${esc(j.n)}</span><b>${j.goles}<small>${j.asis ? ` · ${j.asis} asist.` : ""}</small></b></p>`).join("") || `<p class="fp-nota">Sin datos</p>`}</div>`).join("")}</div>`);
+    poner("#fp-mejores", `<div class="eq-mejores">${[f.local, f.visit].map((e, i) => `<div><h3>${esc(e.n)}</h3>${top[i].map(j => `<p><span>${esc(j.n)}</span><b>${j.goles}<small>${j.asis ? `, ${j.asis} asist.` : ""}</small></b></p>`).join("") || `<p class="fp-nota">Sin datos</p>`}</div>`).join("")}</div>`);
   });
 
   // Forma: últimos 5 de cada uno (de ESPN, el más reciente a la derecha)
   Deportes.racha(f).then(r => {
     const letras = futbol ? { W: "V", D: "E", L: "D" } : { W: "V", L: "D" };
-    poner("#fp-racha", [f.local, f.visit].filter(e => r[e.id]).map(e => `<div class="fp-racha">
+    poner("#fp-racha", [f.local, f.visit].filter(e => r[e.id]?.length).map(e => `<div class="fp-racha">
         <span class="fp-mini"><img src="${esc(logoEquipo(e))}" alt="" onerror="this.remove()"><b>${esc(e.n)}</b></span>
         <span>${[...r[e.id]].map(x => `<i class="r-${x}" title="${{ W: "Victoria", D: "Empate", L: "Derrota" }[x] || ""}">${letras[x] || x}</i>`).join("")}</span></div>`).join("")
-      + (Object.keys(r).length ? `<p class="fp-nota">Últimos 5 partidos; el más reciente, a la derecha.</p>` : ""));
+      + ([f.local, f.visit].some(e => r[e.id]?.length) ? `<p class="fp-nota">Últimos 5 partidos; el más reciente, a la derecha.</p>` : ""));
   }).catch(() => {});
 
   // Enfrentamientos ya jugados: fecha, escudos y marcador (gana en negrita)
@@ -171,7 +172,8 @@ function duracionTexto(seg) {
   const m = Math.round(seg / 60);
   if (m < 60) return `${Math.max(1, m)} min`;
   if (m < 24 * 60) return `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ""}`;
-  return `${Math.round(m / 1440)} días`;
+  const d = Math.round(m / 1440);
+  return d === 1 ? "1 día" : `${d} días`;
 }
 
 /** Color de un equipo (hex de ESPN, sin #) para la ficha; si es casi negro o casi blanco, el alternativo o uno neutro. */
@@ -215,12 +217,12 @@ function textoEstado(f) {
   const d = new Date(f.ini * 1000), hoy = new Date();
   const dia = d.toDateString() === hoy.toDateString() ? "Hoy" : d.toDateString() === new Date(Date.now() + 864e5).toDateString() ? "Mañana"
     : d.toLocaleDateString("es-ES", { weekday: "long", day: "numeric" });
-  return `${dia} · ${hora(f.ini)}`;
+  return `${dia}, ${hora(f.ini)}`;
 }
 
 /** El de la cabecera: la hora en grande con el día encima, o la marca de directo. */
 function estadoGrande(f) {
-  const [dia, h] = textoEstado(f).split(" · ");
+  const [dia, h] = textoEstado(f).split(/, (?=\d+:)/);
   return h ? `<small>${dia}</small>${h}` : /directo/i.test(dia) ? `<span class="directo">En directo</span>` : esc(dia);
 }
 
@@ -229,7 +231,7 @@ function textoRonda(r) {
   r = String(r || "").replace(/-/g, " ");
   const n = (r.match(/(\d+)\s*$/) || [])[1];
   if (/regular season/i.test(r)) return n ? `Jornada ${n}` : "";
-  if (/league stage|league phase/i.test(r)) return `Fase de liga · J${n}`;
+  if (/league stage|league phase/i.test(r)) return `Fase de liga, J${n}`;
   const fijas = [[/round of 32/i, "Dieciseisavos"], [/round of 16/i, "Octavos de final"], [/quarter/i, "Cuartos de final"],
     [/semi/i, "Semifinales"], [/^final$/i, "Final"], [/play-?offs?/i, "Eliminatoria"], [/group/i, "Fase de grupos"]];
   for (const [re, t] of fijas) if (re.test(r)) return t;
@@ -259,11 +261,11 @@ const deZona = z => z.startsWith("el ") ? "del " + z.slice(3) : "de " + z;   // 
 
 /**
  * Qué se juega un equipo, en frases cortas y con números de verdad:
- *   "3.º · 33 pts · puestos de Champions", "A 4 pts del líder", "Saca 2 pts al 5.º (fuera de puestos de Champions)"
+ *   "3.º con 33 pts, puestos de Champions", "A 4 pts del líder", "Saca 2 pts al 5.º (fuera de puestos de Champions)"
  */
 function contextoEquipo(tabla, r) {
   const z = zonaCorta(r.zona), pts = n => `${n} ${n === 1 ? "pt" : "pts"}`;
-  const res = [`${r.pos}.º · ${pts(r.pts)}${z ? " · " + zonaTexto(z).replace(/^el /, "") : ""}`];
+  const res = [`${r.pos}.º con ${pts(r.pts)}${z ? ", " + zonaTexto(z).replace(/^el /, "") : ""}`];
   const orden = [...tabla].sort((a, b) => a.pos - b.pos), i = orden.findIndex(x => x.id === r.id);
   if (i === 0) {
     if (orden[1]) res.push(r.pts === orden[1].pts ? "Líder, empatado a puntos con el 2.º" : `Líder con ${pts(r.pts - orden[1].pts)} de ventaja`);
@@ -292,7 +294,7 @@ function tablaHTML(tabla, marcar = [], futbol = true) {
   let grupo = null;
   const cab = futbol ? `<th>PJ</th><th>G</th><th>E</th><th>P</th><th class="ancha">GF</th><th class="ancha">GC</th><th>DG</th><th>Pts</th>` : `<th>G</th><th>P</th><th>%</th>`;
   return `<div class="fp-tabla-caja" tabindex="0"><table class="fp-tabla">
-    <thead><tr><th></th><th></th><th class="izq">Equipo</th>${cab}</tr></thead>
+    <thead><tr><th><span class="leido">Puesto</span></th><th><span class="leido">Escudo</span></th><th class="izq">Equipo</th>${cab}</tr></thead>
     <tbody>${tabla.map(r => {
       const titulo = !futbol && r.grupo !== grupo ? `<tr class="fp-grupo"><td colspan="6">${esc(r.grupo)}</td></tr>` : "";
       grupo = r.grupo;

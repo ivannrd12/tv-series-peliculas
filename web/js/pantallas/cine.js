@@ -36,7 +36,7 @@ function mostrarCine() {
   let elegidos = paraDestacar(5);
   if (!elegidos.length) elegidos = (filas.at(-1)?.items || []).filter(v => v.l).slice(0, 4);
   const destacados = elegidos.map(v => Destacado.deVista(v)), c = marco("Cine y series", false, { cartel: destacados.length > 0 });
-  if (!filas.length) { c.innerHTML = `<div class="cargando">En tus listas no hay películas ni series.</div>`; return; }
+  if (!filas.length) { c.innerHTML = vacioHTML("peliculas", "No tienes películas ni series", "Tu lista solo trae canales. Puedes añadir otra, tus propios vídeos o tu Jellyfin.", "Añadir contenido", "#/fuentes"); return; }
   c.innerHTML = `${Destacado.html(destacados)}<div class="debajo">${filas.map((f, i) => filaHTML(f, i).replace("</div>", f.genero || f.cat ? `<button class="ver-todo" data-filtro="${i}">Ver todo</button></div>` : "</div>")).join("")}</div>`;
   activarFilas(c, filas);
   c.querySelectorAll("[data-filtro]").forEach(b => b.onclick = () => {

@@ -65,9 +65,10 @@ function reproducirNativo(clave, inicio = 0, canales = null, ocupada = false) {
   const { urls, gratis, libre } = bajada ? { urls: [bajada], gratis: false }
     : d.directo ? Abierto.urlsCanal(clave, d.url, ocupada) : { urls: urlsDe(d.url, false), gratis: Fuentes.aparte(clave), libre: Fuentes.aparte(clave) };
   // Lo gratuito no ocupa la cuenta: no se apunta como «viendo» (no cuenta para la conexión)
-  if (!gratis) Conexion.avisarViendo(d.sub && !d.directo ? `${d.titulo} · ${d.sub}` : d.titulo);
+  if (!gratis) Conexion.avisarViendo(d.sub && !d.directo ? `${d.titulo} · ${d.sub.split(", ")[0]}` : d.titulo);
   Nativo.reproducir(JSON.stringify({
     clave, titulo: d.titulo, sub: capituloCorto(d.sub || ""), directo: d.directo, gratis, libre: !!libre, subtitulos: d.subtitulos || [],
+    sig: capituloCorto(d.sig || ""),             // el capítulo que viene, para la tarjeta del final
     urls,
     inicio, canales: lista, ahora: d.directo ? textoAhora(clave) : "",
     teles: ES_MOVIL ? Teles.lista : [],          // móvil: botón "mandar a la tele" en el reproductor
@@ -98,6 +99,12 @@ function textoAhora(clave) {
   return (a ? `Ahora: ${a[2]} (hasta ${hora(b + a[1] * 60)})` : "") + (s ? `${a ? "\n" : ""}Después: ${hora(b + s[0] * 60)} ${s[2]}` : "");
 }
 
+/** Un capítulo con su nombre, si se sabe (TMDB, el proveedor o tu servidor): "S01 E04, La promesa". */
+function conNombre(serie, e) {
+  const nombre = Detalle.temporadaSabida(serie, e.temp)[e.n]?.titulo || Proveedor.capitulosSabidos(serie.c)[`${e.temp}|${e.n}`]?.titulo || (e.tit ? limpiarTituloCapitulo(e.tit, serie.n) : "");
+  return e.t + (nombre ? ", " + nombre : "");
+}
+
 /** Todo lo necesario para reproducir algo del catálogo (y lo apunta como visto). */
 function datosReproduccion(clave) {
   const x = Catalogo.episodios.get(clave);
@@ -105,7 +112,7 @@ function datosReproduccion(clave) {
     Perfil.visto(x.serie.c); Perfil.ultimoEp(x.serie.c, clave);
     const sig = Catalogo.siguiente(clave), p = Perfil.progreso(clave);
     return { url: x.ep.u, ext: extension(x.ep.u), directo: false, hls: [], pos: p ? p.pos : 0,
-      titulo: x.serie.n, sub: x.ep.t, siguiente: sig ? sig.c : null,
+      titulo: x.serie.n, sub: conNombre(x.serie, x.ep), siguiente: sig ? sig.c : null, sig: sig ? conNombre(x.serie, sig) : "",
       fav: Perfil.esFav(x.serie.c), clave_fav: x.serie.c };
   }
   const it = Catalogo.porClave.get(clave);
@@ -140,7 +147,7 @@ window.alSoltarConexion = soltada => {
 };
 
 /** Android avisa al cerrar el vídeo: se guarda por dónde ibas, se apunta qué funcionó
- *  y, si acabó un episodio, se pone el siguiente. */
+ *  y, si acabó un episodio (o se pidió el siguiente antes de acabar), se pone. */
 window.alSalirDelReproductor = (clave, pos, dur, terminado, resultado) => {
   Vivo.parar(); rep.enPausa = "";
   const d = rep.datos;
@@ -150,7 +157,7 @@ window.alSalirDelReproductor = (clave, pos, dur, terminado, resultado) => {
   if (Conexion.viendoAqui) Conexion.avisarViendo("");    // (lo gratuito no se apuntó: no hay nada que soltar)
   publicarSeguirViendo();
   if (Catalogo.porClave.get(clave)?.d) Perfil.visto(clave);          // el canal en el que se acabó, aunque se entrara por otro
-  if (terminado && d?.siguiente && Ajustes.valores.siguiente) return reproducirNativo(d.siguiente, 0);
+  if (d?.siguiente && (resultado?.siguiente || (terminado && Ajustes.valores.siguiente))) return reproducirNativo(d.siguiente, 0);
   // En las secciones todo sigue igual (filtro, sitio, selección); solo cambia lo que va por lo último visto
   if (location.hash.startsWith("#/s/")) { if (estado.filtros.orden === "vistos") refrescarLista(); return; }
   repintarSinMover();                                // repintar "Seguir viendo", etc., en el mismo sitio

@@ -5,6 +5,7 @@
     al mover el ratón   arriba, el título en grande; abajo, la línea de tiempo y los botones
     al cambiar de canal el faldón: número y nombre, lo que echan, por dónde va y lo siguiente
     avisos              «Reconectando…», «Canal 12…»: una etiqueta arriba
+    al acabar un capítulo, la tarjeta «Siguiente capítulo» (lo mismo que en el móvil y la tele: Siguiente.java)
 
   nativo/reproductor.js le manda los datos con script-message-to telon:
     datos {json}   qué se está viendo       canal {json}   enseñar el faldón
@@ -93,6 +94,7 @@ local function controles(op)
   local x0, x1, y = MARGEN, ANCHO - MARGEN, ALTO - 104
   local ini, fin = tramo()
   local va = math.max(0, math.min(1, (prop.pos - ini) / (fin - ini)))
+  if datos.directo and fin - prop.pos < 12 then va = 1 end           -- en directo de verdad: la línea, llena
   if arrastra == "linea" then va = math.max(0, math.min(1, (raton.x - x0) / (x1 - x0))) end
   local en = arrastra == "linea" or (raton.dentro and math.abs(raton.y - y) < 16)
   local g = en and 8 or 5
@@ -129,10 +131,38 @@ local function controles(op)
   boton("subtitulos", d, by, 31, "Subtítulos", function() mp.commandv("cycle", "sub"); mp.osd_message("") end, op); d = d - 56
   boton("audio", d, by, 31, "Audio", function() mp.commandv("cycle", "audio") end, op); d = d - 56
   if datos.partido then boton("deportes", d, by, 31, "Datos del partido", function() tvsp("panel") end, op); d = d - 56 end
+  if datos.sig then boton("siguiente", d, by, 31, "Siguiente capítulo", function() tvsp("siguiente") end, op); d = d - 56 end
   if datos.directo and (datos.canales or 0) > 1 then
     boton("flecha_abajo", d, by, 26, "Canal anterior", function() tvsp("canal", "-1") end, op); d = d - 48
     boton("flecha_arriba", d, by, 26, "Canal siguiente", function() tvsp("canal", "1") end, op)
   end
+end
+
+--- «Siguiente capítulo»: sale en los últimos 25 segundos (en vídeos de más de 8 minutos). La línea se llena hasta que empieza solo.
+local ANTES, quitada, sale = 25, false, 0
+local function toca()
+  local falta = prop.dur - prop.pos
+  local si = datos.sig and not datos.directo and prop.dur > 480 and falta <= ANTES and falta >= 0
+  if not si then quitada = false end                                -- (si se vuelve atrás, podrá salir otra vez)
+  return si and not quitada and not prop.quieto
+end
+local function tarjeta(op)
+  local w, h = 420, 92
+  local x, y = ANCHO - MARGEN - w + (1 - op) * 40, ALTO - 144 - h   -- por encima de los controles, para que no baile al mover el ratón
+  local en = raton.x >= x and raton.x <= x + w and raton.y >= y and raton.y <= y + h and raton.dentro
+  local cruz = en and raton.x > x + w - 56
+  caja(x, y, w, h, "17120F", .95 * op, 10)
+  if en and not cruz then caja(x, y, w, h, BLANCO, .08 * op, 10) end
+  caja(x + 20, y + 21, 48, 48, BLANCO, op, 24); icono("play", x + 46, y + 45, 22, NEGRO, op)
+  texto(x + 86, y + 35, "Siguiente capítulo", 18, { an = 4, op = .7 * op })
+  texto(x + 86, y + 60, datos.sig, 28, { an = 4, grande = true, op = op, ancho = w - 86 - 62 })
+  texto(x + w - 32, y + 44, "×", 34, { an = 5, op = (cruz and 1 or .7) * op })
+  if datos.sigSolo then
+    caja(x + 10, y + h - 4, w - 20, 4, BLANCO, .2 * op, 2)
+    caja(x + 10, y + h - 4, math.max(4, (w - 20) * math.min(1, 1 - (prop.dur - prop.pos) / ANTES)), 4, ROJO, op, 2)
+  end
+  zonas[#zonas + 1] = { x, y, x + w, y + h, function() tvsp("siguiente") end, fija = true }
+  zonas[#zonas + 1] = { x + w - 56, y, x + w, y + h, function() quitada = true end, fija = true }
 end
 
 --- El faldón del canal: lo mismo que en la tele (android: Rotulo.java).
@@ -162,6 +192,9 @@ local function pintar()
   alfa = alfa + (meta - alfa) * .45; if math.abs(meta - alfa) < .04 then alfa = meta end
   if alfa > 0 then controles(alfa)
   elseif t < faldon and datos.titulo then pintarFaldon(math.min(1, (faldon - t) * 3)) end
+  local siguiente = toca()
+  sale = siguiente and math.min(1, sale + .2) or 0
+  if siguiente then tarjeta(sale) end
   if prop.pausa and alfa > .5 and not arrastra then
     caja(ANCHO / 2 - 46, ALTO / 2 - 46, 92, 92, BLANCO, .95, 46); icono("play", ANCHO / 2 + 3, ALTO / 2, 42, NEGRO, 1)
     zonas[#zonas + 1] = { ANCHO / 2 - 46, ALTO / 2 - 46, ANCHO / 2 + 46, ALTO / 2 + 46, function() mp.commandv("set", "pause", "no") end }
@@ -185,8 +218,8 @@ local pulso
 local function latir()
   pintar()
   local t = mp.get_time()
-  local mueve = arrastra or (alfa > 0 and alfa < 1) or (t < faldon and faldon - t < .4) or (t < visto) ~= (alfa == 1)
-  local hay = alfa > 0 or t < faldon or (aviso and t < aviso.hasta) or prop.pausa
+  local mueve = arrastra or (alfa > 0 and alfa < 1) or (t < faldon and faldon - t < .4) or (t < visto) ~= (alfa == 1) or (sale > 0 and sale < 1)
+  local hay = alfa > 0 or t < faldon or (aviso and t < aviso.hasta) or prop.pausa or sale > 0
   pulso:kill()
   if mueve then pulso.timeout = .033; pulso:resume() elseif hay then pulso.timeout = .25; pulso:resume() elseif capa.data ~= "" then pulso.timeout = .1; pulso:resume() end
 end
@@ -202,8 +235,7 @@ local function mirarRaton()
 end
 --- Dónde cuentan los clics: en los controles, si se ven; en lo demás, se queda como estaba (doble clic: pantalla completa).
 local function enZona()
-  if alfa < .3 then return nil end
-  for i = #zonas, 1, -1 do local z = zonas[i]; if raton.x >= z[1] and raton.x <= z[3] and raton.y >= z[2] and raton.y <= z[4] then return z end end
+  for i = #zonas, 1, -1 do local z = zonas[i]; if (alfa >= .3 or z.fija) and raton.x >= z[1] and raton.x <= z[3] and raton.y >= z[2] and raton.y <= z[4] then return z end end
 end
 local function arrastrar()
   if arrastra == "volumen" then
@@ -240,6 +272,7 @@ mp.add_forced_key_binding("mbtn_left_dbl", "telon-doble", function() end)      -
 -- ---------------------------------------------------------------- lo que cambia
 local function observar(nombre, clave, tipo) mp.observe_property(nombre, tipo, function(_, v) if v == nil then v = tipo == "bool" and false or 0 end; if prop[clave] ~= v then prop[clave] = v; if clave == "pausa" or clave == "vol" or clave == "mudo" or clave == "completa" then if clave ~= "completa" then visto = math.max(visto, mp.get_time() + 1.2) end; ya() end end end) end
 observar("time-pos", "pos", "number"); observar("duration", "dur", "number"); observar("pause", "pausa", "bool"); observar("volume", "vol", "number"); observar("mute", "mudo", "bool"); observar("fullscreen", "completa", "bool")
+mp.observe_property("time-pos", "number", function() if sale == 0 and datos.sig and toca() then ya() end end)      -- (toca la tarjeta: despertar al dibujo)
 mp.observe_property("demuxer-cache-state", "native", function(_, v)
   local r = v and v["seekable-ranges"]
   r = r and r[#r]

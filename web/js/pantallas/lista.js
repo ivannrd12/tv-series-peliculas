@@ -6,14 +6,13 @@
 /** Pantalla para elegir la lista. primera: al instalar la app (sin catálogo todavía). */
 function pantallaLista(primera = false) {
   const f = Lista.fuente;
-  const html = `<div class="lista-config">
-    ${primera ? `<div class="logo grande">TV, series<br>y <b>películas</b></div>
+  const html = `<div class="lista-config ${primera ? "primera" : ""}">
+    ${primera ? `<div class="l-inicio"><div class="logo grande">${MARCA}<span>Telón</span></div>
       <h1>¿Cómo quieres empezar?</h1>
       ${EN_APP ? `<button class="lista-opcion sin-lista" id="sin-lista"><span class="sl-icono">${icono("tv")}</span><span class="crece"><b>Empezar sin lista</b>
-        <small>Canales oficiales en abierto. Gratis, sin cuenta. Luego puedes añadir lo tuyo.</small></span>${icono("flecha_der")}</button>
-      <p class="separa"><span>o añade tu lista</span></p>` : ""}
-      <p class="explica">La lista M3U es la que te da tu proveedor de televisión. Solo se guarda en este aparato.</p>` : `<p class="explica">${f ? `Ahora: <b>${esc(f.tipo === "url" ? Cuenta.ocultar(f.url) : f.nombre)}</b>
-        ${f.entradas ? ` · ${f.entradas.toLocaleString("es-ES")} entradas` : ""}` : "Todavía no hay ninguna lista."}</p>`}
+        <small>Los canales que las cadenas emiten en abierto. Gratis y sin cuenta; luego puedes añadir lo tuyo.</small></span>${icono("flecha_der")}</button>` : ""}</div>
+      <div class="l-lista">${EN_APP ? `<p class="separa"><span>o añade tu lista</span></p>` : ""}
+      <p class="explica">La lista M3U te la da tu proveedor de televisión. Solo se guarda en este aparato.</p>` : `<p class="explica">${f ? `La que tienes ahora: <b>${esc((f.tipo === "url" ? Cuenta.ocultar(f.url) : f.nombre) || "tu lista")}</b>${f.entradas ? `, con ${f.entradas.toLocaleString("es-ES")} títulos` : ""}.` : "Todavía no hay ninguna lista."}</p>`}
     ${ES_TELE || EN_ESCRITORIO ? `<section class="lista-opcion desde-movil">
       <h2>Desde el móvil${ES_TELE ? " (lo más cómodo)" : ""}</h2>
       <div class="qr-fila"><div class="qr" id="qr-lista"></div>
@@ -27,7 +26,7 @@ function pantallaLista(primera = false) {
     <section class="lista-opcion">
       <h2>Con una dirección (URL)</h2>
       <p>Suele ser algo como <code>http://servidor:8080/get.php?username=…&amp;password=…&amp;type=m3u_plus</code></p>
-      <div class="fila-campo"><input id="url-lista" type="url" inputmode="url" autocomplete="off" placeholder="http://…"
+      <div class="fila-campo"><input id="url-lista" type="url" inputmode="url" autocomplete="off" placeholder="http://…" aria-label="Dirección de la lista"
         value="${f?.tipo === "url" && !/\{[UP]\}/.test(f.url) ? esc(f.url) : ""}"><button class="boton primario" id="cargar-url">Cargar</button></div>
     </section>
     <section class="lista-opcion">
@@ -37,13 +36,13 @@ function pantallaLista(primera = false) {
       <input type="file" id="archivo-lista" accept=".m3u,.m3u8,audio/x-mpegurl,audio/mpegurl,application/vnd.apple.mpegurl,text/plain,*/*" hidden>
     </section>
 
-    <div id="estado-lista" class="estado-lista"></div>
+    ${primera ? "</div>" : ""}<div id="estado-lista" class="estado-lista" role="status"></div>
   </div>`;
   if (primera) app.innerHTML = `<div class="pantalla-sola">${html}</div>`;
   else { estado.seccion = ""; marco("Tu lista", true).innerHTML = html; }
 
-  const avisar = (t, clase = "") => { const e = $("#estado-lista"); e.className = "estado-lista " + clase; e.innerHTML = t; };
-  const avance = n => avisar(`<div class="girando"></div> Leyendo la lista… ${n.toLocaleString("es-ES")} entradas`);
+  const avisar = (t, clase = "") => { const e = $("#estado-lista"); e.className = "estado-lista " + clase; e.innerHTML = t; if (t) e.scrollIntoView({ block: "nearest", behavior: "smooth" }); };
+  const avance = n => avisar(`<div class="girando"></div> Leyendo la lista… ${n.toLocaleString("es-ES")} títulos`);
   const hecho = async paquete => {
     const n = c => paquete.items.filter(i => i[1] === c).length;
     if (paquete) nota(`Lista cargada: ${n("T") + n("D")} canales, ${n("P")} películas y ${n("S")} series`);
@@ -102,7 +101,7 @@ async function pintarQrLista(intento = 0) {
 /** Tele y ordenador: un móvil ha mandado su lista. */
 async function recibirLista(fuente) {
   app.innerHTML = `<div class="cargando"><div class="girando"></div><span id="recibiendo">Cargando la lista que has mandado desde el móvil…</span></div>`;
-  const avance = n => { const e = $("#recibiendo"); if (e) e.textContent = `Leyendo la lista… ${n.toLocaleString("es-ES")} entradas`; };
+  const avance = n => { const e = $("#recibiendo"); if (e) e.textContent = `Leyendo la lista… ${n.toLocaleString("es-ES")} títulos`; };
   try {
     const paquete = fuente.tipo === "url" ? await Lista.desdeUrl(fuente.url, avance) : await Lista.desdeGuardada(fuente, avance);
     nota(`Lista cargada: ${paquete.items.length.toLocaleString("es-ES")} elementos`);

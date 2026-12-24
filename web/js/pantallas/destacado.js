@@ -55,7 +55,7 @@ const Destacado = {
   bloque: d => d.tipo === "canal" || d.tipo === "partido" ? "bloque" : "",      // de color liso: la sombra para leer encima es otra
   fondo(d) {
     if (d.tipo === "partido") return `<div class="d-fondo partido-d" style="${coloresDuelo(d.m)}">${Img.html(logoEquipo(d.m.local), "e1")}${Img.html(logoEquipo(d.m.visit), "e2")}<b class="d-hora">${d.vivo ? "VS" : d.hora}</b></div>`;
-    if (d.tipo === "canal") return `<div class="d-fondo canal-d" style="--c:${d.color}">${Img.html(d.logo, d.foto ? "logo-d" : "logo-d solo")}${Img.html(d.foto, "foto-d")}</div>`;
+    if (d.tipo === "canal") return `<div class="d-fondo canal-d" style="--c:${d.color}">${Img.logo(d.logo, d.foto ? "logo-d" : "logo-d solo")}${Img.html(d.foto, "foto-d")}</div>`;
     const v = this.vertical(), ancha = v ? d.limpia && Img.tmdb(d.limpia, "w780") : d.img && Img.fondo(d.img);
     if (ancha || d.img) return `<div class="d-fondo">${Img.html(ancha || Img.tmdb(d.img, "w1280"), "llena")}</div>`;
     return `<div class="d-fondo poster-d" style="--c:${Color.tono(Color.sabido(d.poster), .2) || Color.deNombre(d.titulo)}">${Img.html(Img.tmdb(d.poster, "w780"))}</div>`;

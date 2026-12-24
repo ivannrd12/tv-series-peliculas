@@ -442,8 +442,9 @@ def novedades(nav, srv):
 
 
 CABECERA_BIEN = """(() => {
-  const h = document.querySelector('#titulo'), cab = document.querySelector('.cabecera').getBoundingClientRect();
-  const enteroTitulo = h.scrollWidth <= h.clientWidth + 1;
+  // En Inicio el título es el nombre de la app (el h1 está solo para los lectores de pantalla)
+  const h = [...document.querySelectorAll('#titulo, .cabecera .logo')].find(e => e.offsetParent && e.clientWidth > 2) || document.querySelector('#titulo'), cab = document.querySelector('.cabecera').getBoundingClientRect();
+  const enteroTitulo = h.clientWidth <= 2 || h.scrollWidth <= h.clientWidth + 1;
   const dentro = [...document.querySelectorAll('.cabecera > *')].filter(e => e.offsetParent)
     .every(e => { const r = e.getBoundingClientRect(); return r.left >= cab.left - 1 && r.right <= cab.right + 1; });
   return [enteroTitulo, dentro, h.textContent];
@@ -753,7 +754,7 @@ def deportes(nav, srv):
     a.js("document.querySelector('[data-accion=\"deportes-favoritos\"]').click()"); a.esperar(0.8)
     R.comprobar("equipos de Primera y Segunda para elegir", a.js("document.querySelectorAll('.equipo-fila').length") == 10)
     barsa = a.js("[...document.querySelectorAll('.equipo-fila')].filter(b => b.textContent.includes('Barcelona')).map(b => b.querySelector('small').textContent)")
-    R.comprobar("un equipo que juega en dos competiciones sale una vez, con las dos", barsa == ["LaLiga · Champions League"], barsa)
+    R.comprobar("un equipo que juega en dos competiciones sale una vez, con las dos", barsa == ["LaLiga, Champions League"], barsa)
     a.pag.fill(".buscar-equipo", "champ"); a.esperar(0.2)
     R.comprobar("se puede buscar por competición", a.js("document.querySelectorAll('.equipo-fila').length") == 2)
     a.pag.fill(".buscar-equipo", "burg"); a.esperar(0.2)
@@ -1173,7 +1174,7 @@ def equipo(nav, srv):
     a.ir("#/partido/1001", 1.0)
     R.comprobar("en el móvil nada se sale por la derecha", a.js("Math.max(...[...document.querySelectorAll('.fp-bloque')].map(b => b.getBoundingClientRect().right))") <= 390)
     R.comprobar("en el partido, los goleadores de cada equipo", "Delantero Uno" in a.js("document.querySelector('#fp-mejores').innerText"))
-    R.comprobar("en el partido, cómo van en sus otras competiciones", "Champions League: 5.º · 13 pts" in a.js("document.querySelector('#fp-otras').textContent"))
+    R.comprobar("en el partido, cómo van en sus otras competiciones", "Champions League: 5.º, 13 pts" in a.js("document.querySelector('#fp-otras').textContent"))
     a.js("document.querySelector('.fp-equipo').click()"); a.esperar(0.8)
     R.comprobar("el escudo abre la ficha del equipo", a.js("location.hash") == "#/equipo/529" and a.js("!!document.querySelector('.ficha-equipo')"))
     # NBA y WNBA repiten números para equipos distintos
@@ -1182,7 +1183,7 @@ def equipo(nav, srv):
     a.js("localStorage.setItem('dep:dia:esp.1:2026-01-01', JSON.stringify({ t: 1, datos: [] })); Deportes.limpiar()")
     R.comprobar("los datos de deportes viejos se borran (y los de hoy no)", a.js("!localStorage.getItem('dep:dia:esp.1:2026-01-01') && Object.keys(localStorage).some(k => k.startsWith('dep:dia:'))"))
     a.ir("#/equipo/99999", 0.8)
-    R.comprobar("un equipo que no está: se explica", "No sigues ninguna competición" in a.js("$('#contenido').textContent"))
+    R.comprobar("un equipo que no está: se explica", "No sigues su competición" in a.js("$('#contenido').textContent") and a.js("!!$('#contenido [data-va]')"))
     R.sin_errores(a, "equipo"); a.cerrar()
     t = preparado(nav, tele=True); t.js(GUIA_FALSA); t.js("renovarDeportes()"); t.esperar(0.8)
     for ruta in ["#/partido/1001", "#/equipo/529"]:
@@ -1483,6 +1484,51 @@ def interfaz_nueva(nav, srv):
 
 
 @prueba
+def repaso(nav, srv):
+    print("Pantallas vacías, lo de esta noche, logos y favoritos por grupos")
+    for tele in (False, True):
+        a = preparado(nav, tele=tele); d = "tele" if tele else "móvil"
+        a.js("Perfil.F = {}; Perfil.R = {}; Perfil.P = {}; Perfil.U = {}; Perfil.guardar()")
+        for ruta, dice in (("#/s/Favoritos", "Aún no tienes favoritos"), ("#/s/Vistos", "Aún no has visto nada")):
+            a.ir(ruta, .6); t = a.js("document.querySelector('.vacio')?.innerText || ''")
+            R.comprobar(f"{d}: {ruta} vacío lo explica y ofrece qué hacer", dice in t and a.js("!!document.querySelector('.vacio [data-va]')"), t)
+        if tele: R.comprobar("con el mando ya en su botón", a.js("document.activeElement?.matches('.vacio .boton')"), a.js("document.activeElement?.outerHTML.slice(0, 90)"))
+        a.js("document.querySelector('.vacio [data-va]').click()"); a.esperar(.6)
+        R.comprobar("y el botón lleva a los canales", a.js("decodeURIComponent(location.hash)") == "#/s/TV")
+        a.js("[...['TV', 'Películas'].map(t => Catalogo.items.find(i => i.t === t))].forEach(i => Perfil.alternarFav(i.c))"); a.ir("#/s/Favoritos", .6)
+        g = a.js("[...document.querySelectorAll('.grupos section')].map(s => [s.hidden, s.querySelector('h2').innerText, s.querySelectorAll('.tarjeta').length])")
+        R.comprobar(f"{d}: favoritos, los canales y las pelis cada uno en su grupo", g == [[False, "Canales", 1], [False, "Películas y series", 1]], g)
+        R.sin_errores(a, "vacíos"); a.cerrar()
+    a = preparado(nav); a.js(GUIA_FALSA)
+    # Esta noche: a las 15:00 de hoy, lo largo y con foto que empieza hacia las 22:00; uno por canal y sin repetir
+    r = a.js("""(() => { const d = new Date(); d.setHours(15, 0, 0, 0); const n = new Date(d); n.setHours(22, 0, 0, 0); const base = Catalogo.epg.base, min = Math.round(n / 60000 - base / 60);
+      const c = Catalogo.items.filter(i => i.t === 'TV').slice(0, 6); Catalogo.extra = {};
+      c.forEach((i, k) => { Catalogo.epg.canales[i.c] = [[min - 60, min, 'Noticias'], [min, min + (k === 5 ? 10 : 100), 'Peli ' + (k === 4 ? 0 : k)], [min + 100, min + 160, 'Corto']];
+        Catalogo.extra[i.c] = { [base + min * 60]: ['https://fotos.es/' + k + '.jpg', '', 'Cine'], [base + (min + 100) * 60]: ['', '', ''] }; });
+      const l = estaNoche(16, d); const madrugada = new Date(d); madrugada.setHours(3); const tarde = new Date(d); tarde.setHours(23, 59);
+      return [l.map(x => x.n), estaNoche(16, madrugada).length, estaNoche(16, tarde).length, l.length ? tarjeta(l[0]) : ''] })()""")
+    R.comprobar("esta noche: una por canal, sin repetir ni programas cortos", r[0] == ["Peli 0", "Peli 1", "Peli 2", "Peli 3"], r[0])
+    R.comprobar("de madrugada o ya acabándose la noche no sale", r[1] == 0 and r[2] == 0, r[1:3])
+    R.comprobar("con su hora y su canal", "22:00" in r[3] and "p-hora" in r[3], r[3])
+    # Logos: de un solo color que se pierde en su bloque → en blanco; con una letra dentro, se deja
+    r = a.js("""(() => { const p = f => { const c = document.createElement('canvas'); c.width = c.height = 200; f(c.getContext('2d')); return Color.leer(c); };
+      return [p(x => { x.fillStyle = '#e10000'; x.fillRect(20, 70, 160, 60); }), p(x => { x.fillStyle = '#ff4b98'; x.beginPath(); x.arc(100, 100, 90, 0, 7); x.fill(); x.fillStyle = '#fff'; x.fillRect(75, 50, 50, 100); }), p(x => { x.fillStyle = '#ffffff'; x.fillRect(20, 70, 160, 60); })]; })()""")
+    R.comprobar("un logo rojo liso se pone en blanco; uno con letra dentro, no", r[0].endswith("*") and not r[1].endswith("*") and r[1] and r[2] == "", r)
+    R.comprobar("canal sin logo ni programación: su nombre, una vez", a.js("(() => { const d = document.createElement('div'); d.className = 'canales'; d.innerHTML = tarjeta({ d: true, c: 'x', n: 'Mi canal' }); document.body.append(d); const v = [...d.querySelectorAll('.logo-c b, .c-pie')].filter(e => e.offsetParent).length; d.remove(); return v })()") == 1)
+    # El capítulo siguiente: su nombre va al reproductor (tarjeta del final) y pedirlo antes de acabar lo pone
+    r = a.js("""(async () => { const s = Catalogo.items.find(i => i.t === 'Series' && i.eps.length > 2), [e1, e2] = s.eps, S = () => window.__reproducido;
+      e2.tit = 'La promesa'; await reproducir(e1.c, 0); const v = [S().clave === e1.c, S().sig, S().sub];
+      Ajustes.valores.siguiente = false; alSalirDelReproductor(e1.c, 2800, 2820, true, {}); v.push(S().clave === e1.c);
+      alSalirDelReproductor(e1.c, 900, 2820, false, { siguiente: true }); v.push(S().clave === e2.c, S().sub);
+      Ajustes.valores.siguiente = true; rep.datos.siguiente = e1.c; alSalirDelReproductor(e2.c, 2800, 2820, true, {}); v.push(S().clave === e1.c);
+      const u = s.eps.at(-1); await reproducir(u.c, 0); v.push(S().sig); alSalirDelReproductor(u.c, 0, 0, false, {}); return v })()""")
+    R.comprobar("serie: el reproductor sabe cuál es el capítulo siguiente, con su nombre", r[0] and r[1].endswith(", La promesa") and r[1].startswith("T") and "," not in r[2], r)
+    R.comprobar("con el automático quitado no se pone solo, pero si lo pides, sí", r[3] and r[4] and r[5].endswith("La promesa"), r)
+    R.comprobar("con él puesto, sigue solo; y en el último no hay siguiente", r[6] and r[7] == "", r)
+    R.sin_errores(a, "repaso"); a.cerrar()
+
+
+@prueba
 def buscar(nav, srv):
     print("Buscar: todo a la vez, por tipos, temas y el teclado de la tele")
     a = preparado(nav); a.js(GUIA_FALSA); a.js("renovarDeportes()"); a.esperar(.8)
@@ -1533,7 +1579,7 @@ def diseno(nav, srv):
     t = a.js("document.querySelector('.ficha').innerText")
     R.comprobar("ficha: capítulo con su título, duración y foto", "1. El regreso" in t and "50 min" in t and a.js("!!document.querySelector('.episodio img[src*=\"/s1.jpg\"]') || !!document.querySelector('.ep-foto.sin-imagen')"), t[:300])
     R.comprobar("y el reparto, que lleva a lo suyo", "Ana Actriz" in t and a.js("!!document.querySelector('#f-reparto [data-actor]')"))
-    R.comprobar("el título dibujado se pide a TMDB (y si no carga, queda el escrito)", a.js("!!document.querySelector('.f-titulo h2')"))
+    R.comprobar("el título dibujado se pide a TMDB (y si no carga, queda el escrito)", a.js("!!document.querySelector('.f-titulo h1')"))
     a.js("document.querySelector('[data-actor]').click()"); a.esperar(.6)
     R.comprobar("tocar un actor lo busca", a.js("estado.q") == "Ana Actriz")
     a.js("document.querySelector('#mio2').click()"); a.esperar(.6)

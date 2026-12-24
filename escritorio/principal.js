@@ -203,6 +203,12 @@ async function pruebaReproductor() {
   rep._pulsar("q"); await espera(2000);
   const s = await ventana.webContents.executeJavaScript("__salidas");
   r.al_salir = !rep.abierto() && s.length === 1 && s[0][0] === "c1" && s[0][4].bien.includes("c1") && s[0][4].bien.includes("c2");
+  // Serie: la tecla N (o la tarjeta del final) pide el capítulo siguiente
+  await web("__salidas = []; 1");
+  nativo.llamar("reproducir", [JSON.stringify({ clave: "e1", titulo: "Serie", sub: "T1 E1", sig: "T1 E2, La promesa", directo: false, urls: [b + "/peli.mp4"], canales: [], ajustes: { pantallaCompleta: false } })]);
+  await espera(3000); rep._pulsar("n"); await espera(2000);
+  const z = (await web("__salidas"))[0] || [];
+  r.capitulo_siguiente = !rep.abierto() && z[0] === "e1" && z[3] === false && z[4]?.siguiente === true;
   const ass = rep.lineasAss('<b>a</b><br><font color="#ff0000">b</font>&nbsp;{c');
   r.ass = ass.length === 2 && ass[0].includes("\\b1") && ass[0].endsWith("}a") && ass[1].includes("&H0000ff&") && ass[1].endsWith("\\h\\{c");
   r.ass_parte_lineas = rep.lineasAss("palabra ".repeat(20)).length >= 4;

@@ -11,14 +11,14 @@ function mostrarAvisos() {
   const c = marco("Avisos", true), V = Ajustes.valores;
   const programas = Avisos.programas(), proximos = Avisos.proximos();
   const equipos = Deportes.activo() ? Deportes.favoritos() : [];
-  const tipo = a => a.q ? (TIPOS_AVISO.find(x => x[0] === a.d) || DEPORTES.find(x => x[0] === a.d) || [, ""])[1] : `${esc(Catalogo.porClave.get(a.canal)?.n || "")} · ${cuando(a.ini, a.ini + 1)}`;
-  const inter = (k, t, s, si) => `<button class="aj-fila" data-que="${k}"><span class="txt"><b>${t}</b><small>${s}</small></span><span class="interruptor ${si ? "si" : ""}" role="switch" aria-checked="${!!si}"></span></button>`;
+  const tipo = a => a.q ? (TIPOS_AVISO.find(x => x[0] === a.d) || DEPORTES.find(x => x[0] === a.d) || [, ""])[1] : `${esc(Catalogo.porClave.get(a.canal)?.n || "")}, ${cuando(a.ini, a.ini + 1)}`;
+  const inter = (k, t, s, si) => `<button class="aj-fila" data-que="${k}" role="switch" aria-checked="${!!si}"><span class="txt"><b>${t}</b><small>${s}</small></span><span class="interruptor ${si ? "si" : ""}"></span></button>`;
   const escudo = e => `<img src="${esc(logoEquipo(e))}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">`;
   const dia = ini => { const d = new Date(ini * 1000), k = d.toDateString();
     return (k === new Date().toDateString() ? "Hoy" : k === new Date(Date.now() + 864e5).toDateString() ? "Mañana" : d.toLocaleDateString("es-ES", { weekday: "long", day: "numeric" })) + ", " + hora(ini); };
   const proximo = (p, i) => `<button class="aviso-item" data-prox="${i}">
       <span class="av-img">${p.partido ? escudo(p.partido.local) + escudo(p.partido.visit) : icono("tv")}</span>
-      <span class="txt"><b>${esc(p.titulo)}</b><small>${dia(p.ini)}${p.partido?.comp ? " · " + esc(p.partido.comp) : ""}${p.canales.length ? " · " + esc(p.canales.map(x => x.n).slice(0, 2).join(", ")) : ""}</small></span></button>`;
+      <span class="txt"><b>${esc(p.titulo)}</b><small>${dia(p.ini)}${p.partido?.comp ? ", " + esc(p.partido.comp) : ""}${p.canales.length ? ", en " + esc(p.canales.map(x => x.n).slice(0, 2).join(", ")) : ""}</small></span></button>`;
   const conGoles = !!Nativo.avisosGol;
   c.innerHTML = `<div class="avisos">
     <section class="av-prox"><div class="fila-titulo">${icono("campana")} Lo próximo</div>

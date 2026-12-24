@@ -19,13 +19,13 @@ function mostrarFuentes() {
       <small>${[f.tipo === "gratis" ? Gratis.resumen() : `${n(f.entradas)} ${f.entradas === 1 ? "título" : "títulos"}`, f.fecha ? "al día " + cuando2(f.fecha) : ""].filter(Boolean).join(", ")}</small></span>
       ${f.tipo === "gratis" ? `<button class="boton-icono" data-elegir-gratis title="Elegir países y zona">${icono("editar")}</button>` : ""}
       <button class="boton-icono" data-actualizar="${esc(f.id)}" title="Actualizar">${icono("recargar")}</button>
-      <button class="interruptor-boton" data-alternar="${esc(f.id)}" title="${f.activa === false ? "Encender" : "Apagar"}"><span class="interruptor ${f.activa === false ? "" : "si"}"></span></button>
+      <button class="interruptor-boton" data-alternar="${esc(f.id)}" role="switch" aria-checked="${f.activa !== false}" aria-label="${esc(f.nombre)}" title="${f.activa === false ? "Encender" : "Apagar"}"><span class="interruptor ${f.activa === false ? "" : "si"}"></span></button>
       <button class="boton-icono" data-quitar="${esc(f.id)}" title="Quitar">${icono("cerrar")}</button></div>`;
   const mas = (id, ic, titulo, texto) => `<button class="aj-fila" data-anadir="${id}">${icono(ic)}<span class="txt"><b>${titulo}</b><small>${texto}</small></span><span class="flecha-der">›</span></button>`;
   c.innerHTML = `<div class="ajustes fuentes">
     <section class="aj-grupo"><h2>Lo que tienes</h2><div class="aj-lista">
       <button class="aj-fila" data-principal>${icono("lista")}<span class="txt"><b>${P ? "Tu lista principal" : "Sin lista principal"}</b>
-        <small>${P ? `${n(Lista.fuente?.entradas || P.items.length)} entradas · la que usa tu cuenta (conexión, caducidad…)` : "Pon aquí la de tu proveedor, si tienes una"}</small></span><span class="valor">${P ? "Cambiar" : "Añadir"}</span><span class="flecha-der">›</span></button>
+        <small>${P ? `${n(Lista.fuente?.entradas || P.items.length)} títulos. De ella salen la conexión y la caducidad` : "Pon aquí la de tu proveedor, si tienes una"}</small></span><span class="valor">${P ? "Cambiar" : "Añadir"}</span><span class="flecha-der">›</span></button>
       ${Fuentes.lista.map(fila).join("")}</div></section>
     <section class="aj-grupo"><h2>Añadir</h2><div class="aj-lista">
       ${EN_APP && !Fuentes.de("gratis") ? mas("gratis", "tv", "Canales gratis", "Los que las cadenas emiten en abierto, por países") : ""}

@@ -124,7 +124,7 @@ final class DiagnosticoCortes {
 
         // 4. El canal
         if (canal.recibe >= 0) {
-            String nec = canal.necesita > 0 ? " · el canal necesita " + mb(canal.necesita / 1e6) : "";
+            String nec = canal.necesita > 0 ? ", y el canal necesita " + mb(canal.necesita / 1e6) : "";
             boolean corto = canal.necesita > 0 ? canal.recibe < canal.necesita * 1.1 : canal.recibe < 1_500_000;
             r.lineas.add((corto ? "✗" : "✓") + " Este canal llega a " + mb(canal.recibe / 1e6) + " Mb/s" + nec);
         }

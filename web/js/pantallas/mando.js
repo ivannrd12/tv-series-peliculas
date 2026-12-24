@@ -11,12 +11,13 @@ function mostrarMando() {
   const c = marco("Mando", true);
   const teles = Teles.app;
   if (!teles.length) {
-    c.innerHTML = `<div class="cargando">No hay ninguna tele ni ordenador con la app en esta Wi‑Fi.<br>Abre allí la app y vuelve a entrar aquí.</div>`;
+    c.innerHTML = vacioHTML("tv", "No encuentro ninguna tele", "Abre la app en la tele o en el ordenador, en esta misma Wi‑Fi, y vuelve a entrar aquí.");
     Teles.buscar(); return;
   }
   let tele = teles.find(t => t.ip === localStorage.getItem("mando-tele")) || Teles.app.find(t => t.ip === Teles.elegida()?.ip) || teles[0];
   const pc = !!tele.pc, alli = pc ? "el ordenador" : "la tele";
-  const b = (o, contenido, clase = "") => `<button class="m-boton ${clase}" data-o="${o}">${contenido}</button>`;
+  const DICE = { arriba: "Arriba", abajo: "Abajo", izq: "Izquierda", der: "Derecha" };
+  const b = (o, contenido, clase = "") => `<button class="m-boton ${clase}" data-o="${o}" ${DICE[o] ? `aria-label="${DICE[o]}"` : ""}>${contenido}</button>`;
   c.innerHTML = `<div class="mando">
     ${teles.length > 1 ? `<div class="chips">${teles.map(t => `<button class="chip ${t.ip === tele.ip ? "activo" : ""}" data-tele="${esc(t.ip)}">${icono(t.pc ? "ordenador" : "tv")} ${esc(t.nombre)}</button>`).join("")}</div>`
       : `<div class="m-tele">${icono(pc ? "ordenador" : "tv")} ${esc(tele.nombre)}</div>`}

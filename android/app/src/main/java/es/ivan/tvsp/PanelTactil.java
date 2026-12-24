@@ -9,6 +9,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.widget.FrameLayout;
 import android.widget.ImageButton;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.SeekBar;
 import android.widget.TextView;
@@ -17,9 +18,10 @@ import android.widget.TextView;
  * Controles táctiles del reproductor en el MÓVIL (en la tele no se usa: allí todo va con el mando).
  *
  *   Arriba:  volver, el título en grande y el capítulo (o lo que echan)
- *   Centro:  −10 s, pausa, +10 s
+ *   Centro:  −10 s, pausa, +10 s (al arrastrar la línea de tiempo, en su lugar, a qué momento se va)
  *   Abajo:   la línea de tiempo y, con su nombre, los botones: directo, audio y más, en la tele, ventana y bloquear
  *
+ * Doble toque a un lado del vídeo: 10 s atrás o adelante, con su destello.
  * Toca la pantalla para enseñarlos; se esconden solos a los 3,5 s.
  * Con el candado puesto no responde a nada hasta que tocas el candado abierto.
  */
@@ -32,9 +34,11 @@ public class PanelTactil {
         void saltar(long ms);
         void irAlDirecto();
         void buscar(float fraccion);      // soltar la línea de tiempo en un punto (0..1)
+        String tiempoEn(float fraccion);  // qué momento es ese punto ("1:02:10", "−2:30"…)
         void mandarALaTele();
         void ajustes();
         void ventanaFlotante();
+        void siguiente();                 // el capítulo que viene
     }
 
     private static final long OCULTAR = 3500;
@@ -47,13 +51,17 @@ public class PanelTactil {
     private final View desbloquear;           // único botón visible con el candado puesto
     private final ImageButton playPausa;
     private final TextView titulo, sub, tiempo, duracion, directo;
+    private final LinearLayout centro, pulso;  // los tres botones · el destello del doble toque
+    private final TextView globo, pulsoTexto;  // a qué momento se va al arrastrar · cuánto se ha saltado
+    private final ImageView pulsoIcono;
+    private long saltado, ultimoSalto;
     private final SeekBar barra;
     private final Handler reloj = new Handler(Looper.getMainLooper());
     private final Runnable ocultar = this::ocultar;
     private boolean bloqueado, arrastrando;
 
     public PanelTactil(Activity act, FrameLayout padre, boolean esDirecto, boolean hayTeles,
-                       boolean hayVentanaFlotante, Acciones acc) {
+                       boolean hayVentanaFlotante, boolean haySiguiente, Acciones acc) {
         this.act = act;
         this.acc = acc;
 
@@ -79,7 +87,7 @@ public class PanelTactil {
         capa.addView(arriba, new FrameLayout.LayoutParams(-1, -2, Gravity.TOP));
 
         // --- Centro ---
-        LinearLayout centro = new LinearLayout(act);
+        centro = new LinearLayout(act);
         centro.setGravity(Gravity.CENTER);
         centro.addView(grande(R.drawable.ic_menos10, 60, v -> { acc.saltar(-10_000); mostrar(); }));
         playPausa = grande(R.drawable.ic_pausa, 78, v -> { acc.pausa(); mostrar(); });
@@ -89,6 +97,10 @@ public class PanelTactil {
         centro.addView(playPausa);
         centro.addView(grande(R.drawable.ic_mas10, 60, v -> { acc.saltar(10_000); mostrar(); }));
         capa.addView(centro, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
+
+        globo = Letra.nueva(act, true, 54, Color.WHITE);
+        globo.setVisibility(View.GONE);
+        capa.addView(globo, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
 
         // --- Abajo: la línea de tiempo y, debajo, los botones con su nombre ---
         LinearLayout pie = new LinearLayout(act);
@@ -104,10 +116,10 @@ public class PanelTactil {
         barra.setThumbTintList(android.content.res.ColorStateList.valueOf(Color.WHITE));
         barra.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(0x99FFFFFF));
         barra.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            @Override public void onProgressChanged(SeekBar s, int p, boolean delUsuario) { if (delUsuario) mostrar(); }
-            @Override public void onStartTrackingTouch(SeekBar s) { arrastrando = true; reloj.removeCallbacks(ocultar); }
+            @Override public void onProgressChanged(SeekBar s, int p, boolean delUsuario) { if (delUsuario) { globo.setText(acc.tiempoEn(p / 1000f)); mostrar(); } }
+            @Override public void onStartTrackingTouch(SeekBar s) { arrastrar(true, s.getProgress() / 1000f); }
             @Override public void onStopTrackingTouch(SeekBar s) {
-                arrastrando = false;
+                arrastrar(false, 0);
                 acc.buscar(s.getProgress() / 1000f);
                 mostrar();
             }
@@ -122,6 +134,7 @@ public class PanelTactil {
         directo.setPadding(dp(12), dp(7), dp(12), dp(7));
         directo.setOnClickListener(v -> { acc.irAlDirecto(); mostrar(); });
         if (esDirecto) acciones.addView(directo, margen(dp(6)));
+        if (haySiguiente) acciones.addView(conNombre(R.drawable.ic_siguiente, "Siguiente capítulo", v -> acc.siguiente()));
         acciones.addView(new View(act), new LinearLayout.LayoutParams(0, 1, 1));
         acciones.addView(conNombre(R.drawable.ic_ajustes, "Audio y más", v -> acc.ajustes()));
         if (hayTeles) acciones.addView(conNombre(R.drawable.ic_tele, "En la tele", v -> acc.mandarALaTele()));
@@ -138,7 +151,47 @@ public class PanelTactil {
         padre.addView(desbloquear, lp);
         desbloquear.setVisibility(View.GONE);
 
+        // --- Destello del doble toque: hacia dónde y cuánto (se ve aunque los controles estén escondidos) ---
+        pulso = new LinearLayout(act);
+        pulso.setOrientation(LinearLayout.VERTICAL);
+        pulso.setGravity(Gravity.CENTER);
+        pulso.setBackground(redondo(0x8C000000));
+        pulsoIcono = new ImageView(act);
+        pulso.addView(pulsoIcono, new LinearLayout.LayoutParams(dp(44), dp(44)));
+        pulsoTexto = Letra.nueva(act, true, 20, Color.WHITE);
+        pulsoTexto.setGravity(Gravity.CENTER);
+        pulso.addView(pulsoTexto);
+        pulso.setVisibility(View.GONE);
+        padre.addView(pulso, new FrameLayout.LayoutParams(dp(124), dp(124)));
+
         capa.setVisibility(View.GONE);
+    }
+
+    /** Mientras se arrastra la línea de tiempo, en el centro se ve a qué momento se va. */
+    void arrastrar(boolean si, float fraccion) {
+        arrastrando = si;
+        reloj.removeCallbacks(ocultar);
+        centro.setVisibility(si ? View.INVISIBLE : View.VISIBLE);
+        globo.setVisibility(si ? View.VISIBLE : View.GONE);
+        if (si) globo.setText(acc.tiempoEn(fraccion));
+    }
+
+    /** Doble toque: un círculo al lado donde se ha tocado con lo que se lleva saltado (varios seguidos se suman). */
+    public void destello(long ms) {
+        long ahora = System.currentTimeMillis();
+        saltado = ahora - ultimoSalto < 1000 && (saltado > 0) == (ms > 0) ? saltado + ms : ms;
+        ultimoSalto = ahora;
+        pulsoIcono.setImageResource(ms > 0 ? R.drawable.ic_mas10 : R.drawable.ic_menos10);
+        pulsoTexto.setText((ms > 0 ? "+" : "−") + Math.abs(saltado) / 1000 + " s");
+        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) pulso.getLayoutParams();
+        lp.gravity = Gravity.CENTER_VERTICAL | (ms > 0 ? Gravity.END : Gravity.START);
+        lp.setMarginStart(dp(84)); lp.setMarginEnd(dp(84));
+        pulso.setLayoutParams(lp);
+        pulso.animate().cancel();
+        pulso.setVisibility(View.VISIBLE);
+        pulso.setAlpha(1); pulso.setScaleX(.86f); pulso.setScaleY(.86f);
+        pulso.animate().scaleX(1).scaleY(1).setStartDelay(0).setDuration(140).withEndAction(() ->
+            pulso.animate().alpha(0).setStartDelay(420).setDuration(220).withEndAction(() -> pulso.setVisibility(View.GONE)));
     }
 
     // ------------------------------------------------------------------
