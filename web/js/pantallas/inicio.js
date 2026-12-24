@@ -150,7 +150,7 @@ async function mostrarInicio(suave = false) {
       const x = Catalogo.episodios.get(b.clave);
       return x ? vista(x.serie, { c: b.clave, ep: x.ep.t, ancha: true, fondo: fondoDe(x.serie) }) : null;
     }).filter(Boolean) },
-    { titulo: "Más canales tuyos", items: favoritos.filter(i => i.d && !yaSale.has(i.c)).map(i => vista(i)), ver: "#/s/Favoritos" },
+    { titulo: ahora.length ? "Más canales tuyos" : "Tus canales", items: favoritos.filter(i => i.d && !yaSale.has(i.c)).map(i => vista(i)), ver: "#/s/Favoritos" },
     { titulo: "Películas recién añadidas", items: hay("Películas") ? primeros("Películas", "recientes") : [], ver: "#/s/Películas" },
     { titulo: "Tu lista de pelis y series", items: favoritos.filter(i => !i.d).map(i => vista(i)), ver: "#/s/Favoritos" },
     { titulo: "Series", items: hay("Series") ? primeros("Series", "recientes") : [], ver: "#/s/Series" },

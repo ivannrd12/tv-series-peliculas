@@ -139,6 +139,7 @@ async function cargarItems(reiniciar, quieta = false) {
     const [canales, otros] = rejilla.children, tarjetas = [...tmp.children];
     r.items.forEach((x, k) => { const s = x.d ? canales : otros; s.hidden = false; s.lastElementChild.append(tarjetas[k]); });
   } else rejilla.append(...tmp.children);
+  rejilla.classList.toggle("apretada", !grupos && !estado.items.some(i => !i.d || i.e || i.m));        // canales sin guía: en el móvil, de dos en dos
   $("#contador").textContent = r.total ? r.total.toLocaleString("es-ES") : "";
   // Búsqueda con faltas: se dice encima de los resultados (en la cabecera taparía el título)
   const aviso = $("#aviso-busqueda");
