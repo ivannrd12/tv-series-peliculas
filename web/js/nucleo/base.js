@@ -159,10 +159,10 @@ function cuando(ini, fin) {
 const $ = (sel, el = document) => el.querySelector(sel);
 const app = document.getElementById("app");
 
-/** Icono de línea (iconos.js) del color del texto. */
+/** Icono (iconos.js) del color del texto. */
 function icono(nombre, extra = "") {
-  const cuerpo = (ICONOS[nombre] || "").replaceAll('"C"', '"currentColor"');
-  return `<svg class="i ${extra}" viewBox="0 0 24 24">${cuerpo}</svg>`;
+  const cuerpo = ICONOS[nombre] || "";
+  return `<svg class="i ${extra}" viewBox="0 0 256 256" aria-hidden="true"><path d="${cuerpo}"/></svg>`;
 }
 
 /** Abre un enlace fuera de la app (YouTube…): en Android lo abre la app que toque. */

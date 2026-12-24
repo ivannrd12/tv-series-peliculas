@@ -4,10 +4,10 @@
    Cada una se puede apagar un rato o quitar. Los datos: datos/fuentes.js.
    ============================================================================= */
 
-const ICONO_FUENTE = { url: "lista", archivo: "lista", gratis: "tv", cine: "peliculas", carpeta: "carpeta", jellyfin: "ordenador" };
+const ICONO_FUENTE = { url: "lista", archivo: "lista", gratis: "tv", carpeta: "carpeta", jellyfin: "ordenador" };
 
 function resumenFuentes() {
-  const n = Fuentes.lista.filter(f => f.tipo !== "cine" && f.activa !== false).map(f => f.nombre);
+  const n = Fuentes.activas().map(f => f.nombre);
   return esc([Catalogo.principal ? "Tu lista" : "", ...n].filter(Boolean).join(", ")) || "Añade listas, canales gratis, tus vídeos…";
 }
 
@@ -16,9 +16,9 @@ function mostrarFuentes() {
   const c = marco("Listas y contenido", true), P = Catalogo.principal, n = x => (x || 0).toLocaleString("es-ES");
   const cuando2 = t => t ? new Date(t).toLocaleString("es-ES", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "";
   const fila = f => `<div class="aj-fila fuente ${f.activa === false ? "apagada" : ""}">${icono(ICONO_FUENTE[f.tipo] || "lista")}<span class="txt"><b>${esc(f.nombre)}</b>
-      <small>${[f.tipo === "gratis" ? Gratis.resumen() : `${n(f.entradas)} ${f.entradas === 1 ? "título" : "títulos"}`, f.fecha ? "al día " + cuando2(f.fecha) : ""].filter(Boolean).join(" · ")}</small></span>
+      <small>${[f.tipo === "gratis" ? Gratis.resumen() : `${n(f.entradas)} ${f.entradas === 1 ? "título" : "títulos"}`, f.fecha ? "al día " + cuando2(f.fecha) : ""].filter(Boolean).join(", ")}</small></span>
       ${f.tipo === "gratis" ? `<button class="boton-icono" data-elegir-gratis title="Elegir países y zona">${icono("editar")}</button>` : ""}
-      ${f.tipo === "cine" ? "" : `<button class="boton-icono" data-actualizar="${esc(f.id)}" title="Actualizar">${icono("recargar")}</button>`}
+      <button class="boton-icono" data-actualizar="${esc(f.id)}" title="Actualizar">${icono("recargar")}</button>
       <button class="interruptor-boton" data-alternar="${esc(f.id)}" title="${f.activa === false ? "Encender" : "Apagar"}"><span class="interruptor ${f.activa === false ? "" : "si"}"></span></button>
       <button class="boton-icono" data-quitar="${esc(f.id)}" title="Quitar">${icono("cerrar")}</button></div>`;
   const mas = (id, ic, titulo, texto) => `<button class="aj-fila" data-anadir="${id}">${icono(ic)}<span class="txt"><b>${titulo}</b><small>${texto}</small></span><span class="flecha-der">›</span></button>`;

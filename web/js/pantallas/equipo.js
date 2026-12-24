@@ -20,15 +20,15 @@ async function mostrarEquipo(clave) {
   const [dep, id] = clave.includes(":") ? [clave.split(":")[0], +clave.split(":")[1]] : ["soccer", +clave];
   const sabido = Deportes.favoritos().find(e => e.id === id && e.dep === dep);
   estado.seccion = "Partido";
-  const c = marco(sabido ? sabido.n : "Equipo", true), ruta = location.hash;
+  const c = marco(sabido ? sabido.n : "Equipo", true, { cartel: true }), ruta = location.hash;
   const sigue = () => location.hash === ruta && document.contains(c);          // ¿se sigue en esta pantalla?
-  c.innerHTML = `<div class="cargando"><span class="girando"></span></div>`;
+  c.innerHTML = `<div class="cargando arriba"><span class="girando"></span></div>`;
   let d;
   try { d = await Deportes.delEquipo(id, dep); }
-  catch (e) { if (sigue()) c.innerHTML = `<p class="vacio">No se pudieron cargar los datos (${esc(e.message)}).</p>`; return; }
+  catch (e) { if (sigue()) c.innerHTML = `<p class="vacio arriba">No se pudieron cargar los datos (${esc(e.message)}).</p>`; return; }
   if (!sigue()) return;
   if (!d.equipo || !d.comps.length) {
-    c.innerHTML = `<p class="vacio">No sigues ninguna competición de este equipo.<br>Se eligen en Ajustes → Deportes → Competiciones.</p>`;
+    c.innerHTML = `<p class="vacio arriba">No sigues ninguna competición de este equipo.<br>Se eligen en Ajustes → Deportes → Competiciones.</p>`;
     return;
   }
   const e = d.equipo, futbol = dep === "soccer";
@@ -46,7 +46,7 @@ async function mostrarEquipo(clave) {
   };
   const conTabla = [liga, ...d.comps.filter(k => k !== liga)].filter(k => k.fila);
   const proximo = p => { const canales = Deportes.partido(p.id) ? Deportes.canalesDe(p.id) : [];
-    return `<button class="eq-partido" data-p="${p.id}" ${Deportes.partido(p.id) ? "" : "disabled"}><small>${fecha(p.ini)} · ${esc(p.comp)}${canales.length ? ` · <b>${esc(canales[0].n)}</b>` : ""}</small>
+    return `<button class="eq-partido" data-p="${p.id}" ${Deportes.partido(p.id) ? "" : "disabled"}><small>${fecha(p.ini)}, ${esc(p.comp)}${canales.length ? ` en <b>${esc(canales[0].n)}</b>` : ""}</small>
       <span class="eq-lados">${lado(p.local)}<i>–</i>${lado(p.visit)}</span></button>`; };
   const [primero, ...resto] = d.proximos;
   const cartel = p => {
@@ -120,7 +120,7 @@ async function mostrarEquipo(clave) {
   info.then(i => {
     if (!sigue()) return;
     if (i && (i.co || i.co2)) { const f = c.querySelector(".ficha-equipo"), c1 = colorEquipo(i.co, i.co2);
-      f.style.setProperty("--c1", c1); f.style.setProperty("--c2", colorEquipo(i.co2, i.co, c1)); }
+      f.style.setProperty("--c1", Color.tono(c1, .24)); f.style.setProperty("--c2", colorEquipo(i.co2, i.co, c1)); }
     poner("#eq-temporada", temporadaHTML(liga.fila, i, futbol, liga.tabla || []));
   });
 

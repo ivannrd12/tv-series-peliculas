@@ -36,11 +36,11 @@ window.alVolverALaApp = () => {
 /** Tele: otro aparato ha cambiado algo de los perfiles (lo avisa su caja): ponerse al día ya. */
 window.alCambioRemoto = () => Sync.ahora();
 
-/** Tele: el móvil (como mando) ha escrito algo: se busca en la pantalla en la que se esté. */
+/** Tele: el móvil (como mando) ha escrito algo: se busca (o se pone en el campo de la ventanita abierta). */
 window.alEscribirDesdeMando = texto => {
   if (reproductorAbierto() || !estado.perfil) return;
-  const campo = $(".dialogo-capa input") || (!$(".dialogo-capa") && $("#q"));
-  if (!campo) return;
+  const campo = $(".dialogo-capa input") || (estado.seccion === "" && $("#contenido input"));
+  if (!campo) return $(".dialogo-capa") ? undefined : buscarTexto(texto);
   campo.readOnly = false; campo.value = texto; campo.dispatchEvent(new Event("input"));
 };
 

@@ -443,7 +443,7 @@ public class Goles extends BroadcastReceiver {
         PendingIntent pi = PendingIntent.getActivity(c, (int) (partido % 1_000_000), new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP).putExtra("partido", partido),
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(c, CANAL) : new Notification.Builder(c);
-        b.setSmallIcon(android.R.drawable.star_on).setContentTitle(titulo).setContentText(texto)
+        b.setSmallIcon(R.drawable.ic_telon).setContentTitle(titulo).setContentText(texto)
                 .setStyle(new Notification.BigTextStyle().bigText(texto)).setContentIntent(pi).setAutoCancel(true);
         android.graphics.Bitmap im = Escudos.traer(c, escudos);
         if (im != null) b.setLargeIcon(im);

@@ -81,15 +81,19 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
     private static final long MARGEN_DIRECTO = 8_000;
 
     // gratis: la primera dirección es la emisión oficial gratuita (canal en abierto): no gasta la cuenta
-    // libre: es de otra fuente (otra lista, cine gratis, tu servidor): ninguna de sus direcciones gasta la cuenta
-    private static class Canal { String clave, nombre, ahora; boolean gratis, libre; List<String> urls = new ArrayList<>(); }
+    // libre: es de otra fuente (otra lista, tu servidor): ninguna de sus direcciones gasta la cuenta
+    private static class Canal { String clave, nombre, ahora, programa, luego; long ini, fin, iniLuego; boolean gratis, libre; List<String> urls = new ArrayList<>(); }
     private static class Tele { String nombre, ip, dlna; int puerto; }   // dlna: tele sin nuestra app (Samsung)
 
     private ExoPlayer player;
     private PlayerView vista;
     private PanelTactil panel;                 // solo en el móvil
     private boolean enTele, enVentana, okLargo;
-    private TextView rotulo, estado, marcador, stats;
+    private Rotulo rotulo;                     // tele: el faldón con el canal y lo que echan
+    private View cabezal;                      // tele, pelis y series: el título, con la barra de tiempo
+    private String nombreSolo = "", subtitulo = "";
+    private static final String EN_DIRECTO = "En directo";
+    private TextView estado, marcador, stats;
     private boolean verStats, conRetroceso = true, parado;
     private long inicioFallos;
     private boolean listoAbierto;                 // el directo normal llegó a verse desde que se abrió
@@ -150,7 +154,8 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
         try {
             JSONObject d = new JSONObject(getIntent().getStringExtra("datos"));
             clave = d.getString("clave");
-            titulo = d.optString("titulo") + (d.optString("sub").isEmpty() ? "" : " · " + d.optString("sub"));
+            nombreSolo = d.optString("titulo"); subtitulo = d.optString("sub");
+            titulo = nombreSolo + (subtitulo.isEmpty() ? "" : " · " + subtitulo);
             directo = d.optBoolean("directo");
             ahora = d.optString("ahora");
             JSONObject aj = d.optJSONObject("ajustes");          // Ajustes de la app
@@ -172,6 +177,7 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
                 Canal k = new Canal();
                 k.clave = c.getString("c"); k.nombre = c.getString("n");
                 k.urls = lista(c.getJSONArray("u")); k.ahora = c.optString("a"); k.gratis = c.optBoolean("g"); k.libre = c.optBoolean("l");
+                k.programa = c.optString("pt"); k.ini = c.optLong("pi") * 1000; k.fin = c.optLong("pf") * 1000; k.luego = c.optString("ps"); k.iniLuego = c.optLong("psi") * 1000;
                 if (k.clave.equals(clave)) canalActual = canales.size();
                 canales.add(k);
             }
@@ -226,10 +232,16 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
         vista.setControllerShowTimeoutMs((int) OCULTAR);
         raiz.addView(vista);
 
-        rotulo = texto(22, Gravity.TOP | Gravity.START);
-        estado = texto(20, Gravity.BOTTOM | Gravity.START);
-        marcador = texto(18, Gravity.TOP | Gravity.END);
-        raiz.addView(rotulo, (FrameLayout.LayoutParams) rotulo.getTag());
+        android.widget.ProgressBar girando = vista.findViewById(androidx.media3.ui.R.id.exo_buffering);
+        if (girando != null) girando.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(PanelTactil.ACENTO));
+        for (int id : new int[]{androidx.media3.ui.R.id.exo_position, androidx.media3.ui.R.id.exo_duration}) {
+            TextView t = vista.findViewById(id);
+            if (t != null) { t.setTypeface(Letra.texto(this)); t.setTextColor(Color.WHITE); }
+        }
+        if (enTele && !directo) construirCabezal(raiz);
+        rotulo = enTele ? new Rotulo(this, raiz) : null;
+        estado = texto(16, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+        marcador = texto(enTele ? 18 : 15, Gravity.TOP | Gravity.END);
         raiz.addView(estado, (FrameLayout.LayoutParams) estado.getTag());
         raiz.addView(marcador, (FrameLayout.LayoutParams) marcador.getTag());
         if (verStats) {
@@ -243,16 +255,38 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
         if (!enTele) {
             panel = new PanelTactil(this, raiz, directo, !teles.isEmpty(),
                     Build.VERSION.SDK_INT >= 26, this);
-            panel.ponerTitulo(titulo);
+            ponerTituloPanel();
         }
     }
 
+    /** Tele, pelis y series: el título en grande arriba, que sale y se va con la barra de tiempo. */
+    private void construirCabezal(FrameLayout raiz) {
+        float dp = getResources().getDisplayMetrics().density;
+        android.widget.LinearLayout c = new android.widget.LinearLayout(this);
+        c.setOrientation(android.widget.LinearLayout.VERTICAL);
+        c.setPadding((int) (56 * dp), (int) (38 * dp), (int) (56 * dp), (int) (60 * dp));
+        c.setBackground(new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0xD9000000, 0x00000000}));
+        TextView t = Letra.nueva(this, true, 42, Color.WHITE), s = Letra.nueva(this, false, 18, 0xD9FFFFFF);
+        t.setText(nombreSolo); s.setText(subtitulo); s.setPadding(0, (int) (8 * dp), 0, 0);
+        c.addView(t);
+        if (!subtitulo.isEmpty()) c.addView(s);
+        c.setVisibility(View.GONE);
+        raiz.addView(cabezal = c, new FrameLayout.LayoutParams(-1, -2, Gravity.TOP));
+        vista.setControllerVisibilityListener((PlayerView.ControllerVisibilityListener) v -> cabezal.setVisibility(enVentana ? View.GONE : v));
+    }
+
+    private void ponerTituloPanel() {
+        Canal c = directo ? canalDeAhora() : null;
+        panel.ponerTitulo(directo ? titulo : nombreSolo, c != null ? c.programa : directo ? "" : subtitulo);
+    }
+    private Canal canalDeAhora() { Canal c = canalActual < canales.size() ? canales.get(canalActual) : null; return c != null && c.clave.equals(clave) ? c : null; }
+
     private TextView texto(int sp, int gravedad) {
-        TextView t = new TextView(this);
-        t.setTextColor(Color.WHITE);
-        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
-        t.setBackgroundColor(0xB0000000);
-        t.setPadding(32, 14, 32, 14);
+        TextView t = Letra.nueva(this, false, sp, Color.WHITE);
+        android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
+        g.setColor(0xCC000000); g.setCornerRadius(8 * getResources().getDisplayMetrics().density);
+        t.setBackground(g);
+        t.setPadding(32, 18, 32, 18);
         t.setVisibility(View.GONE);
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(-2, -2, gravedad);
         lp.setMargins(48, 40, 48, 40);
@@ -397,7 +431,7 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
         if (si) {                                   // en la ventanita: solo el vídeo
             if (panel != null) panel.ocultar();
             ocultarTodo();
-            rotulo.setVisibility(View.GONE);
+            if (rotulo != null) rotulo.quitar();
             estado.setVisibility(View.GONE);
             marcador.setVisibility(View.GONE);
         }
@@ -434,7 +468,7 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
         player.setMediaItem(item.build(), posMs);
         player.prepare();
         player.play();
-        avisar(directo ? cabecera() : titulo, null);
+        avisar(titulo, null);
     }
 
     private void alFallar(PlaybackException error) {
@@ -467,7 +501,7 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
         boolean red = error.errorCode >= 2000 && error.errorCode < 3000;
         if (!directo && red && fallosSeguidos <= 2) {
             final long pos = player.getCurrentPosition();
-            avisar(titulo, "↻ Reconectando…");
+            avisar(titulo, "Reconectando…");
             reloj.postDelayed(() -> { if (player != null) abrirNormal(intento, pos); }, 2000);
             return;
         }
@@ -476,11 +510,8 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
         } else {
             reloj.removeCallbacks(ocultarTodo);
             if (!bien.contains(claveActual())) fallos.add(claveActual());
-            rotulo.setText(titulo + "\n⚠ No se puede reproducir." + (directo ? " Comprobando por qué…" : " Prueba más tarde o con otro canal."));
-            rotulo.setVisibility(View.VISIBLE);
-            if (directo) DiagnosticoCortes.analizar(this, datosCanal(), r -> runOnUiThread(() -> {
-                if (rotulo != null) { rotulo.setText(titulo + "\n⚠ " + r.conclusion); rotulo.setVisibility(View.VISIBLE); }
-            }));
+            decirFallo("No se puede reproducir." + (directo ? " Comprobando por qué…" : " Prueba más tarde o con otro título."));
+            if (directo) DiagnosticoCortes.analizar(this, datosCanal(), r -> runOnUiThread(() -> decirFallo(r.conclusion)));
         }
     }
 
@@ -506,9 +537,9 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
         }
         if (gratis) {                             // canal en abierto: su emisión oficial, sin grabador
             pararGrabador(); fallosSeguidos = 0;
-            if (panel != null) panel.ponerTitulo(titulo);
+            if (panel != null) ponerTituloPanel();
             abrirNormal(0, 0);
-            avisar(cabecera(), libre ? (ahora == null ? "" : ahora) : "Emisión gratuita · no gasta tu cuenta");
+            avisar(titulo, libre ? EN_DIRECTO : "Emisión gratuita: no gasta tu cuenta");
             return;
         }
         apuntarViendo(true);
@@ -524,8 +555,8 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
             urls.add(0, ultimo);
         }
         String original = urls.get(0);
-        avisar(cabecera(), "Conectando…");
-        if (panel != null) panel.ponerTitulo(titulo);
+        avisar(titulo, "Conectando…");
+        if (panel != null) ponerTituloPanel();
         if (original.contains(".m3u8")) { abrirNormal(0, 0); return; }
         if (!conRetroceso) {                     // Ajustes: directo "tal cual", como VLC (sin pausa ni retroceso)
             Diagnostico.apuntar("Abriendo " + titulo + " (sin pausa/retroceso)");
@@ -546,15 +577,10 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
                 } else if (grabador.bytesGrabados() >= 188 * 600) {
                     modoGrabado = true;
                     verDesde(grabador.primerByte());
-                    avisar(cabecera(), "● EN DIRECTO");
+                    avisar(titulo, EN_DIRECTO);
                 } else reloj.postDelayed(this, 40);
             }
         });
-    }
-
-    private String cabecera() {
-        String t = canales.size() > 1 ? (canalActual + 1) + " · " + titulo : titulo;   // número del canal (para teclearlo)
-        return ahora == null || ahora.isEmpty() ? t : t + "\n" + ahora;
     }
 
     /** Volver al canal que se estaba viendo antes (zapping de ida y vuelta). */
@@ -576,7 +602,9 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
         numeroTecleado.append(cifra);
         int n = Integer.parseInt(numeroTecleado.toString());
         String nombre = n >= 1 && n <= canales.size() ? canales.get(n - 1).nombre : "no existe";
-        avisar(numeroTecleado + " · " + nombre, null);
+        if (rotulo != null) { rotulo.ponerCanal(n, nombre, "", 0, 0, ""); rotulo.ponerMarca("", false); }
+        reloj.removeCallbacks(ocultarTodo);
+        reloj.postDelayed(ocultarTodo, OCULTAR);
         reloj.removeCallbacks(irAlNumero);
         reloj.postDelayed(irAlNumero, 1500);
     }
@@ -640,11 +668,8 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
             pararGrabador();
             player.stop();
             reloj.removeCallbacks(ocultarTodo);
-            rotulo.setText(titulo + "\n⚠ El servidor IPTV no responde. Comprobando por qué…");
-            rotulo.setVisibility(View.VISIBLE);
-            DiagnosticoCortes.analizar(this, datosCanal(), r -> runOnUiThread(() -> {
-                if (rotulo != null) { rotulo.setText(titulo + "\n⚠ " + r.conclusion); rotulo.setVisibility(View.VISIBLE); }
-            }));
+            decirFallo("El servidor IPTV no responde. Comprobando por qué…");
+            DiagnosticoCortes.analizar(this, datosCanal(), r -> runOnUiThread(() -> decirFallo(r.conclusion)));
             return;
         }
         if (modoGrabado && grabador != null && grabador.msSinDatos() > 75_000 && ahora - ultimaReconexion > 75_000) {
@@ -688,7 +713,7 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
                 : modoGrabado ? "Cargando 10 s con datos ya descargados: reabriendo en el mismo punto"
                 : "Cargando 60 s (sin pausa/retroceso): reconectando");
         cargandoDesde = 0; quietoDesde = 0;
-        avisar(null, "↻ Recuperando…");
+        avisar(null, "Recuperando la imagen…");
         apuntarCorte();
         if (!modoGrabado) {                       // soltar la conexión, dar 3 s al servidor y volver a abrir
             player.stop();
@@ -704,9 +729,9 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
         long v = grabador.velocidad();
         long margen = v > 0 ? grabador.bytesSinLeer() / v : 0;
         long buf = Math.max(0, player.getBufferedPosition() - player.getCurrentPosition()) / 1000;
-        stats.setText("↓ " + String.format(java.util.Locale.ROOT, "%.1f", v * 8 / 1e6) + " Mb/s · reserva " + buf
-                + " s + " + margen + " s · reconexiones " + grabador.reconexiones + " · cortes " + grabador.cortesReales
-                + (grabador.msSinDatos() > 3000 ? " · ⚠ sin datos " + grabador.msSinDatos() / 1000 + " s" : ""));
+        stats.setText("↓ " + String.format(java.util.Locale.ROOT, "%.1f", v * 8 / 1e6) + " Mb/s, reserva " + buf
+                + " s + " + margen + " s, reconexiones " + grabador.reconexiones + ", cortes " + grabador.cortesReales
+                + (grabador.msSinDatos() > 3000 ? ", sin datos " + grabador.msSinDatos() / 1000 + " s" : ""));
     }
 
     private void saltarDirecto(long ms) {
@@ -714,7 +739,7 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
         saltoPendiente += ms;
         long destino = Math.min(System.currentTimeMillis(), Math.max(horaMasAntigua(), horaViendo() + saltoPendiente));
         long atras = System.currentTimeMillis() - destino;
-        avisar(null, atras < MARGEN_DIRECTO ? "▶ Ir al directo" : "◀ ▶  −" + reloj(atras));
+        avisar(null, atras < MARGEN_DIRECTO ? EN_DIRECTO : "−" + reloj(atras));
         reloj.removeCallbacks(aplicarSalto);
         reloj.postDelayed(aplicarSalto, 700);
     }
@@ -727,7 +752,7 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
 
     /** Ver la grabación desde la hora "destino" (o el directo si es casi ahora). */
     private void irA(long destino) {
-        if (destino >= System.currentTimeMillis() - MARGEN_DIRECTO) { irAlDirecto(); avisar(null, "● EN DIRECTO"); }
+        if (destino >= System.currentTimeMillis() - MARGEN_DIRECTO) { irAlDirecto(); avisar(null, EN_DIRECTO); }
         else verDesde(grabador.byteEnHora(Math.max(destino, horaMasAntigua())));
     }
 
@@ -749,8 +774,8 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
         clave = c.clave; titulo = c.nombre; urls = c.urls; ahora = c.ahora; gratis = c.gratis; libre = c.libre;
         pararGrabador();
         player.stop();
-        avisar(cabecera(), "…");
-        if (panel != null) panel.ponerTitulo(titulo);
+        avisar(titulo, "Conectando…");
+        if (panel != null) ponerTituloPanel();
         reloj.removeCallbacks(abrirCanalElegido);
         boolean seguido = System.currentTimeMillis() - ultimoCambio < 1500;
         ultimoCambio = System.currentTimeMillis();
@@ -768,11 +793,11 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
 
     @Override
     public void pausa() {
-        if (player.isPlaying()) { player.pause(); if (directo) avisar(null, "❚❚ En pausa"); }
+        if (player.isPlaying()) { player.pause(); if (directo) avisar(null, "En pausa"); }
         else {
             if (player.getPlaybackState() == Player.STATE_IDLE) player.prepare();
             player.play();
-            if (directo) avisar(null, retraso() < MARGEN_DIRECTO ? "● EN DIRECTO" : "−" + reloj(retraso()));
+            if (directo) avisar(null, retraso() < MARGEN_DIRECTO ? EN_DIRECTO : "−" + reloj(retraso()));
         }
     }
 
@@ -929,12 +954,13 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
         float dp = getResources().getDisplayMetrics().density;
         panelTexto = new TextView(this);
         panelTexto.setTextColor(Color.WHITE);
+        panelTexto.setTypeface(Letra.texto(this));
         panelTexto.setTextSize(TypedValue.COMPLEX_UNIT_SP, enTele ? 15 : 14);
         panelTexto.setLineSpacing(0, 1.15f);
         int p = (int) (18 * dp);
         panelTexto.setPadding(p, p, p, p);
         panelPartido = new android.widget.ScrollView(this);
-        panelPartido.setBackgroundColor(0xF0101318);
+        panelPartido.setBackgroundColor(0xF2100E12);
         panelPartido.addView(panelTexto);
         panelPartido.setVisibility(View.GONE);
         panelPartido.setFocusable(true);
@@ -943,7 +969,6 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
         if (!enTele) panelTexto.setOnClickListener(v -> cerrarPanelPartido());     // tocar: cerrar
 
         avisoGol = texto(16, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
-        avisoGol.setBackgroundColor(0xE0263238);
         avisoGol.setMaxWidth((int) (560 * dp));
         raiz.addView(avisoGol, (FrameLayout.LayoutParams) avisoGol.getTag());
     }
@@ -1019,7 +1044,7 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
             ultimoDiagnosticoAuto = ahora;
             DiagnosticoCortes.analizar(this, datosCanal(), r -> runOnUiThread(() -> {
                 if (player == null || estado == null) return;
-                estado.setText("⚠ " + r.conclusion + (enTele ? "\n(Más detalles: botón de ajustes → ¿Por qué se corta?)" : ""));
+                estado.setText(r.conclusion + (enTele ? "\nMás detalles: botón de ajustes, «¿Por qué se corta?»" : ""));
                 estado.setVisibility(View.VISIBLE);
                 reloj.removeCallbacks(ocultarTodo);
                 reloj.postDelayed(ocultarTodo, 12_000);
@@ -1155,7 +1180,7 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
         if (k == KeyEvent.KEYCODE_DPAD_CENTER || k == KeyEvent.KEYCODE_ENTER) {
             if (abajo && e.getRepeatCount() == 0) okLargo = false;
             else if (abajo && !okLargo) { okLargo = true; ajustes(); }
-            else if (!abajo && !okLargo) { pausa(); if (directo) avisar(cabecera(), null); else mostrarBarra(); }
+            else if (!abajo && !okLargo) { pausa(); if (directo) avisar(titulo, null); else mostrarBarra(); }
             return true;
         }
         if (k == KeyEvent.KEYCODE_MENU || k == KeyEvent.KEYCODE_SETTINGS) { if (abajo) ajustes(); return true; }
@@ -1201,15 +1226,37 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
 
     private void avisar(String arriba, String abajo) {
         if (enVentana) return;
-        if (arriba != null && enTele) { rotulo.setText(arriba); rotulo.setVisibility(View.VISIBLE); }
-        if (abajo != null) { estado.setText(abajo); estado.setVisibility(View.VISIBLE); }
+        if (rotulo != null) {                    // tele: el faldón
+            if (arriba != null) pintarCanal();
+            if (abajo != null || arriba != null) rotulo.ponerMarca(abajo == null ? "" : abajo, EN_DIRECTO.equals(abajo));
+        } else if (abajo != null) { estado.setText(abajo); estado.setVisibility(View.VISIBLE); }
         reloj.removeCallbacks(ocultarTodo);
         reloj.postDelayed(ocultarTodo, OCULTAR);
     }
 
+    /** El faldón con el canal (número, nombre, lo que echan y lo siguiente) o, en una peli o serie, su título. */
+    private void pintarCanal() {
+        if (!directo) { rotulo.ponerMensaje(nombreSolo, subtitulo); return; }
+        Canal c = canalDeAhora();
+        String prog = c != null ? c.programa : "", luego = c != null ? c.luego : "";
+        long ini = c != null ? c.ini : 0, fin = c != null ? c.fin : 0, ya = System.currentTimeMillis();
+        if (c != null && c.iniLuego > 0 && ya >= c.iniLuego) { prog = c.luego; luego = ""; ini = fin = 0; }     // el programa ha cambiado mientras se veía
+        else if (fin > 0 && ya >= fin) { prog = ""; ini = fin = 0; }
+        rotulo.ponerCanal(canales.size() > 1 ? canalActual + 1 : 0, titulo, prog, ini, fin, luego);
+    }
+
+    /** No se puede ver: se queda en pantalla el porqué (no se esconde solo). */
+    private void decirFallo(String porque) {
+        if (player == null || isFinishing()) return;
+        reloj.removeCallbacks(ocultarTodo);
+        if (rotulo != null) { rotulo.ponerMensaje(directo ? titulo : nombreSolo, porque); rotulo.ponerMarca("", false); }
+        else { estado.setText(titulo + "\n" + porque); estado.setVisibility(View.VISIBLE); }
+    }
+
     private void ocultarTodo() {
-        if (player != null && player.isPlaying()) estado.setVisibility(View.GONE);
-        rotulo.setVisibility(View.GONE);
+        boolean seVe = player != null && player.isPlaying();
+        if (seVe || rotulo != null) estado.setVisibility(View.GONE);
+        if (rotulo != null) rotulo.esconder();
         vista.hideController();
     }
 
@@ -1218,7 +1265,7 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
         if (player == null) return;
         long r = retraso();
         boolean atrasado = modoGrabado && r >= MARGEN_DIRECTO;
-        marcador.setText("−" + reloj(r) + (enTele ? "  ▶ directo" : ""));
+        marcador.setText("−" + reloj(r));
         marcador.setVisibility(atrasado && !enVentana && (enTele || !panel.visible()) ? View.VISIBLE : View.GONE);
         if (panel == null || !panel.visible()) return;
         if (directo) {

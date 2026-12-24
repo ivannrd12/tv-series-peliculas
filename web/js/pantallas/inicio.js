@@ -17,16 +17,14 @@ Eventos.escuchar("deportes", () => {
 // Guía nueva: los "ahora en…" y los partidos cambian
 Eventos.escuchar("guia", () => { if (enPortada()) repintarSinMover(() => mostrarInicio(true)); });
 
+/** La tarjeta de un partido: el duelo si hay datos (colores y escudos); si no, los nombres en un bloque de color. */
 function tarjetaPartido(p, i) {
-  const ahora = Date.now() / 1000, enJuego = p.ini <= ahora, m = p.m;
-  const img = (src, cls = "") => src ? `<img class="${cls}" loading="lazy" src="${esc(src)}" alt="" onerror="this.remove()">` : "";
-  return `<button class="partido ${enJuego ? "en-juego" : ""} ${m && m.fav ? "favorito" : ""}" data-p="${i}" data-clave="partido:${i}">
-    <span class="cuando">${enJuego ? "● En directo" : hora(p.ini)}${m && m.fav ? `<i class="dorado">★</i>` : ""}${m ? img(logoLiga(m.liga), "comp") : ""}</span>
-    ${m ? `<span class="cara">${img(logoEquipo(m.local))}<b>${esc(m.local.n)}</b></span><span class="cara">${img(logoEquipo(m.visit))}<b>${esc(m.visit.n)}</b></span>`
-      : `<b>${esc(p.equipos)}</b>`}
-    <small>${esc([...new Set([p.competicion, p.fase].filter(Boolean))].join(" · "))}</small>
-    <small class="canal">${esc(p.canales[0].n)}${p.canales.length > 1 ? ` y ${p.canales.length - 1} más` : ""}</small>
-  </button>`;
+  const enJuego = p.ini <= Date.now() / 1000, m = p.m, mas = p.canales.length > 1 ? ` y ${p.canales.length - 1} más` : "", canal = p.canales[0]?.n || "";
+  if (m) return `<button class="partido ${enJuego ? "en-juego" : ""} ${m.fav ? "favorito" : ""}" data-p="${i}" data-clave="partido:${i}" aria-label="${esc(`${m.local.n} – ${m.visit.n}`)}">${duelo({ ...m, ini: p.ini, enJuego }, { canal, mas })}</button>`;
+  const [a, b] = p.equipos.split(SEPARA_EQUIPOS), color = Color.deNombre(p.competicion || p.equipos);
+  return `<button class="partido ${enJuego ? "en-juego" : ""}" data-p="${i}" data-clave="partido:${i}"><div class="caja duelo sin-datos" style="--c1:${color};--c2:${Color.deNombre(b || a)}">
+    <span class="lado izq"><b>${esc(a)}</b></span><span class="vs">${enJuego ? `<i class="directo">En directo</i>` : hora(p.ini)}</span><span class="lado der"><b>${esc(b || "")}</b></span>
+    <span class="d-pie"><small class="d-donde">${esc([diaSiNoHoy(p.ini), canal].filter(Boolean).join(", "))}${mas}</small></span></div></button>`;
 }
 
 /** Partidos de hoy: con datos de deportes, sus escudos; los de tus equipos, primero. */
@@ -43,25 +41,36 @@ function abrirPartido(p) {
     return dialogoPrograma(p.canales[0], p.ini, p.equipos, () => reproducir(p.canales[0].c, 0, p.canales.map(x => x.c)));
   reproducir(p.canales[0].c, 0, p.canales.map(x => x.c));
 }
-const filaPartidos = (partidos, titulo = "Partidos de hoy") => partidos.length ? `<div class="fila-titulo">${icono("deportes")} ${titulo}</div>
-    <div class="carril"><div class="fila partidos" id="partidos">${partidos.map(tarjetaPartido).join("")}</div></div>` : "";
+const filaPartidos = (partidos, titulo = "Partidos de hoy", id = "partidos", ver = "", desde = 0) => partidos.length ? `<div class="fila-titulo">${titulo}${ver ? `<button class="ver-todo" data-ver="${ver}">Ver todo</button>` : ""}</div>
+    <div class="carril"><div class="fila partidos" id="${id}">${partidos.map((p, i) => tarjetaPartido(p, i + desde)).join("")}</div></div>` : "";
+/** Tus equipos: sus escudos en fila; llevan a su ficha. */
 function filaEquipos() {
   const equipos = Deportes.activo() ? Deportes.favoritos() : [];
   return equipos.length ? `<div class="mis-equipos">${equipos.map(e => { const k = Deportes.claveEquipo(e.id, e.dep).slice(2);
-    return `<button class="chip-equipo" data-equipo="${esc(k)}" data-clave="equipo:${esc(k)}"><img src="${esc(logoEquipo(e))}" alt="" onerror="this.remove()">${esc(e.n)}</button>`; }).join("")}</div>` : "";
+    return `<button class="chip-equipo" data-equipo="${esc(k)}" data-clave="equipo:${esc(k)}">${Img.html(logoEquipo(e))}<span>${esc(e.n)}</span></button>`; }).join("")}</div>` : "";
 }
 function activarPartidos(c, partidos) {
   c.querySelectorAll(".chip-equipo").forEach(b => b.onclick = () => ir("#/equipo/" + b.dataset.equipo));
   c.querySelectorAll(".partido").forEach(b => { b.partido = partidos[+b.dataset.p]; b.onclick = () => abrirPartido(b.partido); });
 }
 
-/** Lo que dejaste a medias, listo para pintar. */
+/** Lo que dejaste a medias, listo para pintar: tarjetas apaisadas con la imagen de la peli o serie. */
 function aMedias() {
   return Perfil.seguirViendo().map(([clave, [pos, dur]]) => {
-    if (Catalogo.porClave.has(clave)) return vista(Catalogo.porClave.get(clave));
-    const x = Catalogo.episodios.get(clave);
-    return x ? vista(x.serie, { c: clave, ep: x.ep.t, p: pos / dur, falta: dur - pos }) : null;
+    const it = Catalogo.porClave.get(clave), x = it ? null : Catalogo.episodios.get(clave), de = it || x?.serie;
+    if (!de) return null;
+    const v = { ancha: !de.d, fondo: fondoDe(de) };
+    return it ? vista(it, v) : vista(de, { ...v, c: clave, ep: x.ep.t, p: pos / dur, falta: dur - pos });
   }).filter(Boolean);
+}
+const fondoDe = i => { const f = Detalle.sabido(i)?.fondo; return f ? Img.tmdb(f, "w780") : ""; };
+/** Las tarjetas anchas que aún no tienen su imagen: se pide a TMDB (una vez) y se cambia con un fundido. */
+function completarAnchas(c) {
+  c.querySelectorAll(".tarjeta.ancha img.de-cartel").forEach(img => {
+    const b = img.closest(".tarjeta"), it = Catalogo.episodios.get(b.dataset.clave)?.serie || Catalogo.porClave.get(b.dataset.clave);
+    if (!it || !Detalle.puede(it) || Detalle.sabido(it)) return;
+    Detalle.de(it).then(x => { if (x?.fondo && document.contains(img)) img.insertAdjacentHTML("afterend", Img.html(Img.tmdb(x.fondo, "w780"))); }).catch(() => {});
+  });
 }
 
 /** «Ahora»: tus canales favoritos, los que más ves y, si faltan, los primeros de la lista. Solo los que tienen programación. */
@@ -73,12 +82,36 @@ function canalesAhora(n = 12) {
   return [...res.values()];
 }
 
-/** Una fila de tarjetas con su título; ver: a dónde lleva «Ver todo». */
-const filaHTML = ({ titulo, items, ver }, i) => `<div class="fila-titulo">${esc(titulo)}${ver ? `<button class="ver-todo" data-ver="${esc(ver)}">Ver todo ${icono("flecha_der")}</button>` : ""}</div>
-    <div class="carril"><div class="fila" data-fila="${i}">${items.map(tarjeta).join("")}</div></div>`;
+/** Una fila de tarjetas con su título; ver: a dónde lleva «Ver todo»; clase: "diez" (con el puesto en grande). */
+/** Cuántas tarjetas de esas se ven de una vez (y una más). */
+const caben = it => Math.ceil(innerWidth / (it.d || it.ancha ? 236 : innerWidth < 700 ? 116 : 148)) + 1;
+const filaHTML = ({ titulo, items, ver, clase = "" }, i) => `<div class="fila-titulo">${esc(titulo)}${ver ? `<button class="ver-todo" data-ver="${esc(ver)}">Ver todo</button>` : ""}</div>
+    <div class="carril"><div class="fila ${clase}" data-fila="${i}">${items.slice(0, caben(items[0])).map(tarjeta).join("")}</div></div>`;
+/** Las tarjetas que quedan a la derecha, fuera de la vista: se ponen después, fila a fila, cuando la pantalla ya se ha enseñado. */
+const Resto = {
+  cola: [],
+  seguir() { if (this.cola.length) (window.requestIdleCallback || (f => setTimeout(f, 40)))(() => { this.una(); this.seguir(); }, { timeout: 300 }); },
+  una() {
+    const [fila, items] = this.cola.shift() || [];
+    if (!fila?.isConnected) return;
+    const tmp = document.createElement("div"); tmp.innerHTML = items.slice(fila.children.length).map(tarjeta).join("");
+    activarTarjetas(tmp, items); completarAnchas(tmp); fila.append(...tmp.children);
+  },
+  /** La fila donde está esa tarjeta, ya (si es de las que faltan). */
+  la(c) {
+    const i = this.cola.findIndex(([, items]) => items.some(x => x.c === c));
+    if (i >= 0) { this.cola.unshift(...this.cola.splice(i, 1)); this.una(); }
+    return i >= 0;
+  },
+  /** Todas, ya (para volver a donde se estaba, o si se va a mover con las flechas). */
+  ya() { while (this.cola.length) this.una(); },
+};
 function activarFilas(c, filas) {
-  filas.forEach((f, i) => activarTarjetas(c.querySelector(`[data-fila="${i}"]`), f.items));
+  Resto.cola = [];
+  filas.forEach((f, i) => { const fila = c.querySelector(`[data-fila="${i}"]`); activarTarjetas(fila, f.items); if (f.items.length > fila.children.length) Resto.cola.push([fila, f.items]); });
+  Resto.seguir();
   c.querySelectorAll("[data-ver]").forEach(b => b.onclick = () => ir(b.dataset.ver));
+  completarAnchas(c);
 }
 
 async function mostrarInicio(suave = false) {
@@ -87,36 +120,43 @@ async function mostrarInicio(suave = false) {
   const primeros = (tipo, orden) => Catalogo.ordenar(Catalogo.filtrar(tipo), orden).slice(0, 24).map(i => vista(i));
   const novedades = Novedades.delPerfil().map(([c, { n }]) => P.has(c)
     ? vista(P.get(c), { nov: n === 1 ? "1 capítulo nuevo" : `${n} capítulos nuevos` }) : null).filter(Boolean);
-  const seguir = aMedias(), ahora = canalesAhora().map(i => vista(i));
+  const seguir = aMedias(), ahora = canalesAhora(16).map(i => vista(i)), partidos = partidosConDatos();
+  const favoritos = Perfil.fav.map(item).filter(Boolean).slice(0, 40);
   const filas = [
-    ahora.length ? { titulo: "Ahora en la tele", items: EN_ESCRITORIO && innerWidth >= 1080 && ahora.length >= 3 ? ahora.slice(6) : ahora, ver: "#/s/Guía" } : { titulo: "Canales", items: hay("TV") ? primeros("TV", "lista") : [], ver: "#/s/TV" },
+    ahora.length ? { titulo: "Ahora en directo", items: ahora, ver: "#/s/TV" } : { titulo: "Canales", items: hay("TV") ? primeros("TV", "lista") : [], ver: "#/s/TV" },
     { titulo: "Seguir viendo", items: seguir },
     { titulo: "Capítulos nuevos", items: novedades },
     { titulo: "Descargas", ver: "#/s/Guardado", items: Object.values(bajadas()).map(b => {
       if (P.has(b.clave)) return vista(P.get(b.clave));
       const x = Catalogo.episodios.get(b.clave);
-      return x ? vista(x.serie, { c: b.clave, ep: x.ep.t }) : null;
+      return x ? vista(x.serie, { c: b.clave, ep: x.ep.t, ancha: true, fondo: fondoDe(x.serie) }) : null;
     }).filter(Boolean) },
-    { titulo: "Favoritos", items: Perfil.fav.map(item).filter(Boolean).slice(0, 30).map(i => vista(i)), ver: "#/s/Favoritos" },
-    { titulo: "Vistos hace poco", items: Perfil.rec.map(item).filter(Boolean).slice(0, 20).map(i => vista(i)), ver: "#/s/Vistos" },
-    { titulo: "Películas recientes", items: hay("Películas") ? primeros("Películas", "recientes") : [], ver: "#/s/Películas" },
+    { titulo: "Tus canales", items: favoritos.filter(i => i.d).map(i => vista(i)), ver: "#/s/Favoritos" },
+    { titulo: "Películas recién añadidas", items: hay("Películas") ? primeros("Películas", "recientes") : [], ver: "#/s/Películas" },
+    { titulo: "Tu lista de pelis y series", items: favoritos.filter(i => !i.d).map(i => vista(i)), ver: "#/s/Favoritos" },
     { titulo: "Series", items: hay("Series") ? primeros("Series", "recientes") : [], ver: "#/s/Series" },
-    { titulo: "Cine gratis", items: Catalogo.items.filter(i => i.t === "Películas").length < 30 ? CineGratis.seleccion().slice(0, 20).map(i => ({ ...vista(i), fila: i.fila })) : [], ver: "#/gratis" },
+    { titulo: "Vistos hace poco", items: Perfil.rec.map(item).filter(Boolean).slice(0, 20).filter((i, n, l) => l.length > 2 || !i.d).sort((a, b) => a.d - b.d).map(i => vista(i)), ver: "#/s/Vistos" },
   ].filter(f => f.items.length);
-  const partidos = partidosConDatos(), destacados = Destacado.elegir({ partidos, seguir, ahora }), nueva = Actualizar.nueva();
-  const firma = JSON.stringify([Deportes.activo() ? Deportes.favoritos().map(e => e.dep + e.id) : [], nueva?.version, destacados.map(d => [d.clave, d.titulo, d.sobre]),
+  const destacados = Destacado.elegir({ partidos, seguir, ahora, nuevo: paraDestacar() }), nueva = Actualizar.nueva();
+  const firma = JSON.stringify([Deportes.activo() ? Deportes.favoritos().map(e => e.dep + e.id) : [], nueva?.version, destacados.map(d => [d.clave, d.titulo, d.vivo, d.foto]),
     partidos.map(p => [p.equipos, p.ini <= Date.now() / 1000, p.m ? p.m.id : 0, !!p.m?.fav]),
-    filas.map(f => [f.titulo, f.items.map(x => [x.c, x.f, Math.round((x.p || 0) * 50), x.e, x.m ? x.m.id : 0])])]);
+    filas.map(f => [f.titulo, f.items.map(x => [x.c, x.f, Math.round((x.p || 0) * 50), x.e, x.foto, x.l, x.m ? x.m.id : 0])])]);
   if (suave && firma === estado.firmaInicio && $(".fila")) return;   // nada nuevo: no tocar
   estado.firmaInicio = firma;
-  const c = marco("Inicio");
-  c.innerHTML = `${nueva ? `<button class="aviso-version" data-version>${icono("bajar")}<span><b>Versión ${esc(nueva.version)} disponible</b><small>Toca para actualizar sin salir de la app</small></span>${icono("flecha_der")}</button>` : ""}
-    <div class="portada">${Destacado.html(destacados)}${Destacado.ahoraHTML(ahora)}</div>${filaPartidos(partidos)}${filaEquipos()}${filas.map(filaHTML).join("")}`;
+  const c = marco("Inicio", false, { cartel: destacados.length > 0 }), [primera, ...resto] = filas;
+  c.innerHTML = `${Destacado.html(destacados)}<div class="debajo">${nueva ? `<button class="aviso-version" data-version>${icono("bajar")}<span><b>Versión ${esc(nueva.version)} disponible</b><small>Toca para actualizar sin salir de la app</small></span></button>` : ""}
+    ${primera ? filaHTML(primera, 0) : ""}${filaPartidos(partidos, "Partidos de hoy", "partidos", "#/s/Deportes")}${filaEquipos()}${resto.map((f, i) => filaHTML(f, i + 1)).join("")}</div>`;
   activarFilas(c, filas);
   activarPartidos(c, partidos);
-  Destacado.activar(c, destacados, filas.flatMap(f => f.items), ahora);
+  Destacado.activar(c, destacados, filas.flatMap(f => f.items));
   c.querySelector("[data-version]")?.addEventListener("click", () => dialogoActualizar());
   flechasEnFilas(c);
   if (conTeclado()) restaurarFoco();
   setTimeout(() => Bienvenida.siToca(), 600);                       // la primera vez: cómo funciona la app
+}
+
+/** De lo nuevo de tu lista, lo que tiene buena nota y sinopsis: dos cada día. */
+function paraDestacar(cuantas = 2) {
+  const l = filasCine().filter(f => f.nuevas).flatMap(f => f.items).filter(i => i.sin && i.l && i.r >= 6.3), dia = Math.floor(Date.now() / 864e5);
+  return [...new Set(Array.from({ length: cuantas }, (_, k) => l[(dia * 3 + k * 5) % l.length]).filter(Boolean))].map(i => vista(i));
 }

@@ -5,7 +5,6 @@ import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Handler;
 import android.os.Looper;
-import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.FrameLayout;
@@ -17,9 +16,9 @@ import android.widget.TextView;
 /**
  * Controles táctiles del reproductor en el MÓVIL (en la tele no se usa: allí todo va con el mando).
  *
- *   Arriba:  ← volver · título · 📺 mandar a la tele · ⚙ audio/subtítulos/imagen · ⧉ ventana flotante · 🔒 bloquear
- *   Centro:  ⟲ 10 s · ⏯ · ⟳ 10 s
- *   Abajo:   tiempo · línea de tiempo · duración · [● DIRECTO]
+ *   Arriba:  volver, el título en grande y el capítulo (o lo que echan)
+ *   Centro:  −10 s, pausa, +10 s
+ *   Abajo:   la línea de tiempo y, con su nombre, los botones: directo, audio y más, en la tele, ventana y bloquear
  *
  * Toca la pantalla para enseñarlos; se esconden solos a los 3,5 s.
  * Con el candado puesto no responde a nada hasta que tocas el candado abierto.
@@ -39,15 +38,15 @@ public class PanelTactil {
     }
 
     private static final long OCULTAR = 3500;
-    /** El rojo de la app (--acento-boton en web/estilo.css). */
-    static final int ACENTO = 0xFFD33B41;
+    /** El rojo del telón (--telon en web/estilo.css). */
+    static final int ACENTO = 0xFFD90F2F;
 
     private final Activity act;
     private final Acciones acc;
     private final FrameLayout capa;           // todos los controles
-    private final ImageButton desbloquear;    // único botón visible con el candado puesto
+    private final View desbloquear;           // único botón visible con el candado puesto
     private final ImageButton playPausa;
-    private final TextView titulo, tiempo, duracion, directo;
+    private final TextView titulo, sub, tiempo, duracion, directo;
     private final SeekBar barra;
     private final Handler reloj = new Handler(Looper.getMainLooper());
     private final Runnable ocultar = this::ocultar;
@@ -60,37 +59,45 @@ public class PanelTactil {
 
         capa = new FrameLayout(act);
         // Oscuro arriba y abajo (donde están los botones) y limpio en el centro, como en el resto de la app
-        capa.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0xCC0B0D12, 0x330B0D12, 0x330B0D12, 0xE60B0D12}));
+        GradientDrawable sombra = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0xD9000000, 0x40000000, 0x40000000, 0xF2000000});
+        capa.setBackground(sombra);
         capa.setOnClickListener(v -> ocultar());           // tocar fuera de los botones = esconder
         padre.addView(capa, new FrameLayout.LayoutParams(-1, -1));
 
-        // --- Arriba ---
+        // --- Arriba: volver y qué se está viendo ---
         LinearLayout arriba = fila();
+        arriba.setPadding(dp(10), dp(12), dp(16), 0);
         arriba.addView(boton(R.drawable.ic_atras, v -> acc.atras()));
-        titulo = texto(17, Color.WHITE);
-        titulo.setSingleLine(true);
-        titulo.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        arriba.addView(titulo, new LinearLayout.LayoutParams(0, -2, 1));
-        if (hayTeles) arriba.addView(boton(R.drawable.ic_tele, v -> acc.mandarALaTele()));
-        arriba.addView(boton(androidx.media3.ui.R.drawable.exo_ic_settings, v -> acc.ajustes()));
-        if (hayVentanaFlotante) arriba.addView(boton(R.drawable.ic_pip, v -> acc.ventanaFlotante()));
-        arriba.addView(boton(R.drawable.ic_candado, v -> bloquear()));
+        LinearLayout textos = new LinearLayout(act);
+        textos.setOrientation(LinearLayout.VERTICAL);
+        textos.setPadding(dp(6), 0, 0, 0);
+        titulo = Letra.nueva(act, true, 28, Color.WHITE);
+        sub = Letra.nueva(act, false, 14, 0xD9FFFFFF);
+        sub.setPadding(0, dp(3), 0, 0);
+        for (TextView t : new TextView[]{titulo, sub}) { t.setSingleLine(true); t.setEllipsize(android.text.TextUtils.TruncateAt.END); textos.addView(t); }
+        arriba.addView(textos, new LinearLayout.LayoutParams(0, -2, 1));
         capa.addView(arriba, new FrameLayout.LayoutParams(-1, -2, Gravity.TOP));
 
         // --- Centro ---
         LinearLayout centro = new LinearLayout(act);
         centro.setGravity(Gravity.CENTER);
-        centro.addView(grande(androidx.media3.ui.R.drawable.exo_ic_rewind, v -> { acc.saltar(-10_000); mostrar(); }));
-        playPausa = grande(androidx.media3.ui.R.drawable.exo_icon_pause, v -> { acc.pausa(); mostrar(); });
-        playPausa.setBackground(redondo(ACENTO));                 // el botón principal, como en toda la app
+        centro.addView(grande(R.drawable.ic_menos10, 60, v -> { acc.saltar(-10_000); mostrar(); }));
+        playPausa = grande(R.drawable.ic_pausa, 78, v -> { acc.pausa(); mostrar(); });
+        playPausa.setBackground(redondo(Color.WHITE));            // el botón principal es blanco, como en toda la app
+        playPausa.setColorFilter(Color.BLACK);
+        playPausa.setPadding(dp(21), dp(21), dp(21), dp(21));
         centro.addView(playPausa);
-        centro.addView(grande(androidx.media3.ui.R.drawable.exo_ic_forward, v -> { acc.saltar(10_000); mostrar(); }));
+        centro.addView(grande(R.drawable.ic_mas10, 60, v -> { acc.saltar(10_000); mostrar(); }));
         capa.addView(centro, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
 
-        // --- Abajo: línea de tiempo ---
-        LinearLayout abajo = fila();
-        tiempo = texto(13, Color.WHITE);
-        abajo.addView(tiempo);
+        // --- Abajo: la línea de tiempo y, debajo, los botones con su nombre ---
+        LinearLayout pie = new LinearLayout(act);
+        pie.setOrientation(LinearLayout.VERTICAL);
+        pie.setPadding(dp(14), 0, dp(14), dp(10));
+        LinearLayout linea = fila();
+        tiempo = Letra.nueva(act, false, 14, Color.WHITE);
+        tiempo.setPadding(dp(8), 0, dp(4), 0);
+        linea.addView(tiempo);
         barra = new SeekBar(act);
         barra.setMax(1000);
         barra.setProgressTintList(android.content.res.ColorStateList.valueOf(ACENTO));
@@ -105,25 +112,33 @@ public class PanelTactil {
                 mostrar();
             }
         });
-        abajo.addView(barra, new LinearLayout.LayoutParams(0, -2, 1));
-        duracion = texto(13, 0xFFBBBBBB);
-        abajo.addView(duracion);
-        directo = texto(13, Color.WHITE);
-        directo.setText("● DIRECTO");
-        directo.setPadding(dp(14), dp(8), dp(14), dp(8));
+        linea.addView(barra, new LinearLayout.LayoutParams(0, -2, 1));
+        duracion = Letra.nueva(act, false, 14, 0xCCFFFFFF);
+        duracion.setPadding(dp(4), 0, dp(8), 0);
+        linea.addView(duracion);
+        pie.addView(linea, new LinearLayout.LayoutParams(-1, dp(38)));
+        LinearLayout acciones = fila();
+        directo = Letra.nueva(act, false, 14, Color.WHITE);
+        directo.setPadding(dp(12), dp(7), dp(12), dp(7));
         directo.setOnClickListener(v -> { acc.irAlDirecto(); mostrar(); });
-        if (esDirecto) abajo.addView(directo);
-        capa.addView(abajo, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
+        if (esDirecto) acciones.addView(directo, margen(dp(6)));
+        acciones.addView(new View(act), new LinearLayout.LayoutParams(0, 1, 1));
+        acciones.addView(conNombre(R.drawable.ic_ajustes, "Audio y más", v -> acc.ajustes()));
+        if (hayTeles) acciones.addView(conNombre(R.drawable.ic_tele, "En la tele", v -> acc.mandarALaTele()));
+        if (hayVentanaFlotante) acciones.addView(conNombre(R.drawable.ic_pip, "Ventana", v -> acc.ventanaFlotante()));
+        acciones.addView(conNombre(R.drawable.ic_candado, "Bloquear", v -> bloquear()));
+        pie.addView(acciones);
+        capa.addView(pie, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
 
         // --- Candado abierto (solo visible con la pantalla bloqueada) ---
-        desbloquear = boton(R.drawable.ic_candado_abierto, v -> desbloquear());
-        desbloquear.setBackground(redondo(0xAA000000));
-        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(dp(56), dp(56), Gravity.TOP | Gravity.END);
-        lp.setMargins(0, dp(16), dp(16), 0);
+        desbloquear = conNombre(R.drawable.ic_candado_abierto, "Toca para desbloquear", v -> desbloquear());
+        desbloquear.setBackground(redondo(0xD9000000));
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+        lp.setMargins(0, 0, 0, dp(26));
         padre.addView(desbloquear, lp);
         desbloquear.setVisibility(View.GONE);
 
-        ocultar();
+        capa.setVisibility(View.GONE);
     }
 
     // ------------------------------------------------------------------
@@ -139,17 +154,23 @@ public class PanelTactil {
     }
 
     public boolean bloqueado() { return bloqueado; }
-    public boolean visible() { return capa.getVisibility() == View.VISIBLE; }
+    public boolean visible() { return capa.getVisibility() == View.VISIBLE && capa.getAlpha() > .4f; }
 
     public void mostrar() {
         if (bloqueado) return;
-        capa.setVisibility(View.VISIBLE);
+        capa.animate().cancel();
+        if (capa.getVisibility() != View.VISIBLE) { capa.setAlpha(0); capa.setVisibility(View.VISIBLE); }
+        capa.animate().alpha(1).setDuration(130).withEndAction(null);
         reloj.removeCallbacks(ocultar);
         if (!arrastrando) reloj.postDelayed(ocultar, OCULTAR);
     }
 
     public void ocultar() {
-        capa.setVisibility(View.GONE);
+        reloj.removeCallbacks(ocultar);
+        if (capa.getVisibility() == View.VISIBLE) {
+            capa.animate().cancel();
+            capa.animate().alpha(0).setDuration(180).withEndAction(() -> capa.setVisibility(View.GONE));
+        }
         desbloquear.setVisibility(View.GONE);
     }
 
@@ -165,11 +186,16 @@ public class PanelTactil {
         mostrar();
     }
 
-    public void ponerTitulo(String t) { titulo.setText(t); }
+    /** abajo: el capítulo, o lo que echan en el canal. */
+    public void ponerTitulo(String t, String abajo) {
+        titulo.setText(t);
+        sub.setText(abajo);
+        sub.setVisibility(abajo == null || abajo.isEmpty() ? View.GONE : View.VISIBLE);
+    }
 
     public void ponerReproduciendo(boolean si) {
-        playPausa.setImageResource(si ? androidx.media3.ui.R.drawable.exo_icon_pause
-                                      : androidx.media3.ui.R.drawable.exo_icon_play);
+        playPausa.setImageResource(si ? R.drawable.ic_pausa : R.drawable.ic_play);
+        playPausa.setContentDescription(si ? "Pausa" : "Seguir");
     }
 
     /**
@@ -182,7 +208,10 @@ public class PanelTactil {
         barra.setEnabled(fraccion >= 0);
         tiempo.setText(izq);
         duracion.setText(der);
-        directo.setBackground(redondo(enDirecto ? ACENTO : 0x55FFFFFF));
+        directo.setText(enDirecto ? "En directo" : "Volver al directo");
+        GradientDrawable g = redondo(enDirecto ? ACENTO : 0x40FFFFFF);
+        g.setCornerRadius(dp(6));
+        directo.setBackground(g);
     }
 
     public void liberar() { reloj.removeCallbacksAndMessages(null); }
@@ -198,11 +227,19 @@ public class PanelTactil {
         return f;
     }
 
-    private TextView texto(int sp, int color) {
-        TextView t = new TextView(act);
-        t.setTextColor(color);
-        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
-        t.setPadding(dp(8), 0, dp(8), 0);
+    private static LinearLayout.LayoutParams margen(int izq) { LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-2, -2); p.leftMargin = izq; return p; }
+
+    /** Un botón con su icono y su nombre al lado: se entiende sin probar. */
+    private TextView conNombre(int icono, String nombre, View.OnClickListener al) {
+        TextView t = Letra.nueva(act, false, 14, Color.WHITE);
+        t.setText(nombre);
+        t.setGravity(Gravity.CENTER_VERTICAL);
+        t.setPadding(dp(14), dp(12), dp(14), dp(12));
+        android.graphics.drawable.Drawable d = act.getDrawable(icono).mutate();
+        d.setBounds(0, 0, dp(22), dp(22));
+        t.setCompoundDrawables(d, null, null, null);
+        t.setCompoundDrawablePadding(dp(8));
+        t.setOnClickListener(v -> { al.onClick(v); mostrar(); });
         return t;
     }
 
@@ -216,13 +253,12 @@ public class PanelTactil {
         return b;
     }
 
-    private ImageButton grande(int icono, View.OnClickListener al) {
+    private ImageButton grande(int icono, int lado, View.OnClickListener al) {
         ImageButton b = boton(icono, al);
         b.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(72), dp(72));
-        lp.setMargins(dp(20), 0, dp(20), 0);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(lado), dp(lado));
+        lp.setMargins(dp(28), 0, dp(28), 0);
         b.setLayoutParams(lp);
-        b.setBackground(redondo(0x55000000));
         return b;
     }
 

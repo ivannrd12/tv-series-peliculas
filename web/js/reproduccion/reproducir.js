@@ -16,7 +16,6 @@ async function reproducir(clave, inicio = 0, canales = null) {
   const it = Catalogo.porClave.get(clave);
   if (it?.web && !it.u) return abrirOficial(it);                   // solo se ve en YouTube o en la web de la cadena
   if (Fuentes.aparte(clave)) {                                    // de otra fuente: tu cuenta no se toca, no hay nada que preguntar
-    if (!(await CineGratis.preparar(clave))) return;
     if (ES_MOVIL && Teles.elegida()) return enviarATele(clave, inicio);
     return EN_APP ? reproducirNativo(clave, inicio, canales) : reproducirWeb(clave, inicio, canales);
   }
@@ -58,7 +57,7 @@ function reproducirNativo(clave, inicio = 0, canales = null, ocupada = false) {
     if (!it || !it.u) return null;
     const { urls, gratis, libre } = Abierto.urlsCanal(c, it.u, ocupada);
     if (ocupada && !gratis && c !== clave) return null;
-    return { c, n: it.n, u: urls, a: textoAhora(c), g: gratis, l: !!libre };
+    return { c, n: it.n, u: urls, a: textoAhora(c), g: gratis, l: !!libre, ...programaAhora(c) };
   }).filter(Boolean) : [];
   if (canales) rep.canales = canales;
   rep.enviados = lista;                                         // lo que se le ha pasado al reproductor (ver alCanalReproductor)
@@ -68,7 +67,7 @@ function reproducirNativo(clave, inicio = 0, canales = null, ocupada = false) {
   // Lo gratuito no ocupa la cuenta: no se apunta como «viendo» (no cuenta para la conexión)
   if (!gratis) Conexion.avisarViendo(d.sub && !d.directo ? `${d.titulo} · ${d.sub}` : d.titulo);
   Nativo.reproducir(JSON.stringify({
-    clave, titulo: d.titulo, sub: d.sub || "", directo: d.directo, gratis, libre: !!libre, subtitulos: d.subtitulos || [],
+    clave, titulo: d.titulo, sub: capituloCorto(d.sub || ""), directo: d.directo, gratis, libre: !!libre, subtitulos: d.subtitulos || [],
     urls,
     inicio, canales: lista, ahora: d.directo ? textoAhora(clave) : "",
     teles: ES_MOVIL ? Teles.lista : [],          // móvil: botón "mandar a la tele" en el reproductor
@@ -84,6 +83,12 @@ function abrirOficial(it) {
   nota(`«${it.n}» se abre en ${yt ? "YouTube" : "la web de la cadena"}`);
   Perfil.visto(it.c);
   abrirFuera(it.web);
+}
+
+/** Lo mismo, por partes, para el faldón de la tele: qué echan (pt), de cuándo a cuándo (pi, pf) y lo siguiente (ps, desde psi). */
+function programaAhora(clave) {
+  const p = Catalogo.programa(clave), [, s] = Catalogo.ahora(clave), b = Catalogo.epg.base;
+  return { ...(p ? { pt: p.t, pi: p.ini, pf: p.fin } : {}), ...(s ? { ps: `${tituloPrograma(s[2])}, a las ${hora(b + s[0] * 60)}`, psi: b + s[0] * 60 } : {}) };
 }
 
 /** "Ahora: Telediario (hasta 21:30) · Después: El tiempo" para el rótulo del canal. */
@@ -165,11 +170,8 @@ window.revisarPendiente = async () => {
     if (id) { estado.perfil = id; await Perfil.abrir(id); }
   }
   if (partido) return alPulsarAviso({ partido });               // de una notificación
-  // De otra fuente que aquí no está: el cine gratis se puede averiguar; lo demás, hay que añadirlo también en este aparato
-  if (!Catalogo.porClave.has(clave) && !Catalogo.episodios.has(clave)) {
-    if (!String(clave).startsWith("mov:cine~")) return nota("Eso no está en este aparato. Añádelo en Ajustes → Listas y contenido");
-    if (!(await CineGratis.preparar(clave))) return;
-  }
+  // De otra fuente que aquí no está: hay que añadirla también en este aparato
+  if (!Catalogo.porClave.has(clave) && !Catalogo.episodios.has(clave)) return nota("Eso no está en este aparato. Añádelo en Ajustes → Listas y contenido");
   // Directos: los canales del mismo grupo, para poder cambiar con ▲ ▼
   const it = Catalogo.porClave.get(clave);
   const canales = it?.d ? Catalogo.items.filter(i => i.d && i.g === it.g).map(i => i.c) : null;

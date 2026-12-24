@@ -18,7 +18,7 @@ function poner(si) {
   if (process.platform === "win32") return app.setLoginItemSettings({ openAtLogin: !!si, args: ["--oculta"] });
   if (!si) { try { fs.unlinkSync(archivo()); } catch (e) { /* no estaba */ } return; }
   fs.mkdirSync(path.dirname(archivo()), { recursive: true });
-  fs.writeFileSync(archivo(), `[Desktop Entry]\nType=Application\nName=TV, series y películas\nExec="${programa()}" --oculta\nTerminal=false\nX-GNOME-Autostart-enabled=true\n`);
+  fs.writeFileSync(archivo(), `[Desktop Entry]\nType=Application\nName=Telón\nExec="${programa()}" --oculta\nTerminal=false\nX-GNOME-Autostart-enabled=true\n`);
 }
 
 module.exports = { activo, poner };

@@ -15,10 +15,10 @@ const bajadas = () => {
 /** Texto del botón según el estado de la descarga. */
 function textoBajada(d) {
   if (!d) return `${icono("bajar")}Descargar`;
-  if (d.estado === "lista") return `✓ Descargada (${d.mb} MB)`;
+  if (d.estado === "lista") return `${icono("visto")}Descargada (${d.mb} MB)`;
   if (d.estado === "bajando") return `Descargando ${Math.round((d.progreso || 0) * 100)} %`;
-  if (d.estado === "pausada") return `En espera · ${Math.round((d.progreso || 0) * 100)} %`;
-  return "Error · reintentar";
+  if (d.estado === "pausada") return `En espera, ${Math.round((d.progreso || 0) * 100)} %`;
+  return `${icono("recargar")}Error: reintentar`;
 }
 
 /** Tocar el botón: descargar, cancelar o borrar. */

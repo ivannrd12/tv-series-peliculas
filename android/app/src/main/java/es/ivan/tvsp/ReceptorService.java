@@ -66,7 +66,7 @@ public class ReceptorService extends Service {
                     NotificationManager.IMPORTANCE_MIN));
             n = new Notification.Builder(this, "receptor");
         } else n = new Notification.Builder(this);
-        Notification noti = n.setSmallIcon(R.drawable.icono_figura)
+        Notification noti = n.setSmallIcon(R.drawable.ic_telon)
                 .setContentTitle("Lista para recibir desde el móvil").build();
         if (Build.VERSION.SDK_INT >= 34)
             startForeground(1, noti, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);

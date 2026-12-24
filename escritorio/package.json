@@ -1,7 +1,7 @@
 {
   "name": "tvsp-escritorio",
   "productName": "TVSP",
-  "version": "3.20.0",
+  "version": "3.21.0",
   "description": "Reproductor IPTV con guía, perfiles, deportes y grabaciones (Windows y Linux)",
   "author": "Iván Nebreda",
   "homepage": "https://github.com/",
@@ -59,8 +59,8 @@
       "perMachine": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
-      "shortcutName": "TV, series y películas",
-      "uninstallDisplayName": "TV, series y películas"
+      "shortcutName": "Telón",
+      "uninstallDisplayName": "Telón"
     },
     "linux": {
       "target": [
@@ -85,7 +85,7 @@
       "syncDesktopName": true,
       "desktop": {
         "entry": {
-          "Name": "TV, series y películas"
+          "Name": "Telón"
         }
       }
     },

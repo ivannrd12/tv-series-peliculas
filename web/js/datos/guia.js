@@ -26,7 +26,9 @@ const Guia = {
   OTROS_NOMBRES: { vamos: "m+vamos", mlaliga: "m+laliga", mligadecampeones: "m+ligadecampeones", "m+deporte": "m+deportes",
     dazn1esp: "dazn1", dazn2esp: "dazn2", esport3cat: "esport3" },
   /** Si cambia la forma de leer la guía, este número sube y la guardada se vuelve a descargar. */
-  VERSION: 2,
+  VERSION: 3,
+  /** Foto y sinopsis, solo de lo que empieza en las próximas 30 h (lo demás, solo el título): así ocupa poco. */
+  EXTRAS: 30 * 3600,
 
   /** Normaliza un nombre de canal para poder compararlo. */
   claveCanal(nombre) {
@@ -55,6 +57,23 @@ const Guia = {
     const utc = Date.UTC(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +m[6]) / 1000;
     return utc - (m[7] === "-" ? -1 : 1) * (m[8] * 3600 + m[9] * 60);
   },
+  /** Lo que acompaña a cada programa: su foto, de qué va y qué es ("Cine, Comedia, 2021"). */
+  extras(x) {
+    const foto = (/<icon src="([^"]+)"/.exec(x) || [])[1] || "", sub = (/<sub-title[^>]*>([^<]*)</.exec(x) || [])[1] || "", desc = (/<desc[^>]*>([^<]*)</.exec(x) || [])[1] || "";
+    const limpio = t => this.texto(t).replace(/\[\/?COLOR[^\]]*\]/gi, "");
+    const [que, anio] = limpio(sub).split("|").map(t => t.trim());
+    const texto = limpio(desc).split(/\n\s*·?\s*(?:País|Dirección|Productora|Reparto|Intérpretes|Presentador|Guion|Música|Género)/i)[0].replace(/^\s*·\s*/, "").replace(/\s+/g, " ").trim();
+    if (/^(sin informaci[oó]n|no disponible)/i.test(texto)) return [this.acortar(this.texto(foto)), "", ""];
+    return [this.acortar(this.texto(foto)), this.cortar(texto, 220), [que?.replace(/\s*,\s*/g, ", "), /^\d{4}/.test(anio || "") ? anio.slice(0, 4) : ""].filter(Boolean).join(", ").slice(0, 60)];
+  },
+  /** Casi todas las fotos vienen del mismo sitio: se guarda solo el final, que son miles. */
+  FOTOS: [["m:", "https://www.movistarplus.es/recorte/n/dispficha/"], ["o:", "https://orangetv.orange.es/pc/api/rtv"]],
+  cortar: (t, n) => t.length <= n ? t : t.slice(0, t.lastIndexOf(" ", n)).replace(/[,;:.]$/, "") + "…",
+  acortar(u) { if (!/^https:/.test(u)) return ""; const f = this.FOTOS.find(([, d]) => u.startsWith(d)); return f ? f[0] + u.slice(f[1].length) : u.length < 300 ? u : ""; },
+  foto(u) {
+    const f = u && this.FOTOS.find(([k]) => u.startsWith(k));
+    return f ? (f[0] === "m:" ? "https://www.movistarplus.es/recorte/n/caratulaH/" : f[1]) + u.slice(2) : u || "";       // (caratulaH: la misma, algo más grande)
+  },
   texto(t) {
     return t.replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">")
             .replace(/&quot;/g, '"').replace(/&apos;|&#39;/g, "'").trim();
@@ -64,6 +83,11 @@ const Guia = {
   async cargarGuardada() {
     const g = await BD.leer("guia").catch(() => null);
     if (g && g.epg.base >= (Catalogo.epg.base || 0)) Catalogo.epg = g.epg;
+    // Las fotos y sinopsis pesan bastante más que los títulos: se leen después, sin retrasar el arranque
+    setTimeout(async () => {
+      const x = await BD.leer("guia-extra").catch(() => null);
+      if (x && x.base === Catalogo.epg.base && !Object.keys(Catalogo.extra).length) { Catalogo.extra = x.de; Eventos.lanzar("guia"); }
+    }, 400);
   },
 
   /** Descarga y lee la guía. Devuelve true si se actualizó. */
@@ -76,14 +100,15 @@ const Guia = {
     // Claves que buscamos (las de los canales de la lista)
     const buscadas = new Set();
     for (const it of Catalogo.items) if (it.d) this.clavesDe(it).forEach(k => buscadas.add(k));
-    const idAClave = new Map(), usadas = new Set(), programas = new Map();
+    const idAClave = new Map(), usadas = new Set(), programas = new Map(), logosDe = new Map(), extras = new Map();
     const ahora = Date.now() / 1000, limite = ahora + 36 * 3600;
 
     const procesar = trozo => {
       for (const m of trozo.matchAll(/<channel id="([^"]*)"[^>]*>([\s\S]*?)<\/channel>/g)) {
         for (const d of m[2].matchAll(/<display-name[^>]*>([^<]*)</g)) {
           const k = this.claveCanal(this.texto(d[1]));
-          if (buscadas.has(k) && !usadas.has(k)) { idAClave.set(this.texto(m[1]), k); usadas.add(k); break; }
+          if (buscadas.has(k) && !usadas.has(k)) { idAClave.set(this.texto(m[1]), k); usadas.add(k);
+            const l = /<icon src="([^"]+)"/.exec(m[2]); if (l && /^https:/.test(l[1])) logosDe.set(k, this.texto(l[1])); break; }
         }
       }
       for (const m of trozo.matchAll(/<programme\b([^>]*)>([\s\S]*?)<\/programme>/g)) {
@@ -95,6 +120,7 @@ const Guia = {
         const titulo = /<title[^>]*>([^<]*)<\/title>/.exec(m[2]);
         if (!programas.has(k)) programas.set(k, []);
         programas.get(k).push([ini, fin, titulo ? this.texto(titulo[1]) : ""]);
+        if (ini < ahora + this.EXTRAS) { const x = this.extras(m[2]); if (x[0] || x[1]) { if (!extras.has(k)) extras.set(k, {}); extras.get(k)[ini] = x; } }
       }
     };
 
@@ -119,16 +145,23 @@ const Guia = {
     } catch (e) { return false; }                // sin internet: se queda la guía que había
 
     // Mismo formato que el catálogo: minutos desde "base" (una hora antes de ahora)
-    const base = Math.floor(ahora / 3600) * 3600 - 3600, canales = {};
+    const base = Math.floor(ahora / 3600) * 3600 - 3600, canales = {}, logos = {}, de = {};
+    const hechos = new Map();
     for (const it of Catalogo.items) {
       if (!it.d) continue;
-      const lista = this.clavesDe(it).map(k => programas.get(k)).find(Boolean);
-      if (lista) canales[it.c] = lista.sort((a, b) => a[0] - b[0])
-        .map(([a, b, t]) => [Math.floor((a - base) / 60), Math.floor((b - base) / 60), t]);
+      const claves = this.clavesDe(it), k = claves.find(x => programas.has(x)), l = claves.map(x => logosDe.get(x)).find(Boolean);
+      if (l) logos[it.c] = l;
+      if (!k) continue;
+      if (!hechos.has(k)) hechos.set(k, programas.get(k).sort((a, b) => a[0] - b[0])
+        .map(([a, b, t]) => [Math.floor((a - base) / 60), Math.floor((b - base) / 60), t]));
+      canales[it.c] = hechos.get(k);                 // los HD, SD y 4K del mismo canal comparten su programación (ocupa una vez)
+      if (extras.has(k)) de[it.c] = extras.get(k);
     }
     if (!Object.keys(canales).length) return false;
-    Catalogo.epg = { base, canales };
+    Catalogo.epg = { base, canales, logos };
+    Catalogo.extra = de;
     await BD.guardar("guia", { epg: Catalogo.epg });
+    await BD.guardar("guia-extra", { base, de }).catch(() => {});
     localStorage.setItem("guia-hora", Date.now());
     localStorage.setItem("guia-version", this.VERSION);
     Eventos.lanzar("guia");
@@ -162,6 +195,13 @@ function leerPartido(titulo) {
   return { equipos, competicion: competicion.trim(), fase };
 }
 const SEPARA_EQUIPOS = /\s[-–@]\s|\s-(?=\S)|\svs\.?\s|\sat\s/i;
+
+/** Los títulos de la guía, para enseñarlos: sin la marca de directo ni la temporada ("En estado puro T2026 E32" → "En estado puro"). */
+function tituloPrograma(t) {
+  const x = leerPartido(t);
+  if (x) return x.equipos.replace(SEPARA_EQUIPOS, " – ");
+  return t.replace(MARCA_DIRECTO, "").replace(/\s+T(20\d\d|\d\d\/\d\d)(\s+E\d+)?(?=\s|$)/, "").replace(/\s+·\s+/g, ", ").replace(/\s+(\(VO\))?\s*$/, "").trim() || t;
+}
 
 /** ¿Son el mismo partido escrito de otra forma en otro canal? ("RC Celta - Atlético" y "Celta - Atlético de Madrid") */
 function mismoPartido(a, b) {
@@ -250,7 +290,7 @@ function canalesDelPartido(p) {
  */
 const mismaEmisora = i => {
   const p = Catalogo.epg.canales[i.c] || [];
-  return Guia.candidatas(i.n).at(-1) + "|" + p.length + "|" + [p[0], p[p.length >> 1], p.at(-1)].join("|");
+  return Guia.candidatas(i.n).at(-1) + "|" + p.length + "|" + [p[0], p[p.length >> 1], p.at(-1)].map(x => x?.slice(0, 3)).join("|");
 };
 function canalesGuia(tipo, cat) {
   if (tipo === "Todos") {                       // TV y luego deportes, sin repetir canal

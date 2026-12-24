@@ -42,7 +42,7 @@ Eventos.escuchar("actualizando", ({ estado: e, valor }) => {
   const v = Actualizar.nueva(), botones = $(".dialogo .dlg-botones");
   if (e === "instalando") t.textContent = EN_ESCRITORIO ? "Descarga comprobada. Instalando: la app se cerrará y se abrirá sola." : "Descarga comprobada. Si Android pregunta, pulsa «Actualizar». La app se cierra un momento: si no vuelve sola, ábrela otra vez.";
   if (e === "permiso") {
-    t.innerHTML = "Android pide permiso para que la app se actualice a sí misma. En la pantalla que se ha abierto, activa <b>«TV, series y películas»</b> y vuelve aquí.";
+    t.innerHTML = "Android pide permiso para que la app se actualice a sí misma. En la pantalla que se ha abierto, activa <b>«Telón»</b> y vuelve aquí.";
     botones.innerHTML = `<button class="boton" data-no>Cancelar</button><button class="boton primario" data-si>Ya está, seguir</button>`;
     botones.querySelector("[data-si]").onclick = () => progresoActualizar(v);
   }

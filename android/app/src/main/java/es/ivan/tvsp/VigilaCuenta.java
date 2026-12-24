@@ -172,7 +172,7 @@ public class VigilaCuenta extends BroadcastReceiver {
                 new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP),
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(c, CANAL) : new Notification.Builder(c);
-        b.setSmallIcon(android.R.drawable.ic_dialog_alert)
+        b.setSmallIcon(R.drawable.ic_telon)
                 .setContentTitle("Están usando tu cuenta IPTV fuera de casa")
                 .setContentText(texto)
                 .setStyle(new Notification.BigTextStyle().bigText(texto + " Si no es nadie de tu familia, cambia la contraseña con tu proveedor."))

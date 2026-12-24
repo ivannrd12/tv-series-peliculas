@@ -10,7 +10,7 @@ function pantallaLista(primera = false) {
     ${primera ? `<div class="logo grande">TV, series<br>y <b>películas</b></div>
       <h1>¿Cómo quieres empezar?</h1>
       ${EN_APP ? `<button class="lista-opcion sin-lista" id="sin-lista"><span class="sl-icono">${icono("tv")}</span><span class="crece"><b>Empezar sin lista</b>
-        <small>Canales oficiales en abierto y cine libre. Gratis, sin cuenta. Luego puedes añadir lo tuyo.</small></span>${icono("flecha_der")}</button>
+        <small>Canales oficiales en abierto. Gratis, sin cuenta. Luego puedes añadir lo tuyo.</small></span>${icono("flecha_der")}</button>
       <p class="separa"><span>o añade tu lista</span></p>` : ""}
       <p class="explica">La lista M3U es la que te da tu proveedor de televisión. Solo se guarda en este aparato.</p>` : `<p class="explica">${f ? `Ahora: <b>${esc(f.tipo === "url" ? Cuenta.ocultar(f.url) : f.nombre)}</b>
         ${f.entradas ? ` · ${f.entradas.toLocaleString("es-ES")} entradas` : ""}` : "Todavía no hay ninguna lista."}</p>`}

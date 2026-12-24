@@ -1,5 +1,25 @@
 # Novedades
 
+## 3.21 — Telón: interfaz nueva de arriba abajo
+
+- **La app se llama Telón**, con icono propio. Tus datos, tu lista y tus ajustes siguen igual.
+- **Interfaz nueva** en móvil, tele y ordenador: cartelera a pantalla completa en Inicio e imágenes en alta resolución.
+- **Canales y partidos con color**: cada canal con el de su logo y cada partido con los de los dos equipos.
+- **Buscar** tiene su propio apartado, con canales, partidos, equipos, programas, películas y series a la vez.
+- **Fichas nuevas**: capítulos con su imagen, reparto con fotos y títulos parecidos.
+- **Reproductor** con el mismo aspecto en los tres: canal, programa y lo que viene después al cambiar de canal.
+- **Lo mío** junta lo que sigues, lo guardado, los avisos y los ajustes; se abre desde tu avatar.
+- **Fuera el cine gratis** de Internet Archive. Los canales en abierto siguen.
+
+**Detalles**
+
+Las fotos de los programas y las carátulas grandes salen de la guía de tu proveedor y de TMDB (con tu clave). Sin ellas, la
+app pinta el fondo con el color del canal o del título, así no quedan huecos grises.
+
+En el ordenador, los controles del vídeo son ahora los de la app. Si algo fallara con ellos, vuelven solos los de mpv.
+
+En la carpeta Vídeos, las grabaciones y descargas siguen en «TV, series y películas»: no hay que mover nada.
+
 ## 3.20 — Interfaz nueva, canales gratis y actualización desde la app
 
 - **Interfaz nueva** en móvil, tele y ordenador, con los mismos cinco apartados: Inicio, Directo, Deportes, Cine y series y Lo mío.

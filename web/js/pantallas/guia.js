@@ -1,6 +1,7 @@
 /* =============================================================================
-   pantallas/guia.js — Guía de programación: Todos / TV / Deportes, por horas,
-   la programación de un canal, buscar programas y avisarme de uno.
+   pantallas/guia.js — Guía de programación: Todos / TV / Deportes. En el móvil, una línea
+   por canal; en la tele y el ordenador, la parrilla por horas con lo seleccionado arriba,
+   en grande. Y la programación de un canal, por días. Buscar programas: pantallas/buscar.js
    (Los datos de la guía: datos/guia.js)
    ============================================================================= */
 
@@ -22,10 +23,7 @@ async function mostrarGuia() {
   const alPulsar = () => {
     c.querySelectorAll(".chip[data-t]").forEach(b => b.onclick = () => guardar({ tipo: b.dataset.t }));
     c.querySelector("[data-avisos]")?.addEventListener("click", () => ir("#/avisos"));
-    c.querySelector("[data-avisar-q]")?.addEventListener("click", () => elegirTipoAviso(estado.q));
   };
-
-  if (estado.q) { buscarEnGuia(c, barra(""), tipo); return alPulsar(); }
 
   // Momento elegido: "Ahora" o una de las próximas horas en punto
   const ahora = Date.now() / 1000;
@@ -39,7 +37,7 @@ async function mostrarGuia() {
   const lista = canalesGuia(tipo, cat);
   const claves = lista.map(i => i.c);
   c.innerHTML = `${barra(horas)}
-    ${lista.length ? `<div class="guia2" id="guia-filas"></div><div class="cargando" id="mas"></div>`
+    ${lista.length ? `<div class="g-previa" id="g-previa"></div><div class="guia2" id="guia-filas"></div><div class="cargando" id="mas"></div>`
       : `<div class="cargando">No hay programación para estos canales todavía.</div>`}`;
   alPulsar();
   c.querySelectorAll("[data-mover]").forEach(b => b.onclick = () => {
@@ -53,31 +51,35 @@ async function mostrarGuia() {
   const t = momento || ahora, compacta = innerWidth < 821 || innerHeight < 521;
   const horasVistas = innerWidth >= 1500 ? 4 : modoTele() ? 2.5 : 3, t0 = Math.floor(t / 1800) * 1800, t1 = t0 + horasVistas * 3600, ancho = t1 - t0;
   const campana = (it, a) => ES_MOVIL && Avisos.tienePrograma(it.c, a) ? " " + icono("campana", "campanita") : "";
-  const hecho = (a, b) => Math.round((ahora - a) / (b - a) * 100), alAire = (a, b) => a <= ahora && b > ahora;
-  const logo = it => `<span class="g-logo">${it.l ? `<img src="${esc(Catalogo.imagen(it.l))}" alt="" loading="lazy" decoding="async" onerror="this.nextElementSibling.hidden=false;this.remove()"><i hidden>${esc(iniciales(it.n))}</i>` : `<i>${esc(iniciales(it.n))}</i>`}</span>`;
+  const hecho = (a, b) => ((ahora - a) / (b - a)).toFixed(3), alAire = (a, b) => a <= ahora && b > ahora;
+  const color = it => { const l = Catalogo.logo(it); return `${Img.CORS.test(l) && !Color.sabe(l) ? "data-tinte" : ""} style="--c:${colorCanal({ l, n: it.n })}"`; };
+  const logo = it => { const l = Catalogo.logo(it); return `<span class="g-logo">${Img.html(l, "logo", `loading="lazy" ${Img.CORS.test(l) ? `crossorigin="anonymous"` : ""}`)}<i>${esc(it.n)}</i></span>`; };
+  const fotoDe = (it, a) => Guia.foto(Catalogo.extra[it.c]?.[a]?.[0]);
   const linea = (it, progs) => {
     const i = progs.findIndex(([, b]) => b > t), p = progs[i], s = progs[i + 1];
     return `<button class="guia-canal" data-canal="${esc(it.c)}" title="${esc(it.n)}: toda su programación">${logo(it)}</button>
       ${!p ? `<span class="guia-vacio">${esc(it.n)} · sin datos</span>` : `<button class="guia-tarjeta ${alAire(p[0], p[1]) ? "ahora" : ""}" data-c="${esc(it.c)}" data-ini="${p[0]}">
-        <small class="g-canal">${esc(it.n)}<span>${alAire(p[0], p[1]) ? `quedan ${minutos((p[1] - ahora) / 60)}` : hora(p[0])}${campana(it, p[0])}</span></small><b>${esc(p[2])}</b>
-        ${alAire(p[0], p[1]) ? `<span class="progreso"><i style="width:${hecho(p[0], p[1])}%"></i></span>` : ""}${s ? `<small>${hora(s[0])} ${esc(s[2])}</small>` : ""}</button>`}`;
+        <span class="g-que"><b>${esc(tituloPrograma(p[2]))}</b><small class="g-canal">${esc(it.n)}, ${alAire(p[0], p[1]) ? `quedan ${minutos((p[1] - ahora) / 60)}` : `a las ${hora(p[0])}`}${campana(it, p[0])}</small>
+        ${alAire(p[0], p[1]) ? `<span class="progreso"><i style="transform:scaleX(${hecho(p[0], p[1])})"></i></span>` : ""}${s ? `<small class="g-luego">${hora(s[0])} ${esc(tituloPrograma(s[2]))}</small>` : ""}</span>${Img.html(fotoDe(it, p[0]), "g-foto", `loading="lazy"`)}</button>`}`;
   };
   const parrilla = (it, progs) => {
     let x = t0, html = "";
-    for (const [a, b, titulo] of progs) {
+    for (const [a, b, entero] of progs) {
       if (b <= t0 || a >= t1) continue;
+      const titulo = tituloPrograma(entero);
       const ini = Math.max(a, t0), fin = Math.min(b, t1), w = (fin - ini) / ancho * 100;
       if (ini > x + 60) html += `<span class="g-hueco" style="width:${((ini - x) / ancho * 100).toFixed(2)}%"></span>`;
       if (w < .8) { continue; }
-      html += `<button class="guia-tarjeta ${alAire(a, b) ? "ahora" : ""} ${w < 7 ? "corta" : ""}" style="width:${w.toFixed(2)}%" data-c="${esc(it.c)}" data-ini="${a}" title="${esc(titulo)} · ${hora(a)} – ${hora(b)}">
+      html += `<button class="guia-tarjeta ${alAire(a, b) ? "ahora" : ""} ${w < 7 ? "corta" : ""}" style="width:${w.toFixed(2)}%" data-c="${esc(it.c)}" data-ini="${a}" aria-label="${esc(titulo)}, de ${hora(a)} a ${hora(b)}">
         <b>${esc(titulo)}</b><small>${hora(a)}${campana(it, a)}</small></button>`;
       x = fin;
     }
-    return `<button class="guia-canal" data-canal="${esc(it.c)}" title="Toda su programación">${logo(it)}<span class="g-nombre">${esc(it.n)}</span></button><div class="g-pista">${html || `<span class="guia-vacio">Sin datos</span>`}</div>`;
+    return `<button class="guia-canal" data-canal="${esc(it.c)}" title="${esc(it.n)}: toda su programación">${logo(it)}</button><div class="g-pista">${html || `<span class="guia-vacio">Sin datos</span>`}</div>`;
   };
   let hechas = 0;
   const filas = $("#guia-filas");
   filas.classList.add(compacta ? "compacta" : "parrilla");
+  if (compacta) $("#g-previa").remove(); else activarPrevia(c, filas, lista[0], t);
   if (!compacta) {
     const marcas = Array.from({ length: horasVistas * 2 }, (_, i) => t0 + i * 1800);
     filas.insertAdjacentHTML("beforebegin", `<div class="g-horas"><span class="g-esquina">${momento ? horaCorta(momento) : "Ahora"}</span><div class="g-pista">${marcas.map(m => `<span style="width:${100 / marcas.length}%">${hora(m)}</span>`).join("")}</div></div>`);
@@ -87,7 +89,7 @@ async function mostrarGuia() {
   const pintar = () => {
     const tanda = lista.slice(hechas, hechas + (hechas ? 30 : 14));             // primero lo que se ve; el resto, en cuanto se asome
     hechas += tanda.length;
-    filas.insertAdjacentHTML("beforeend", tanda.map(it => `<div class="guia-fila">${(compacta ? linea : parrilla)(it, programasDe(it.c))}</div>`).join(""));
+    filas.insertAdjacentHTML("beforeend", tanda.map(it => `<div class="guia-fila" ${color(it)}>${(compacta ? linea : parrilla)(it, programasDe(it.c))}</div>`).join(""));
     if (hechas >= lista.length) $("#mas")?.remove();
   };
   pintar();
@@ -100,6 +102,27 @@ async function mostrarGuia() {
   estado.vigia = new IntersectionObserver(e => { if (e[0].isIntersecting && hechas < lista.length) pintar(); },
     { root: modoTele() ? null : c, rootMargin: "600px" });
   estado.vigia.observe($("#mas"));
+}
+
+/** Tele y ordenador: arriba, qué es lo seleccionado (o lo que hay bajo el ratón), con su foto y de qué va. */
+function activarPrevia(c, filas, primero, t) {
+  const caja = $("#g-previa");
+  let reloj, puesto = "";
+  const pintar = (it, ini) => {
+    const k = it.c + "|" + ini, p = programasDe(it.c).find(([a]) => a === ini), ya = Date.now() / 1000;
+    if (k === puesto || !p || !document.contains(caja)) return;
+    puesto = k;
+    const [foto, texto, que] = Catalogo.extra[it.c]?.[ini] || [], l = Catalogo.logo(it), vivo = p[0] <= ya && p[1] > ya;
+    caja.style.setProperty("--c", colorCanal({ l, n: it.n }));
+    caja.innerHTML = `<div class="gp-texto">${Img.html(l, "gp-logo")}<h2>${esc(tituloPrograma(p[2]))}</h2>
+        <p class="gp-hora">${vivo ? `<span class="directo">En directo</span>` : ""}${esc(it.n)}, ${vivo ? "" : cuando(p[0], p[1]).toLowerCase() + " "}hasta las ${hora(p[1])}${que ? `<span>${esc(que)}</span>` : ""}</p>
+        <p class="gp-de">${esc(texto || "")}</p></div>${Img.html(Guia.foto(foto), "gp-foto")}`;
+  };
+  const de = (b, ms) => { clearTimeout(reloj); reloj = setTimeout(() => { const it = Catalogo.porClave.get(b.dataset.c); if (it && document.contains(b)) pintar(it, +b.dataset.ini); }, ms); };
+  filas.addEventListener("focusin", e => { const b = e.target.closest(".guia-tarjeta"); if (b) de(b, 180); });
+  if (!modoTele()) filas.addEventListener("mouseover", e => { const b = e.target.closest(".guia-tarjeta"); if (b) de(b, 90); });
+  const p = programasDe(primero.c).find(([, b]) => b > t);
+  if (p) pintar(primero, p[0]); else caja.innerHTML = "";
 }
 
 /** Programas de un canal ya con horas reales: [[inicio, fin, título], …] */
@@ -121,18 +144,25 @@ function mostrarGuiaCanal(clave) {
   const c = marco(it ? it.n : "Programación", true);
   const ahora = Date.now() / 1000;
   const progs = programasDe(clave).filter(([, b]) => b > ahora);
-  const puedeGrabar = Grabaciones.disponible() && it?.u;
+  const puedeGrabar = Grabaciones.disponible() && it?.u, logo = it ? Catalogo.logo(it) : "";
   let dia = "", html = "";
   for (const [a, b, titulo] of progs) {
-    const d = new Date(a * 1000).toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long" });
+    const d = new Date(a * 1000).toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long" }), [foto, texto, que] = Catalogo.extra[clave]?.[a] || [];
     if (d !== dia) { dia = d; html += `<h3 class="guia-dia">${esc(d[0].toUpperCase() + d.slice(1))}</h3>`; }
     const emitiendo = a <= ahora;
     html += `<button class="resultado ${emitiendo ? "ahora" : ""}" data-c="${esc(clave)}" data-ini="${a}">
-      <span class="cuando">${emitiendo ? "Ahora" : hora(a)}</span>
-      <span class="que"><b>${esc(titulo)}</b><small>${hora(a)} – ${hora(b)}${emitiendo ? " · toca para ver" + (puedeGrabar ? " o grabar" : "lo") : ""}</small></span>
+      <span class="cuando">${emitiendo ? "Ahora" : hora(a)}</span><span class="r-foto">${Img.html(Guia.foto(foto), "", `loading="lazy"`)}</span>
+      <span class="que"><b>${esc(tituloPrograma(titulo))}</b><small>${hora(a)} – ${hora(b)}${que ? `, ${esc(que)}` : ""}</small>${texto ? `<small class="r-texto">${esc(texto)}</small>` : ""}</span>
       ${puedeGrabar && Grabaciones.programada(clave, a) ? `<span class="se-graba">${icono("grabar")}Se graba</span>` : ""}</button>`;
   }
-  c.innerHTML = `<div class="guia-resultados completa">${html || `<div class="cargando">No hay programación de este canal.</div>`}</div>`;
+  c.innerHTML = `${it ? `<div class="canal-cab" style="--c:${colorCanal({ l: logo, n: it.n })}">${logo ? Img.html(logo) : `<b>${esc(it.n)}</b>`}
+      <button class="boton principal" id="canal-ver">${icono("play")}Ver ahora</button><button class="boton" id="canal-fav"></button></div>` : ""}
+    <div class="guia-resultados completa">${html || `<div class="cargando">No hay programación de este canal.</div>`}</div>`;
+  if (it) {
+    const f = $("#canal-fav"), pintar = () => { const si = Perfil.esFav(clave); f.innerHTML = `${icono(si ? "estrella_llena" : "estrella")}${si ? "En favoritos" : "Favorito"}`; };
+    pintar(); f.onclick = () => { Perfil.alternarFav(clave); pintar(); };
+    $("#canal-ver").onclick = () => reproducir(clave, 0, [clave]);
+  }
   c.querySelector(".guia-resultados").onclick = e => {
     // Lo que se está emitiendo: si se puede grabar, preguntar (ver o grabar); grabar siempre va dentro del menú
     const b = e.target.closest("button[data-c]");
@@ -140,6 +170,7 @@ function mostrarGuiaCanal(clave) {
       return dialogoPrograma(it, +b.dataset.ini, b.querySelector("b").textContent, () => reproducir(clave, 0, [clave]));
     abrirDesdeGuia(e, [clave]);
   };
+  if (conTeclado()) restaurarFoco();
 }
 
 /** Tocar un programa: si se está emitiendo, abre el canal; si es futuro, dice cuándo empieza. */
@@ -156,33 +187,22 @@ function abrirDesdeGuia(e, claves) {
 }
 
 /**
- * Buscador de la guía: busca en los títulos de TODOS los programas (de ahora en adelante)
- * sin importar mayúsculas ni acentos. Ej.: "betis" -> todos los partidos del Betis y dónde los dan.
+ * Busca en los títulos de TODOS los programas (de ahora en adelante) sin importar mayúsculas
+ * ni acentos. Ej.: "betis" -> todos los partidos del Betis y dónde los dan. → [{ini, fin, titulo, it}]
  */
-function buscarEnGuia(c, chips, tipo) {
-  const palabras = normalizar(estado.q).split(/\s+/).filter(Boolean);
-  const { base, canales } = Catalogo.epg, ahora = Date.now() / 1000;
-  const resultados = [];
-  for (const t of ["TV", "Deportes"]) {
-    for (const it of canalesGuia(t, "")) {
-      for (const [a, b, titulo] of canales[it.c]) {
-        const ini = base + a * 60, fin = base + b * 60;
-        if (fin <= ahora) continue;
-        const n = normalizar(titulo);
-        if (palabras.every(p => n.includes(p))) resultados.push({ ini, fin, titulo, it, deTipo: tipo === "Todos" || t === tipo });
-      }
-    }
+function programasCon(texto) {
+  const palabras = normalizar(texto).split(/\s+/).filter(Boolean), { base, canales } = Catalogo.epg, ahora = Date.now() / 1000, res = [];
+  if (!palabras.length || palabras.join("").length < 3) return res;
+  for (const it of canalesGuia("Todos", "")) for (const [a, b, titulo] of canales[it.c]) {
+    const ini = base + a * 60, fin = base + b * 60;
+    if (fin <= ahora) continue;
+    const n = normalizar(titulo);
+    if (palabras.every(p => n.includes(p))) res.push({ ini, fin, titulo, it });
   }
-  // Primero lo del tipo elegido (TV o Deportes), luego por hora
-  resultados.sort((x, y) => (y.deTipo - x.deTipo) || (x.ini - y.ini));
-  const lista = resultados.slice(0, 150);
-  c.innerHTML = `${chips}${ES_MOVIL ? `<button class="boton avisar-siempre" data-avisar-q>${icono("campana")}Avisarme siempre de «${esc(estado.q)}»</button>` : ""}
-    <div class="guia-resultados">${lista.length ? lista.map(r =>
-      `<button class="resultado ${r.ini <= ahora ? "ahora" : ""}" data-c="${esc(r.it.c)}" data-ini="${r.ini}">
-        <span class="cuando">${cuando(r.ini, r.fin)}</span>
-        <span class="que"><b>${esc(r.titulo)}</b><small>${esc(r.it.n)} · ${hora(r.ini)} – ${hora(r.fin)}</small></span>
-      </button>`).join("")
-    : `<div class="cargando">Nada en la programación con «${esc(estado.q)}».</div>`}</div>`;
-  const claves = [...new Set(lista.map(r => r.it.c))];
-  c.querySelector(".guia-resultados").onclick = e => abrirDesdeGuia(e, claves);
+  return res.sort((x, y) => x.ini - y.ini);
 }
+/** Una lista de programas: su foto, cuándo es, qué es y en qué canal. */
+const listaProgramas = l => { const ahora = Date.now() / 1000; return `<div class="guia-resultados">${l.map(r => { const foto = Guia.foto(Catalogo.extra[r.it.c]?.[r.ini]?.[0]);
+  return `<button class="resultado ${r.ini <= ahora ? "ahora" : ""}" data-c="${esc(r.it.c)}" data-ini="${r.ini}" style="--c:${colorCanal({ l: Catalogo.logo(r.it), n: r.it.n })}">
+    <span class="r-foto">${Img.html(foto || Catalogo.logo(r.it), foto ? "" : "es-logo", `loading="lazy"`)}</span>
+    <span class="que"><b>${esc(tituloPrograma(r.titulo))}</b><small>${esc(r.it.n)}, de ${hora(r.ini)} a ${hora(r.fin)}</small></span><span class="cuando">${cuando(r.ini, r.fin)}</span></button>`; }).join("")}</div>`; };
