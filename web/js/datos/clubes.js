@@ -73,8 +73,8 @@ const Clubes = {
   _dibujos: new Map(),
   escudo(l) {
     if (this._dibujos.has(l)) return this._dibujos.get(l);
-    const [, a, b, c] = l.split(":"), t = b ? null : this.porId.get(+a), sig = t ? t.sig : a || "", co = (t ? t.co : b) || "333333", co2 = (t ? t.co2 : c) || "ffffff";
-    const claro = Color.claridad ? Color.claridad(co) > .5 : parseInt(co.slice(0, 2), 16) * .3 + parseInt(co.slice(2, 4), 16) * .59 + parseInt(co.slice(4, 6), 16) * .11 > 150;
+    const [, a, b, c] = l.split(":"), t = b ? null : this.porId.get(+a), sig = t ? t.sig : a || "", hex = (x, si) => /^[0-9a-f]{6}$/i.test(x || "") ? x : si, co = hex(t ? t.co : b, "333333"), co2 = hex(t ? t.co2 : c, "ffffff");
+    const claro = Color.luz("#" + co) > .58;                       // letras oscuras si el fondo es claro
     const u = "data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="200" height="200"><defs><clipPath id="c"><path d="M50 4 90 14v34c0 25-17 40-40 48C27 88 10 73 10 48V14z"/></clipPath></defs><g clip-path="url(#c)"><rect width="100" height="100" fill="#${co}"/><path d="M0 66h100v34H0z" fill="#${co2}"/></g><path d="M50 4 90 14v34c0 25-17 40-40 48C27 88 10 73 10 48V14z" fill="none" stroke="#${co2}" stroke-width="5"/><text x="50" y="52" font-family="Archivo,Arial,sans-serif" font-weight="800" font-size="${sig.length > 3 ? 24 : 30}" text-anchor="middle" fill="${claro ? "#111" : "#fff"}">${sig.replace(/[^\p{L}\d]/gu, "")}</text></svg>`);
     this._dibujos.set(l, u);
     return u;

@@ -91,6 +91,14 @@ programación («DAZN 1» y «DAZN 2» son dos). `leerPartido` saca los equipos 
 la guía escribe de otra manera (también los de mañana). ESPN se pide en español (`lang=es`) para que los nombres casen; aun así
 mezcla idiomas, por eso `zonaCorta` entiende los dos. Si cambia cómo se lee la guía, subir `Guia.VERSION` para que se baje otra vez.
 
+**Los que ESPN no tiene o no sigues**: `Deportes.emparejar(p)` busca primero en lo que sigues, luego en `_prestados` (las competiciones que hoy
+echa la guía: `ligaDeLaGuia` traduce su nombre al código de ESPN) y, si no está, `Clubes.partido(p)` (`datos/clubes.js`) monta uno con la guía:
+lleva `propio: true`, `deporte: "club"` y escudos dibujados (`club:<id>` o `club:SIGLAS:color:color`, que `logoEquipo` convierte en SVG). Para un club
+nuevo, una línea en `TABLA_CLUBES` (el id no se puede cambiar: va en los favoritos). Se miró usar TheSportsDB para la ACB, pero su clave
+gratuita no permite una app publicada. Lo que no son partidos (motor, esquí…): `otrosDirectos()`. Otros días: `Deportes.delDia(dia)`.
+
+**Las diez de hoy** (`datos/diez.js`): se eligen una vez al día y se guardan con las de los siete anteriores para no repetir.
+
 **Avisos** (`datos/avisos.js`, `pantallas/avisos.js`): `proximos()` junta los partidos de tus equipos (de deportes.js, 7 días), los
 sueltos y los programas de la guía (36 h), y `programar()` se los da al sistema (`Nativo.programarAvisos`) con los `logos` de los dos
 equipos; `Escudos.java` y `escritorio/nativo/escudos.js` los juntan en la imagen de la notificación. Al pulsarla: `alPulsarAviso`.
@@ -137,6 +145,17 @@ Todo sale de las variables del principio de `estilo.css` (la paleta, con el sign
 `<html>` deciden el manejo: `tele` (pantalla de tele: se desplaza la página entera) y `teclado` (en el ordenador, desde
 que se pulsa una flecha hasta que se mueve el ratón: marco blanco en lo seleccionado). `modoTele()` para lo que depende
 de la pantalla; `conTeclado()` para lo que depende del foco. `escritorio` marca la app de Windows y Linux.
+
+**Mando y flechas** (`pantallas/teclado.js`): la pantalla se parte en zonas (`ZONA`: menú, cabecera, cartelera y cuerpo). Las flechas buscan
+primero dentro de su zona; solo si no queda nada en esa dirección se pasa a la de encima o la de debajo, y ◀ abre el menú. Así no se comparan
+las posiciones de lo que está fijo (cabecera, cartelera) con las de las filas, que se mueven. Lo que es solo para ratón y dedo va en `SOLO_RATON`.
+Lo que quede debajo de algo fijo al subir se arregla con `scroll-margin-top` en `estilo.css`.
+
+**Menú que se esconde** (`Lateral`, `comun.js`): clase `menu-oculto` en `<html>`; se mueve solo con `transform` y nunca se oculta del todo
+(sin `visibility`), para que las flechas puedan entrar.
+
+**¿Va en directo?** (`EnDirecto.java` y lo mismo en `telon.lua`): manda lo que hace la persona (parar más de 6 s, retroceder, pulsar «Volver al
+directo»), no el retraso exacto, que sube y baja solo según llegan los trozos.
 
 ### Recetas
 
@@ -188,9 +207,9 @@ cd escritorio && ./construir.sh --win         # Windows: instalador .exe (necesi
 ## Publicar una versión
 
 1. Pasar las pruebas y apuntar los cambios en `docs/NOVEDADES.md` (es el texto de la versión).
-2. En GitHub: **Actions → Probar y compilar → Run workflow**, escribir la versión (`3.21`) y pulsar *Run*.
-   (O con una etiqueta: `git tag v3.21 && git push origin v3.21`.) GitHub pasa las pruebas, compila Android,
-   Windows y Linux y lo publica en Releases (Android: versión 3.21, código 3210).
+2. En GitHub: **Actions → Probar y compilar → Run workflow**, escribir la versión (`3.22`) y pulsar *Run*.
+   (O con una etiqueta: `git tag v3.22 && git push origin v3.22`.) GitHub pasa las pruebas, compila Android,
+   Windows y Linux y lo publica en Releases (Android: versión 3.22, código 3220).
 
 Secretos de GitHub (*Settings → Secrets and variables → Actions*), una sola vez:
 

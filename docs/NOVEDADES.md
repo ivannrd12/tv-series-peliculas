@@ -1,5 +1,35 @@
 # Novedades
 
+## 3.22 — Deportes a fondo, un mando que no se pierde y más pantalla
+
+- **Mando de la tele**: subes por el mismo camino por el que bajaste, y a la izquierda va al botón de al lado, no al menú.
+- **Más pantalla**: el menú lateral se esconde solo en la tele y en el ordenador. En Ajustes puedes dejarlo fijo.
+- **Tus equipos** en tarjetas, con su próximo partido, su campana de avisos y un botón para añadir más.
+- **Escudos en todos los partidos**, también los de competiciones que no sigues, como la NFL.
+- **Más deportes**: baloncesto español y europeo, balonmano, fútbol sala, rugby, motor, esquí… con su hora y su canal.
+- **Próximos partidos**: los siete días siguientes, en pequeño y por días.
+- **Las diez de hoy**: otras cada día, con títulos conocidos y notas que se pueden creer.
+- **Directo**: el botón ya no parpadea entre «En directo» y «Volver al directo».
+
+**Detalles**
+
+Las portadas de Inicio, Deportes y Cine se pueden pasar: con las flechas de los lados en el ordenador, arrastrando con el dedo en
+el móvil y con ◀ ▶ del mando desde sus botones. En Deportes, en la tele, la portada se va al bajar y caben más filas.
+
+El estado de la conexión está siempre arriba a la derecha, a la misma altura en todas las secciones. Tócalo para ver quién la usa.
+
+El menú escondido sale con ◀ en la tele, y en el ordenador al llevar el ratón al borde izquierdo o al pulsar la T.
+
+Del baloncesto español y europeo, el balonmano y el fútbol sala no hay datos gratuitos que se puedan usar en una app pública: sus
+partidos salen de la guía (hoy y mañana), sin clasificación ni resultados, y sus escudos son dibujos con las siglas y los colores de cada
+club. Se pueden marcar como favoritos y avisan antes de empezar.
+
+«Las diez de hoy» usa tu clave de TMDB: cinco de lo más visto hoy en el mundo que esté en tu lista y cinco de las bien valoradas por
+miles de personas. Sin clave, se sortean cada día entre las bien valoradas de tu lista. No repite lo de los siete días anteriores.
+
+El botón «En directo» decide por lo que haces (parar, retroceder) y no por los segundos exactos de retraso, que suben y bajan solos.
+
+
 ## 3.21 — Telón: interfaz nueva de arriba abajo
 
 - **La app se llama Telón**, con icono propio. Tus datos, tu lista y tus ajustes siguen igual.

@@ -20,10 +20,12 @@ La interfaz es la misma en todos los aparatos. Lo que solo existe en algunos est
 - **Inicio**: cartelera con lo mejor de ahora (tus partidos, lo que dejaste a medias, cine y series), «Seguir viendo», lo de esta noche, los partidos de
   hoy, lo que echan ahora en tus canales y tus series.
 - **Directo**: canales por temas, con el programa que echan, y la **Guía**.
-- **Deportes**: hoy, mañana y los próximos días, y tus equipos.
-- **Cine y series**: películas, series, géneros y lo nuevo.
+- **Deportes**: lo que se juega ahora y hoy, por deportes, tus equipos y los próximos siete días.
+- **Cine y series**: películas, series, géneros, lo nuevo y **las diez de hoy**, distintas cada día.
 - **Buscar**: canales, partidos, equipos, programas, películas y series a la vez. En 📺, con teclado en pantalla o con la voz.
 - **Lo mío** (tu avatar): favoritos, vistos, guardado, avisos, perfiles y ajustes.
+- **El menú se esconde solo** 📺 💻 para dejar más pantalla: sale con ◀ en la tele, y en el ordenador con el ratón en el borde izquierdo
+  o pulsando la T. Se puede dejar fijo en *Ajustes → Esconder el menú*. En 📱, los apartados están siempre abajo.
 
 ## Ver la tele, películas y series
 
@@ -70,11 +72,17 @@ La interfaz es la misma en todos los aparatos. Lo que solo existe en algunos est
 - **Avisos de programas**: marcas un programa, o escribes su nombre para que te avise siempre que salga (o solo en
   directo), a la hora o unos minutos antes; tocando el aviso se abre el canal. 📱 💻
 
-## Fútbol y otros deportes (gratis, datos públicos de ESPN)
+## Fútbol y otros deportes (gratis, datos públicos de ESPN y de la guía)
 
 - **Elige tus competiciones y equipos favoritos** en Ajustes: LaLiga, Segunda, Copa, Champions, Europa League,
-  Conference, Premier, Serie A, Bundesliga, Ligue 1… y también NBA, WNBA, NCAA, NFL y NHL.
-- **Partidos de hoy** con escudos, logo de la competición y el canal que lo emite.
+  Conference, Premier, Serie A, Bundesliga, Ligue 1, copas y selecciones… y también NBA, WNBA, NCAA, NFL, NHL y MLB.
+- **Tus equipos** en Inicio y Deportes: cuándo juega cada uno, contra quién y en qué canal, con su campana de avisos 📱 💻 y un botón para
+  añadir más.
+- **Partidos de hoy** con escudos y el canal que los emite, también los de competiciones que no sigues.
+- **Baloncesto español y europeo, balonmano, fútbol sala, rugby…**: los que echan tus canales, sacados de la guía. Sin clasificación ni
+  resultados; los escudos son dibujos con los colores de cada club. Los clubes se pueden marcar como favoritos.
+- **Más deporte en directo**: motor, esquí, tenis, ciclismo, golf… con su hora y su canal.
+- **Próximos partidos** de los siete días siguientes, por días.
 - **Carátulas de partido en los canales**: en la guía y en las secciones ves qué partido echan en cada canal.
 - **Ficha de cada equipo**: el próximo partido, los siguientes, la clasificación de cada competición que sigues, la temporada
   en cifras, goleadores del equipo y de la liga, plantilla y su estadio. Los resultados, solo si los pides.
