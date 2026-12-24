@@ -15,14 +15,12 @@ const ENFOCABLES = "button, a[href], input, select, pre.diag, section[tabindex]"
 const reproductorAbierto = () => !!$(".reproductor:not(.oculto)");
 
 /** Elementos que se pueden seleccionar ahora mismo (visibles y de la capa de arriba). */
-function seleccionables() {
-  const raiz = $(".dialogo-capa") || (reproductorAbierto() ? $(".reproductor") : app);
-  return [...raiz.querySelectorAll(ENFOCABLES)].filter(e => {
-    if (e.disabled || e.closest(".oculto") || e.type === "range") return false;
-    const r = e.getBoundingClientRect();
-    return r.width > 0 && r.height > 0;
-  });
-}
+const seVe = e => {
+  if (e.disabled || e.closest(".oculto") || e.type === "range") return false;
+  const r = e.getBoundingClientRect();
+  return r.width > 0 && r.height > 0;
+};
+const seleccionables = (raiz = $(".dialogo-capa") || (reproductorAbierto() ? $(".reproductor") : app)) => [...raiz.querySelectorAll(ENFOCABLES)].filter(seVe);
 
 /** Busca el elemento más cercano en una dirección (lo que hacen las teles). */
 /** estricto (solo ◀ ▶): únicamente lo que está a la misma altura (se solapan en vertical). */
@@ -58,16 +56,17 @@ function seleccionar(e) {
   // llevarla del todo arriba / abajo (si no, se quedan títulos o filas a medio ver)
   // (en el ordenador, lo mismo con la zona de contenido, que es la que se desplaza)
   if (conTeclado() && !e.closest(".lateral, .dialogo-capa, .reproductor")) {
-    const lista = seleccionables().filter(x => x.closest("#contenido")), c = modoTele() ? window : $("#contenido");
-    if (lista[0] === e) c.scrollTo({ top: 0 });
-    else if (lista[lista.length - 1] === e) c.scrollTo({ top: 1e7 });
+    const lista = [...app.querySelectorAll(ENFOCABLES)].filter(x => x.closest("#contenido")), c = modoTele() ? window : $("#contenido");
+    if (lista.find(seVe) === e) c.scrollTo({ top: 0 });
+    else if (lista.reverse().find(seVe) === e) c.scrollTo({ top: 1e7 });
   }
 }
 
 /** Lo último que se eligió en la pantalla actual (si sigue en ella). */
 function elegidoEnRuta() {
-  const c = focoPorRuta[location.hash];
-  return c ? [...app.querySelectorAll("[data-clave],[data-c]")].find(e => (e.dataset.clave || e.dataset.c) === c) : null;
+  const c = focoPorRuta[location.hash], buscar = () => [...app.querySelectorAll("[data-clave],[data-c]")].find(e => (e.dataset.clave || e.dataset.c) === c);
+  if (!c) return null;
+  return buscar() || (Resto.la(c) ? buscar() : null);
 }
 
 /** Qué se selecciona al llegar a una pantalla: lo último que se eligió en ella, o lo principal. */
@@ -81,12 +80,9 @@ document.addEventListener("focusin", e => {
 /** forzar: al volver atrás, ir a lo que se eligió en esa pantalla aunque haya algo seleccionado arriba. */
 function restaurarFoco(forzar = false) {
   const ya = document.activeElement;
-  const valido = ya && ya !== document.body && document.contains(ya) && seleccionables().includes(ya);
+  const valido = ya && ya !== document.body && document.contains(ya) && seVe(ya);
   if (reproductorAbierto() || $(".dialogo-capa") || (valido && !forzar)) return;
-  const c = focoPorRuta[location.hash];
-  const guardado = c && [...app.querySelectorAll("[data-clave],[data-c]")]
-    .find(e => (e.dataset.clave || e.dataset.c) === c);
-  seleccionar(guardado || $("#play") || $("#destacado .principal") || $(".t-teclas button") || $("#guia-filas .guia-tarjeta") || $("#contenido :is(.tarjeta, .partido, .fp-botones .boton, .resultado, .acceso, .aj-fila)") || $(".perfil")
+  seleccionar(elegidoEnRuta() || $("#play") || $("#destacado .principal") || $(".t-teclas button") || $("#guia-filas .guia-tarjeta") || $("#contenido :is(.tarjeta, .partido, .fp-botones .boton, .resultado, .acceso, .aj-fila)") || $(".perfil")
     || seleccionables().find(e => e.matches("[data-s].activo"))
     || seleccionables().find(e => e.closest("#contenido") && !e.matches("input")) || seleccionables()[0]);        // (pantallas sin nada de eso: que las flechas no se queden mudas)
 }
@@ -99,6 +95,10 @@ document.addEventListener("keydown", e => {
     if (escribiendo && (dir === "izq" || dir === "der")) return;  // mover el cursor del texto
     e.preventDefault();
     if (!modoTele()) document.documentElement.classList.add("teclado");
+    Resto.ya();
+    // Dentro de una fila, ◀ ▶ solo miran esa fila: mantener la tecla pulsada va fluido hasta en la caja más lenta
+    const suya = (dir === "izq" || dir === "der") && ya?.closest(".fila, .guia-fila");
+    if (suya && !$(".dialogo-capa") && seVe(ya)) { const d = vecino(ya, dir, seleccionables(suya)); if (d) return seleccionar(d); }
     const lista = seleccionables();
     if (!ya || ya === document.body || !lista.includes(ya)) return restaurarFoco();
     if (escribiendo) ya.readOnly = true;

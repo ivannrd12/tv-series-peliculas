@@ -39,8 +39,10 @@ const Img = {
     const t = i.classList.contains("logo") && i.closest("[data-tinte]");
     if (t) { t.removeAttribute("data-tinte"); const c = Color.bloque(Color.deImagen(i)); if (c) t.style.setProperty("--c", c); }
   },
-  /** No carga: se quita y se enseña lo que hubiera debajo (el nombre, en letras). */
-  fallo(i) { if (i.hasAttribute("crossorigin") && !i.dataset.otra) { i.dataset.otra = 1; i.removeAttribute("crossorigin"); i.src = i.src; return; } i.parentElement?.classList.add("sin-imagen"); i.remove(); },
+  /** No carga: se quita y se enseña lo que hubiera debajo (en un cartel, el nombre en letras). */
+  fallo(i) { if (i.hasAttribute("crossorigin") && !i.dataset.otra) { i.dataset.otra = 1; i.removeAttribute("crossorigin"); i.src = i.src; return; } const caja = i.parentElement, t = caja?.closest(".cartel");
+    caja?.classList.add("sin-imagen"); i.remove();
+    if (t && !caja.querySelector(".marca")) caja.insertAdjacentHTML("afterbegin", cartelLetras({ n: t.getAttribute("aria-label"), a: t.dataset.a })); },
 };
 
 const Color = {

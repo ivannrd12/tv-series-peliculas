@@ -83,10 +83,33 @@ function canalesAhora(n = 12) {
 }
 
 /** Una fila de tarjetas con su título; ver: a dónde lleva «Ver todo»; clase: "diez" (con el puesto en grande). */
+/** Cuántas tarjetas de esas se ven de una vez (y una más). */
+const caben = it => Math.ceil(innerWidth / (it.d || it.ancha ? 236 : innerWidth < 700 ? 116 : 148)) + 1;
 const filaHTML = ({ titulo, items, ver, clase = "" }, i) => `<div class="fila-titulo">${esc(titulo)}${ver ? `<button class="ver-todo" data-ver="${esc(ver)}">Ver todo</button>` : ""}</div>
-    <div class="carril"><div class="fila ${clase}" data-fila="${i}">${items.map(tarjeta).join("")}</div></div>`;
+    <div class="carril"><div class="fila ${clase}" data-fila="${i}">${items.slice(0, caben(items[0])).map(tarjeta).join("")}</div></div>`;
+/** Las tarjetas que quedan a la derecha, fuera de la vista: se ponen después, fila a fila, cuando la pantalla ya se ha enseñado. */
+const Resto = {
+  cola: [],
+  seguir() { if (this.cola.length) (window.requestIdleCallback || (f => setTimeout(f, 40)))(() => { this.una(); this.seguir(); }, { timeout: 300 }); },
+  una() {
+    const [fila, items] = this.cola.shift() || [];
+    if (!fila?.isConnected) return;
+    const tmp = document.createElement("div"); tmp.innerHTML = items.slice(fila.children.length).map(tarjeta).join("");
+    activarTarjetas(tmp, items); completarAnchas(tmp); fila.append(...tmp.children);
+  },
+  /** La fila donde está esa tarjeta, ya (si es de las que faltan). */
+  la(c) {
+    const i = this.cola.findIndex(([, items]) => items.some(x => x.c === c));
+    if (i >= 0) { this.cola.unshift(...this.cola.splice(i, 1)); this.una(); }
+    return i >= 0;
+  },
+  /** Todas, ya (para volver a donde se estaba, o si se va a mover con las flechas). */
+  ya() { while (this.cola.length) this.una(); },
+};
 function activarFilas(c, filas) {
-  filas.forEach((f, i) => activarTarjetas(c.querySelector(`[data-fila="${i}"]`), f.items));
+  Resto.cola = [];
+  filas.forEach((f, i) => { const fila = c.querySelector(`[data-fila="${i}"]`); activarTarjetas(fila, f.items); if (f.items.length > fila.children.length) Resto.cola.push([fila, f.items]); });
+  Resto.seguir();
   c.querySelectorAll("[data-ver]").forEach(b => b.onclick = () => ir(b.dataset.ver));
   completarAnchas(c);
 }

@@ -52,6 +52,7 @@ const Destacado = {
   // --- Pintar -----------------------------------------------------------------------------
   /** Móvil en vertical: carteles; lo demás, apaisado. */
   vertical: () => innerHeight > innerWidth && !modoTele(),
+  bloque: d => d.tipo === "canal" || d.tipo === "partido" ? "bloque" : "",      // de color liso: la sombra para leer encima es otra
   fondo(d) {
     if (d.tipo === "partido") return `<div class="d-fondo partido-d" style="${coloresDuelo(d.m)}">${Img.html(logoEquipo(d.m.local), "e1")}${Img.html(logoEquipo(d.m.visit), "e2")}<b class="d-hora">${d.vivo ? "VS" : d.hora}</b></div>`;
     if (d.tipo === "canal") return `<div class="d-fondo canal-d" style="--c:${d.color}">${Img.html(d.logo, d.foto ? "logo-d" : "logo-d solo")}${Img.html(d.foto, "foto-d")}</div>`;
@@ -69,7 +70,7 @@ const Destacado = {
   html(lista) {
     this.lista = lista; this.i = 0;
     if (!lista.length) return "";
-    return `<section class="destacado" id="destacado"><div class="d-fondos">${this.fondo(lista[0])}</div><div class="d-datos de-${lista[0].tipo}">${this.texto(lista[0])}</div>
+    return `<section class="destacado" id="destacado"><div class="d-fondos ${this.bloque(lista[0])}">${this.fondo(lista[0])}</div><div class="d-datos de-${lista[0].tipo}">${this.texto(lista[0])}</div>
       ${lista.length > 1 ? `<div class="d-puntos">${lista.map((d, i) => `<button data-punto="${i}" class="${i ? "" : "activo"}" title="${esc(d.titulo)}"><i></i></button>`).join("")}</div>` : ""}</section>`;
   },
 
@@ -78,7 +79,7 @@ const Destacado = {
     const s = $("#destacado");
     if (!s || !d || s.dataset.clave === d.clave) return;
     s.dataset.clave = d.clave; this.actual = d;
-    this.poner(s, this.fondo(d));
+    this.poner(s, this.fondo(d)); s.querySelector(".d-fondos").className = "d-fondos " + this.bloque(d);
     const datos = s.querySelector(".d-datos");
     datos.innerHTML = this.texto(d); datos.className = "d-datos cambia de-" + d.tipo; this.botones(datos, d);
     setTimeout(() => datos.classList.remove("cambia"), 420);

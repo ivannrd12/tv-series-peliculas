@@ -125,6 +125,7 @@ function guardarSitio() {
  *  lo que haga falta hasta llegar. */
 async function volverAlSitio(s) {
   if (!s || (s.ruta && s.ruta !== location.hash)) return;
+  if (s.filas?.some(x => x)) Resto.ya();
   const sel = $("#temp");
   if (s.temp && sel && sel.value !== s.temp && [...sel.options].some(o => o.value === s.temp)) {
     sel.value = s.temp; sel.dispatchEvent(new Event("change"));

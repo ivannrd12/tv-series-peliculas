@@ -86,6 +86,9 @@ const diaSiNoHoy = ini => new Date(ini * 1000).toDateString() === new Date().toD
 /** 45 → "45 min" · 95 → "1 h 35 min" */
 const minutos = m => (m = Math.max(1, Math.round(m)), m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ""}`);
 
+/** En un móvil no se pasa por encima de nada: el nombre que sale al hacerlo no hace falta (tarjetas con la mitad de piezas). */
+const CON_NOMBRE = ES_TELE || EN_ESCRITORIO || !matchMedia("(hover: none)").matches;
+
 /** El cartel de lo que no tiene carátula: su nombre, en grande y condensado, como un cartel de cine. */
 const cartelLetras = it => `<div class="marca l${it.n.length < 14 ? 1 : it.n.length < 30 ? 2 : 3}" style="--c:${Color.deNombre(it.n)}"><b>${esc(it.n)}</b>${it.a ? `<small>${esc(it.a)}</small>` : ""}</div>`;
 
@@ -120,10 +123,10 @@ function tarjeta(it) {
       <span class="seguir">${icono("play")}</span>${progreso}</div>
     <div class="titulo">${esc(it.n)}</div><div class="meta">${esc([it.ep ? capituloCorto(it.ep) : "", queda].filter(Boolean).join(", ") || it.nov || "")}</div></button>`;
   const meta = it.nov || (it.p && queda ? queda[0].toUpperCase() + queda.slice(1) : [it.a, it.r ? "★ " + String(it.r).replace(".", ",") : "", it.s].filter(Boolean).join("  ")) || it.g || "";
-  return `<button class="tarjeta cartel" ${clave} aria-label="${esc(it.n)}">
-    ${it.puesto ? `<span class="puesto-n">${it.puesto}</span>` : ""}<div class="caja">${cartelLetras(it)}${Img.html(it.l, "", `loading="lazy"`)}
+  return `<button class="tarjeta cartel" ${clave} aria-label="${esc(it.n)}" data-a="${esc(it.a || "")}">
+    ${it.puesto ? `<span class="puesto-n">${it.puesto}</span>` : ""}<div class="caja">${it.l ? "" : cartelLetras(it)}${Img.html(it.l, "", `loading="lazy"`)}
       ${marcas}${it.nov ? `<span class="etiqueta nueva">${esc(it.nov)}</span>` : ""}
-      <span class="c-pie"><b class="titulo">${esc(it.n)}</b><small class="meta">${esc(meta)}</small></span>${progreso}
+      ${CON_NOMBRE ? `<span class="c-pie"><b class="titulo">${esc(it.n)}</b><small class="meta">${esc(meta)}</small></span>` : ""}${progreso}
     </div></button>`;
 }
 /** "S02 E05" → "T2 E5" */
@@ -166,10 +169,10 @@ const MARCA = `<svg class="marca-t" viewBox="0 0 64 64" aria-hidden="true"><path
  *  cartel: la imagen de arriba ocupa toda la pantalla y la cabecera va encima, transparente. */
 function marco(titulo, conAtras = false, { cartel = false } = {}) {
   if (!$(".marco")) {
-    const boton = ([n, ic]) => `<button class="nav" data-s="${n}">${icono(ic)}${icono(ic + "_lleno", "lleno")}<span>${n}</span></button>`;
+    const boton = ([n, ic]) => `<button class="nav" data-s="${n}">${icono(ic, "linea")}${icono(ic + "_lleno", "lleno")}<span>${n}</span></button>`;
     app.innerHTML = `<div class="marco">
       <aside class="lateral"><div class="logo">${MARCA}<span>Telón</span></div>${MENU_BOTONES.map(boton).join("")}
-        <div class="pie"><button class="nav" id="ir-ajustes" title="Ajustes">${icono("ajustes")}${icono("ajustes_lleno", "lleno")}<span>Ajustes</span></button>
+        <div class="pie"><button class="nav" id="ir-ajustes" title="Ajustes">${icono("ajustes", "linea")}${icono("ajustes_lleno", "lleno")}<span>Ajustes</span></button>
           <button class="nav" id="ir-mio" data-s="Lo mío"></button></div></aside>
       <main class="zona">
         <div class="techo" id="techo"><header class="cabecera">
@@ -219,7 +222,7 @@ function marco(titulo, conAtras = false, { cartel = false } = {}) {
   if (!conAtras && menu) titulo = menu[0];
   document.documentElement.dataset.pantalla = estado.seccion;
   zona.classList.toggle("con-cartel", cartel); zona.classList.toggle("dentro", conAtras); zona.classList.remove("bajado");
-  moverRaya(sub);
+  requestAnimationFrame(() => moverRaya(sub));                     // (después de cambiar el contenido: medir antes obligaba a recolocar el viejo)
   $("#titulo").textContent = titulo;
   $("#contador").textContent = "";
   $("#atras").classList.toggle("oculto", !conAtras);
@@ -259,7 +262,8 @@ function flechasEnFilas(c) {
     };
     const izq = boton("izq", -1, "flecha_izq"), der = boton("der", 1, "flecha_der");
     const ver = () => { izq.hidden = fila.scrollLeft < 8; der.hidden = fila.scrollLeft + fila.clientWidth > fila.scrollWidth - 8; };
-    fila.addEventListener("scroll", ver, { passive: true }); carril.addEventListener("mouseenter", ver); ver();
+    izq.hidden = true;
+    fila.addEventListener("scroll", ver, { passive: true }); carril.addEventListener("mouseenter", ver);
   });
 }
 

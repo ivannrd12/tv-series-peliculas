@@ -53,7 +53,7 @@ async function mostrarGuia() {
   const campana = (it, a) => ES_MOVIL && Avisos.tienePrograma(it.c, a) ? " " + icono("campana", "campanita") : "";
   const hecho = (a, b) => ((ahora - a) / (b - a)).toFixed(3), alAire = (a, b) => a <= ahora && b > ahora;
   const color = it => { const l = Catalogo.logo(it); return `${Img.CORS.test(l) && !Color.sabe(l) ? "data-tinte" : ""} style="--c:${colorCanal({ l, n: it.n })}"`; };
-  const logo = it => { const l = Catalogo.logo(it); return `<span class="g-logo"><i>${esc(it.n)}</i>${Img.html(l, "logo", `loading="lazy" ${Img.CORS.test(l) ? `crossorigin="anonymous"` : ""}`)}</span>`; };
+  const logo = it => { const l = Catalogo.logo(it); return `<span class="g-logo">${Img.html(l, "logo", `loading="lazy" ${Img.CORS.test(l) ? `crossorigin="anonymous"` : ""}`)}<i>${esc(it.n)}</i></span>`; };
   const fotoDe = (it, a) => Guia.foto(Catalogo.extra[it.c]?.[a]?.[0]);
   const linea = (it, progs) => {
     const i = progs.findIndex(([, b]) => b > t), p = progs[i], s = progs[i + 1];

@@ -87,7 +87,7 @@ function crearReproductor() {
 
 /** Muestra el reproductor con su propia entrada en el historial: Atrás lo cierra. */
 function abrirCapa(r) {
-  r.classList.remove("oculto");
+  r.classList.remove("oculto"); document.documentElement.classList.add("viendo-web");
   if (conTeclado()) document.activeElement?.blur?.();
   if (!history.state?.rep) {
     history.replaceState({ ...history.state, sitio: guardarSitio() }, "");   // para volver luego al mismo sitio
@@ -215,7 +215,7 @@ function cerrarReproductor() {
   const v = $("video", r); v.pause();
   if (rep.hls) { rep.hls.destroy(); rep.hls = null; }
   v.removeAttribute("src"); v.load();
-  r.classList.add("oculto");
+  r.classList.add("oculto"); document.documentElement.classList.remove("viendo-web");
   if (document.fullscreenElement) document.exitFullscreen();
   if (history.state?.rep) { history.back(); return; }   // quita su entrada (repinta en popstate)
   repintarSinMover();
