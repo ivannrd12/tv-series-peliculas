@@ -42,7 +42,7 @@ function opcionesDe(b) {
   const reciente = Perfil.rec.includes(it.c) && olvidar("Quitar de los vistos hace poco", () => { Perfil.R[it.c] = [0, Date.now()]; });
   if (it.d) {
     const [ahora] = Catalogo.ahora(it.c), m = Deportes.enCanal(it.c), p = ahora && programasDe(it.c).find(([a, z]) => a <= Date.now() / 1000 && z > Date.now() / 1000);
-    return { titulo: it.n, sub: ahora ? `Ahora: ${ahora[2]}` : "", opciones: [
+    return { titulo: it.n, sub: ahora ? `Ahora: ${tituloPrograma(ahora[2])}` : "", opciones: [
       ["play", "Ver ahora", () => reproducir(it.c, 0, estado.items.some(x => x.c === it.c) ? estado.items.filter(x => x.d).map(x => x.c) : [it.c])], favorito,
       Catalogo.epg.canales?.[it.c] && ["lista", "Ver su programación", () => ir("#/guia/" + enc(it.c))],
       m && ["deportes", "Ficha del partido", () => ir("#/partido/" + m.id)],

@@ -16,7 +16,6 @@ async function reproducir(clave, inicio = 0, canales = null) {
   const it = Catalogo.porClave.get(clave);
   if (it?.web && !it.u) return abrirOficial(it);                   // solo se ve en YouTube o en la web de la cadena
   if (Fuentes.aparte(clave)) {                                    // de otra fuente: tu cuenta no se toca, no hay nada que preguntar
-    if (!(await CineGratis.preparar(clave))) return;
     if (ES_MOVIL && Teles.elegida()) return enviarATele(clave, inicio);
     return EN_APP ? reproducirNativo(clave, inicio, canales) : reproducirWeb(clave, inicio, canales);
   }
@@ -165,11 +164,8 @@ window.revisarPendiente = async () => {
     if (id) { estado.perfil = id; await Perfil.abrir(id); }
   }
   if (partido) return alPulsarAviso({ partido });               // de una notificación
-  // De otra fuente que aquí no está: el cine gratis se puede averiguar; lo demás, hay que añadirlo también en este aparato
-  if (!Catalogo.porClave.has(clave) && !Catalogo.episodios.has(clave)) {
-    if (!String(clave).startsWith("mov:cine~")) return nota("Eso no está en este aparato. Añádelo en Ajustes → Listas y contenido");
-    if (!(await CineGratis.preparar(clave))) return;
-  }
+  // De otra fuente que aquí no está: hay que añadirla también en este aparato
+  if (!Catalogo.porClave.has(clave) && !Catalogo.episodios.has(clave)) return nota("Eso no está en este aparato. Añádelo en Ajustes → Listas y contenido");
   // Directos: los canales del mismo grupo, para poder cambiar con ▲ ▼
   const it = Catalogo.porClave.get(clave);
   const canales = it?.d ? Catalogo.items.filter(i => i.d && i.g === it.g).map(i => i.c) : null;

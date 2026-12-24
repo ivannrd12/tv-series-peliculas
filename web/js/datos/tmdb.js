@@ -22,24 +22,62 @@ const Tmdb = {
   },
 };
 
-/** Lo que solo hace falta en la ficha: imagen de fondo, duración y reparto (se pide al abrirla y se recuerda mientras la app está abierta). */
+/**
+ * Lo que hace bonita una ficha: fondo, el título dibujado (logo), una carátula sin letras (para el móvil),
+ * reparto con foto, duración y parecidas. Se pide al verla y se guarda en el aparato (las últimas 400).
+ */
 const Detalle = {
-  cache: new Map(),
+  cache: new Map(), _pidiendo: new Map(), VERSION: 2,
+  async cargar() { const g = await BD.leer("detalles").catch(() => null); if (g?.v === this.VERSION) this.cache = new Map(g.d); },
+  guardar() { clearTimeout(this._t); this._t = setTimeout(() => BD.guardar("detalles", { v: this.VERSION, d: [...this.cache].slice(-400) }).catch(() => {}), 2500); },
   sabido(i) { return this.cache.get(i.c) || null; },
-  async de(i) {
-    if (this.cache.has(i.c)) return this.cache.get(i.c);
-    const m = Meta.datos.get(i.c);
-    if (!m || !claveTmdb()) return null;
-    const d = await Tmdb.pedir(`/${i.t === "Series" ? "tv" : "movie"}/${m[0]}`, { append_to_response: "credits" });
-    const min = d.runtime || 0;
+  puede(i) { return !!claveTmdb() && !!Meta.datos.get(i.c); },
+  de(i) {
+    if (this.cache.has(i.c)) return Promise.resolve(this.cache.get(i.c));
+    if (!this.puede(i)) return Promise.resolve(null);
+    if (!this._pidiendo.has(i.c)) this._pidiendo.set(i.c, this.pedir(i).finally(() => this._pidiendo.delete(i.c)));
+    return this._pidiendo.get(i.c);
+  },
+  async pedir(i) {
+    const serie = i.t === "Series";
+    const d = await Tmdb.pedir(`/${serie ? "tv" : "movie"}/${Meta.datos.get(i.c)[0]}`, { append_to_response: "credits,images,recommendations", include_image_language: "es,en,null" });
+    const min = d.runtime || 0, im = d.images || {}, nota = x => (x.vote_average || 0) + (x.vote_count > 3 ? 1 : 0);
+    const mejor = (l, idi) => (l || []).filter(x => (x.iso_639_1 || "") === idi).sort((a, b) => nota(b) - nota(a))[0];
+    const logo = (mejor(im.logos, "es") || mejor(im.logos, "en"));
     const r = {
-      fondo: d.backdrop_path ? `https://image.tmdb.org/t/p/w1280${d.backdrop_path}` : "",
+      fondo: (mejor(im.backdrops, "") || {}).file_path || d.backdrop_path || "",
+      logo: logo && !/\.svg$/.test(logo.file_path) ? logo.file_path : "", logoAncho: logo?.aspect_ratio || 0,
+      limpia: (mejor(im.posters, "") || {}).file_path || "",
       duracion: min ? (min >= 60 ? `${Math.floor(min / 60)} h ${min % 60 ? `${min % 60} min` : ""}`.trim() : `${min} min`) : "",
-      reparto: (d.credits?.cast || []).slice(0, 5).map(x => x.name),
+      reparto: (d.credits?.cast || []).slice(0, 14).map(x => ({ n: x.name, p: x.character || "", f: x.profile_path || "" })),
       direccion: (d.credits?.crew || []).filter(x => x.job === "Director").map(x => x.name).concat((d.created_by || []).map(x => x.name)).slice(0, 2),
+      parecidas: (d.recommendations?.results || []).map(x => x.id).slice(0, 20), lema: d.tagline || "",
     };
-    this.cache.set(i.c, r);
+    this.cache.set(i.c, r); this.guardar();
     return r;
+  },
+
+  // --- Capítulos: foto, título y resumen (una petición por temporada)
+  _temporadas: new Map(),
+  temporadaSabida(i, n) { return this._temporadas.get(i.c + "|" + n) || {}; },
+  async temporada(i, n) {
+    const k = i.c + "|" + n;
+    if (this._temporadas.has(k) || !this.puede(i)) return false;
+    const d = await Tmdb.pedir(`/tv/${Meta.datos.get(i.c)[0]}/season/${n}`);
+    this._temporadas.set(k, Object.fromEntries((d.episodes || []).map(e => [e.episode_number, { titulo: /^(episodio|cap[ií]tulo) \d+$/i.test(e.name || "") ? "" : e.name || "", resumen: e.overview || "", foto: e.still_path || "", min: e.runtime || 0 }])));
+    return true;
+  },
+  /** De lo tuyo, lo que se parece: primero lo que recomienda TMDB y luego lo del mismo género con mejor nota. */
+  parecidas(i, cuantas = 18) {
+    const ids = this.sabido(i)?.parecidas || [], porId = new Map(), res = new Map();
+    if (ids.length) { const ok = new Set(ids); for (const [c, m] of Meta.datos) if (m && ok.has(m[0])) { const x = Catalogo.porClave.get(c); if (x && x.t === i.t) porId.set(m[0], x); } }
+    for (const id of ids) if (porId.has(id)) res.set(porId.get(id).c, porId.get(id));
+    if (res.size < cuantas && i.gen.length) {
+      const g = new Set(i.gen), l = Catalogo.items.filter(x => x.t === i.t && x.c !== i.c && !res.has(x.c) && x.l && x.gen.some(y => g.has(y)));
+      const comun = x => x.gen.filter(y => g.has(y)).length * 2 + (x.r || 0) / 4 - Math.abs((+x.a || 0) - (+i.a || 0)) / 25;
+      for (const x of l.map(x => [comun(x), x]).sort((a, b) => b[0] - a[0]).slice(0, cuantas - res.size)) res.set(x[1].c, x[1]);
+    }
+    return [...res.values()].filter(x => x.c !== i.c).slice(0, cuantas);
   },
 };
 

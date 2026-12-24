@@ -16,7 +16,8 @@ const RUTAS = [
   ["s/Guía", () => mostrarGuia()],
   ["s/Guardado", () => mostrarGuardado()],
   ["cine", () => mostrarCine()],
-  ["gratis", () => mostrarCineGratis()],
+  ["buscar", tipo => mostrarBuscar(tipo.replace("/", ""))],
+  ["mio", () => mostrarMio()],
   ["fuentes", () => mostrarFuentes()],
   ["guia/", clave => mostrarGuiaCanal(clave)],
   ["ajustes", () => mostrarAjustes()],
@@ -38,6 +39,27 @@ function ir(ruta, { reemplazar = false } = {}) {
   return enrutar();
 }
 
+/**
+ * La carátula que se pulsa «vuela» hasta la ficha: una copia crece desde su sitio hasta la imagen
+ * de arriba y se funde con ella. Solo transform y opacity; en la tele no (allí, un fundido).
+ */
+function volar(img, irA) {
+  if (!img || modoTele() || matchMedia("(prefers-reduced-motion: reduce)").matches) return irA();
+  const a = img.getBoundingClientRect(), copia = img.cloneNode();
+  copia.removeAttribute("onload"); copia.removeAttribute("onerror"); copia.className = "vuela ok";
+  Object.assign(copia.style, { left: a.left + "px", top: a.top + "px", width: a.width + "px", height: a.height + "px" });
+  document.body.append(copia);
+  setTimeout(() => copia.remove(), 900);
+  irA();
+  requestAnimationFrame(() => {
+    const cartel = $(".ficha:not(.con-fondo) .f-poster"), d = (cartel || $(".f-escena"))?.getBoundingClientRect();
+    if (!d || !copia.animate) return copia.remove();
+    const k = d.width / a.width;
+    copia.animate([{ transform: "none", opacity: 1 }, { opacity: cartel ? 1 : .85, offset: .6 }, { transform: `translate(${d.left - a.left}px, ${d.top - a.top}px) scale(${k})`, opacity: 0 }],
+      { duration: 380, easing: "cubic-bezier(.3, .7, .2, 1)", fill: "forwards" }).onfinish = () => copia.remove();
+  });
+}
+
 function atras() { history.back(); }
 
 /** Pinta la pantalla de la ruta actual. */
@@ -55,18 +77,16 @@ async function enrutar() {
 async function pintarRuta() {
   if (!estado.perfil) return pantallaPerfiles();
   const h = decodeURIComponent(location.hash.slice(2));
-  // La búsqueda pertenece a la pantalla donde se escribió: al ir a otra, se quita
-  // (abrir una ficha desde los resultados no la quita: al volver siguen los resultados)
-  if (estado.q && estado.rutaBusqueda !== location.hash && !h.startsWith("ficha/")) olvidarBusqueda();
+  // Lo escrito en Buscar se olvida al ir a otro apartado; al abrir una ficha desde los resultados, no (al volver siguen ahí)
+  if (estado.q && !/^(buscar|ficha\/|partido\/|equipo\/|guia\/)/.test(h)) olvidarBusqueda();
   for (const [inicio, pintar] of RUTAS) if (h.startsWith(inicio)) return pintar(h.slice(inicio.length));
-  if (estado.q) { estado.seccion = "Inicio";  return mostrarSeccion("Todo", true); }   // resultados de buscar en Inicio
   return mostrarInicio();
 }
 
 let quitandoBusqueda = false;
 /** Quitar la búsqueda escrita (al volver atrás o al cambiar de pantalla). */
 function olvidarBusqueda() {
-  estado.q = ""; estado.rutaBusqueda = "";
+  estado.q = "";
   const q = $("#q"); if (q) q.value = "";
 }
 
@@ -75,8 +95,8 @@ function olvidarBusqueda() {
 addEventListener("popstate", async () => {
   if (cerrandoDialogo) { cerrandoDialogo = false; alCerrarDialogo?.(); alCerrarDialogo = null; return; }   // lo ha quitado cerrarDialogo()
   if (quitandoBusqueda) { quitandoBusqueda = false; return; }   // se borró a mano: ya está pintado
-  if (estado.q && !history.state?.busqueda && estado.rutaBusqueda === location.hash) {
-    olvidarBusqueda(); await enrutar(); return;                 // atrás con una búsqueda: quitarla
+  if (estado.q && !history.state?.busqueda && location.hash.startsWith("#/buscar") && estado.rutaPintada?.startsWith("#/buscar")) {
+    olvidarBusqueda(); await enrutar(); return;                 // atrás con algo escrito: borrarlo
   }
   if ($(".dialogo-capa")) { cerrarDialogo(false, true); return; }
   if (reproductorAbierto()) return cerrarReproductor();

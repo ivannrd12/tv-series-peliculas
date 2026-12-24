@@ -105,7 +105,9 @@ function dialogoPrograma(canal, ini, titulo, verYa) {
   const puedeGrabar = Grabaciones.disponible() && canal?.u && fin, grabando = puedeGrabar && Grabaciones.programada(canal.c, ini);
   const emitiendo = ini <= Date.now() / 1000;
   const ver = `<button class="dlg-opcion" data-a="ver">${icono("play")} ${emitiendo ? "Ver ahora" : "Ver el canal ahora"}</button>`;
-  abrirDialogo(`<h3>${esc(titulo)}</h3><p>${esc(canal?.n || "")} · ${emitiendo && fin ? `ahora, hasta las ${hora(fin)}` : cuando(ini, ini + 1)}</p>
+  const [foto, texto] = Catalogo.extra[canal?.c]?.[ini] || [];
+  abrirDialogo(`<div class="dlg-programa" style="--c:${colorCanal({ l: canal ? Catalogo.logo(canal) : "", n: canal?.n || "" })}">${Img.html(Guia.foto(foto))}<div><h3>${esc(titulo)}</h3><p>${esc(canal?.n || "")}, ${emitiendo && fin ? `ahora, hasta las ${hora(fin)}` : cuando(ini, ini + 1)}</p></div></div>
+    ${texto ? `<p>${esc(texto)}</p>` : ""}
     <div class="dlg-opciones">
       ${emitiendo ? ver : ""}
       ${ES_MOVIL && !emitiendo ? `<button class="dlg-opcion" data-a="avisar">${icono("campana")} ${marcado ? "Quitar el aviso" : "Avisarme cuando empiece"}</button>` : ""}

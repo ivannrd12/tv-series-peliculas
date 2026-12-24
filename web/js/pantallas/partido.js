@@ -19,7 +19,7 @@
 async function mostrarPartido(id, pedido = false) {
   estado.seccion = "Partido";
   const f = Deportes.partido(id);
-  const c = marco(f ? `${f.local.n} – ${f.visit.n}` : "Partido", true);
+  const c = marco(f ? `${f.local.n} – ${f.visit.n}` : "Partido", true, { cartel: !!f });
   if (!f && !pedido) {                              // recién abierta la app (desde una notificación…): pedir antes los partidos
     c.innerHTML = `<div class="cargando"><span class="girando"></span></div>`;
     await Deportes.actualizar().catch(() => {});
@@ -34,14 +34,14 @@ async function mostrarPartido(id, pedido = false) {
       <b>${esc(e.n)}${Deportes.esFavorito(e.id, f.deporte) ? ' <span class="dorado">★</span>' : ""}</b>
       <small class="fp-puesto"></small><small class="fp-local">${lado === "izq" ? "Local" : "Visitante"}</small></button>`;
   // Colores de cada equipo (los da ESPN) para la cabecera y las barras de la comparativa
-  const color = (e, alt) => colorEquipo(e.co, e.co2, alt);
-  c.innerHTML = `<div class="ficha-partido" style="--c1:${color(f.local)};--c2:${color(f.visit, color(f.local))}">
+  const c1 = Color.tono(colorEquipo(f.local.co, f.local.co2), .34), c2 = Color.tono(colorEquipo(f.visit.co, f.visit.co2, colorEquipo(f.local.co, f.local.co2)), .34);
+  c.innerHTML = `<div class="ficha-partido" style="--c1:${c1};--c2:${c2}">
     <header class="fp-cabecera">
       ${escudo(f.local, "izq")}
       <div class="fp-centro">
         <span class="fp-comp-fila"><img class="fp-comp" src="${esc(logoLiga(f.liga))}" alt="" onerror="this.remove()">
           <span>${esc(f.comp)}${textoRonda(f.ronda) ? `<br><small>${esc(textoRonda(f.ronda))}</small>` : ""}</span></span>
-        <b class="fp-estado ${empezado && !terminado(f) ? "en-juego" : ""}">${textoEstado(f)}</b>
+        <b class="fp-estado ${empezado && !terminado(f) ? "en-juego" : ""}">${estadoGrande(f)}</b>
         <small class="fp-cuenta"></small>
       </div>
       ${escudo(f.visit, "der")}
@@ -104,7 +104,7 @@ async function mostrarPartido(id, pedido = false) {
     const a = tabla.find(r => r.id === f.local.id), b = tabla.find(r => r.id === f.visit.id);
     for (const [r, e] of [[a, f.local], [b, f.visit]]) {
       const s = $(`.fp-equipo[data-equipo="${e.id}"] .fp-puesto`);
-      if (s && r) s.textContent = futbol ? `${r.pos}.º · ${r.pts} pts` : `${r.pos}.º${r.grupo ? " " + r.grupo : ""} · ${r.g}-${r.p}`;
+      if (s && r) s.textContent = futbol ? `${r.pos}.º, ${r.pts} puntos` : `${r.pos}.º${r.grupo ? " " + r.grupo : ""}, ${r.g}-${r.p}`;
     }
     if (a && b) poner("#fp-cara", caraACaraHTML(a, b, futbol));
     // Otros deportes: sin «qué se juegan» (no hay puntos ni zonas); la tabla, solo sus grupos
@@ -152,7 +152,7 @@ async function mostrarPartido(id, pedido = false) {
     const lado = (e, gana) => `<span class="fp-h2h-eq ${gana ? "gana" : ""}"><img src="${esc(logoEquipo(e))}" alt="" onerror="this.remove()">${esc(e.n)}</span>`;
     poner("#fp-h2h", l.length ? `<ul class="fp-h2h">${l.map(x => {
       const [g1, g2] = x.goles.map(Number), hay = !isNaN(g1) && !isNaN(g2);
-      return `<li><small>${new Date(x.ini * 1000).toLocaleDateString("es-ES", { day: "numeric", month: "short", year: "numeric" })}${x.comp ? " · " + esc(x.comp) : ""}</small>
+      return `<li><small>${new Date(x.ini * 1000).toLocaleDateString("es-ES", { day: "numeric", month: "short", year: "numeric" })}${x.comp ? ", " + esc(x.comp) : ""}</small>
         <div>${lado(x.local, hay && g1 > g2)}<b class="fp-marcador">${x.goles[0] ?? "-"} – ${x.goles[1] ?? "-"}</b>${lado(x.visit, hay && g2 > g1)}</div></li>`;
     }).join("")}</ul>` : `<p class="fp-nota">No se han enfrentado ${futbol ? "en los últimos años" : "todavía esta temporada"}.</p>`);
   }).catch(e => poner("#fp-h2h", `<p class="fp-nota">No se pudieron cargar (${esc(e.message)}).</p>`));
@@ -216,6 +216,12 @@ function textoEstado(f) {
   const dia = d.toDateString() === hoy.toDateString() ? "Hoy" : d.toDateString() === new Date(Date.now() + 864e5).toDateString() ? "Mañana"
     : d.toLocaleDateString("es-ES", { weekday: "long", day: "numeric" });
   return `${dia} · ${hora(f.ini)}`;
+}
+
+/** El de la cabecera: la hora en grande con el día encima, o la marca de directo. */
+function estadoGrande(f) {
+  const [dia, h] = textoEstado(f).split(" · ");
+  return h ? `<small>${dia}</small>${h}` : /directo/i.test(dia) ? `<span class="directo">En directo</span>` : esc(dia);
 }
 
 /** "round-of-16" → "Octavos de final"; "regular-season" → "" (en liga no hace falta decirlo)… */

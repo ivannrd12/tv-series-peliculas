@@ -7,6 +7,13 @@
       al día, avisos. Todo con temporizadores largos (la tele puede estar días abierta).
    ============================================================================= */
 
+/** Se descorre el telón: ya hay algo que enseñar. */
+function abrirTelon() {
+  const t = $("#telon");
+  if (!t) return;
+  requestAnimationFrame(() => requestAnimationFrame(() => { t.classList.add("abierto"); setTimeout(() => t.remove(), 900); }));
+}
+
 async function arrancar() {
   // Perfiles al día con los demás aparatos (también la primera vez: así salen los que
   // ya hay en la tele). El móvil antes busca las teles; al encontrarlas, sincroniza.
@@ -51,4 +58,4 @@ function ponerEnMarcha() {
   window.revisarPendiente();                        // tele: ¿llegó algo desde un móvil?
 }
 
-arrancar();
+arrancar().finally(abrirTelon);

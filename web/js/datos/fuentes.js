@@ -5,7 +5,6 @@
    se juntan con ella en el catálogo:
      gratis     canales oficiales en abierto (datos/gratis.js)
      url        otra lista M3U, desde una dirección       archivo   otra lista, desde un archivo
-     cine       películas libres que has abierto (datos/cinegratis.js)
      carpeta    tus vídeos, de una carpeta de este aparato (datos/misvideos.js)
      jellyfin   tu servidor de casa (datos/jellyfin.js)
 
@@ -27,6 +26,7 @@ const Fuentes = {
 
   /** Al abrir la app: lo guardado de cada fuente activa. */
   async cargar() {
+    if (this.de("cine")) { this.lista = this.lista.filter(f => f.id !== "cine"); this.guardar(); BD.guardar("paquete:cine", null).catch(() => {}); }      // el «cine gratis» de la 3.20, que ya no está
     for (const f of this.activas()) {
       const p = await BD.leer("paquete:" + f.id).catch(() => null);
       if (p) this.paquetes.set(f.id, p);
@@ -35,7 +35,7 @@ const Fuentes = {
 
   /** Añadir una fuente o ponerle contenido nuevo. fuente: { id, tipo, nombre, url? }. */
   async poner(fuente, paquete, { callado = false } = {}) {
-    if (!paquete.items.length && fuente.tipo !== "cine") throw new Error("Ahí no hay ningún canal, película ni serie");
+    if (!paquete.items.length) throw new Error("Ahí no hay ningún canal, película ni serie");
     const antes = this.de(fuente.id), f = { activa: true, ...antes, ...fuente, fecha: Date.now(), entradas: paquete.items.length };
     if (["url", "archivo"].includes(f.tipo)) Cuenta.proteger(paquete, f, f.id);
     this.prefijar(paquete, f.id);

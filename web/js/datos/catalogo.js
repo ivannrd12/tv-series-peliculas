@@ -15,6 +15,7 @@
 
 const Catalogo = {
   version: "", items: [], porClave: new Map(), episodios: new Map(), epg: { base: 0, canales: {} },
+  extra: {},                       // foto, sinopsis y género de cada programa: clave del canal → { inicio (s): [foto, texto, qué es] }
 
   principal: null,                 // tu lista de siempre (o null si se usa la app sin lista)
   cargar(paquete) { this.principal = paquete; this.recomponer(); },
@@ -47,7 +48,17 @@ const Catalogo = {
     if (paquete.epg?.base || !this.epg.base) this.epg = paquete.epg || { base: 0, canales: {} };
   },
 
-  imagen(l, tam = "w342") { return l && l[0] === "~" ? `https://image.tmdb.org/t/p/${tam}/${l.slice(1)}` : l; },
+  /** La carátula, al tamaño bueno para esta pantalla. */
+  imagen(l, tam) { return tam ? Img.tmdb(l, tam) : Img.cartel(l); },
+  /** El logo de un canal: el de la guía (grande y sin fondo) antes que el de la lista. */
+  logo(i) { return this.epg.logos?.[i.c] || i.l || ""; },
+  /** Lo que echan ahora en un canal, con todo: { ini, fin (s), t, foto, texto, que, va (0..1), queda (min) } o null. */
+  programa(clave, p = this.ahora(clave)[0]) {
+    if (!p) return null;
+    const ini = this.epg.base + p[0] * 60, fin = this.epg.base + p[1] * 60, ya = Date.now() / 1000;
+    const [foto, texto, que] = this.extra[clave]?.[ini] || [];
+    return { ini, fin, t: tituloPrograma(p[2]), foto: Guia.foto(foto), texto: texto || "", que: que || "", va: Math.max(0, Math.min(1, (ya - ini) / Math.max(60, fin - ini))), queda: Math.max(1, Math.ceil((fin - ya) / 60)) };
+  },
 
   // Programa actual y siguiente de un canal (la guía viene en minutos desde "base")
   ahora(clave) {
@@ -60,9 +71,9 @@ const Catalogo = {
   },
 
   filtrar(tipo = "Todo", q = "", cat = "", genero = "", idioma = "") {
-    const palabras = normalizar(q.trim()).split(/\s+/).filter(Boolean);
+    const palabras = normalizar(q.trim()).split(/\s+/).filter(Boolean);        // tipo: "Todo", "Canales" (TV y deportes) o uno de TIPOS
     const ocultar = typeof Ajustes !== "undefined" && Ajustes.valores.ocultarCaidos;
-    const base = i => (tipo === "Todo" || i.t === tipo) && (!cat || i.cat === cat) && !(ocultar && Caidos.es(i.c)) &&
+    const base = i => (tipo === "Todo" || i.t === tipo || (tipo === "Canales" && i.d)) && (!cat || i.cat === cat) && !(ocultar && Caidos.es(i.c)) &&
       (!genero || i.gen.includes(genero)) && (!idioma || this.idioma(i) === idioma);
     this.aproximada = false;
     const exactos = this.items.filter(i => base(i) && palabras.every(p => i.b.includes(p)));
@@ -199,6 +210,7 @@ async function iniciarDatos() {
   Catalogo.cargar(guardado?.datos || null);
   Catalogo.version = guardado?.version || "sin-lista";
   await Meta.cargar();
+  await Detalle.cargar();
   await Novedades.cargar();
   await Guia.cargarGuardada();
   return true;

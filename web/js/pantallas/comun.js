@@ -2,9 +2,9 @@
    pantallas/comun.js — Lo que comparten todas las pantallas.
 
    estado     qué se está viendo (perfil, sección, búsqueda, filtros…)
-   vista() / tarjeta() / activarTarjetas()   las tarjetas de canales, pelis y series
-   marco()    la estructura fija (menú, pestañas, cabecera con el buscador) y el
-              hueco "#contenido" donde cada pantalla pinta lo suyo
+   vista() / tarjeta() / activarTarjetas()   las tarjetas de canales, partidos, pelis y series
+   marco()    la estructura fija (menú, cabecera y pestañas) y el hueco "#contenido"
+              donde cada pantalla pinta lo suyo
    nota()     mensajito abajo que se va solo
 
    Sin frameworks: JavaScript normal, para que se entienda entero.
@@ -13,22 +13,25 @@
    ============================================================================= */
 
 /** El menú: el mismo en el móvil (abajo), la tele y el ordenador (a la izquierda). [nombre, icono, sus pestañas]
- *  Cada pestaña: [sección (estado.seccion), texto, ruta]. La primera es la que se abre; después, la última usada. */
+ *  Cada pestaña: [sección (estado.seccion), texto, ruta]. La primera es la que se abre; después, la última usada.
+ *  «Lo mío» no es un botón más: es el avatar (arriba en el móvil, al pie del menú en la tele y el ordenador). */
 const HAY_GUARDADO = ES_MOVIL && !!(Nativo.programarGrabacion || Nativo.descargar);
 const MENU = [
   ["Inicio", "inicio", [["Inicio", "", "#/inicio"]]],
-  ["Directo", "tv", [["TV", "Canales", "#/s/TV"], ["Guía", "Guía", "#/s/Guía"]]],
+  ["Directo", "vivo", [["TV", "Canales", "#/s/TV"], ["Guía", "Guía", "#/s/Guía"]]],
   ["Deportes", "deportes", [["Deportes", "", "#/s/Deportes"]]],
-  ["Cine y series", "peliculas", [["Cine", "Destacado", "#/cine"], ["Películas", "Películas", "#/s/Películas"], ["Series", "Series", "#/s/Series"], ["Cine gratis", "Gratis", "#/gratis"]]],
-  ["Lo mío", "favoritos", [["Favoritos", "Favoritos", "#/s/Favoritos"], ["Vistos", "Vistos", "#/s/Vistos"],
+  ["Cine y series", "peliculas", [["Cine", "Destacado", "#/cine"], ["Películas", "Películas", "#/s/Películas"], ["Series", "Series", "#/s/Series"]]],
+  ["Buscar", "buscar", [["Buscar", "", "#/buscar"]]],
+  ["Lo mío", "perfil", [["Mío", "Lo mío", "#/mio"], ["Favoritos", "Favoritos", "#/s/Favoritos"], ["Vistos", "Vistos", "#/s/Vistos"],
     // Grabaciones y descargas juntas (pantallas/guardado.js): solo donde se puede (móvil y ordenador)
     ...(HAY_GUARDADO ? [["Guardado", "Guardado", "#/s/Guardado"]] : [])]],
 ];
+const MENU_BOTONES = MENU.filter(([n]) => n !== "Lo mío");
 /** El apartado del menú al que pertenece una sección ("Guía" → "Directo"). */
 const menuDe = seccion => MENU.find(([, , p]) => p.some(([s]) => s === seccion)) || null;
-/** A dónde lleva un botón del menú: la última pestaña que se usó en él. */
+/** A dónde lleva un botón del menú: la última pestaña que se usó en él («Lo mío», siempre a su portada). */
 function rutaMenu(nombre) {
-  const m = MENU.find(([n]) => n === nombre), ultima = localStorage.getItem("pestana:" + nombre);
+  const m = MENU.find(([n]) => n === nombre), ultima = nombre === "Lo mío" ? "" : localStorage.getItem("pestana:" + nombre);
   return (m[2].find(([s]) => s === ultima) || m[2][0])[2];
 }
 
@@ -53,72 +56,86 @@ const estado = {
 // ---------------------------------------------------------------------
 /** Convierte un elemento del catálogo local en los datos que pinta una tarjeta. */
 function vista(i, extra = {}) {
-  const prog = Perfil.progreso(extra.c || i.c);
-  const [ahora] = i.d ? Catalogo.ahora(i.c) : [null];
-  const min = ahora ? (Date.now() / 1000 - Catalogo.epg.base) / 60 : 0;
-  return Object.assign({ c: i.c, t: i.t, n: i.n, l: Catalogo.imagen(i.l), a: i.a, g: i.cat || i.g,
+  const prog = Perfil.progreso(extra.c || i.c), p = i.d ? Catalogo.programa(i.c) : null;
+  return Object.assign({ c: i.c, t: i.t, n: i.n, l: i.d ? Catalogo.logo(i) : Catalogo.imagen(i.l), a: i.a, g: i.cat || i.g,
     d: i.d, u: i.u, f: Perfil.esFav(i.c), s: i.s, r: i.r, k: Caidos.es(i.c),
-    p: prog ? prog.pos / prog.dur : 0, falta: prog ? prog.dur - prog.pos : 0, e: ahora ? ahora[2] : "", web: i.u ? "" : i.web,
-    // lo que echan ahora: por dónde va y cuántos minutos le quedan
-    pa: ahora ? Math.min(1, (min - ahora[0]) / Math.max(1, ahora[1] - ahora[0])) : 0, qa: ahora ? Math.max(1, Math.ceil(ahora[1] - min)) : 0, m: i.d ? Deportes.enCanal(i.c) : null }, extra);
+    p: prog ? prog.pos / prog.dur : 0, falta: prog ? prog.dur - prog.pos : 0, web: i.u ? "" : i.web,
+    // lo que echan ahora: qué es, su foto, por dónde va y cuántos minutos le quedan
+    e: p ? p.t : "", foto: p ? p.foto : "", pa: p ? p.va : 0, qa: p ? p.queda : 0, m: i.d ? Deportes.enCanal(i.c) : null }, extra);
 }
+/** El color de un canal: el de su logo (se aprende la primera vez que se ve) o uno fijo por su nombre. */
+const colorCanal = v => Color.bloque(Color.sabido(v.l)) || Color.deNombre(v.n);
+/** Los de un partido, oscurecidos lo justo para que el texto blanco se lea encima. */
+const coloresDuelo = m => { const a = colorEquipo(m.local.co, m.local.co2), b = colorEquipo(m.visit.co, m.visit.co2, a); return `--c1:${Color.tono(a, .34)};--c2:${Color.tono(b, .34)}`; };
 
 /**
- * Carátula de partido para un canal (deportes.js): los dos escudos, la competición
- * arriba a la izquierda y el logo del canal abajo a la derecha (solo si cabe: en
- * tarjetas estrechas se quita, ver estilo.css).
+ * Un partido: el campo partido en dos con el color de cada equipo, sus escudos y la hora en grande.
+ * canal: dónde se ve (texto); logo: el del canal, si es la tarjeta de un canal.
  */
-function cajaPartido(it) {
-  const m = it.m, esc2 = x => esc(x || "");
-  const img = (src, cls) => src ? `<img class="${cls}" loading="lazy" src="${esc2(src)}" alt="" onerror="this.remove()">` : "";
-  return `<div class="caja partido-caja ${m.enJuego ? "en-juego" : ""}">
-      <div class="escudos">${img(logoEquipo(m.local), "escudo")}<span class="vs">${m.enJuego ? "●" : hora(m.ini)}</span>${img(logoEquipo(m.visit), "escudo")}</div>
-      ${img(logoLiga(m.liga), "comp")}${img(it.l, "logo-canal")}
-      ${m.fav || it.f ? `<span class="fav">★</span>` : ""}
-      ${it.k ? `<span class="caido">⚠ No funciona</span>` : ""}
+function duelo(m, { canal = "", logo = "", fav = false, caido = false, mas = "" } = {}) {
+  const lado = (e, c) => `<span class="lado ${c}">${Img.html(logoEquipo(e), "escudo", `loading="lazy"`)}<b>${esc(e.n)}</b></span>`;
+  return `<div class="caja duelo ${m.enJuego ? "en-juego" : ""}" style="${coloresDuelo(m)}">
+      ${lado(m.local, "izq")}<span class="vs">${m.enJuego ? `<i class="directo">En directo</i>` : hora(m.ini)}</span>${lado(m.visit, "der")}
+      <span class="d-pie">${logoLiga(m.liga) ? `<img class="comp" loading="lazy" src="${esc(logoLiga(m.liga))}" alt="" onerror="this.remove()">` : ""}<small class="d-donde">${esc([diaSiNoHoy(m.ini), canal].filter(Boolean).join(", "))}${mas}</small>
+        ${logo ? Img.html(logo, "logo-canal", `loading="lazy"`) : ""}</span>
+      ${m.fav || fav ? `<span class="fav">${icono("estrella_llena")}</span>` : ""}${caido ? `<span class="caido">No funciona</span>` : ""}
     </div>`;
 }
+const diaSiNoHoy = ini => new Date(ini * 1000).toDateString() === new Date().toDateString() ? "" : "Mañana";
 
 /** 45 → "45 min" · 95 → "1 h 35 min" */
 const minutos = m => (m = Math.max(1, Math.round(m)), m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ""}`);
 
+/** El cartel de lo que no tiene carátula: su nombre, en grande y condensado, como un cartel de cine. */
+const cartelLetras = it => `<div class="marca l${it.n.length < 14 ? 1 : it.n.length < 30 ? 2 : 3}" style="--c:${Color.deNombre(it.n)}"><b>${esc(it.n)}</b>${it.a ? `<small>${esc(it.a)}</small>` : ""}</div>`;
+
+/**
+ * Las cuatro tarjetas de la app:
+ *   canal    bloque del color de la cadena, con la foto de lo que echan y por dónde va
+ *   partido  el duelo (dos colores y los escudos), en el canal que lo da
+ *   ancha    lo que dejaste a medias: imagen apaisada, por dónde ibas y qué capítulo es
+ *   cartel   una peli o serie: su carátula entera; el nombre sale al pasar por encima o seleccionarla
+ */
 function tarjeta(it) {
-  const canal = it.d;
+  const canal = it.d, clave = `data-clave="${esc(it.c)}" data-ep="${it.ep ? 1 : ""}"`;
   if (canal && it.m) {
     const m = it.m;
-    return `<button class="tarjeta canal con-partido" data-clave="${esc(it.c)}" data-ep="">
-    ${cajaPartido(it)}
-    <div class="titulo">${esc(m.local.n)} – ${esc(m.visit.n)}</div>
-    <div class="meta">${m.enJuego ? "● En directo" : (new Date(m.ini * 1000).getDate() === new Date().getDate() ? "Hoy " : "Mañana ") + hora(m.ini)} · ${esc(it.n)}</div></button>`;
+    return `<button class="tarjeta canal con-partido" ${clave} aria-label="${esc(`${m.local.n} – ${m.visit.n}, ${it.n}`)}">${duelo(m, { canal: it.n, logo: it.l, fav: it.f, caido: it.k })}</button>`;
   }
-  // Las iniciales empiezan ocultas si hay carátula: solo se enseñan si la imagen falla.
-  // (Antes se veían un instante cada vez que se cambiaba de pestaña, hasta que cargaba la imagen.)
-  const marca = `<div class="marca" style="background:linear-gradient(135deg,hsl(${colorDe(it.n)} 45% 22%),#14161c)${it.l ? ";visibility:hidden" : ""}">${esc(iniciales(it.n))}</div>`;
-  const img = it.l ? `<img loading="lazy" decoding="async" src="${esc(it.l)}" alt="" onerror="this.previousElementSibling.style.visibility='visible';this.remove()">` : "";
+  const marcas = `${it.f ? `<span class="fav">${icono("estrella_llena")}</span>` : ""}${it.k ? `<span class="caido">No funciona</span>` : ""}`;
+  if (canal) {
+    const que = it.web ? (/youtu/i.test(it.web) ? "En YouTube" : "En la web de la cadena") : it.e;
+    const cors = Img.CORS.test(it.l);
+    return `<button class="tarjeta canal ${it.k ? "caida" : ""} ${it.foto ? "con-foto" : ""} ${que ? "" : "sin-guia"}" ${clave}>
+    <div class="caja" ${cors && !Color.sabe(it.l) ? "data-tinte" : ""} style="--c:${colorCanal(it)}">${Img.html(it.foto, "foto", `loading="lazy"`)}
+      <span class="logo-c">${it.l ? Img.html(it.l, "logo", `loading="lazy" ${cors ? `crossorigin="anonymous"` : ""}`) : ""}<b>${esc(it.n)}</b></span>
+      <span class="c-pie">${que ? `<b class="meta">${esc(que)}</b>` : ""}<small><span class="titulo">${esc(it.n)}</span>${it.e && !it.web ? `<span class="queda">${minutos(it.qa)}</span>` : ""}</small></span>
+      ${marcas}${it.web ? `<span class="fuera">${icono("ampliar")}</span>` : ""}
+      ${it.e && !it.web ? `<div class="progreso aire"><i style="transform:scaleX(${it.pa.toFixed(3)})"></i></div>` : ""}
+    </div></button>`;
+  }
   const queda = it.falta > 60 ? `quedan ${minutos(it.falta / 60)}` : "";
-  const meta = it.nov ? it.nov : it.ep ? [it.ep, queda].filter(Boolean).join(" · ") : canal ? (it.web ? (/youtu/i.test(it.web) ? "En YouTube" : "En la web de la cadena") : it.e || "En directo")
-    : it.p && queda ? queda[0].toUpperCase() + queda.slice(1)
-    : [it.a, it.r ? "★ " + it.r : "", it.s].filter(Boolean).join(" · ") || it.g;
-  return `<button class="tarjeta ${canal ? "canal" : ""} ${it.k ? "caida" : ""}" data-clave="${esc(it.c)}" data-ep="${it.ep ? 1 : ""}">
-    <div class="caja">${marca}${img}
-      ${it.s && !canal ? `<span class="etiqueta">${esc(it.s)}</span>` : ""}
-      ${it.f ? `<span class="fav">★</span>` : ""}
-      ${it.k ? `<span class="caido">⚠ No funciona</span>` : ""}
-      ${canal && it.web ? `<span class="fuera">${icono("ampliar")}</span>` : ""}
-      ${canal && it.e ? `<span class="queda">${minutos(it.qa)}</span><div class="progreso aire"><i style="width:${Math.round(it.pa * 100)}%"></i></div>` : ""}
-      ${it.p ? `<div class="progreso"><i style="width:${Math.round(it.p * 100)}%"></i></div>` : ""}
-    </div>
-    <div class="titulo">${esc(it.n)}</div><div class="meta">${esc(meta)}</div></button>`;
+  const progreso = it.p ? `<div class="progreso"><i style="transform:scaleX(${it.p.toFixed(3)})"></i></div>` : "";
+  if (it.ancha) return `<button class="tarjeta ancha" ${clave}><div class="caja">${it.l || it.fondo ? "" : cartelLetras(it)}${Img.html(it.fondo || it.l, it.fondo ? "" : "de-cartel", `loading="lazy"`)}
+      <span class="seguir">${icono("play")}</span>${progreso}</div>
+    <div class="titulo">${esc(it.n)}</div><div class="meta">${esc([it.ep ? capituloCorto(it.ep) : "", queda].filter(Boolean).join(", ") || it.nov || "")}</div></button>`;
+  const meta = it.nov || (it.p && queda ? queda[0].toUpperCase() + queda.slice(1) : [it.a, it.r ? "★ " + String(it.r).replace(".", ",") : "", it.s].filter(Boolean).join("  ")) || it.g || "";
+  return `<button class="tarjeta cartel" ${clave} aria-label="${esc(it.n)}">
+    ${it.puesto ? `<span class="puesto-n">${it.puesto}</span>` : ""}<div class="caja">${cartelLetras(it)}${Img.html(it.l, "", `loading="lazy"`)}
+      ${marcas}${it.nov ? `<span class="etiqueta nueva">${esc(it.nov)}</span>` : ""}
+      <span class="c-pie"><b class="titulo">${esc(it.n)}</b><small class="meta">${esc(meta)}</small></span>${progreso}
+    </div></button>`;
 }
+/** "S02 E05" → "T2 E5" */
+const capituloCorto = t => String(t).replace(/S0*(\d+) E0*(\d+)/, "T$1 E$2");
 
 function activarTarjetas(contenedor, items) {
   contenedor.querySelectorAll(".tarjeta").forEach(b => b.addEventListener("click", () => {
     const it = items.find(x => x.c === b.dataset.clave);
     if (!it) return;
-    if (it.fila && !Catalogo.porClave.has(it.c)) return CineGratis.abrir(it);           // cine gratis que aún no se había abierto
     if (it.d) reproducir(it.c, 0, items.filter(x => x.d).map(x => x.c));
     else if (it.ep) reproducir(it.c, -1);                 // episodio de "Seguir viendo": reanudar
-    else ir("#/ficha/" + encodeURIComponent(it.c));
+    else volar(b.querySelector(".caja > img.ok"), () => ir("#/ficha/" + encodeURIComponent(it.c)));
   }));
 }
 
@@ -140,99 +157,92 @@ function abrirDesplegable(s) {
 // ---------------------------------------------------------------------
 // Marco: menú lateral (tele), pestañas (móvil), cabecera y contenido
 // ---------------------------------------------------------------------
-/** Crea la estructura (menú, pestañas, cabecera) UNA sola vez y después solo cambia
- *  el título y el contenido. Así al pasar de una pestaña a otra no parpadea la pantalla. */
-function marco(titulo, conAtras = false) {
+/** El rótulo de la app: la T que deja el telón al abrirse, y el nombre. */
+const MARCA = `<svg class="marca-t" viewBox="0 0 64 64" aria-hidden="true"><path d="M6 8h52v13C45 21 38 27 38 38v18H26V38C26 27 19 21 6 21z"/></svg>`;
+
+/** Crea la estructura (menú, cabecera) UNA sola vez y después solo cambia el título y el contenido.
+ *  Así al pasar de una pestaña a otra no parpadea la pantalla.
+ *  conAtras: pantalla de dentro (ficha, ajustes…), con el botón de volver.
+ *  cartel: la imagen de arriba ocupa toda la pantalla y la cabecera va encima, transparente. */
+function marco(titulo, conAtras = false, { cartel = false } = {}) {
   if (!$(".marco")) {
-    const nav = MENU.map(([n, ic]) => `<button class="nav" data-s="${n}">${icono(ic)}<span>${n}</span></button>`).join("");
-    const tabs = MENU.map(([n, ic]) => `<button data-s="${n}">${icono(ic)}<span>${n}</span></button>`).join("");
+    const boton = ([n, ic]) => `<button class="nav" data-s="${n}">${icono(ic)}${icono(ic + "_lleno", "lleno")}<span>${n}</span></button>`;
     app.innerHTML = `<div class="marco">
-      <aside class="lateral"><div class="logo"><span>TV, series<br>y <b>películas</b></span></div>${nav}
-        <div class="pie"><button id="ir-ajustes">${icono("ajustes")}<span>Ajustes</span></button>
-          <button id="cambiar"></button>
-          ${EN_APP ? `<button id="salir-app">${icono("cerrar")}<span>Salir de la app</span></button>` : ""}</div></aside>
+      <aside class="lateral"><div class="logo">${MARCA}<span>Telón</span></div>${MENU_BOTONES.map(boton).join("")}
+        <div class="pie"><button class="nav" id="ir-ajustes" title="Ajustes">${icono("ajustes")}${icono("ajustes_lleno", "lleno")}<span>Ajustes</span></button>
+          <button class="nav" id="ir-mio" data-s="Lo mío"></button></div></aside>
       <main class="zona">
-        <header class="cabecera">
+        <div class="techo" id="techo"><header class="cabecera">
           <button class="boton-icono oculto" id="atras" title="Volver">${icono("volver")}</button>
+          <div class="logo">${MARCA}<span>Telón</span></div>
           <h1 id="titulo"></h1><span class="contador" id="contador"></span>
-          <label class="buscador">${icono("buscar")}<input id="q" type="search" enterkeyhint="search">
+          ${EN_APP ? `<div class="estado-cuenta" id="estado-cuenta"></div>` : ""}
+          <label class="buscador oculto">${icono("buscar")}<input id="q" type="search" enterkeyhint="search" autocomplete="off" placeholder="Canales, programas, equipos, películas, series, actores">
             ${HAY_VOZ ? `<button class="voz" id="voz" type="button" title="Buscar con la voz">${icono("voz")}</button>` : ""}</label>
-          <button class="boton-icono oculto-escritorio" id="abrir-buscar" title="Buscar">${icono("buscar")}</button>
+          <span class="hueco"></span>
+          <button class="boton-icono" id="abrir-buscar" title="Buscar aquí">${icono("buscar")}</button>
           ${ES_TELE ? "" : `<button class="boton-icono destino" id="destino" title="Dónde ver">${icono("tv")}<span id="destino-nombre"></span></button>`}
-          <button class="boton-icono oculto-escritorio" id="ajustes2" title="Ajustes">${icono("ajustes")}</button>
-          <button class="boton-icono oculto-escritorio" id="cambiar2" title="Cambiar perfil">${icono("perfil")}</button>
+          <button class="boton-icono" id="mio2" data-s="Lo mío" title="Lo mío"></button>
         </header>
-        ${EN_APP ? `<div class="estado-cuenta" id="estado-cuenta"></div>` : ""}
-        <div class="sub-pestanas" id="sub"></div>
+        <div class="sub-pestanas" id="sub"></div></div>
         <div class="contenido" id="contenido"></div>
       </main></div>
-      <nav class="pestanas">${tabs}</nav>`;
+      <nav class="pestanas">${MENU_BOTONES.map(boton).join("")}</nav>`;
     app.querySelectorAll("[data-s]").forEach(b => b.onclick = () => {
-      estado.q = ""; $("#q").value = "";
-      ir(rutaMenu(b.dataset.s));
+      const r = rutaMenu(b.dataset.s);
+      if (location.hash === r && !modoTele() && $("#contenido").scrollTop > 40) return $("#contenido").scrollTo({ top: 0, behavior: "smooth" });      // ya se está ahí: arriba
+      olvidarBusqueda(); ir(r);
     });
-    $("#abrir-buscar").onclick = () => { $(".cabecera").classList.add("buscando"); $("#q").focus(); };
-    $("#q").addEventListener("blur", () => { if (!$("#q").value) $(".cabecera").classList.remove("buscando"); });
-    $("#cambiar").onclick = $("#cambiar2").onclick = salirDelPerfil;
-    $("#ir-ajustes").onclick = $("#ajustes2").onclick = () => ir("#/ajustes");
-    if (EN_APP) $("#salir-app").onclick = () => Nativo.salir();     // cerrar la app
+    $("#abrir-buscar").onclick = () => ir("#/buscar/" + (["Películas", "Series"].includes(estado.seccion) ? estado.seccion : estado.seccion === "Guía" ? "Programas" : "Canales"));
+    $("#ir-ajustes").onclick = () => ir("#/ajustes");
     if (!ES_TELE) { $("#destino").onclick = menuDestino; pintarDestino(); }
     $("#atras").onclick = atras;
     if (HAY_VOZ) $("#voz").onclick = escucharVoz;
-    let temporizador;
-    $("#q").addEventListener("input", e => {
-      clearTimeout(temporizador);
-      temporizador = setTimeout(() => {
-        const antes = estado.q;
-        estado.q = e.target.value.trim();
-        estado.rutaBusqueda = location.hash;
-        // Buscar es un "paso" más: Atrás quita la búsqueda y deja la pantalla
-        if (estado.q && !antes && !history.state?.busqueda) history.pushState({ ...history.state, busqueda: 1 }, "");
-        if (!estado.q && antes && history.state?.busqueda) { quitandoBusqueda = true; history.back(); }
-        if (estado.seccion === "Guía") mostrarGuia();                    // buscar en la programación
-        else if (estado.seccion === "Guardado") mostrarGuardado();
-        else if (estado.seccion === "Cine gratis") mostrarCineGratis();
-        else if (estado.seccion === "Cine") { estado.q ? mostrarSeccion("Todo", true) : mostrarCine(); }
-        else if (estado.seccion === "Inicio") { estado.q ? mostrarSeccion("Todo", true) : mostrarInicio(); }
-        else cargarItems(true);
-      }, 220);
-    });
+    prepararBuscador();
   }
   // Actualizar solo lo que cambia
   pintarAvatarCabecera();
   pintarEstadoCuenta();
+  const nueva = estado.rutaPintada !== location.hash, zona = $(".zona");
   const menu = menuDe(estado.seccion), suyas = menu && !conAtras ? menu[2] : [];
   app.querySelectorAll("[data-s]").forEach(b => b.classList.toggle("activo", b.dataset.s === menu?.[0]));
+  $("#ir-ajustes").classList.toggle("activo", location.hash === "#/ajustes");
   if (suyas.length > 1) localStorage.setItem("pestana:" + menu[0], estado.seccion);
   // Las pestañas del apartado (Directo: Canales y Guía…). Solo se tocan si cambian: así no se pierde lo seleccionado
   const sub = $("#sub"), firma = suyas.length > 1 ? menu[0] : "";
   if (sub.dataset.de !== firma) {
     sub.dataset.de = firma;
-    sub.innerHTML = firma ? suyas.map(([s, t, r]) => `<button data-sub="${s}" data-r="${r}">${t}</button>`).join("") : "";
+    sub.innerHTML = firma ? suyas.map(([s, t, r]) => `<button data-sub="${s}" data-r="${r}">${t}</button>`).join("") + `<i class="raya"></i>` : "";
     sub.querySelectorAll("button").forEach(b => b.onclick = () => { olvidarBusqueda(); ir(b.dataset.r); });
   }
   sub.querySelectorAll("button").forEach(b => b.classList.toggle("activo", b.dataset.sub === estado.seccion));
   if (!conAtras && menu) titulo = menu[0];
   document.documentElement.dataset.pantalla = estado.seccion;
+  zona.classList.toggle("con-cartel", cartel); zona.classList.toggle("dentro", conAtras); zona.classList.remove("bajado");
+  moverRaya(sub);
   $("#titulo").textContent = titulo;
   $("#contador").textContent = "";
   $("#atras").classList.toggle("oculto", !conAtras);
-  // «Dónde ver» (este aparato o una tele) solo en Inicio, las secciones y los resultados de buscar:
-  // en Ajustes, Grabaciones, una ficha… no pinta nada
-  $("#destino")?.classList.toggle("oculto", conAtras && titulo !== "Resultados");
-  // En el móvil, "Cambiar perfil" solo en Inicio: en las secciones deja sitio al título
-  $("#cambiar2").classList.toggle("solo-inicio", titulo !== "Inicio");
-  $("#ajustes2").classList.toggle("solo-inicio", titulo !== "Inicio");
-  const q = $("#q");
-  q.placeholder = estado.seccion === "Guía" ? "Buscar programas, equipos…" : estado.seccion === "Cine gratis" ? "Buscar cine gratis…" : `Buscar en ${["Inicio", "Cine"].includes(estado.seccion) ? "todo" : estado.seccion === "TV" ? "canales" : estado.seccion}…`;
+  // «Dónde ver» (este aparato o una tele) solo en Inicio, las secciones y los resultados de buscar: en Ajustes, una ficha… no pinta nada
+  $("#destino")?.classList.toggle("oculto", conAtras);
+  $("#abrir-buscar").classList.toggle("oculto", conAtras || !["TV", "Guía", "Películas", "Series"].includes(estado.seccion));
+  const buscando = estado.seccion === "Buscar", q = $("#q");
+  $(".buscador").classList.toggle("oculto", !buscando);
   if (document.activeElement !== q) q.value = estado.q;
-  for (const b of [".buscador", "#abrir-buscar"]) $(b)?.classList.toggle("oculto", conAtras && titulo !== "Resultados");
-  $(".cabecera").classList.toggle("buscando", !!estado.q || document.activeElement === q);   // en una ficha, Ajustes, Avisos… no hay nada que buscar
   const viejo = $("#contenido"), nuevo = viejo.cloneNode(false);   // contenido nuevo, sin restos
+  nuevo.style.cssText = "";
+  nuevo.className = "contenido" + (nueva ? " entra" : "");          // al llegar a una pantalla, sus tarjetas entran en escena; al refrescarla, no
   viejo.replaceWith(nuevo);
-  if (modoTele() && estado.rutaPintada !== location.hash) scrollTo(0, 0);   // pantalla nueva: arriba
+  if (!modoTele()) nuevo.addEventListener("scroll", () => { const b = nuevo.scrollTop > (cartel ? innerHeight * .35 : 8); if (b !== zona.bajada) zona.classList.toggle("bajado", zona.bajada = b); }, { passive: true });
+  zona.bajada = false;
+  if (modoTele() && nueva) scrollTo(0, 0);                         // pantalla nueva: arriba
   estado.rutaPintada = location.hash;
   return nuevo;
+}
+/** La raya roja se desliza de una pestaña a otra. */
+function moverRaya(sub) {
+  const b = sub.querySelector(".activo"), r = sub.querySelector(".raya");
+  if (b && r) { r.style.transform = `translateX(${b.offsetLeft}px) scaleX(${b.offsetWidth / 100})`; b.scrollIntoView?.({ block: "nearest", inline: "nearest" }); }
 }
 
 /** Ordenador: flechas a los lados de cada fila para moverla con el ratón (en el móvil se desliza y en la tele se va con el mando). */
@@ -253,12 +263,12 @@ function flechasEnFilas(c) {
   });
 }
 
-/** El avatar del perfil abierto en el botón «Cambiar perfil» (así se ve quién está viendo). */
+/** El avatar del perfil abierto: en él está «Lo mío» (así se ve quién está viendo). */
 function pintarAvatarCabecera() {
   if (!$(".marco") || !Perfil.ficha) return;
-  $("#cambiar2").innerHTML = avatarHTML(Perfil.ficha, true);
-  $("#cambiar").innerHTML = `${avatarHTML(Perfil.ficha, true)}<span>${esc(Perfil.ficha.nombre)}<small>Cambiar perfil</small></span>`;
-  $("#cambiar2").title = `${Perfil.ficha.nombre} · Cambiar perfil`;
+  $("#mio2").innerHTML = avatarHTML(Perfil.ficha, true);
+  $("#ir-mio").innerHTML = `${avatarHTML(Perfil.ficha, true)}<span>Lo mío</span>`;
+  $("#mio2").title = `${Perfil.ficha.nombre}: lo mío`;
 }
 
 /** ¿Se está viendo la portada (y nada encima)? Solo entonces se refresca sola. */
