@@ -77,6 +77,32 @@ end
 
 local tvsp = function(...) mp.commandv("script-message", "tvsp", ...) end
 
+-- ¿Se está en directo o viendo algo de antes? Lo que se va por detrás del final de lo guardado sube y baja sin parar
+-- (los datos llegan a trozos), así que no vale un límite fijo: el botón parpadeaba. Manda lo que se ha hecho: se está en
+-- directo hasta que se vuelve atrás, se pausa un rato o se queda muy atrás de verdad. (Lo mismo que EnDirecto.java.)
+local vivo, alFinal, buscando, posVista, pausaDesde, lejosDesde = true, false, false, 0, nil, nil
+local function alDirecto() vivo = true; lejosDesde = nil; pausaDesde = nil end
+local function volverAlDirecto() alFinal = true; mp.commandv("seek", 100, "absolute-percent") end
+local function mirarDirecto()
+  if not (vivo and datos.directo) then return end
+  if prop.hasta - prop.pos < 40 then lejosDesde = nil
+  elseif not lejosDesde then lejosDesde = mp.get_time()
+  elseif mp.get_time() - lejosDesde > 5 then vivo = false end
+end
+mp.register_event("start-file", alDirecto)
+mp.register_event("seek", function() buscando = true end)
+mp.register_event("playback-restart", function()
+  if not buscando then return end
+  buscando = false
+  local pos = mp.get_property_number("time-pos") or prop.pos
+  if alFinal or prop.hasta - pos < 5 then alDirecto() elseif pos < posVista - 3 then vivo = false end
+  alFinal = false; posVista = pos
+end)
+mp.observe_property("time-pos", "number", function(_, v) if v and not buscando and math.abs(v - posVista) < 3 then posVista = v elseif v and posVista == 0 then posVista = v end; mirarDirecto() end)
+mp.observe_property("pause", "bool", function(_, si)
+  if si then pausaDesde = mp.get_time() elseif pausaDesde then if mp.get_time() - pausaDesde > 6 then vivo = false end; pausaDesde = nil end
+end)
+
 -- ---------------------------------------------------------------- los controles
 --- En directo se puede retroceder hasta donde llega lo guardado: la línea va de ahí a ahora.
 local function tramo()
@@ -94,7 +120,7 @@ local function controles(op)
   local x0, x1, y = MARGEN, ANCHO - MARGEN, ALTO - 104
   local ini, fin = tramo()
   local va = math.max(0, math.min(1, (prop.pos - ini) / (fin - ini)))
-  if datos.directo and fin - prop.pos < 12 then va = 1 end           -- en directo de verdad: la línea, llena
+  if datos.directo and vivo then va = 1 end           -- en directo de verdad: la línea, llena
   if arrastra == "linea" then va = math.max(0, math.min(1, (raton.x - x0) / (x1 - x0))) end
   local en = arrastra == "linea" or (raton.dentro and math.abs(raton.y - y) < 16)
   local g = en and 8 or 5
@@ -119,10 +145,9 @@ local function controles(op)
   caja(x + vw * (prop.mudo and 0 or prop.vol / 100) - 6, by - 6, 12, 12, BLANCO, op, 6)
   zonas[#zonas + 1] = { x - 6, by - 18, x + vw + 6, by + 18, nil, "volumen", x, vw }; x = x + vw + 34
   if datos.directo then
-    local vivo = atraso < 12
     caja(x, by - 15, vivo and 96 or 146, 30, vivo and ROJO or BLANCO, (vivo and 1 or .22) * op, 5)
     texto(x + (vivo and 48 or 73), by, vivo and "En directo" or "Volver al directo", 19, { an = 5, op = op })
-    if not vivo then zonas[#zonas + 1] = { x, by - 18, x + 146, by + 18, function() mp.commandv("seek", 100, "absolute-percent") end } end
+    if not vivo then zonas[#zonas + 1] = { x, by - 18, x + 146, by + 18, volverAlDirecto } end
     texto(x + (vivo and 112 or 162), by, vivo and "" or "−" .. hora(atraso), 21, { an = 4, op = .9 * op })
   else texto(x, by, hora(prop.pos) .. "  de  " .. hora(prop.dur), 21, { an = 4, op = .9 * op }) end
   -- …y a la derecha
@@ -261,7 +286,7 @@ mp.add_forced_key_binding("mbtn_left", "telon-clic", function(e)
     if arrastra == "linea" then
       local ini, fin = tramo()
       local t = ini + (fin - ini) * math.max(0, math.min(1, (raton.x - MARGEN) / (ANCHO - 2 * MARGEN)))
-      if datos.directo and fin - t < 5 then mp.commandv("seek", 100, "absolute-percent") else mp.commandv("seek", t, "absolute") end
+      if datos.directo and fin - t < 5 then volverAlDirecto() else mp.commandv("seek", t, "absolute") end
       prop.pos = t
     end
     arrastra = nil; visto = mp.get_time() + OCULTAR; ya()
