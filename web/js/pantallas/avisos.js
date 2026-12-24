@@ -93,7 +93,7 @@ async function elegirTipoAviso(texto) {
 
 /** Partido con datos de fútbol que echa un canal a esa hora (para ofrecer su ficha), o null. */
 function partidoDe(canal, ini) {
-  if (!canal || !Deportes.partidos.length) return null;
+  if (!canal || !Deportes.activo()) return null;
   const p = partidosDeHoy().find(x => x.canales.some(k => k.c === canal.c) && Math.abs(x.ini - ini) < 3 * 3600);
   return p ? Deportes.emparejar(p) : null;
 }

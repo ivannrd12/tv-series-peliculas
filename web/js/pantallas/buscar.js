@@ -71,7 +71,7 @@ function temas() {
   return res;
 }
 let losTemas = [];
-/** Debajo de los temas, algo que ver ya: lo que echan ahora y lo mejor valorado. */
+/** Debajo de los temas, algo que ver ya: lo que echan ahora y las diez de hoy. */
 function ideas() {
   const diez = filasCine().find(f => f.clase === "diez");
   return [{ titulo: "Ahora en directo", items: canalesAhora(12).map(i => vista(i)), ver: "#/s/TV" },

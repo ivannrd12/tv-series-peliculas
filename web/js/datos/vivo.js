@@ -26,7 +26,7 @@ const Vivo = {
     if (clave === this.clave && this.f) return;
     this.parar();
     const f = Deportes.activo() ? Deportes.enCanal(clave) : null;
-    if (!f) return;
+    if (!f || f.propio) return;                                // (de los que solo salen en la guía no hay resultados)
     Object.assign(this, { clave, f, vistos: new Map(), propio: [], tabla: null, tablaBase: null, otros: [], hora: 0, medido: -1, resumen: null });
     Conexion.apuntarPartido(f.id);                             // la caja sabe qué partido se ve (los avisos de gol lo callan)
     this.tick();

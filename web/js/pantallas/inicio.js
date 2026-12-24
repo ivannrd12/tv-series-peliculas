@@ -41,16 +41,10 @@ function abrirPartido(p) {
     return dialogoPrograma(p.canales[0], p.ini, p.equipos, () => reproducir(p.canales[0].c, 0, p.canales.map(x => x.c)));
   reproducir(p.canales[0].c, 0, p.canales.map(x => x.c));
 }
-const filaPartidos = (partidos, titulo = "Partidos de hoy", id = "partidos", ver = "", desde = 0) => partidos.length ? `<div class="fila-titulo">${titulo}${ver ? `<button class="ver-todo" data-ver="${ver}">Ver todo</button>` : ""}</div>
-    <div class="carril"><div class="fila partidos" id="${id}">${partidos.map((p, i) => tarjetaPartido(p, i + desde)).join("")}</div></div>` : "";
-/** Tus equipos: sus escudos en fila; llevan a su ficha. */
-function filaEquipos() {
-  const equipos = Deportes.activo() ? Deportes.favoritos() : [];
-  return equipos.length ? `<div class="mis-equipos">${equipos.map(e => { const k = Deportes.claveEquipo(e.id, e.dep).slice(2);
-    return `<button class="chip-equipo" data-equipo="${esc(k)}" data-clave="equipo:${esc(k)}">${Img.html(logoEquipo(e))}<span>${esc(e.n)}</span></button>`; }).join("")}</div>` : "";
-}
+const filaPartidos = (partidos, titulo = "Partidos de hoy", id = "partidos", ver = "", desde = 0) => partidos.length ? `<div class="fila-titulo">${titulo}${botonVer({ ver })}</div>
+    <div class="carril"><div class="fila partidos" id="${id}">${partidos.map((p, i) => tarjetaPartido(p, i + desde)).join("")}${botonVer({ ver }, true)}</div></div>` : "";
 function activarPartidos(c, partidos) {
-  c.querySelectorAll(".chip-equipo").forEach(b => b.onclick = () => ir("#/equipo/" + b.dataset.equipo));
+  activarEquipos(c);
   c.querySelectorAll(".partido").forEach(b => { b.partido = partidos[+b.dataset.p]; b.onclick = () => abrirPartido(b.partido); });
 }
 
@@ -101,8 +95,12 @@ function estaNoche(n = 16, d = new Date()) {
 /** Una fila de tarjetas con su título; ver: a dónde lleva «Ver todo»; clase: "diez" (con el puesto en grande). */
 /** Cuántas tarjetas de esas se ven de una vez (y una más). */
 const caben = it => Math.ceil(innerWidth / (it.d || it.ancha ? 236 : innerWidth < 700 ? 116 : 148)) + 1;
-const filaHTML = ({ titulo, items, ver, clase = "" }, i) => `<div class="fila-titulo">${esc(titulo)}${ver ? `<button class="ver-todo" data-ver="${esc(ver)}">Ver todo</button>` : ""}</div>
-    <div class="carril"><div class="fila ${clase}" data-fila="${i}">${items.slice(0, caben(items[0])).map(tarjeta).join("")}</div></div>`;
+const filaHTML = (f, i) => `<div class="fila-titulo">${esc(f.titulo)}${botonVer(f)}</div>
+    <div class="carril"><div class="fila ${f.clase || ""}" data-fila="${i}">${f.items.slice(0, caben(f.items[0])).map(tarjeta).join("")}${botonVer(f, true)}</div></div>`;
+/** «Ver todo»: junto al título (dedo y ratón) y al final de la fila (también con el mando: se llega con ▶). ver: a dónde lleva; filtro: el género o el grupo. */
+const botonVer = ({ ver, filtro }, alFinal = false) => ver || filtro ? `<button class="${alFinal ? "ver-mas" : "ver-todo"}" ${ver ? `data-ver="${esc(ver)}"` : `data-filtro="${esc(filtro)}"`}>${alFinal ? icono("flecha_der") + "<b>Ver todo</b>" : "Ver todo"}</button>` : "";
+/** Cuántas tarjetas tiene ya puestas una fila. */
+const puestas = fila => fila.children.length - fila.querySelectorAll(".ver-mas").length;
 /** Las tarjetas que quedan a la derecha, fuera de la vista: se ponen después, fila a fila, cuando la pantalla ya se ha enseñado. */
 const Resto = {
   cola: [],
@@ -110,8 +108,9 @@ const Resto = {
   una() {
     const [fila, items] = this.cola.shift() || [];
     if (!fila?.isConnected) return;
-    const tmp = document.createElement("div"); tmp.innerHTML = items.slice(fila.children.length).map(tarjeta).join("");
-    activarTarjetas(tmp, items); completarAnchas(tmp); fila.append(...tmp.children);
+    const tmp = document.createElement("div"); tmp.innerHTML = items.slice(puestas(fila)).map(tarjeta).join("");
+    const mas = fila.querySelector(".ver-mas");
+    activarTarjetas(tmp, items); completarAnchas(tmp); mas ? mas.before(...tmp.children) : fila.append(...tmp.children);
   },
   /** La fila donde está esa tarjeta, ya (si es de las que faltan). */
   la(c) {
@@ -124,7 +123,7 @@ const Resto = {
 };
 function activarFilas(c, filas) {
   Resto.cola = [];
-  filas.forEach((f, i) => { const fila = c.querySelector(`[data-fila="${i}"]`); activarTarjetas(fila, f.items); if (f.items.length > fila.children.length) Resto.cola.push([fila, f.items]); });
+  filas.forEach((f, i) => { const fila = c.querySelector(`[data-fila="${i}"]`); activarTarjetas(fila, f.items); if (f.items.length > puestas(fila)) Resto.cola.push([fila, f.items]); });
   Resto.seguir();
   c.querySelectorAll("[data-ver]").forEach(b => b.onclick = () => ir(b.dataset.ver));
   completarAnchas(c);
@@ -136,7 +135,7 @@ async function mostrarInicio(suave = false) {
   const primeros = (tipo, orden) => Catalogo.ordenar(Catalogo.filtrar(tipo), orden).slice(0, 24).map(i => vista(i));
   const novedades = Novedades.delPerfil().map(([c, { n }]) => P.has(c)
     ? vista(P.get(c), { nov: n === 1 ? "1 capítulo nuevo" : `${n} capítulos nuevos` }) : null).filter(Boolean);
-  const seguir = aMedias(), partidos = partidosConDatos(), noche = estaNoche();
+  const seguir = aMedias(), partidos = partidosConDatos().slice(0, 24), noche = estaNoche();
   // Cada cosa, una sola vez: el canal que da un partido sale en «Partidos de hoy», y tus canales van los primeros de «Ahora en directo»
   const conPartido = new Set(partidos.flatMap(p => p.canales.map(k => k.c))), todosAhora = canalesAhora(16).map(i => vista(i)), ahora = todosAhora.filter(i => !(i.m && conPartido.has(i.c)));
   const favoritos = Perfil.fav.map(item).filter(Boolean).slice(0, 40), yaSale = new Set(todosAhora.map(i => i.c));
@@ -157,7 +156,7 @@ async function mostrarInicio(suave = false) {
     { titulo: "Vistos hace poco", items: Perfil.rec.map(item).filter(i => i && !(i.d && yaSale.has(i.c))).slice(0, 20).sort((a, b) => a.d - b.d).map(i => vista(i)), ver: "#/s/Vistos" },
   ].filter(f => f.items.length);
   const destacados = Destacado.elegir({ partidos, seguir, ahora: todosAhora, nuevo: paraDestacar() }), nueva = Actualizar.nueva();
-  const firma = JSON.stringify([Deportes.activo() ? Deportes.favoritos().map(e => e.dep + e.id) : [], nueva?.version, destacados.map(d => [d.clave, d.titulo, d.vivo, d.foto]),
+  const firma = JSON.stringify([Deportes.activo() ? Deportes.favoritos().map(e => [e.dep + e.id, Deportes.siguienteDe(e)?.id]) : [], nueva?.version, destacados.map(d => [d.clave, d.titulo, d.vivo, d.foto]),
     partidos.map(p => [p.equipos, p.ini <= Date.now() / 1000, p.m ? p.m.id : 0, !!p.m?.fav]),
     filas.map(f => [f.titulo, f.items.map(x => [x.c, x.f, Math.round((x.p || 0) * 50), x.e, x.foto, x.l, x.m ? x.m.id : 0])])]);
   if (suave && firma === estado.firmaInicio && $(".fila")) return;   // nada nuevo: no tocar

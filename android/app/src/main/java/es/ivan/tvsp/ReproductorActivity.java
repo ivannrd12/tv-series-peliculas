@@ -78,7 +78,8 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
     private static final String AGENTE = "VLC/3.0.20 LibVLC/3.0.20";
     private static final long SALTO = 10_000;
     private static final long OCULTAR = 3_000;
-    private static final long MARGEN_DIRECTO = 8_000;
+    private static final long MARGEN_DIRECTO = 8_000;      // saltar a menos de esto del directo es ir al directo
+    private final EnDirecto enDirecto = new EnDirecto();
 
     // gratis: la primera dirección es la emisión oficial gratuita (canal en abierto): no gasta la cuenta
     // libre: es de otra fuente (otra lista, tu servidor): ninguna de sus direcciones gasta la cuenta
@@ -584,6 +585,7 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
                     pararGrabador(); abrirNormal(0, 0);
                 } else if (grabador.bytesGrabados() >= 188 * 600) {
                     modoGrabado = true;
+                    enDirecto.alDirecto();
                     verDesde(grabador.primerByte());
                     avisar(titulo, EN_DIRECTO);
                 } else reloj.postDelayed(this, 40);
@@ -648,6 +650,7 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
     @Override
     public void irAlDirecto() {
         if (grabador == null) return;
+        enDirecto.alDirecto();
         // 6 s por detrás del directo: un colchón para que un pequeño corte de internet no pare la imagen
         verDesde(grabador.byteEnHora(System.currentTimeMillis() - 6_000));
     }
@@ -761,7 +764,7 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
     /** Ver la grabación desde la hora "destino" (o el directo si es casi ahora). */
     private void irA(long destino) {
         if (destino >= System.currentTimeMillis() - MARGEN_DIRECTO) { irAlDirecto(); avisar(null, EN_DIRECTO); }
-        else verDesde(grabador.byteEnHora(Math.max(destino, horaMasAntigua())));
+        else { enDirecto.alPasado(); verDesde(grabador.byteEnHora(Math.max(destino, horaMasAntigua()))); }
     }
 
     private void pararGrabador() {
@@ -801,11 +804,12 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
 
     @Override
     public void pausa() {
-        if (player.isPlaying()) { player.pause(); if (directo) avisar(null, "En pausa"); }
+        long ya = System.currentTimeMillis();
+        if (player.isPlaying()) { player.pause(); enDirecto.pausa(ya); if (directo) avisar(null, "En pausa"); }
         else {
             if (player.getPlaybackState() == Player.STATE_IDLE) player.prepare();
-            player.play();
-            if (directo) avisar(null, retraso() < MARGEN_DIRECTO ? EN_DIRECTO : "−" + reloj(retraso()));
+            player.play(); enDirecto.sigue(ya);
+            if (directo) avisar(null, modoGrabado && enDirecto.mirar(retraso(), ya) ? "−" + reloj(retraso()) : EN_DIRECTO);
         }
     }
 
@@ -1297,7 +1301,7 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
                     !enVentana && !terminado && (enTele || !panel.visible() && !panel.bloqueado()));      // (en el móvil, con los controles puestos ya está su botón)
         }
         long r = retraso();
-        boolean atrasado = modoGrabado && r >= MARGEN_DIRECTO;
+        boolean atrasado = modoGrabado && enDirecto.mirar(r, System.currentTimeMillis());
         marcador.setText("−" + reloj(r));
         marcador.setVisibility(atrasado && !enVentana && (enTele || !panel.visible()) ? View.VISIBLE : View.GONE);
         if (panel == null || !panel.visible()) return;

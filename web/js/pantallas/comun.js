@@ -102,7 +102,7 @@ const cartelLetras = it => `<div class="marca l${it.n.length < 14 ? 1 : it.n.len
  */
 function tarjeta(it) {
   if (it.prog) return `<button class="tarjeta programa" data-clave="${esc(it.c)}" style="--c:${colorCanal({ l: it.l, n: it.de.n })}"><div class="caja">${Img.html(it.foto, "", `loading="lazy"`)}
-      <span class="logo-c">${Img.logo(it.l)}<b>${esc(it.de.n)}</b></span><b class="p-hora">${hora(it.prog[0])}</b></div><div class="titulo">${esc(it.n)}</div><div class="meta">${esc(it.de.n)}</div></button>`;
+      <span class="logo-c">${Img.logo(it.l)}<b>${esc(it.de.n)}</b></span>${it.prog[0] <= Date.now() / 1000 ? `<i class="directo">En directo</i>` : `<b class="p-hora">${hora(it.prog[0])}</b>`}</div><div class="titulo">${esc(it.n)}</div><div class="meta">${esc(it.sub || it.de.n)}</div></button>`;
   const canal = it.d, clave = `data-clave="${esc(it.c)}" data-ep="${it.ep ? 1 : ""}"`;
   if (canal && it.m) {
     const m = it.m;
@@ -152,11 +152,11 @@ const COMO_MENU = ES_TELE ? "Mantén pulsado OK sobre" : EN_ESCRITORIO ? "Haz cl
 const vacioHTML = (ic, titulo, texto = "", boton = "", ruta = "") => `<div class="vacio"><span class="v-icono">${icono(ic)}</span><h2>${titulo}</h2>${texto ? `<p>${texto}</p>` : ""}${boton ? `<button class="boton principal" data-va="${esc(ruta)}">${boton}</button>` : ""}</div>`;
 app.addEventListener("click", e => { const b = e.target.closest("[data-va]"); if (b) ir(b.dataset.va); });
 
-function nota(texto) {
+function nota(texto, ms = 2500) {
   let n = $(".nota");
   if (!n) { n = document.createElement("div"); n.className = "nota"; n.setAttribute("role", "status"); document.body.appendChild(n); }
   n.textContent = texto; n.classList.add("visible");
-  clearTimeout(n.t); n.t = setTimeout(() => n.classList.remove("visible"), 2500);
+  clearTimeout(n.t); n.t = setTimeout(() => n.classList.remove("visible"), ms);
 }
 
 /** Los desplegables (orden, género, temporada) con OK: se abre la lista;
@@ -173,6 +173,30 @@ function abrirDesplegable(s) {
 /** El rótulo de la app: la T que deja el telón al abrirse, y el nombre. */
 const MARCA = `<svg class="marca-t" viewBox="0 0 64 64" aria-hidden="true"><path d="M6 8h52v13C45 21 38 27 38 38v18H26V38C26 27 19 21 6 21z"/></svg>`;
 
+/** El menú de la izquierda (tele y ordenador): escondido hasta que hace falta, para que lo que se ve ocupe toda la pantalla.
+ *    Mando y flechas   ◀ desde el borde izquierdo
+ *    Ratón             llevarlo al borde izquierdo o a la T de arriba (y un clic en ella)
+ *  Sin ratón (una tableta) o si se elige en Ajustes, se queda siempre a la vista. */
+const Lateral = {
+  puede: () => modoTele() || matchMedia("(hover: hover) and (pointer: fine)").matches,
+  aplicar() { document.documentElement.classList.toggle("menu-oculto", this.puede() && Ajustes.valores.menuOculto !== false); },
+  preparar() {
+    this.aplicar();
+    const l = $(".lateral"), t = $("#abrir-menu"), abrir = si => l.classList.toggle("abierto", si);
+    t.onclick = () => getComputedStyle(l).display === "none" ? ir("#/inicio") : abrir(!l.classList.contains("abierto"));
+    if (modoTele()) {                                     // una vez: que nadie se quede sin saber dónde está
+      if (this.puede() && Ajustes.valores.menuOculto !== false && localStorage.getItem("bienvenida") && !localStorage.getItem("pista-menu"))
+        setTimeout(() => { localStorage.setItem("pista-menu", "1"); nota("El menú está escondido: pulsa ◀ para abrirlo", 6000); }, 1800);
+      return;
+    }
+    let espera = 0;                                      // que no salte solo por pasar por encima
+    for (const e of [t, $(".tirador")]) { e.onmouseenter = () => { espera = setTimeout(() => abrir(true), 110); }; e.onmouseleave = () => clearTimeout(espera); }
+    l.onmouseleave = () => abrir(false);
+    $(".zona").addEventListener("mousedown", e => { if (!e.target.closest("#abrir-menu")) abrir(false); });
+  },
+  cerrar() { $(".lateral")?.classList.remove("abierto"); if (!conTeclado()) document.activeElement?.blur(); },
+};
+
 /** Crea la estructura (menú, cabecera) UNA sola vez y después solo cambia el título y el contenido.
  *  Así al pasar de una pestaña a otra no parpadea la pantalla.
  *  conAtras: pantalla de dentro (ficha, ajustes…), con el botón de volver.
@@ -181,20 +205,20 @@ function marco(titulo, conAtras = false, { cartel = false } = {}) {
   if (!$(".marco")) {
     const boton = ([n, ic]) => `<button class="nav" data-s="${n}">${icono(ic, "linea")}${icono(ic + "_lleno", "lleno")}<span>${n}</span></button>`;
     app.innerHTML = `<div class="marco">
-      <aside class="lateral" aria-label="Menú"><div class="logo">${MARCA}<span>Telón</span></div>${MENU_BOTONES.map(boton).join("")}
+      <i class="tirador" aria-hidden="true"></i><aside class="lateral" aria-label="Menú"><div class="logo">${MARCA}<span>Telón</span></div>${MENU_BOTONES.map(boton).join("")}
         <div class="pie"><button class="nav" id="ir-ajustes" title="Ajustes">${icono("ajustes", "linea")}${icono("ajustes_lleno", "lleno")}<span>Ajustes</span></button>
           <button class="nav" id="ir-mio" data-s="Lo mío"></button></div></aside>
       <main class="zona">
         <div class="techo" id="techo"><header class="cabecera">
           <button class="boton-icono oculto" id="atras" title="Volver" aria-label="Volver">${icono("volver")}</button>
-          <div class="logo">${MARCA}<span>Telón</span></div>
+          <button class="logo" id="abrir-menu" aria-label="Telón, menú">${MARCA}<span>Telón</span></button>
           <h1 id="titulo"></h1><span class="contador" id="contador"></span>
-          ${EN_APP ? `<div class="estado-cuenta" id="estado-cuenta"></div>` : ""}
           <label class="buscador oculto">${icono("buscar")}<input id="q" type="search" enterkeyhint="search" autocomplete="off" aria-label="Buscar" placeholder="${innerWidth < 600 ? "Canales, pelis, equipos, actores" : "Canales, programas, equipos, películas, series, actores"}">
             ${HAY_VOZ ? `<button class="voz" id="voz" type="button" title="Buscar con la voz">${icono("voz")}</button>` : ""}</label>
           <span class="hueco"></span>
           <button class="boton-icono" id="abrir-buscar" title="Buscar aquí" aria-label="Buscar aquí">${icono("buscar")}</button>
           ${ES_TELE ? "" : `<button class="boton-icono destino" id="destino" title="Dónde ver" aria-label="Dónde ver">${icono("tv")}<span id="destino-nombre"></span></button>`}
+          ${EN_APP ? (ES_TELE ? `<div class="estado-cuenta" id="estado-cuenta" role="status"></div>` : `<button class="estado-cuenta" id="estado-cuenta"></button>`) : ""}
           <button class="boton-icono" id="mio2" data-s="Lo mío" title="Lo mío" aria-label="Lo mío"></button>
         </header>
         <div class="sub-pestanas" id="sub"></div></div>
@@ -204,10 +228,13 @@ function marco(titulo, conAtras = false, { cartel = false } = {}) {
     app.querySelectorAll("[data-s]").forEach(b => b.onclick = () => {
       const r = rutaMenu(b.dataset.s);
       if (location.hash === r && !modoTele() && $("#contenido").scrollTop > 40) return $("#contenido").scrollTo({ top: 0, behavior: "smooth" });      // ya se está ahí: arriba
+      if (b.closest(".lateral")) Lateral.cerrar();
       olvidarBusqueda(); ir(r);
     });
+    Lateral.preparar();
+    if (EN_APP && !ES_TELE) $("#estado-cuenta").onclick = verConexion;
     $("#abrir-buscar").onclick = () => ir("#/buscar/" + (["Películas", "Series"].includes(estado.seccion) ? estado.seccion : estado.seccion === "Guía" ? "Programas" : "Canales"));
-    $("#ir-ajustes").onclick = () => ir("#/ajustes");
+    $("#ir-ajustes").onclick = () => { Lateral.cerrar(); ir("#/ajustes"); };
     if (!ES_TELE) { $("#destino").onclick = menuDestino; pintarDestino(); }
     $("#atras").onclick = atras;
     if (HAY_VOZ) $("#voz").onclick = escucharVoz;

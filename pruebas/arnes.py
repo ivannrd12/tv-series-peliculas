@@ -169,6 +169,9 @@ window.Nativo = {
           : slug === 'nba' ? [ev(2001, window.__iniNba || ini, [13, 'Lakers'], [2, 'Celtics'])] : [] };
       // El de los Warriors: ESPN lo pone en el día de EE. UU. (window.__nbaDiaUS), que puede ser el «ayer» de aquí
       if (slug === 'nba' && pide === (window.__nbaDiaUS || dia)) r.events.push(warriors(window.__iniNba2 || ini));
+      // Los que ponga cada prueba: window.__espn = { nfl: [[id, ini, [idLocal, nombre], [idVisitante, nombre]], …] }, por su día
+      const delDia = t => { const x = new Date(t * 1000); return `${x.getFullYear()}${String(x.getMonth() + 1).padStart(2, '0')}${String(x.getDate()).padStart(2, '0')}`; };
+      for (const e of (window.__espn || {})[slug] || []) if (delDia(e[1]) === pide) r.events.push(ev(...e));
     } else if (url.includes('/scoreboard')) {
       r = { ...liga, events: slug === 'esp.1' ? (window.__vivo || []).map(([id, l, v, gl, gv, min]) => ev(id, ini, l, v, 'in', gl, gv, min + "'")) : [] };
     } else if (url.includes('/statistics')) {

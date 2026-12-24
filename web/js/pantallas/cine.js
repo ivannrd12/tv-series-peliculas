@@ -9,14 +9,13 @@ const FilasCine = { version: null, filas: [] };
 Eventos.escuchar("catalogo", () => { FilasCine.version = null; });
 
 function filasCine() {
-  const firma = Catalogo.items.length + ":" + Meta.datos.size + ":" + Ajustes.valores.ocultarCaidos;
+  const firma = Catalogo.items.length + ":" + Meta.datos.size + ":" + Ajustes.valores.ocultarCaidos + ":" + Diez.hoy?.dia + Diez.hoy?.tmdb;
   if (FilasCine.version === firma) return FilasCine.filas;
   const pelis = Catalogo.filtrar("Películas"), series = Catalogo.filtrar("Series"), filas = [];
   const n = (l, orden, k = 24) => Catalogo.ordenar(l, orden).slice(0, k);
   filas.push({ titulo: "Películas recién añadidas", items: n(pelis, "recientes"), ver: "#/s/Películas", nuevas: true });
-  // Las diez mejor valoradas de los últimos años, con su puesto (con pocas notas no sale: sería una lista cualquiera)
-  const desde = new Date().getFullYear() - 6, buenas = pelis.concat(series).filter(i => i.r >= 7 && i.r < 9.6 && i.l && +i.a >= desde);
-  if (buenas.length >= 20) filas.push({ titulo: "Las diez mejor valoradas", items: n(buenas, "valoradas", 10), clase: "diez" });
+  const diez = Diez.items();                       // otras cada día (datos/diez.js)
+  if (diez.length >= 8) filas.push({ titulo: "Las diez de hoy", items: diez, clase: "diez" });
   filas.push({ titulo: "Series recién añadidas", items: n(series, "recientes"), ver: "#/s/Series", nuevas: true });
   for (const g of Catalogo.generos("Películas").slice(0, 9)) {
     const l = pelis.filter(i => i.gen.includes(g));
@@ -37,7 +36,7 @@ function mostrarCine() {
   if (!elegidos.length) elegidos = (filas.at(-1)?.items || []).filter(v => v.l).slice(0, 4);
   const destacados = elegidos.map(v => Destacado.deVista(v)), c = marco("Cine y series", false, { cartel: destacados.length > 0 });
   if (!filas.length) { c.innerHTML = vacioHTML("peliculas", "No tienes películas ni series", "Tu lista solo trae canales. Puedes añadir otra, tus propios vídeos o tu Jellyfin.", "Añadir contenido", "#/fuentes"); return; }
-  c.innerHTML = `${Destacado.html(destacados)}<div class="debajo">${filas.map((f, i) => filaHTML(f, i).replace("</div>", f.genero || f.cat ? `<button class="ver-todo" data-filtro="${i}">Ver todo</button></div>` : "</div>")).join("")}</div>`;
+  c.innerHTML = `${Destacado.html(destacados)}<div class="debajo">${filas.map((f, i) => filaHTML({ ...f, filtro: f.genero || f.cat ? String(i) : "" }, i)).join("")}</div>`;
   activarFilas(c, filas);
   c.querySelectorAll("[data-filtro]").forEach(b => b.onclick = () => {
     const f = filas[+b.dataset.filtro];
@@ -46,4 +45,8 @@ function mostrarCine() {
   });
   Destacado.activar(c, destacados, filas.flatMap(f => f.items));
   flechasEnFilas(c);
+  Diez.preparar().then(async cambia => {
+    if (!cambia || estado.seccion !== "Cine" || $(".dialogo-capa") || reproductorAbierto()) return;
+    await repintarSinMover(async () => mostrarCine()); if (conTeclado()) restaurarFoco();
+  });
 }

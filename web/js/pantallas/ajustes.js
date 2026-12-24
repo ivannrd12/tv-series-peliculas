@@ -87,6 +87,7 @@ function mostrarAjustes() {
     ])}
     ${grupo(ES_TELE ? "Esta tele" : EN_ESCRITORIO ? "Este ordenador" : "Este aparato", [
       ES_TELE && EN_APP ? elegir("tamano", "Tamaño de la interfaz", "Cuánto ocupa todo en la pantalla") : "",
+      Lateral.puede() ? interruptor("menuOculto", "Esconder el menú", ES_TELE ? "Sale al pulsar ◀ en el borde izquierdo" : "Sale al llevar el ratón al borde izquierdo o a la T de arriba", Ajustes.valores.menuOculto !== false) : "",
       EN_ESCRITORIO && Nativo.abrirAlEncender ? interruptor("arranque", "Abrir al encender el ordenador",
         "Se queda junto al reloj, para que las grabaciones y los avisos funcionen siempre", Nativo.abrirAlEncender()) : "",
       HAY_MANDO ? accion("mando", "Usar el móvil como mando", "De la tele y del ordenador con la app, en la misma Wi‑Fi") : "",
@@ -199,6 +200,7 @@ const ACCIONES_AJUSTES = {
   mando: () => ir("#/mando"),
   avisos: () => ir("#/avisos"),
   bienvenida: () => Bienvenida.abrir(),
+  menuOculto: () => { Ajustes.poner("menuOculto", Ajustes.valores.menuOculto === false); Lateral.aplicar(); mostrarAjustes(); },
   desarrollador: () => { Ajustes.poner("desarrollador", !Ajustes.valores.desarrollador); mostrarAjustes(); },
   lista: () => ir("#/lista"),
   fuentes: () => ir("#/fuentes"),
@@ -278,46 +280,6 @@ function refrescarTextosAjustes() {
 }
 
 Eventos.escuchar("meta", refrescarTextosAjustes);
-
-
-/** Elegir equipos favoritos, con buscador. Cada equipo sale una vez (debajo, sus competiciones). Los elegidos, arriba. */
-async function elegirEquiposFavoritos() {
-  abrirDialogo(`<h3>Equipos favoritos</h3><p class="cargando-equipos">Cargando equipos…</p>
-    <div class="dlg-botones"><button class="boton" data-no>Cerrar</button></div>`, dlg => {
-    dlg.querySelector("[data-no]").onclick = () => cerrarDialogo();
-    dlg.parentElement.alCerrar = () => setTimeout(() => { if (location.hash === "#/ajustes") mostrarAjustes(); Eventos.lanzar("deportes"); if (location.hash === "#/avisos") mostrarAvisos(); }, 60);
-  }, "[data-no]");
-  let equipos;
-  try { equipos = await Deportes.equipos(); }
-  catch (e) { equipos = []; if (!Deportes.favoritos().length) { const p = $(".cargando-equipos"); if (p) p.textContent = "No se pudieron cargar: " + e.message; return; } }
-  // Los favoritos siempre salen (para poder quitarlos), aunque ya no se siga su competición
-  for (const f of Deportes.favoritos())
-    if (!equipos.some(e => e.id === f.id && e.dep === f.dep)) equipos.push({ id: f.id, n: f.n, l: f.l, dep: f.dep, liga: "No sigues su competición" });
-  const dlg = $(".dialogo");
-  if (!dlg || !$(".cargando-equipos")) return;                     // ya se cerró
-  const fila = e => `<button class="equipo-fila ${Deportes.esFavorito(e.id, e.dep) ? "elegido" : ""}" data-id="${esc(Deportes.claveEquipo(e.id, e.dep))}">
-      <img src="${esc(logoEquipo(e))}" alt="" loading="lazy" onerror="this.style.visibility='hidden'"><span>${esc(e.n)}<small>${esc(e.liga)}</small></span>
-      <b class="estrella">${Deportes.esFavorito(e.id, e.dep) ? "★" : "☆"}</b></button>`;
-  const pintar = filtro => {
-    const f = normalizar(filtro || "");
-    const lista = equipos.filter(e => !f || normalizar(e.n + " " + e.liga).includes(f))
-      .sort((a, b) => (Deportes.esFavorito(b.id, b.dep) - Deportes.esFavorito(a.id, a.dep)));
-    dlg.querySelector(".lista-equipos").innerHTML = lista.map(fila).join("") || "<p>Ningún equipo con ese nombre</p>";
-    dlg.querySelectorAll(".equipo-fila").forEach(b => b.onclick = () => {
-      const e = equipos.find(x => Deportes.claveEquipo(x.id, x.dep) === b.dataset.id);
-      const on = Deportes.alternarFavorito(e);
-      b.classList.toggle("elegido", on);
-      b.querySelector(".estrella").textContent = on ? "★" : "☆";
-    });
-  };
-  $(".cargando-equipos").outerHTML = `<input class="dlg-texto buscar-equipo" placeholder="Buscar equipo o competición" autocomplete="off">
-    <div class="lista-equipos" tabindex="-1"></div>`;
-  const input = dlg.querySelector(".buscar-equipo");
-  input.addEventListener("input", () => pintar(input.value));
-  pintar("");
-  if (conTeclado()) dlg.querySelector(".equipo-fila")?.focus(); else input.focus();
-}
-
 
 /** Competiciones que sigue el perfil: la lista por grupos, con buscador. Las que sigues, con ✓. */
 function elegirCompeticiones() {

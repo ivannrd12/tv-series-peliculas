@@ -13,6 +13,8 @@
      · Cara a cara     comparativa de la temporada con barras (de la clasificación)
      · Clasificación   con los dos equipos marcados y las zonas de colores
    La cabecera lleva los colores de los dos equipos y la cuenta atrás. Sin resultado
+   Los que solo salen en la guía (baloncesto español, balonmano: clubes.js) llevan la cabecera, sus
+   canales, de qué va y qué más hay de ese deporte: no hay clasificación ni alineaciones que enseñar.
    (sin spoilers). Todo es HTML y CSS: nada de imágenes nuevas ni animaciones caras.
    ============================================================================= */
 
@@ -29,7 +31,7 @@ async function mostrarPartido(id, pedido = false) {
   const canales = Deportes.canalesDe(f.id);
   const ahora = Date.now() / 1000, empezado = f.ini <= ahora;
   const futbol = esFutbol(f.liga);
-  const escudo = (e, lado) => `<button class="fp-equipo ${lado}" data-equipo="${e.id}" title="Ver ${esc(e.n)}">
+  const escudo = (e, lado) => `<button class="fp-equipo ${lado}" data-equipo="${e.id}" ${e.id ? `title="Ver ${esc(e.n)}"` : "disabled"}>
       <img src="${esc(logoEquipo(e))}" alt="" onerror="this.style.visibility='hidden'">
       <b>${esc(e.n)}${Deportes.esFavorito(e.id, f.deporte) ? ' <span class="dorado">★</span>' : ""}</b>
       <small class="fp-puesto"></small><small class="fp-local">${lado === "izq" ? "Local" : "Visitante"}</small></button>`;
@@ -40,8 +42,8 @@ async function mostrarPartido(id, pedido = false) {
     <header class="fp-cabecera">
       ${escudo(f.local, "izq")}
       <div class="fp-centro">
-        <span class="fp-comp-fila"><img class="fp-comp" src="${esc(logoLiga(f.liga))}" alt="" onerror="this.remove()">
-          <span>${esc(f.comp)}${textoRonda(f.ronda) ? `<br><small>${esc(textoRonda(f.ronda))}</small>` : ""}</span></span>
+        <span class="fp-comp-fila">${logoLiga(f.liga) ? `<img class="fp-comp" src="${esc(logoLiga(f.liga))}" alt="" onerror="this.remove()">` : ""}
+          <span>${esc(f.comp)}${textoRonda(f.ronda) || (f.fase && f.fase !== f.comp) ? `<br><small>${esc(textoRonda(f.ronda) || f.fase)}</small>` : ""}</span></span>
         <b class="fp-estado ${empezado && !terminado(f) ? "en-juego" : ""}">${estadoGrande(f)}</b>
         <small class="fp-cuenta"></small>
       </div>
@@ -53,7 +55,7 @@ async function mostrarPartido(id, pedido = false) {
       ${!terminado(f) && canales.length && Grabaciones.disponible() ? `<button class="boton" data-grabar>${icono("grabar")} Grabar</button>` : ""}
       ${!canales.length ? `<p class="fp-nota">No sale en la guía de ningún canal de tu lista.</p>` : ""}
     </div>
-    <div class="fp-rejilla">
+    ${f.propio ? deLaGuiaHTML(f, canales) : `<div class="fp-rejilla">
       <div class="fp-col">
         <section class="fp-bloque" tabindex="0" id="fp-juegan" hidden><h2>Qué se juegan</h2><div></div></section>
         <section class="fp-bloque" tabindex="0" id="fp-otras" hidden><h2>En sus otras competiciones</h2><div></div></section>
@@ -68,7 +70,7 @@ async function mostrarPartido(id, pedido = false) {
       <aside class="fp-col fp-lado">
         <section class="fp-bloque" tabindex="0" id="fp-tabla" hidden><h2>Clasificación</h2><div></div></section>
       </aside>
-    </div>
+    </div>`}
   </div>`;
   c.querySelectorAll("[data-ver]").forEach(b => b.onclick = () => reproducir(b.dataset.ver, 0, canales.map(k => k.c)));
   c.querySelectorAll(".fp-equipo").forEach(b => b.onclick = () => ir("#/equipo/" + Deportes.claveEquipo(+b.dataset.equipo, f.deporte).slice(2)));
@@ -98,6 +100,7 @@ async function mostrarPartido(id, pedido = false) {
     if (s) s.textContent = falta > 0 && falta < 36 * 3600 ? "Empieza en " + duracionTexto(falta) : "";
   };
   const reloj = setInterval(cuenta, 30_000); cuenta();
+  if (f.propio) return void c.querySelectorAll("[data-px]").forEach(b => { b.onclick = () => ir("#/partido/" + b.dataset.px); });
 
   const comp = Deportes.competiciones()[f.liga] || { tabla: COMPETICIONES[f.liga]?.[2] };
   if (comp.tabla) Deportes.clasificacion(f.liga).then(tabla => {
@@ -165,6 +168,14 @@ async function mostrarPartido(id, pedido = false) {
       <ol>${x.titulares.map(([n, nom, pos]) => `<li><i>${n ?? ""}</i>${esc(nom)}${pos ? ` <small>${esc(pos)}</small>` : ""}</li>`).join("")}</ol>
       ${x.entrenador ? `<small>Entrenador: ${esc(x.entrenador)}</small>` : ""}</div>`).join("")}</div>`);
   }).catch(e => poner("#fp-alin", `<p class="fp-nota">No se pudieron cargar (${esc(e.message)}).</p>`));
+}
+
+/** La ficha de un partido que solo sale en la guía: lo que cuenta de él y qué más hay de ese deporte hoy y mañana. */
+function deLaGuiaHTML(f, canales) {
+  const texto = canales.map(k => Catalogo.extra[k.c]?.[Deportes.inicioEnGuia(f.id)]?.[1]).find(Boolean) || "";
+  const otros = Deportes.propios().filter(p => p.id !== f.id && p.juego === f.juego).sort((a, b) => (b.comp === f.comp) - (a.comp === f.comp) || a.ini - b.ini).slice(0, 12);
+  return `<div class="fp-guia">${texto ? `<p>${esc(texto)}</p>` : ""}
+    ${otros.length ? `<div class="fila-titulo">Más ${esc((NOMBRE_DEPORTE[f.juego] || "deporte").toLowerCase())} en tus canales</div><div class="px-rejilla">${otros.map(m => tarjetaProximo({ m, ini: m.ini, canales: Deportes.canalesDe(m.id), fav: false }, true)).join("")}</div>` : ""}</div>`;
 }
 
 /** "1 h 32 min", "25 min", "2 días" */
