@@ -211,7 +211,7 @@ function marco(titulo, conAtras = false, { cartel = false } = {}) {
       <main class="zona">
         <div class="techo" id="techo"><header class="cabecera">
           <button class="boton-icono oculto" id="atras" title="Volver" aria-label="Volver">${icono("volver")}</button>
-          <button class="logo" id="abrir-menu" aria-label="Menú">${MARCA}<span>Telón</span></button>
+          <button class="logo" id="abrir-menu" aria-label="Telón, menú">${MARCA}<span>Telón</span></button>
           <h1 id="titulo"></h1><span class="contador" id="contador"></span>
           <label class="buscador oculto">${icono("buscar")}<input id="q" type="search" enterkeyhint="search" autocomplete="off" aria-label="Buscar" placeholder="${innerWidth < 600 ? "Canales, pelis, equipos, actores" : "Canales, programas, equipos, películas, series, actores"}">
             ${HAY_VOZ ? `<button class="voz" id="voz" type="button" title="Buscar con la voz">${icono("voz")}</button>` : ""}</label>

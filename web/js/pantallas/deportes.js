@@ -36,7 +36,7 @@ const Proximos = {
     const dias = Deportes.dias(), nombre = (d, i) => { const x = new Date(d + "T12:00:00"); return i ? x.toLocaleDateString("es-ES", { weekday: "short", day: "numeric" }).replace(/[.,]/g, "").replace(/^./, l => l.toUpperCase()) : "Mañana"; };
     if (!dias.includes(this.dia)) this.dia = "";
     return `<section class="proximos"><div class="fila-titulo">Próximos partidos</div>
-      <nav class="chips px-dias">${dias.map((d, i) => `<button class="chip ${d === this.dia ? "activo" : ""}" data-dia="${d}" data-clave="dia:${d}">${nombre(d, i)}</button>`).join("")}</nav>
+      <nav class="chips px-dias" aria-label="Día">${dias.map((d, i) => `<button class="chip ${d === this.dia ? "activo" : ""}" data-dia="${d}" data-clave="dia:${d}">${nombre(d, i)}</button>`).join("")}</nav>
       <div class="px-caja">${this.dia && this.hechos.has(this.dia) ? this.lista(this.hechos.get(this.dia)) : `<div class="px-lista">${`<i class="prox hueco"></i>`.repeat(4)}</div>`}</div></section>`;
   },
   lista: l => l.length ? `<div class="carril"><div class="fila px-lista ${l.length > 5 ? "dos" : ""}">${l.map(x => tarjetaProximo(x)).join("")}</div></div>` : `<p class="fp-nota">Ese día no juega nadie de lo que sigues.</p>`,
