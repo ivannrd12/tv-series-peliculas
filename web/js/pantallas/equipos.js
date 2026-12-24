@@ -51,9 +51,15 @@ function activarEquipos(c) {
 function completarEquipos(c) {
   c.querySelectorAll(".te-juega[data-falta]").forEach(s => {
     const t = s.closest(".tj-equipo"), e = Deportes.favoritos().find(x => Deportes.claveEquipo(x.id, x.dep).slice(2) === t.dataset.de);
-    if (e) Deportes.traerSiguiente(e).then(p => {
+    if (e) Deportes.traerSiguiente(e).then(async p => {
       if (!document.contains(s)) return;
-      s.innerHTML = cuandoJuega(e, p); const color = colorDeEquipo(e, p); if (color) t.style.setProperty("--c", color);
+      s.innerHTML = cuandoJuega(e, p);
+      let color = colorDeEquipo(e, p);
+      if (!color && p && !p.propio) {                              // en su calendario no vienen los colores: se piden una vez
+        const i = await Deportes.infoEquipo(p.liga, e.id).catch(() => null);
+        if (i) color = colorDeEquipo(e, { local: { id: e.id, co: i.co, co2: i.co2 } });
+      }
+      if (color) t.style.setProperty("--c", color);
     });
   });
 }
