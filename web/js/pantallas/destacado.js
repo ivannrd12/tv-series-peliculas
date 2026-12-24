@@ -62,7 +62,7 @@ const Destacado = {
   },
   texto(d) {
     const dibujado = d.dibujado ? `<img class="d-dibujado" src="${esc(Img.tmdb(d.dibujado, "w500"))}" alt="${esc(d.titulo)}" onerror="this.nextElementSibling.classList.remove('leido');this.remove()">` : "";
-    return `${d.vivo ? `<span class="directo">En directo</span>` : ""}${dibujado}<h2 class="${dibujado ? "leido" : ""} l${d.titulo.length < 18 ? 1 : d.titulo.length < 34 ? 2 : 3}">${esc(d.titulo)}</h2>
+    return `${d.vivo ? `<span class="directo">En directo</span>` : ""}${dibujado}<h2 class="${dibujado ? "leido" : ""} l${d.titulo.length < 18 ? 1 : d.titulo.length < 34 ? 2 : 3}">${esc(d.titulo).replace(" – ", "&nbsp;– ")}</h2>
       ${d.meta || d.nota ? `<p class="d-meta">${d.nota ? `<b class="dorado">${d.nota}</b>` : ""}${esc(d.meta)}</p>` : ""}${d.p ? `<div class="d-barra"><i style="transform:scaleX(${d.p.toFixed(3)})"></i></div>` : ""}
       ${d.texto ? `<p class="d-texto">${esc(d.texto)}</p>` : ""}
       <div class="botones">${d.botones.map(([ic, t], i) => `<button class="boton ${i ? "" : "principal"}" data-boton="${i}">${icono(ic)}${esc(t)}</button>`).join("")}</div>`;

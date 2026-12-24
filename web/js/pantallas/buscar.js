@@ -1,7 +1,7 @@
 /* =============================================================================
    pantallas/buscar.js — Buscar: una sola pantalla para todo.
 
-   Sin escribir nada   lo último que buscaste y los temas (géneros y tipos de canal)
+   Sin escribir nada   lo último que buscaste, los temas (géneros y tipos de canal) y algo que ver ya
    Al escribir         a la vez, canales, partidos y equipos, programas de la guía,
                        películas, series, «Con <actor>» y «Dónde ver»; arriba, un botón
                        por tipo para ver solo eso (#/buscar/Películas…)
@@ -71,12 +71,20 @@ function temas() {
   return res;
 }
 let losTemas = [];
+/** Debajo de los temas, algo que ver ya: lo que echan ahora y lo mejor valorado. */
+function ideas() {
+  const diez = filasCine().find(f => f.clase === "diez");
+  return [{ titulo: "Ahora en directo", items: canalesAhora(12).map(i => vista(i)), ver: "#/s/TV" },
+    diez && { ...diez, items: diez.items.map((i, k) => vista(i, { puesto: k + 1 })) }].filter(f => f && f.items.length);
+}
 function inicioBuscar(caja) {
   const recientes = Buscadas.lista;
   losTemas = temas();
+  const filas = ideas();
   caja.innerHTML = `${recientes.length ? `<div class="fila-titulo">Lo último que buscaste<button class="ver-todo" data-olvidar>Borrar</button></div>
       <div class="recientes">${recientes.map((t, i) => `<button class="reciente" data-rec="${i}">${icono("historial")}${esc(t)}</button>`).join("")}</div>` : ""}
     ${losTemas.length ? `<div class="fila-titulo">Por temas</div><div class="temas">${losTemas.map((t, i) => `<button class="tema" data-tema="${i}" data-clave="tema:${esc(t.n)}" style="--c:${Color.RESERVA[i % Color.RESERVA.length]}"><b class="${t.n.split(/\s+/).some(p => p.length > 9) ? "largo" : ""}">${esc(t.n)}</b>${Img.html(t.img || t.logo, t.img ? "" : "es-logo", `loading="lazy"`)}</button>`).join("")}</div>` : ""}`;
+  if (filas.length) { caja.insertAdjacentHTML("beforeend", filas.map((f, i) => filaHTML(f, i)).join("")); activarFilas(caja, filas); flechasEnFilas(caja); }
   caja.querySelectorAll("[data-rec]").forEach(b => b.onclick = () => buscarTexto(recientes[+b.dataset.rec]));
   caja.querySelectorAll("[data-tema]").forEach(b => b.onclick = () => losTemas[+b.dataset.tema].ir());
   caja.querySelector("[data-olvidar]")?.addEventListener("click", () => { Buscadas.poner([]); inicioBuscar(caja); if (conTeclado()) restaurarFoco(); });
