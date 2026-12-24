@@ -83,8 +83,8 @@ function canalesAhora(n = 12) {
 }
 
 /** «Esta noche»: lo más largo con foto que empieza en la franja de máxima audiencia en cada canal (los tuyos, primero). De madrugada y ya empezada la noche, nada. */
-function estaNoche(n = 16) {
-  const d = new Date(), ahora = d.getTime() / 1000;
+function estaNoche(n = 16, d = new Date()) {
+  const ahora = d.getTime() / 1000;
   if (d.getHours() < 6) return [];
   const ini = d.setHours(20, 50, 0, 0) / 1000, fin = ini + 3.2 * 3600, P = Catalogo.porClave, res = new Map(), titulos = new Set();
   const meter = i => {

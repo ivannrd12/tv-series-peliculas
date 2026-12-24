@@ -1274,9 +1274,9 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
                 // En directo la imagen siempre va unos segundos por detrás del reloj (lo que
                 // tarda en llegar y en cargarse): si se está en directo, la barra va llena
                 float f = atrasado ? Math.min(1f, (horaViendo() - viejo) / (float) total) : 1f;
-                panel.ponerTiempo(f,
-                        atrasado ? "−" + reloj(r) : "En directo", reloj(total), !atrasado);
-            } else panel.ponerTiempo(-1, "En directo", "", true);
+                // Solo cuánto se va por detrás: que se está en directo ya lo dice el botón rojo
+                panel.ponerTiempo(f, atrasado ? "−" + reloj(r) : "", "", !atrasado);
+            } else panel.ponerTiempo(-1, "", "", true);
         } else {
             long dur = player.getDuration(), pos = player.getCurrentPosition();
             panel.ponerTiempo(dur > 0 ? pos / (float) dur : 0, reloj(pos), dur > 0 ? reloj(dur) : "", false);

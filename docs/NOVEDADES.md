@@ -7,14 +7,19 @@
 - **Canales y partidos con color**: cada canal con el de su logo y cada partido con los de los dos equipos.
 - **Buscar** tiene su propio apartado, con canales, partidos, equipos, programas, películas y series a la vez.
 - **Fichas nuevas**: capítulos con su imagen, reparto con fotos y títulos parecidos.
+- **Esta noche**: en Inicio, lo mejor que empieza en tus canales, con su foto; lo tocas y te avisa, lo graba o lo ves.
 - **Reproductor** con el mismo aspecto en los tres: canal, programa y lo que viene después al cambiar de canal.
 - **Lo mío** junta lo que sigues, lo guardado, los avisos y los ajustes; se abre desde tu avatar.
-- **Fuera el cine gratis** de Internet Archive. Los canales en abierto siguen.
 
 **Detalles**
 
 Las fotos de los programas y las carátulas grandes salen de la guía de tu proveedor y de TMDB (con tu clave). Sin ellas, la
 app pinta el fondo con el color del canal o del título, así no quedan huecos grises.
+
+Los logos de un solo color que se perdían sobre su bloque (Cuatro, Mega, Nova…) salen en blanco. Cada canal sale una sola vez en
+Inicio: si da un partido, está en «Partidos de hoy». Las pantallas sin nada dicen por qué y tienen un botón para arreglarlo.
+
+Se ha quitado el cine gratis de Internet Archive. Los canales en abierto siguen.
 
 En el ordenador, los controles del vídeo son ahora los de la app. Si algo fallara con ellos, vuelven solos los de mpv.
 

@@ -17,7 +17,7 @@ La interfaz es la misma en todos los aparatos. Lo que solo existe en algunos est
 
 ## Los apartados
 
-- **Inicio**: cartelera con lo mejor de ahora (tus partidos, lo que dejaste a medias, cine y series), «Seguir viendo», los partidos de
+- **Inicio**: cartelera con lo mejor de ahora (tus partidos, lo que dejaste a medias, cine y series), «Seguir viendo», lo de esta noche, los partidos de
   hoy, lo que echan ahora en tus canales y tus series.
 - **Directo**: canales por temas, con el programa que echan, y la **Guía**.
 - **Deportes**: hoy, mañana y los próximos días, y tus equipos.
