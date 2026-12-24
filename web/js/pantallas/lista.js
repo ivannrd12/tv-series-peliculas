@@ -12,8 +12,7 @@ function pantallaLista(primera = false) {
       ${EN_APP ? `<button class="lista-opcion sin-lista" id="sin-lista"><span class="sl-icono">${icono("tv")}</span><span class="crece"><b>Empezar sin lista</b>
         <small>Los canales que las cadenas emiten en abierto. Gratis y sin cuenta; luego puedes añadir lo tuyo.</small></span>${icono("flecha_der")}</button>` : ""}</div>
       <div class="l-lista">${EN_APP ? `<p class="separa"><span>o añade tu lista</span></p>` : ""}
-      <p class="explica">La lista M3U te la da tu proveedor de televisión. Solo se guarda en este aparato.</p>` : `<p class="explica">${f ? `Ahora: <b>${esc(f.tipo === "url" ? Cuenta.ocultar(f.url) : f.nombre)}</b>
-        ${f.entradas ? `, ${f.entradas.toLocaleString("es-ES")} títulos` : ""}` : "Todavía no hay ninguna lista."}</p>`}
+      <p class="explica">La lista M3U te la da tu proveedor de televisión. Solo se guarda en este aparato.</p>` : `<p class="explica">${f ? `La que tienes ahora: <b>${esc((f.tipo === "url" ? Cuenta.ocultar(f.url) : f.nombre) || "tu lista")}</b>${f.entradas ? `, con ${f.entradas.toLocaleString("es-ES")} títulos` : ""}.` : "Todavía no hay ninguna lista."}</p>`}
     ${ES_TELE || EN_ESCRITORIO ? `<section class="lista-opcion desde-movil">
       <h2>Desde el móvil${ES_TELE ? " (lo más cómodo)" : ""}</h2>
       <div class="qr-fila"><div class="qr" id="qr-lista"></div>

@@ -58,20 +58,20 @@ async function mostrarFicha(clave) {
       ${it.fu ? `<p class="gente origen">${esc({ gratis: "Canal oficial en abierto" }[it.fu] || "De «" + (Fuentes.de(it.fu)?.nombre || "") + "»")}</p>` : ""}
       <div id="tambien"></div>
     </div>
-    ${serie ? `<section class="episodios"><div class="cab"><h3>Episodios</h3>
+    ${serie ? `<section class="episodios"><div class="cab"><h2>Episodios</h2>
         <select id="temp" aria-label="Temporada">${d.temporadas.map(t => `<option value="${t.t}">Temporada ${t.t}</option>`).join("")}</select></div><div id="eps"></div></section>` : ""}
     <section id="f-reparto" hidden></section><section id="f-parecidas" hidden></section></div>`;
 
   const ponerGente = x => {
     if (x.direccion?.length) $("#f-gente").innerHTML = `${serie ? "Creada por" : "Dirigida por"} ${esc(x.direccion.join(" y "))}`;
     if (x.reparto?.length) { const s = $("#f-reparto"); s.hidden = false;
-      s.innerHTML = `<h3>Reparto</h3><div class="carril"><div class="fila reparto">${x.reparto.map((p, i) => `<button class="actor" data-actor="${i}" data-clave="actor:${i}"><span class="cara-a">${p.f ? Img.html(Img.tmdb(p.f, "w185"), "", `loading="lazy"`) : ""}<i>${esc(iniciales(p.n))}</i></span><b>${esc(p.n)}</b><small>${esc(p.p)}</small></button>`).join("")}</div></div>`;
+      s.innerHTML = `<h2>Reparto</h2><div class="carril"><div class="fila reparto">${x.reparto.map((p, i) => `<button class="actor" data-actor="${i}" data-clave="actor:${i}"><span class="cara-a">${p.f ? Img.html(Img.tmdb(p.f, "w185"), "", `loading="lazy"`) : ""}<i>${esc(iniciales(p.n))}</i></span><b>${esc(p.n)}</b><small>${esc(p.p)}</small></button>`).join("")}</div></div>`;
       s.querySelectorAll("[data-actor]").forEach(b => b.onclick = () => buscarTexto(x.reparto[+b.dataset.actor].n)); flechasEnFilas(s); }
   };
   const ponerParecidas = () => {
     const l = Detalle.parecidas(it).map(i => vista(i)), s = $("#f-parecidas");
     if (l.length < 4 || !s) return;
-    s.hidden = false; s.innerHTML = `<h3>${serie ? "Series parecidas" : "Películas parecidas"} de tu lista</h3><div class="carril"><div class="fila">${l.map(tarjeta).join("")}</div></div>`;
+    s.hidden = false; s.innerHTML = `<h2>${serie ? "Series parecidas" : "Películas parecidas"} de tu lista</h2><div class="carril"><div class="fila">${l.map(tarjeta).join("")}</div></div>`;
     activarTarjetas(s, l); flechasEnFilas(s);
   };
   ponerGente(x);
@@ -160,7 +160,7 @@ async function pintarTambien(it) {
   const grupo = (texto, l) => { const u = [...new Map((l || []).map(x => [x.provider_name, x])).values()].slice(0, 6);
     return u.length ? `<div class="tb-grupo"><span>${texto}</span>${u.map(x => `<img src="https://image.tmdb.org/t/p/w92${esc(x.logo_path || "")}" alt="${esc(x.provider_name)}" title="${esc(x.provider_name)}" loading="lazy" onerror="this.replaceWith(this.alt)">`).join("")}</div>` : ""; };
   const html = grupo("Con suscripción", p.flatrate) + grupo("Gratis", [...(p.free || []), ...(p.ads || [])]) + grupo("Alquiler o compra", [...(p.rent || []), ...(p.buy || [])]);
-  if (html) caja.innerHTML = `<div class="tambien"><h3>Dónde más está</h3>${html}<small>Datos de JustWatch, a través de TMDB</small></div>`;
+  if (html) caja.innerHTML = `<div class="tambien"><h2>Dónde más está</h2>${html}<small>Datos de JustWatch, a través de TMDB</small></div>`;
 }
 
 Eventos.escuchar("bajadas", () => estado.refrescarBajadas?.());

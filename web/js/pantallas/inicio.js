@@ -20,7 +20,7 @@ Eventos.escuchar("guia", () => { if (enPortada()) repintarSinMover(() => mostrar
 /** La tarjeta de un partido: el duelo si hay datos (colores y escudos); si no, los nombres en un bloque de color. */
 function tarjetaPartido(p, i) {
   const enJuego = p.ini <= Date.now() / 1000, m = p.m, mas = p.canales.length > 1 ? ` y ${p.canales.length - 1} más` : "", canal = p.canales[0]?.n || "";
-  if (m) return `<button class="partido ${enJuego ? "en-juego" : ""} ${m.fav ? "favorito" : ""}" data-p="${i}" data-clave="partido:${i}" aria-label="${esc(`${m.local.n} – ${m.visit.n}`)}">${duelo({ ...m, ini: p.ini, enJuego }, { canal, mas })}</button>`;
+  if (m) return `<button class="partido ${enJuego ? "en-juego" : ""} ${m.fav ? "favorito" : ""}" data-p="${i}" data-clave="partido:${i}" aria-label="${esc(`${m.local.n} – ${m.visit.n}, ${enJuego ? "en directo" : hora(p.ini)}${canal ? ", " + canal : ""}`)}">${duelo({ ...m, ini: p.ini, enJuego }, { canal, mas })}</button>`;
   const [a, b] = p.equipos.split(SEPARA_EQUIPOS), color = Color.deNombre(p.competicion || p.equipos);
   return `<button class="partido ${enJuego ? "en-juego" : ""}" data-p="${i}" data-clave="partido:${i}"><div class="caja duelo sin-datos" style="--c1:${color};--c2:${Color.deNombre(b || a)}">
     <span class="lado izq"><b>${esc(a)}</b></span><span class="vs">${enJuego ? `<i class="directo">En directo</i>` : hora(p.ini)}</span><span class="lado der"><b>${esc(b || "")}</b></span>
@@ -164,7 +164,8 @@ async function mostrarInicio(suave = false) {
   estado.firmaInicio = firma;
   const c = marco("Inicio", false, { cartel: destacados.length > 0 }), [primera, ...resto] = filas;
   c.innerHTML = `${Destacado.html(destacados)}<div class="debajo">${nueva ? `<button class="aviso-version" data-version>${icono("bajar")}<span><b>Versión ${esc(nueva.version)} disponible</b><small>Toca para actualizar sin salir de la app</small></span></button>` : ""}
-    ${primera ? filaHTML(primera, 0) : ""}${filaPartidos(partidos, "Partidos de hoy", "partidos", "#/s/Deportes")}${filaEquipos()}${resto.map((f, i) => filaHTML(f, i + 1)).join("")}</div>`;
+    ${primera ? filaHTML(primera, 0) : ""}${filaPartidos(partidos, "Partidos de hoy", "partidos", "#/s/Deportes")}${filaEquipos()}${resto.map((f, i) => filaHTML(f, i + 1)).join("")}
+    ${filas.length ? "" : vacioHTML("tv", "Aún no hay nada que ver", "Añade los canales que emiten en abierto, que son gratis, o la lista de tu proveedor.", "Añadir contenido", "#/fuentes")}</div>`;
   activarFilas(c, filas);
   activarPartidos(c, partidos);
   Destacado.activar(c, destacados, filas.flatMap(f => f.items));

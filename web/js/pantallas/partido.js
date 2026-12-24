@@ -293,7 +293,7 @@ function tablaHTML(tabla, marcar = [], futbol = true) {
   let grupo = null;
   const cab = futbol ? `<th>PJ</th><th>G</th><th>E</th><th>P</th><th class="ancha">GF</th><th class="ancha">GC</th><th>DG</th><th>Pts</th>` : `<th>G</th><th>P</th><th>%</th>`;
   return `<div class="fp-tabla-caja" tabindex="0"><table class="fp-tabla">
-    <thead><tr><th></th><th></th><th class="izq">Equipo</th>${cab}</tr></thead>
+    <thead><tr><th><span class="leido">Puesto</span></th><th><span class="leido">Escudo</span></th><th class="izq">Equipo</th>${cab}</tr></thead>
     <tbody>${tabla.map(r => {
       const titulo = !futbol && r.grupo !== grupo ? `<tr class="fp-grupo"><td colspan="6">${esc(r.grupo)}</td></tr>` : "";
       grupo = r.grupo;

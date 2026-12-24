@@ -146,6 +146,7 @@ async function cargarItems(reiniciar, quieta = false) {
     ? `No hay nada exacto con <b>«${esc(estado.q)}»</b>: estos son los más parecidos.` : "";
   const mas = $("#mas");
   if (r.total) mas.textContent = estado.items.length < r.total ? "Cargando más…" : ""; else mas.innerHTML = nadaEn(estado.tipo);
+  $("#contenido .filtros")?.classList.toggle("sin-nada", !r.total && !estado.q && !Object.values(estado.filtros || {}).some((v, i) => i < 3 && v));      // sin canales no hay nada que ordenar
   estado.cargandoMas = false;
   // Si el final sigue a la vista (pantalla grande o scroll rápido), volver a vigilarlo
   // para que salte otra vez y cargue el siguiente bloque (antes se quedaba "pensando").
