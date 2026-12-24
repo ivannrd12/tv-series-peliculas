@@ -33,7 +33,7 @@ function fichaClub(c, id) {
   const pintarFav = () => { const si = Deportes.esFavorito(id, "club"); $("#eq-fav").innerHTML = `<b class="dorado">${si ? "★" : "☆"}</b> ${si ? "Favorito" : "Hacer favorito"}`; };
   pintarFav();
   $("#eq-fav").onclick = () => { Deportes.alternarFavorito(e); pintarFav(); };
-  const av = $("#eq-avisar"); if (av) av.onclick = () => avisosDeEquipo(e);
+  const av = $("#eq-avisar"); if (av) av.onclick = () => { if (!avisaDe(e)) Avisos.seguirEquipo(e); avisosDeEquipo(e, pintarFav); };
   c.querySelectorAll("[data-px]").forEach(b => { b.onclick = () => ir("#/partido/" + b.dataset.px); });
   if (conTeclado()) seleccionar($("#eq-fav"));
 }
@@ -112,7 +112,8 @@ async function mostrarEquipo(clave) {
   const pintarAvisar = () => { if (bAvisar) { bAvisar.innerHTML = `${icono("campana")} ${avisa() ? "Te avisa" : "Avisarme"}`; bAvisar.classList.toggle("puesto", avisa()); } };
   pintarAvisar();
   $("#eq-fav").onclick = () => { Deportes.alternarFavorito(e); pintarFav(); pintarAvisar(); };
-  if (bAvisar) bAvisar.onclick = () => avisosDeEquipo({ ...e, id, dep }, () => { pintarFav(); pintarAvisar(); });
+  // «Avisarme» lo enciende ya, y enseña de qué avisa por si se quiere cambiar
+  if (bAvisar) bAvisar.onclick = () => { if (!avisa()) Avisos.seguirEquipo({ ...e, id, dep }); avisosDeEquipo({ ...e, id, dep }, () => { pintarFav(); pintarAvisar(); }); };
   c.querySelectorAll("button[data-p]:not([disabled])").forEach(b => b.onclick = () => ir("#/partido/" + b.dataset.p));
   c.querySelectorAll("[data-ver]").forEach(b => b.onclick = () => reproducir(b.dataset.ver, 0, Deportes.canalesDe(primero.id).map(k => k.c)));
   c.querySelectorAll("[data-tabla]").forEach(b => b.onclick = () => {

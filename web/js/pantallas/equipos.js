@@ -112,7 +112,7 @@ async function elegirEquiposFavoritos() {
   const pintar = filtro => {
     const f = normalizar(filtro || "");
     const lista = equipos.filter(e => (!deporte || deporteDeEquipo(e) === deporte) && (!f || normalizar(e.n + " " + e.liga + " " + deporteDeEquipo(e)).includes(f)))
-      .sort((a, b) => (Deportes.esFavorito(b.id, b.dep) - Deportes.esFavorito(a.id, a.dep)));
+      .sort((a, b) => (Deportes.esFavorito(b.id, b.dep) - Deportes.esFavorito(a.id, a.dep)) || (a.dep === "club") - (b.dep === "club"));
     const caja = dlg.querySelector(".lista-equipos"); caja.scrollTop = 0;
     caja.innerHTML = lista.map(fila).join("") || `<p class="fp-nota">Ninguno con ese nombre. Los de otras ligas salen al seguirlas: Ajustes, Deportes, Competiciones.</p>`;
     caja.querySelectorAll(".equipo-fila").forEach(b => b.onclick = () => {

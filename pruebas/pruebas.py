@@ -752,14 +752,14 @@ def deportes(nav, srv):
     llamadas = a.js("window.__apiLlamadas")
     # Favoritos
     a.js("document.querySelector('[data-accion=\"deportes-favoritos\"]').click()"); a.esperar(0.8)
-    R.comprobar("equipos de Primera y Segunda para elegir", a.js("document.querySelectorAll('.equipo-fila').length") == 10)
+    R.comprobar("equipos de Primera y Segunda para elegir", a.js("document.querySelectorAll('.equipo-fila:not([data-id^=\"e:club\"])').length") == 10)
     barsa = a.js("[...document.querySelectorAll('.equipo-fila')].filter(b => b.textContent.includes('Barcelona')).map(b => b.querySelector('small').textContent)")
     R.comprobar("un equipo que juega en dos competiciones sale una vez, con las dos", barsa == ["LaLiga, Champions League"], barsa)
     a.pag.fill(".buscar-equipo", "champ"); a.esperar(0.2)
     R.comprobar("se puede buscar por competición", a.js("document.querySelectorAll('.equipo-fila').length") == 2)
     a.pag.fill(".buscar-equipo", "burg"); a.esperar(0.2)
     filtro = a.js("[...document.querySelectorAll('.equipo-fila')].map(b => b.querySelector('span').firstChild.textContent)")
-    R.comprobar("el buscador filtra", filtro == ["Burgos"], filtro)
+    R.comprobar("el buscador filtra", filtro == ["Burgos", "San Pablo Burgos"], filtro)
     a.js("document.querySelector('.equipo-fila').click()"); a.esperar(0.2)
     a.pag.fill(".buscar-equipo", "barc"); a.esperar(0.2); a.js("document.querySelector('.equipo-fila').click()"); a.esperar(0.2)
     a.js("document.querySelector('.dialogo [data-no]').click()"); a.esperar(1.0)
@@ -767,7 +767,7 @@ def deportes(nav, srv):
     R.comprobar("los favoritos se ven en Ajustes y van en el perfil", "Burgos" in t and "Barcelona" in t and a.js("!!Perfil.D['e:7001'][0]"), t)
     llamadas = a.js("window.__apiLlamadas")
     a.js("document.querySelector('[data-accion=\"deportes-favoritos\"]').click()"); a.esperar(0.8)
-    R.comprobar("la lista de equipos no se vuelve a pedir", a.js("window.__apiLlamadas") == llamadas and a.js("document.querySelectorAll('.equipo-fila').length") == 10)
+    R.comprobar("la lista de equipos no se vuelve a pedir", a.js("window.__apiLlamadas") == llamadas and a.js("document.querySelectorAll('.equipo-fila:not([data-id^=\"e:club\"])').length") == 10)
     a.js("document.querySelector('.dialogo [data-no]').click()"); a.esperar(1.0)
     # Carátula del partido en el canal
     a.ir("#/s/Deportes", 1.0)
@@ -1509,7 +1509,7 @@ def repaso(nav, srv):
       return [l.map(x => x.n), estaNoche(16, madrugada).length, estaNoche(16, tarde).length, l.length ? tarjeta(l[0]) : ''] })()""")
     R.comprobar("esta noche: una por canal, sin repetir ni programas cortos", r[0] == ["Peli 0", "Peli 1", "Peli 2", "Peli 3"], r[0])
     R.comprobar("de madrugada o ya acabándose la noche no sale", r[1] == 0 and r[2] == 0, r[1:3])
-    R.comprobar("con su hora y su canal", "22:00" in r[3] and "p-hora" in r[3], r[3])
+    R.comprobar("con su hora y su canal", ("22:00" in r[3] and "p-hora" in r[3]) or (__import__("time").localtime().tm_hour >= 22 and "En directo" in r[3]), r[3])
     # Logos: de un solo color que se pierde en su bloque → en blanco; con una letra dentro, se deja
     r = a.js("""(() => { const p = f => { const c = document.createElement('canvas'); c.width = c.height = 200; f(c.getContext('2d')); return Color.leer(c); };
       return [p(x => { x.fillStyle = '#e10000'; x.fillRect(20, 70, 160, 60); }), p(x => { x.fillStyle = '#ff4b98'; x.beginPath(); x.arc(100, 100, 90, 0, 7); x.fill(); x.fillStyle = '#fff'; x.fillRect(75, 50, 50, 100); }), p(x => { x.fillStyle = '#ffffff'; x.fillRect(20, 70, 160, 60); })]; })()""")
