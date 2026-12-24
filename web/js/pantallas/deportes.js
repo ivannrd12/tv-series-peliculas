@@ -62,7 +62,8 @@ const Proximos = {
   async poner(s, dia) {
     this.dia = dia;
     s.querySelectorAll("[data-dia]").forEach(b => b.classList.toggle("activo", b.dataset.dia === dia));
-    s.querySelector(`[data-dia="${dia}"]`).scrollIntoView({ block: "nearest", inline: "nearest" });
+    const b = s.querySelector(`[data-dia="${dia}"]`), tira = b.parentElement;             // (solo la tira de días: scrollIntoView movería la página entera)
+    if (b.offsetLeft + b.offsetWidth > tira.scrollLeft + tira.clientWidth || b.offsetLeft < tira.scrollLeft) tira.scrollLeft = b.offsetLeft - 40;
     const caja = s.querySelector(".px-caja"), pintar = l => { caja.innerHTML = l ? this.lista(l) : `<p class="fp-nota">No se han podido cargar. Comprueba tu conexión.</p>`; this.alPintar(s); };
     if (this.hechos.has(dia)) return pintar(this.hechos.get(dia));
     caja.classList.add("cargando-dia");

@@ -1669,6 +1669,7 @@ def mas_deportes(nav, srv):
     R.comprobar("y qué competición de ESPN es", r == ["nfl", "nba", "eng.1", "esp.2", "esp.1", "ksa.1", "uefa.europa.conf", "ita.1", "", "", ""], r)
     # Próximos días
     a.esperar(1.2)
+    R.comprobar("la pantalla se abre por arriba (elegir el día no la mueve)", a.js("document.querySelector('#contenido').scrollTop") == 0, a.js("document.querySelector('#contenido').scrollTop"))
     R.comprobar("próximos partidos: siete días, y se abre en el primero en que juega alguien", a.js("document.querySelectorAll('.px-dias .chip').length") == 7 and a.js("document.querySelectorAll('.px-dias .activo').length") == 1 and a.js("document.querySelectorAll('[data-px]').length") > 0)
     a.js("document.querySelectorAll('.px-dias .chip')[1].click()"); a.esperar(.8)
     t = a.js("[...document.querySelectorAll('[data-px]')].map(b => b.innerText.replace(/\\s+/g, ' '))")

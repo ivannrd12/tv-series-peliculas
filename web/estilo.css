@@ -457,7 +457,7 @@ html:not(.tele, .teclado) :is(.tarjeta, .partido, .tema, .acceso, .resultado, .c
   [data-pantalla="Buscar"] .cabecera :is(.boton-icono:not(#mio2), .hueco) { display: none; } .buscador input { font-size: 17px; } .buscador { height: 50px; }
   .fila-titulo { font-size: 22px; margin: 26px 0 11px; }
   /* cartelera de pie: ocupa casi toda la pantalla y el texto va centrado abajo */
-  .destacado { height: min(72vh, 150vw); } .d-fondos::after { background: linear-gradient(0deg, #000 3%, #000000d9 22%, #0000004d 46%, transparent 62%); }
+  .destacado { height: min(72vh, 150vw); } .d-fondos::after { background: linear-gradient(0deg, #000 3%, #000000d9 22%, #0000004d 46%, transparent 62%); } .d-fondos.bloque::after { background: linear-gradient(0deg, #000 3%, #000000c4 20%, transparent 41%); }
   .d-fondo .llena { object-position: 50% 0; } .d-datos { padding: 0 20px 18px; align-items: center; text-align: center; } .d-datos h2 { font-size: 54px; } .d-datos h2.l2 { font-size: 42px; } .d-datos h2.l3 { font-size: 34px; } .d-dibujado { max-width: 78%; max-height: 118px; object-position: 50% 100%; } .d-texto { display: none; }
   .d-datos .botones { width: 100%; flex-wrap: nowrap; } .d-datos .botones .boton { flex: 1; padding: 13px 10px; } .d-puntos { justify-content: center; padding-bottom: 6px; } .d-puntos button { width: 26px; }
   .poster-d img { width: 100%; object-position: 50% 10%; }
