@@ -93,6 +93,7 @@ local function controles(op)
   local x0, x1, y = MARGEN, ANCHO - MARGEN, ALTO - 104
   local ini, fin = tramo()
   local va = math.max(0, math.min(1, (prop.pos - ini) / (fin - ini)))
+  if datos.directo and fin - prop.pos < 12 then va = 1 end           -- en directo de verdad: la línea, llena
   if arrastra == "linea" then va = math.max(0, math.min(1, (raton.x - x0) / (x1 - x0))) end
   local en = arrastra == "linea" or (raton.dentro and math.abs(raton.y - y) < 16)
   local g = en and 8 or 5
