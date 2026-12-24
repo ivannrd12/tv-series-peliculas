@@ -40,7 +40,7 @@ const TABLA_CLUBES = [
 const NOMBRE_DEPORTE = { baloncesto: "Baloncesto", balonmano: "Balonmano", "futbol sala": "Fútbol sala", rugby: "Rugby", hockey: "Hockey", voleibol: "Voleibol", waterpolo: "Waterpolo", "futbol americano": "Fútbol americano", futbol: "Fútbol", otro: "Partido" };
 const DEPORTES_GUIA = [["baloncesto", /baloncesto|endesa|euroliga|eurocup|\bacb\b|\bnba\b|basket|\bliga u\b/], ["balonmano", /asobal|balonmano|\behf\b/], ["futbol sala", /futsal|futbol sala/],
   ["rugby", /rugby|top 14|seis naciones/], ["hockey", /ok liga|hockey/], ["voleibol", /voleibol|voley/], ["waterpolo", /waterpolo/], ["futbol americano", /\bnfl\b|futbol americano/], ["", /boxeo|tenis|snooker|esqui|motor|ciclismo|golf|luge|dardos|padel|carrera|invierno|atletismo|programa deportes/],
-  ["futbol", /futbol|liga|copa|premier|federacion|serie a|bundes|ligue|champions|libertadores|soccer/]];
+  ["futbol", /futbol|liga|copa|premier|federacion|serie a|bundes|ligue|champions|europa league|conference league|nations league|uefa|libertadores|sudamericana|eredivisie|\bmls\b|championship|soccer|fussball/]];
 const deporteGuia = (...textos) => { const t = normalizar(textos.filter(Boolean).join(" ")); return (DEPORTES_GUIA.find(([, re]) => re.test(t)) || ["otro"])[0]; };
 
 /** Los que también tienen equipo de fútbol: el mismo escudo (id de ESPN). */

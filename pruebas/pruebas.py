@@ -1143,8 +1143,8 @@ def equipo(nav, srv):
     a = preparado(nav)
     a.js(GUIA_FALSA); a.js("renovarDeportes()"); a.esperar(0.8)
     a.js("Deportes.alternarFavorito({ id: 529, n: 'Barcelona', dep: 'soccer' })"); a.ir("#/", 0.8)
-    R.comprobar("tus equipos salen en Inicio", a.js("document.querySelector('.chip-equipo')?.textContent") == "Barcelona")
-    a.js("document.querySelector('.chip-equipo').click()"); a.esperar(1.0)
+    R.comprobar("tus equipos salen en Inicio", a.js("document.querySelector('.tj-equipo b')?.textContent") == "Barcelona")
+    a.js("document.querySelector('.te-ficha').click()"); a.esperar(1.0)
     t = a.js("document.querySelector('.ficha-equipo')?.innerText || ''")
     R.comprobar("clasificación de su liga, con él marcado", "40 pts" in t and a.js("document.querySelector('#eq-clasif .marcado').innerText").startswith("1"), t[:300])
     a.js("document.querySelectorAll('[data-tabla]')[1].click()"); a.esperar(0.2)
@@ -1589,6 +1589,132 @@ def diseno(nav, srv):
     a.js("document.querySelector('#cambiar').click()"); a.esperar(.6)
     R.comprobar("y desde ahí se cambia de perfil", a.js("!!document.querySelector('.perfiles')"))
     R.sin_errores(a, "diseño"); a.cerrar()
+
+
+@prueba
+def mando_de_la_tele(nav, srv):
+    print("Mando: se va y se vuelve por el mismo camino, el menú escondido y la conexión siempre en su sitio")
+    a = preparado(nav, tele=True); a.js(GUIA_FALSA); a.js("renovarDeportes()"); a.esperar(.8)
+    a.js("Perfil.P[Catalogo.items.find(i => i.t === 'Películas').c] = [900, 6000, Date.now()]; Perfil.guardar()")
+    foco = lambda: a.js("(e => e.dataset.clave || e.id || e.innerText)(document.activeElement)")
+    zona = lambda: a.js("(e => e.closest('.lateral') ? 'menu' : e.closest('.techo') ? 'techo' : e.closest('#destacado') ? 'cartel' : e.closest('#contenido') ? 'cuerpo' : 'nada')(document.activeElement)")
+    TAPADO = """(() => { const e = document.activeElement, r = e.getBoundingClientRect(), p = document.elementFromPoint(Math.min(innerWidth - 2, Math.max(2, r.left + r.width / 2)), r.top + r.height / 2); return !(p && (p === e || e.contains(p) || p.contains(e))); })()"""
+    def tecla(k): a.pag.keyboard.press(k); a.esperar(.08)
+    for ruta in ("#/inicio", "#/s/Deportes", "#/cine", "#/s/Películas", "#/mio"):
+        a.js("delete focoPorRuta[location.hash]"); a.ir(ruta, 1)
+        if a.js("!document.activeElement.closest('#contenido')"): tecla("ArrowDown")
+        ida, tapados = [], 0
+        for _ in range(7):
+            ida.append(foco()); tecla("ArrowDown"); a.esperar(.1); tapados += a.js(TAPADO)
+            if foco() == ida[-1]: ida.pop(); break
+        for _ in range(len(ida) + 3):
+            if zona() == "techo": break
+            tecla("ArrowUp"); a.esperar(.1); tapados += a.js(TAPADO)
+        R.comprobar(f"{ruta}: se baja {len(ida)} veces y se vuelve arriba del todo, siempre a la vista", zona() == "techo" and len(ida) > 1 and not tapados, [zona(), ida, tapados])
+    a.ir("#/inicio", 1)
+    a.js("seleccionar(document.querySelectorAll('#contenido .fila .tarjeta')[1])"); primera = a.js("document.querySelectorAll('#contenido .fila .tarjeta')[0].dataset.clave"); tecla("ArrowLeft")
+    R.comprobar("◀ va a la tarjeta de al lado, no al menú", foco() == primera, foco())
+    R.comprobar("el menú está escondido", a.js("document.querySelector('.lateral').getBoundingClientRect().right") <= 1)
+    tecla("ArrowLeft"); a.esperar(.4)
+    R.comprobar("y desde la primera, ◀ lo abre", zona() == "menu" and a.js("document.querySelector('.lateral').getBoundingClientRect().left") >= 0, zona())
+    tecla("ArrowRight"); a.esperar(.4)
+    R.comprobar("▶ vuelve a donde estabas y se esconde otra vez", foco() == primera and a.js("document.querySelector('.lateral').getBoundingClientRect().right") <= 1, foco())
+    a.js("window.scrollTo(0, 0); Destacado.mostrar(Destacado.lista[0], 0)"); a.esperar(.5); a.js("seleccionar([...document.querySelectorAll('#destacado [data-boton]')].at(-1))"); antes = a.js("document.querySelector('#destacado').dataset.clave"); tecla("ArrowRight"); a.esperar(.5)
+    R.comprobar("la cartelera se pasa con ▶ desde su último botón", a.js("document.querySelector('#destacado').dataset.clave") != antes and zona() == "cartel")
+    tecla("ArrowLeft"); a.esperar(.5)
+    R.comprobar("y con ◀ se vuelve a la anterior", a.js("document.querySelector('#destacado').dataset.clave") == antes)
+    a.js("Ajustes.poner('menuOculto', false); Lateral.aplicar()"); a.esperar(.2)
+    R.comprobar("en Ajustes se puede dejar fijo", a.js("document.querySelector('.lateral').getBoundingClientRect().right") > 60)
+    R.sin_errores(a, "mando"); a.cerrar(); srv.reiniciar_caja()
+    for que in ("movil", "tele", "pc"):
+        a = preparado(nav, tele=que == "tele", escritorio=que == "pc"); a.js(GUIA_FALSA); a.js("renovarDeportes()"); a.esperar(.6)
+        if que == "pc": a.pag.set_viewport_size({"width": 1366, "height": 820})
+        a.js("window.__pinta = () => { const e = document.querySelector('#estado-cuenta'); e.className = 'estado-cuenta libre'; e.hidden = false; e.innerHTML = '<i></i><span class=\"texto\" data-corto=\"Libre\">Conexión libre</span>'; }")
+        sitios = []
+        for ruta in ("#/inicio", "#/s/TV", "#/s/Guía", "#/s/Deportes", "#/cine", "#/s/Películas"):
+            a.ir(ruta, .8); a.js("__pinta()"); a.esperar(.1)
+            sitios.append(a.js("(r => [Math.round(r.right), Math.round(r.top + r.height / 2)])(document.querySelector('#estado-cuenta').getBoundingClientRect())"))
+        R.comprobar(f"{que}: la conexión, en el mismo sitio en todas las secciones", len({tuple(s) for s in sitios}) == 1 and sitios[0][0] > 0, sitios)
+        R.comprobar(f"{que}: " + ("en el móvil el menú sigue abajo" if que == "movil" else "menú escondido"), a.js("document.documentElement.classList.contains('menu-oculto')") == (que == "tele" or a.js("matchMedia('(hover: hover) and (pointer: fine)').matches") and que == "pc") if que != "movil" else a.js("document.querySelector('.pestanas').getBoundingClientRect().height") > 40)
+        R.sin_errores(a, que); a.cerrar(); srv.reiniciar_caja()
+
+
+@prueba
+def mas_deportes(nav, srv):
+    print("Escudos para todos los partidos, baloncesto español, tus equipos con campana y próximos días")
+    a = preparado(nav); a.js(GUIA_FALSA)
+    a.js("""(() => { const E = Catalogo.epg, dep = Catalogo.items.filter(i => i.d && i.t === 'Deportes'), pon = (k, p) => { E.canales[dep[k].c] = p; };
+      window.__nfl = E.base + 300 * 60; const dia = n => { const d = new Date(); d.setHours(20, 0, 0, 0); return Math.floor(d / 1000) + n * 86400; };
+      window.__espn = { nfl: [[8801, __nfl, [34, 'Texans'], [21, 'Eagles']]], 'esp.1': [[8811, dia(2), [529, 'Barcelona'], [97, 'Osasuna']], [8812, dia(2) + 3600, [533, 'Villarreal'], [546, 'Getafe']]] };
+      pon(1, [[0, 260, 'Algo'], [260, 380, 'DIRECTO Jornada 13: Unicaja - Baskonia T26/27 · Liga Endesa'], [380, 440, 'DIRECTO Carrera · Gran Premio de Abu Dabi']]);
+      if (dep[2]) pon(2, [[0, 300, 'Nada'], [300, 480, 'DIRECTO Jornada 16: Philadelphia Eagles @ Houston Texans T26/27 · NFL']]);
+      Catalogo.extra = { [dep[1].c]: { [E.base + 260 * 60]: ['', 'Partido de la Liga Endesa.', 'Deportes, Baloncesto'], [E.base + 380 * 60]: ['', '', 'Deportes, Fórmula 1'] } }; })()""")
+    a.js("renovarDeportes()"); a.esperar(1)
+    hay3 = a.js("Catalogo.items.filter(i => i.d && i.t === 'Deportes').length > 2")
+    m = a.js("partidosConDatos().map(p => p.m && [p.m.local.n, p.m.visit.n, !!logoEquipo(p.m.local) && !!logoEquipo(p.m.visit), p.m.id])")
+    if hay3:
+        R.comprobar("NFL sin seguirla: con sus escudos (los pone ESPN), y el local es el segundo de «A @ B»", ["Texans", "Eagles", True, 8801] in m, m)
+        R.comprobar("pero no cuenta como competición tuya ni avisa", a.js("!Deportes.sigue('nfl') && !Deportes.partidos.some(p => p.id === 8801) && !Avisos.partidos().some(p => p.id === 8801)"))
+        a.ir("#/partido/8801", .8); R.comprobar("y tiene su ficha", "Eagles" in a.js("document.querySelector('.ficha-partido')?.innerText || ''"))
+    u = [x for x in m if x and x[0] == "Unicaja"]
+    R.comprobar("Liga Endesa: con escudo propio, sacado de la guía", len(u) == 1 and u[0][1] == "Baskonia" and u[0][2] and a.js("logoEquipo(Clubes.de('Unicaja', 'baloncesto'))").startswith("data:image/svg"), m)
+    a.ir(f"#/partido/{u[0][3]}", .8); t = a.js("document.querySelector('.ficha-partido')?.innerText || ''")
+    R.comprobar("su ficha: la competición, el canal y de qué va, sin bloques vacíos", "Liga Endesa" in t and "Partido de la Liga Endesa." in t and "Alineaciones" not in t and a.js("!!document.querySelector('.fp-botones [data-ver]')"), t)
+    a.ir("#/s/Deportes", 1.2)
+    R.comprobar("ningún partido de equipos se queda sin escudos", a.js("!document.querySelector('.partido .sin-datos')"))
+    R.comprobar("lo que no son partidos (motor, esquí), en su fila", "Gran Premio de Abu Dabi" in a.js("[...document.querySelectorAll('.programa .titulo')].map(e => e.innerText).join()"))
+    r = a.js("['Copa del mundo de esquí alpino M', 'Liga Endesa', 'Abierto de Escocia de snooker', 'Premier League', 'Copa del Rey Mapfre', 'ASOBAL', ''].map(t => deporteGuia(t))")
+    R.comprobar("reconoce de qué deporte es cada competición", r == ["", "baloncesto", "", "futbol", "futbol", "balonmano", "otro"], r)
+    r = a.js("['NFL', 'NBA', 'Premier League', 'LALIGA HYPERMOTION', 'LALIGA EA SPORTS', 'Liga Saudí', 'UEFA Conference League', 'Serie A Calcio', 'Liga Endesa', 'Copa del Rey de baloncesto', 'Liga francesa (F)'].map(t => ligaDeLaGuia(t))")
+    R.comprobar("y qué competición de ESPN es", r == ["nfl", "nba", "eng.1", "esp.2", "esp.1", "ksa.1", "uefa.europa.conf", "ita.1", "", "", ""], r)
+    # Próximos días
+    a.esperar(1.2)
+    R.comprobar("próximos partidos: siete días, y se abre en el primero en que juega alguien", a.js("document.querySelectorAll('.px-dias .chip').length") == 7 and a.js("document.querySelectorAll('.px-dias .activo').length") == 1 and a.js("document.querySelectorAll('[data-px]').length") > 0)
+    a.js("document.querySelectorAll('.px-dias .chip')[1].click()"); a.esperar(.8)
+    t = a.js("[...document.querySelectorAll('[data-px]')].map(b => b.innerText.replace(/\\s+/g, ' '))")
+    R.comprobar("cada día, los suyos", len(t) == 2 and "Barcelona" in t[0] and "Villarreal" in t[1], t)
+    a.js("document.querySelector('[data-px]').click()"); a.esperar(.8)
+    R.comprobar("y su ficha se abre", a.js("location.hash") == "#/partido/8811" and "Osasuna" in a.js("document.querySelector('.ficha-partido')?.innerText || ''"))
+    # Tus equipos
+    a.js("Deportes.alternarFavorito({ id: 529, n: 'Barcelona', dep: 'soccer' }); Deportes.alternarFavorito(Clubes.lista().find(c => c.n === 'Unicaja'))"); a.ir("#/inicio", 1.2)
+    t = a.js("[...document.querySelectorAll('.tj-equipo')].map(e => e.innerText.replace(/\\s+/g, ' '))")
+    R.comprobar("cada equipo, con cuándo juega y contra quién", len(t) == 2 and any("Unicaja" in x and "contra Baskonia" in x for x in t) and any("Barcelona" in x and "contra " in x for x in t), t)
+    a.js("Ajustes.poner('avisoPartido', false); Ajustes.poner('avisosGol', false); document.querySelector('[data-avisos=\"club:3\"]').click()"); a.esperar(.4)
+    a.js("document.querySelector('[data-q=equipo]').click()"); a.esperar(.9)
+    R.comprobar("su campana: se enciende ahí mismo, sin ir a Ajustes", a.js("Ajustes.valores.avisoPartido && document.querySelector('[data-q=equipo]').getAttribute('aria-checked') === 'true'"))
+    R.comprobar("y avisa también de los de baloncesto", a.js("(window.__avisos || []).some(x => x.titulo.includes('Unicaja'))"), a.js("JSON.stringify(window.__avisos)"))
+    a.js("document.querySelector('[data-listo]').click()"); a.esperar(.5)
+    R.comprobar("la campana de la tarjeta queda encendida", a.js("document.querySelector('[data-avisos=\"club:3\"]').classList.contains('si')"))
+    a.js("document.querySelector('[data-anadir-equipo]').click()"); a.esperar(.8); escribe = "(q => { q.value = 'joventut'; q.dispatchEvent(new Event('input')); })(document.querySelector('.buscar-equipo'))"; a.js(escribe); a.esperar(.2)
+    R.comprobar("añadir otro, al lado, con los clubes de baloncesto", a.js("document.querySelectorAll('.equipo-fila').length") == 1, a.js("document.querySelector('.lista-equipos')?.innerText"))
+    a.js("document.querySelector('.equipo-fila').click(); document.querySelector('.dialogo [data-no]').click()"); a.esperar(1)
+    R.comprobar("y al cerrar ya está en la fila", "Joventut" in a.js("document.querySelector('.fila.equipos')?.innerText || ''"))
+    a.ir("#/equipo/club:3", .8)
+    R.comprobar("la ficha de un club: sus partidos de la guía", "Baskonia" in a.js("document.querySelector('.ficha-equipo')?.innerText || ''") and a.js("!!document.querySelector('#eq-avisar')"))
+    R.comprobar("al vigilante de goles no se le pasan (no hay resultados)", a.js("(() => { let j = null; const v = Nativo.avisosGol; Nativo.avisosGol = x => { j = JSON.parse(x); }; Deportes.configurarAvisosGol(); Nativo.avisosGol = v; return !j || !j.favoritos.some(f => f.dep === 'club'); })()"))
+    R.sin_errores(a, "más deportes"); a.cerrar(); srv.reiniciar_caja()
+
+
+@prueba
+def las_diez(nav, srv):
+    print("Las diez de hoy: otras cada día y con notas que se puedan creer")
+    a = preparado(nav)
+    a.js("""(() => { const A = new Date().getFullYear(), p = Catalogo.items.filter(i => i.t === 'Películas');
+      while (p.length < 90) { const k = p.length, i = { ...p[0], c: 'mov:extra' + k, n: 'Extra ' + k, b: 'extra ' + k }; Catalogo.items.push(i); Catalogo.porClave.set(i.c, i); p.push(i); }
+      p.forEach((i, k) => { i.l = '/x' + k + '.jpg'; i.a = String(A - k % 5); i.r = k % 9 === 0 ? 9.8 : 6.9 + (k % 18) / 10; }); window.__p = p; localStorage.removeItem('tmdb'); window.claveTmdb0 = claveTmdb(); })()""")
+    r = a.js("""(async () => { await Diez.cargar(); const d0 = Diez.dia(), dias = []; for (let k = 0; k < 4; k++) { Diez.dia = () => d0 + k; await Diez.preparar(); dias.push(Diez.items().map(i => i.c)); }
+      const antes = Diez.items().map(i => i.c).join(); await Diez.preparar(); return { dias, igual: antes === Diez.items().map(i => i.c).join(), notas: dias.flat().map(c => Catalogo.porClave.get(c).r) }; })()""")
+    R.comprobar("diez cada día, sin repetir las de los anteriores", all(len(set(d)) == 10 for d in r["dias"]) and len({c for d in r["dias"] for c in d}) == 40, r["dias"])
+    R.comprobar("el mismo día no cambian", r["igual"])
+    R.comprobar("nada de un 9,8 de cuatro votos", max(r["notas"]) <= 8.8 and min(r["notas"]) >= 6.8, [min(r["notas"]), max(r["notas"])])
+    r = a.js("""(async () => { localStorage.setItem('tmdb', 'k'); __p.forEach((i, k) => Meta.datos.set(i.c, [5000 + k, '', '', 7, '', ''])); const d = Diez.dia(); Diez.dia = () => d + 20;
+      Tmdb.pedir = async (u, p) => ({ results: u.startsWith('/trending') && p.page === 1 ? [[5003, 7.4, 900], [5007, 9.9, 3], [5011, 8, 5000], [1, 7, 900]].map(([id, vote_average, vote_count]) => ({ id, vote_average, vote_count, media_type: 'movie', title: 'x' }))
+        : u === '/discover/movie' && p.page < 50 ? [5030, 5031, 5032].map(id => ({ id, vote_average: 7.9, vote_count: 8000, title: 'y' })) : [] });
+      await Diez.preparar(); const c = Diez.items().map(i => i.c), k = n => __p[n].c; return [c.slice(0, 2).join() === [k(3), k(11)].join(), !c.slice(0, 5).includes(k(7)), [30, 31, 32].every(n => c.includes(k(n))), __p[3].r, c.length]; })()""")
+    R.comprobar("con TMDB: primero lo más visto hoy de tu lista, y de las buenas de verdad", r[0] and r[1] and r[2] and r[4] == 10, r)
+    R.comprobar("con su nota de verdad", r[3] == 7.4, r[3])
+    a.ir("#/cine", 1); R.comprobar("salen en Cine y series, con su puesto", "Las diez de hoy" in a.js("document.querySelector('#contenido').innerText") and a.js("document.querySelectorAll('.diez .cartel').length") == 10)
+    R.sin_errores(a, "las diez"); a.cerrar()
 
 
 # =====================================================================
