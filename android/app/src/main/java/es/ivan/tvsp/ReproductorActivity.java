@@ -364,7 +364,9 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
             @Override public boolean onSingleTapConfirmed(MotionEvent e) { panel.tocar(); return true; }
             @Override public boolean onDoubleTap(MotionEvent e) {          // doble toque: 10 s
                 if (panel.bloqueado()) return true;
-                saltar(e.getX() < vista.getWidth() / 2f ? -SALTO : SALTO);
+                long ms = e.getX() < vista.getWidth() / 2f ? -SALTO : SALTO;
+                if (!directo || modoGrabado) panel.destello(ms);
+                saltar(ms);
                 return true;
             }
             @Override public boolean onFling(MotionEvent a, MotionEvent b, float vx, float vy) {
@@ -820,6 +822,12 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
             long dur = player.getDuration();
             if (dur > 0) player.seekTo((long) (f * dur));
         }
+    }
+
+    @Override
+    public String tiempoEn(float f) {
+        if (directo) return f > .995f ? "En directo" : "−" + reloj((long) ((1 - f) * (System.currentTimeMillis() - horaMasAntigua())));
+        return reloj((long) (f * Math.max(0, player.getDuration())));
     }
 
     /** Móvil: mandar lo que se está viendo a una tele de casa y cerrar el reproductor. */

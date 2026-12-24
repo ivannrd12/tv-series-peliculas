@@ -58,7 +58,7 @@ async function mostrarGuia() {
   const linea = (it, progs) => {
     const i = progs.findIndex(([, b]) => b > t), p = progs[i], s = progs[i + 1];
     return `<button class="guia-canal" data-canal="${esc(it.c)}" title="${esc(it.n)}: toda su programación">${logo(it)}</button>
-      ${!p ? `<span class="guia-vacio">${esc(it.n)} · sin datos</span>` : `<button class="guia-tarjeta ${alAire(p[0], p[1]) ? "ahora" : ""}" data-c="${esc(it.c)}" data-ini="${p[0]}">
+      ${!p ? `<span class="guia-vacio">${esc(it.n)}, sin programación</span>` : `<button class="guia-tarjeta ${alAire(p[0], p[1]) ? "ahora" : ""}" data-c="${esc(it.c)}" data-ini="${p[0]}">
         <span class="g-que"><b>${esc(tituloPrograma(p[2]))}</b><small class="g-canal">${esc(it.n)}, ${alAire(p[0], p[1]) ? `quedan ${minutos((p[1] - ahora) / 60)}` : `a las ${hora(p[0])}`}${campana(it, p[0])}</small>
         ${alAire(p[0], p[1]) ? `<span class="progreso"><i style="transform:scaleX(${hecho(p[0], p[1])})"></i></span>` : ""}${s ? `<small class="g-luego">${hora(s[0])} ${esc(tituloPrograma(s[2]))}</small>` : ""}</span>${Img.html(fotoDe(it, p[0]), "g-foto", `loading="lazy"`)}</button>`}`;
   };

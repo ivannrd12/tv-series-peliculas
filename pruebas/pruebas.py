@@ -754,7 +754,7 @@ def deportes(nav, srv):
     a.js("document.querySelector('[data-accion=\"deportes-favoritos\"]').click()"); a.esperar(0.8)
     R.comprobar("equipos de Primera y Segunda para elegir", a.js("document.querySelectorAll('.equipo-fila').length") == 10)
     barsa = a.js("[...document.querySelectorAll('.equipo-fila')].filter(b => b.textContent.includes('Barcelona')).map(b => b.querySelector('small').textContent)")
-    R.comprobar("un equipo que juega en dos competiciones sale una vez, con las dos", barsa == ["LaLiga · Champions League"], barsa)
+    R.comprobar("un equipo que juega en dos competiciones sale una vez, con las dos", barsa == ["LaLiga, Champions League"], barsa)
     a.pag.fill(".buscar-equipo", "champ"); a.esperar(0.2)
     R.comprobar("se puede buscar por competición", a.js("document.querySelectorAll('.equipo-fila').length") == 2)
     a.pag.fill(".buscar-equipo", "burg"); a.esperar(0.2)
@@ -1174,7 +1174,7 @@ def equipo(nav, srv):
     a.ir("#/partido/1001", 1.0)
     R.comprobar("en el móvil nada se sale por la derecha", a.js("Math.max(...[...document.querySelectorAll('.fp-bloque')].map(b => b.getBoundingClientRect().right))") <= 390)
     R.comprobar("en el partido, los goleadores de cada equipo", "Delantero Uno" in a.js("document.querySelector('#fp-mejores').innerText"))
-    R.comprobar("en el partido, cómo van en sus otras competiciones", "Champions League: 5.º · 13 pts" in a.js("document.querySelector('#fp-otras').textContent"))
+    R.comprobar("en el partido, cómo van en sus otras competiciones", "Champions League: 5.º, 13 pts" in a.js("document.querySelector('#fp-otras').textContent"))
     a.js("document.querySelector('.fp-equipo').click()"); a.esperar(0.8)
     R.comprobar("el escudo abre la ficha del equipo", a.js("location.hash") == "#/equipo/529" and a.js("!!document.querySelector('.ficha-equipo')"))
     # NBA y WNBA repiten números para equipos distintos

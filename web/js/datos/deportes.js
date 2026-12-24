@@ -354,7 +354,7 @@ const Deportes = {
       }
     });
     if (!res.size && error) throw error;
-    return [...res.values()].map(e => ({ ...e, liga: e.ligas.join(" · ") })).sort((a, b) => a.n.localeCompare(b.n, "es"));
+    return [...res.values()].map(e => ({ ...e, liga: e.ligas.join(", ") })).sort((a, b) => a.n.localeCompare(b.n, "es"));
   },
 
   /**

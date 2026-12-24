@@ -140,7 +140,7 @@ function mostrarAjustes() {
 /** «Burgos, Real Betis · 2 programas» (o qué se puede hacer, si no hay ninguno). */
 function resumenAvisos() {
   const eq = Avisos.algoDeEquipos() ? Avisos.equipos().map(e => e.n) : [], n = Avisos.lista().length - Avisos.programas().length, p = Avisos.programas().length;
-  return [esc(eq.join(", ")), n ? cuenta(n, "partido suelto", "partidos sueltos") : "", p ? cuenta(p, "programa", "programas") : ""].filter(Boolean).join(" · ")
+  return [esc(eq.join(", ")), n ? cuenta(n, "partido suelto", "partidos sueltos") : "", p ? cuenta(p, "programa", "programas") : ""].filter(Boolean).join(", ")
     || "Partidos, goles, tus programas… Ahora, ninguno";
 }
 
@@ -233,7 +233,7 @@ const ACCIONES_AJUSTES = {
     const dia = t => { const d = new Date(t), hoy = new Date(); const ayer = new Date(hoy - 864e5);
       return d.toDateString() === hoy.toDateString() ? "Hoy" : d.toDateString() === ayer.toDateString() ? "Ayer"
         : d.toLocaleDateString("es-ES", { weekday: "short", day: "numeric", month: "short" }); };
-    const filas = h.map(e => `<li class="${e.fuera ? "fuera" : ""}"><b>${dia(e.desde)} · ${hora(e.desde / 1000)}–${e.hasta ? hora(e.hasta / 1000) : "ahora"}</b>
+    const filas = h.map(e => `<li class="${e.fuera ? "fuera" : ""}"><b>${dia(e.desde)}, ${hora(e.desde / 1000)}–${e.hasta ? hora(e.hasta / 1000) : "ahora"}</b>
       <span>${e.fuera ? "⚠ " : ""}${esc(e.donde)}</span></li>`).join("");
     abrirDialogo(`<h3>Historial de uso de la cuenta</h3>
       ${filas ? `<ul class="historial-cuenta" tabindex="0">${filas}</ul>` : `<p>Todavía no se ha apuntado nada. Se mira cada 15 minutos mientras esté activado.</p>`}

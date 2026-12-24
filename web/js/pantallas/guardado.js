@@ -20,7 +20,7 @@ function mostrarGuardado() {
     return `<div class="aviso-item grabacion ${x.estado === "grabando" ? "en-curso" : ""}">
       <span class="miniatura">${icono(x.estado === "programada" ? "campana" : "grabar")}</span>
       <span class="txt"><b>${esc(x.titulo)}</b>
-        <small>${esc(x.canal)} · ${fecha} · ${ESTADOS_GRABACION[x.estado] || x.estado}${x.bytes ? " · " + mb(x.bytes) : ""}${x.motivo ? " · " + esc(x.motivo) : ""}</small></span>
+        <small>${[x.canal, fecha, ESTADOS_GRABACION[x.estado] || x.estado, x.bytes ? mb(x.bytes) : "", x.motivo].filter(Boolean).map(esc).join(", ")}</small></span>
       ${ver ? `<button class="boton-icono" data-ver="${esc(x.id)}" title="Ver">${icono("play")}</button>` : ""}
       ${x.estado === "grabando" ? `<button class="boton-icono" data-parar title="Parar">${icono("pausa")}</button>` : ""}
       <button class="quitar" data-borrar="${esc(x.id)}" title="${x.estado === "programada" ? "Cancelar" : "Borrar"}">${icono("cerrar")}</button></div>`;
@@ -29,7 +29,7 @@ function mostrarGuardado() {
     const it = Catalogo.porClave.get(x.clave) || Catalogo.episodios.get(x.clave)?.serie, img = it ? Catalogo.imagen(it.l) : x.imagen, p = Perfil.progreso(x.clave);
     return `<div class="aviso-item descarga ${x.estado === "bajando" ? "en-curso" : ""}">
       <span class="miniatura">${img ? `<img src="${esc(img)}" alt="" loading="lazy" onerror="this.remove()">` : ""}${icono(Catalogo.episodios.has(x.clave) ? "series" : "peliculas")}</span>
-      <span class="txt"><b>${esc(x.titulo)}</b><small>${[x.sub, textoBajada(x).replace(/^✓ /, "")].filter(Boolean).map(esc).join(" · ")}${p ? ` · visto ${Math.round(p.pos / p.dur * 100)} %` : ""}</small>
+      <span class="txt"><b>${esc(x.titulo)}</b><small>${[x.sub, textoBajada(x).replace(/^✓ /, "")].filter(Boolean).map(esc).join(", ")}${p ? `, visto ${Math.round(p.pos / p.dur * 100)} %` : ""}</small>
         ${["bajando", "pausada"].includes(x.estado) ? `<span class="progreso"><i style="width:${Math.round((x.progreso || 0) * 100)}%"></i></span>` : ""}</span>
       ${x.estado === "lista" ? `<button class="boton-icono" data-ver-d="${esc(x.clave)}" title="Ver">${icono("play")}</button>` : ""}
       ${x.estado === "error" && it ? `<button class="boton-icono" data-ficha="${esc(it.c)}" title="Abrir su ficha">${icono("recargar")}</button>` : ""}

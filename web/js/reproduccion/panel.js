@@ -25,7 +25,7 @@ window.alCanalReproductor = clave => {
 function htmlPanelPartido() {
   const f = Vivo.f, e = s => esc(String(s ?? ""));
   const gris = t => `<font color="#9aa0a6">${t}</font>`, h = t => `<br><b><font color="#ffcc66">${t}</font></b><br>`;
-  let html = `<b>${e(f.local.n)} – ${e(f.visit.n)}</b><br>${gris(e(f.comp) + (textoRonda(f.ronda) ? " · " + e(textoRonda(f.ronda)) : ""))}<br>`;
+  let html = `<b>${e(f.local.n)} – ${e(f.visit.n)}</b><br>${gris(e(f.comp) + (textoRonda(f.ronda) ? ", " + e(textoRonda(f.ronda)) : ""))}<br>`;
   const t = Vivo.tabla, futbol = esFutbol(f.liga);
   if (t && futbol) {
     html += h(Vivo.otros.length || Vivo.golesPropios() ? "Qué se juegan (en directo)" : "Qué se juegan");

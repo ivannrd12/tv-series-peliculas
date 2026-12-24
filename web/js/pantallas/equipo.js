@@ -38,10 +38,10 @@ async function mostrarEquipo(clave) {
   const lado = x => `<img src="${esc(logoEquipo(x))}" alt="" onerror="this.remove()"><span>${esc(x.n)}</span>`;
   const fecha = (ini, conHora = true) => { const x = new Date(ini * 1000), dia = x.toDateString();
     return (dia === new Date().toDateString() ? "Hoy" : dia === new Date(Date.now() + 864e5).toDateString() ? "Mañana"
-      : x.toLocaleDateString("es-ES", { weekday: "short", day: "numeric", month: "short" })) + (conHora ? " · " + hora(ini) : ""); };
+      : x.toLocaleDateString("es-ES", { weekday: "short", day: "numeric", month: "short" })) + (conHora ? ", " + hora(ini) : ""); };
   const clasificacion = k => {
     const contexto = !k.fila ? "" : futbol ? contextoEquipo(k.tabla, k.fila).map(t => `<span>${esc(t)}</span>`).join("")
-      : `<span>${k.fila.pos}.º${k.fila.grupo ? " " + esc(k.fila.grupo) : ""} · ${k.fila.g}-${k.fila.p}</span>`;
+      : `<span>${k.fila.pos}.º${k.fila.grupo ? " " + esc(k.fila.grupo) : ""}, ${k.fila.g}-${k.fila.p}</span>`;
     return `<div class="fp-juega"><div>${contexto}</div></div>${tablaHTML(futbol ? k.tabla : k.tabla.filter(r => r.grupo === k.fila.grupo), [id], futbol)}`;
   };
   const conTabla = [liga, ...d.comps.filter(k => k !== liga)].filter(k => k.fila);
@@ -51,9 +51,9 @@ async function mostrarEquipo(clave) {
   const [primero, ...resto] = d.proximos;
   const cartel = p => {
     const f = Deportes.partido(p.id), canales = f ? Deportes.canalesDe(p.id) : [], falta = p.ini - Date.now() / 1000;
-    const puesto = x => { const r = p.liga === liga.slug && liga.tabla?.find(y => y.id === x.id); return r ? (futbol ? `${r.pos}.º · ${r.pts} pts` : `${r.pos}.º · ${r.g}-${r.p}`) : ""; };
+    const puesto = x => { const r = p.liga === liga.slug && liga.tabla?.find(y => y.id === x.id); return r ? (futbol ? `${r.pos}.º, ${r.pts} pts` : `${r.pos}.º, ${r.g}-${r.p}`) : ""; };
     const eq = x => `<div class="eq-px"><img src="${esc(logoEquipo(x))}" alt="" onerror="this.style.visibility='hidden'"><b>${esc(x.n)}</b><small>${puesto(x)}</small></div>`;
-    return `<div class="eq-cartel">${eq(p.local)}<div class="eq-cuando"><small>${esc(p.comp)}</small><b>${falta > 0 ? fecha(p.ini).replace(" · ", "<br>") : "● En directo"}</b>
+    return `<div class="eq-cartel">${eq(p.local)}<div class="eq-cuando"><small>${esc(p.comp)}</small><b>${falta > 0 ? fecha(p.ini).replace(/, (?=\d+:)/, "<br>") : "● En directo"}</b>
         ${falta > 0 && falta < 7 * 864e2 ? `<small>Empieza en ${duracionTexto(falta)}</small>` : ""}</div>${eq(p.visit)}</div>
       <div class="eq-acciones">${canales.slice(0, 2).map(k => `<button class="boton" data-ver="${esc(k.c)}">${icono("play")} ${falta > 0 ? "" : "Ver en "}${esc(k.n)}</button>`).join("")}
         ${f ? `<button class="boton" data-p="${p.id}">${icono("deportes")} Ficha del partido</button>` : ""}</div>
@@ -62,7 +62,7 @@ async function mostrarEquipo(clave) {
   c.innerHTML = `<div class="ficha-partido ficha-equipo">
     <header class="eq-cabecera"><div class="eq-fondo" style="background-image:url('${esc(logoEquipo(e))}')"></div>
       <img class="eq-escudo" src="${esc(logoEquipo(e))}" alt="" onerror="this.style.visibility='hidden'">
-      <div class="eq-nombre"><h2>${esc(e.n)}</h2><small>${esc(d.comps.map(k => k.n).join(" · "))}</small><small id="eq-campo"></small></div>
+      <div class="eq-nombre"><h2>${esc(e.n)}</h2><small>${esc(d.comps.map(k => k.n).join(", "))}</small><small id="eq-campo"></small></div>
       <div class="eq-botones"><button class="boton" id="eq-fav" data-clave="eq-fav"></button>${ES_MOVIL ? `<button class="boton" id="eq-avisar"></button>` : ""}</div>
       <a class="eq-credito" id="eq-credito" hidden></a></header>
     <div class="eq-rejilla">
@@ -72,7 +72,7 @@ async function mostrarEquipo(clave) {
         <section class="fp-bloque" id="eq-resultados" hidden><h2>Últimos resultados</h2><div></div></section>
       </div>
       <div class="eq-b">
-        <section class="fp-bloque" ${conTabla.length > 1 ? "" : `tabindex="0"`} id="eq-clasif"><h2 class="eq-comp"><img src="${esc(logoLiga((conTabla[0] || liga).slug))}" alt="" onerror="this.remove()">Clasificación${conTabla.length === 1 ? " · " + esc(conTabla[0].n) : ""}</h2>
+        <section class="fp-bloque" ${conTabla.length > 1 ? "" : `tabindex="0"`} id="eq-clasif"><h2 class="eq-comp"><img src="${esc(logoLiga((conTabla[0] || liga).slug))}" alt="" onerror="this.remove()">Clasificación${conTabla.length === 1 ? " de " + esc(conTabla[0].n) : ""}</h2>
           ${conTabla.length > 1 ? `<nav class="chips">${conTabla.map((k, i) => `<button class="chip ${i ? "" : "activo"}" data-tabla="${i}">${esc(k.n)}</button>`).join("")}</nav>` : ""}
           <div>${conTabla.length ? clasificacion(conTabla[0]) : `<p class="fp-nota">Sin clasificación por ahora.</p>`}</div></section>
       </div>
@@ -133,14 +133,14 @@ async function mostrarEquipo(clave) {
       if (s) $("#eq-ver-res").onclick = () => {
         poner("#eq-resultados", `<ul class="fp-h2h">${jugados.map(p => { const [a, b] = p.goles, mio = p.local.id === id ? a - b : b - a;
           const eq = (x, gana) => `<span class="fp-h2h-eq ${gana ? "gana" : ""}"><img src="${esc(logoEquipo(x))}" alt="" onerror="this.remove()">${esc(x.n)}</span>`;
-          return `<li><small><i class="eq-res r-${mio > 0 ? "W" : mio < 0 ? "L" : "D"}"></i>${fecha(p.ini, false)} · ${esc(p.comp)}</small>
+          return `<li><small><i class="eq-res r-${mio > 0 ? "W" : mio < 0 ? "L" : "D"}"></i>${fecha(p.ini, false)}, ${esc(p.comp)}</small>
             <div>${eq(p.local, a > b)}<b class="fp-marcador">${a} – ${b}</b>${eq(p.visit, b > a)}</div></li>`; }).join("")}</ul>`);
         const r = $("#eq-resultados"); r.tabIndex = 0; if (conTeclado()) seleccionar(r);
       };
     }
     const campo = l.find(x => x && x.k === liga)?.campo || l.find(x => x?.campo)?.campo || (await info)?.campo;
     if (!campo || !sigue()) return;
-    $("#eq-campo").textContent = `${campo.n}${campo.ciudad && !campo.n.includes(campo.ciudad) ? ` · ${campo.ciudad}` : ""}`;
+    $("#eq-campo").textContent = `${campo.n}${campo.ciudad && !campo.n.includes(campo.ciudad) ? `, ${campo.ciudad}` : ""}`;
     const foto = await Deportes.fotoCampo(campo).catch(() => ({}));
     if (!foto.img || !sigue()) return;
     const im = new Image();                                      // cuando esté descargada entera, sin parpadeos
@@ -160,7 +160,7 @@ async function mostrarEquipo(clave) {
       const orden = ["Porteros", "Defensas", "Centrocampistas", "Delanteros"], grupos = [...new Set(l.map(j => j.pos))].sort((a, b) => (orden.indexOf(a) + 1 || 9) - (orden.indexOf(b) + 1 || 9));
       poner("#eq-plantilla", grupos.map(g => `<section class="eq-grupo" tabindex="0"><h3>${esc(g)}</h3>${l.filter(j => j.pos === g).sort((a, b) => (+a.num || 99) - (+b.num || 99)).map(j =>
         `<p class="${j.goles + j.asis > 0 ? "con" : ""}"><i>${esc(j.num) || "–"}</i>${j.bandera ? `<img src="${esc(j.bandera)}" alt="" title="${esc(j.pais)}" loading="lazy" onerror="this.remove()">` : ""}<span>${esc(j.n)}</span>
-          <small>${[j.edad ? j.edad + " años" : "", j.pj ? j.pj + " part." : "", j.goles ? j.goles + (j.goles === 1 ? " gol" : " goles") : ""].filter(Boolean).join(" · ")}</small></p>`).join("")}</section>`).join(""));
+          <small>${[j.edad ? j.edad + " años" : "", j.pj ? j.pj + " part." : "", j.goles ? j.goles + (j.goles === 1 ? " gol" : " goles") : ""].filter(Boolean).join(", ")}</small></p>`).join("")}</section>`).join(""));
     };
     if (innerWidth >= 1000 && !modoTele()) return verPlantilla();                  // hay sitio: a la vista
     const s = poner("#eq-plantilla", `<button class="boton" id="eq-ver-plan">Ver los ${l.length} jugadores</button>`);
@@ -177,7 +177,7 @@ function temporadaHTML(r, i, futbol, tabla = []) {
   const balance = (x, t) => !x ? null : typeof x === "string" ? [t, x] : [t, `${x.g}-${x.e}-${x.p}`, x.gf || x.gc ? `${x.gf} a favor, ${x.gc} en contra` : ""];
   const media = r.pj ? n => (n / r.pj).toFixed(1).replace(".", ",") : () => "";
   const datos = futbol ? [["Puesto", r.pos + ".º"], ["Puntos", r.pts, r.pj ? `en ${r.pj} partidos` : ""], ["Balance", `${r.g}-${r.e}-${r.p}`, "ganados, empatados y perdidos"],
-    r.gf ? ["Goles a favor", r.gf, [`${media(r.gf)} por partido`, entre("gf", false, "más marca", "menos marca")].filter(Boolean).join(" · ")] : null, r.gc ? ["Goles en contra", r.gc, [`${media(r.gc)} por partido`, entre("gc", true, "menos encaja", "más encaja")].filter(Boolean).join(" · ")] : null,
+    r.gf ? ["Goles a favor", r.gf, [`${media(r.gf)} por partido`, entre("gf", false, "más marca", "menos marca")].filter(Boolean).join(", ")] : null, r.gc ? ["Goles en contra", r.gc, [`${media(r.gc)} por partido`, entre("gc", true, "menos encaja", "más encaja")].filter(Boolean).join(", ")] : null,
     balance(i?.casa, "En casa"), balance(i?.fuera, "Fuera")]
     : [["Puesto", r.pos + ".º", r.grupo], ["Balance", `${r.g}-${r.p}`, r.pct ? `${(r.pct * 100).toFixed(0)} % de victorias` : ""],
       +r.ppg ? ["Puntos por partido", (+r.ppg).toFixed(1).replace(".", ",")] : null, +r.oppg ? ["Encajados", (+r.oppg).toFixed(1).replace(".", ","), "por partido"] : null,
