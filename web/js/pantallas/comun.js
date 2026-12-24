@@ -181,7 +181,7 @@ function marco(titulo, conAtras = false, { cartel = false } = {}) {
   if (!$(".marco")) {
     const boton = ([n, ic]) => `<button class="nav" data-s="${n}">${icono(ic, "linea")}${icono(ic + "_lleno", "lleno")}<span>${n}</span></button>`;
     app.innerHTML = `<div class="marco">
-      <aside class="lateral"><div class="logo">${MARCA}<span>Telón</span></div>${MENU_BOTONES.map(boton).join("")}
+      <aside class="lateral" aria-label="Menú"><div class="logo">${MARCA}<span>Telón</span></div>${MENU_BOTONES.map(boton).join("")}
         <div class="pie"><button class="nav" id="ir-ajustes" title="Ajustes">${icono("ajustes", "linea")}${icono("ajustes_lleno", "lleno")}<span>Ajustes</span></button>
           <button class="nav" id="ir-mio" data-s="Lo mío"></button></div></aside>
       <main class="zona">
