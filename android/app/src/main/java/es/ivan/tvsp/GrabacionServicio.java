@@ -119,7 +119,7 @@ public class GrabacionServicio extends Service {
             Grabaciones.cambiar(this, id, "estado", "grabando");
             DescargaServicio.pausarPorGrabacion(true);
             avisarCajas(g, "Grabando: " + canal);
-            aviso(titulo, "Grabando " + canal + " hasta las " + hora(hasta) + (conDatosMoviles() ? " · ⚠ con datos móviles" : ""), true);
+            aviso(titulo, "Grabando " + canal + " hasta las " + hora(hasta) + (conDatosMoviles() ? ", con datos móviles" : ""), true);
             if (ReproductorActivity.usandoCuenta) ReproductorActivity.avisoPartido("● Empieza a grabarse «" + titulo + "». Si se corta lo que ves, es que tu cuenta solo admite una conexión.");
             // Cada minuto se le recuerda a la caja que se sigue grabando: si el móvil se apaga, lo olvida a los 3 minutos
             final android.os.Handler latido = new android.os.Handler(android.os.Looper.getMainLooper());

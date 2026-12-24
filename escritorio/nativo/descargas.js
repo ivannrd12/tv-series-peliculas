@@ -35,7 +35,7 @@ function descargar(json) {
   }
   Object.assign(d, { archivo, intentos: 0, estado: "cola", hecho: 0, total: 0 });
   lista[d.clave] = d; guardar();
-  notificar("Descargando", `${d.titulo}${d.sub ? " · " + d.sub : ""}. Puedes seguir usando la app.`);
+  notificar("Descargando", `${d.titulo}${d.sub ? ", " + d.sub : ""}. Puedes seguir usando la app.`);
   siguiente();
 }
 
@@ -92,7 +92,7 @@ async function siguiente() {
     }
     d.estado = "lista"; if (!d.total) d.total = d.hecho;
     registro.apuntar(`Descarga terminada: ${d.titulo}`);
-    notificar("Descarga terminada", `${d.titulo}${d.sub ? " · " + d.sub : ""}`);
+    notificar("Descarga terminada", `${d.titulo}${d.sub ? ", " + d.sub : ""}`);
   } catch (e) {
     if (salida) salida.destroy();
     if (falloDisco) e = Object.assign(falloDisco, { definitivo: true });
@@ -104,7 +104,7 @@ async function siguiente() {
         registro.apuntar(`Descarga cortada (${d.titulo}): ${e.name === "AbortError" ? "sin datos" : cuenta.ocultar(e.message)}`);
         if (e.definitivo || d.intentos > 12) {
           d.estado = "error";
-          notificar("No se ha podido descargar", `${d.titulo}${e.definitivo ? " · " + (e.code === "ENOSPC" ? "No hay sitio en el disco" : e.message) : ""}`);
+          notificar("No se ha podido descargar", `${d.titulo}${e.definitivo ? ": " + (e.code === "ENOSPC" ? "No hay sitio en el disco" : e.message) : ""}`);
         }
       }
     }

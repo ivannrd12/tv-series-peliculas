@@ -158,7 +158,7 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
             JSONObject d = new JSONObject(getIntent().getStringExtra("datos"));
             clave = d.getString("clave");
             nombreSolo = d.optString("titulo"); subtitulo = d.optString("sub");
-            titulo = nombreSolo + (subtitulo.isEmpty() ? "" : " · " + subtitulo);
+            titulo = nombreSolo + (subtitulo.isEmpty() ? "" : ", " + subtitulo);
             directo = d.optBoolean("directo");
             sig = directo ? "" : d.optString("sig");
             ahora = d.optString("ahora");
@@ -1155,7 +1155,7 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
                 }).show());
     }
 
-    /** "Español · AC-3 · 5.1" */
+    /** "Español, Dolby, 5.1" */
     private static String describir(Format f, int n) {
         StringBuilder s = new StringBuilder();
         if (f.label != null) s.append(f.label);
@@ -1165,9 +1165,9 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
             String m = f.sampleMimeType;
             String codec = m.contains("eac3") ? "Dolby+" : m.contains("ac3") ? "Dolby" : m.contains("dts") ? "DTS"
                     : m.contains("aac") ? "AAC" : m.contains("mpeg") ? "MP3/MP2" : "";
-            if (!codec.isEmpty()) s.append(" · ").append(codec);
+            if (!codec.isEmpty()) s.append(", ").append(codec);
         }
-        if (f.channelCount == 6) s.append(" · 5.1");
+        if (f.channelCount == 6) s.append(", 5.1");
         return s.toString();
     }
 

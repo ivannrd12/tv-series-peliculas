@@ -86,7 +86,7 @@ function abrir(datosJson) {
   const d = JSON.parse(cuenta.completar(datosJson));
   const canales = (d.canales || []).filter(c => c.u && c.u.length);
   estado = {
-    datos: d, clave: d.clave, titulo: d.titulo + (d.sub ? " · " + d.sub : ""), urls: d.urls || [], intento: 0,
+    datos: d, clave: d.clave, titulo: d.titulo + (d.sub ? ", " + d.sub : ""), urls: d.urls || [], intento: 0,
     gratis: !!d.gratis, libre: !!d.libre, directo: !!d.directo, canales, actual: Math.max(0, canales.findIndex(c => c.c === d.clave)),
     previo: -1, pos: 0, dur: 0, terminado: false, bien: new Set(), fallos: new Set(), inicio: d.inicio || 0,
     entrada: null, cortes: 0, seguidos: 0, vistoDesde: 0, recibe: [], necesita: 0,

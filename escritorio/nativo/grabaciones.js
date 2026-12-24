@@ -159,7 +159,7 @@ async function grabar(g) {
       cierre: "Se cerró la app", video: "Se paró para ver otra cosa con la cuenta", parada: "Parada a mano", borrada: "" }[motivo] ?? motivo });
     if (vacia && !g.motivo) g.motivo = "No llegó a grabarse nada";
     guardar();
-    avisar(estado === "lista" ? "Grabación terminada" : "Grabación parada", `«${g.titulo}»${g.motivo ? " · " + g.motivo : ""}`);
+    avisar(estado === "lista" ? "Grabación terminada" : "Grabación parada", `«${g.titulo}»${g.motivo ? ": " + g.motivo : ""}`);
   }
   enMarcha = null;
   marcarViendo(g, false);

@@ -141,7 +141,7 @@ public class DescargaServicio extends Service {
             JSONObject d = leer(clave);
             if (d == null) return;                                    // la han cancelado
             File f = new File(d.optString("archivo"));
-            String titulo = d.optString("titulo") + (d.optString("sub").isEmpty() ? "" : " · " + d.optString("sub"));
+            String titulo = d.optString("titulo") + (d.optString("sub").isEmpty() ? "" : ", " + d.optString("sub"));
 
             if (pausaPorVideo || pausaPorGrabacion) {
                 poner(clave, "esperando");
