@@ -38,6 +38,11 @@ function mostrarGuardado() {
   const libre = Nativo.espacioLibre ? Nativo.espacioLibre() : 0;
   const bloque = (titulo, filas, vacio) => `<div class="fila-titulo">${titulo}</div>${filas.length ? filas.join("") : `<p class="nota-menu">${vacio}</p>`}`;
   const nada = q ? "Nada con ese nombre." : "";
+  if (!q && !grabaciones.length && !descargas.length) {
+    c.innerHTML = vacioHTML(puedeBajar() ? "bajar" : "grabar", "Aquí verás lo que guardes", [Grabaciones.disponible() && "Graba un programa desde la Guía.", puedeBajar() && "Descarga una peli o un capítulo desde su ficha.",
+      libre > 0 && isFinite(libre) && `Quedan ${mb(libre)} libres en ${ESTE_APARATO}.`].filter(Boolean).join("<br>"), ...(Grabaciones.disponible() ? ["Abrir la Guía", "#/s/Guía"] : ["Ver películas", "#/s/Películas"]));
+    return;
+  }
   c.innerHTML = `${conFiltro ? `<div class="filtros"><div class="chips">${[["", "Todo", 0], ["grabaciones", "Grabaciones", grabaciones.length], ["descargas", "Descargas", descargas.length]]
       .map(([v, t, n]) => `<button class="chip ${v === elegido ? "activo" : ""}" data-que="${v}">${t}${n ? `<small>${n}</small>` : ""}</button>`).join("")}</div></div>` : ""}
     <div class="avisos guardado">

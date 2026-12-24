@@ -30,7 +30,7 @@ function crearReproductor() {
         <div class="linea-tiempo"><span id="r-pos">0:00</span><input type="range" id="r-barra" min="0" max="1000" value="0"><span id="r-dur">0:00</span></div>
         <div class="fila-botones">
           <span class="vivo oculto" id="r-vivo">EN DIRECTO</span>
-          <button class="boton-icono oculto" id="r-next" title="Siguiente episodio">${icono("siguiente")}</button>
+          <button class="boton-icono oculto" id="r-next" title="Siguiente capítulo">${icono("siguiente")}</button>
           <span style="flex:1"></span>
           <button class="boton-icono oculto" id="r-pip" title="Ventana flotante">${icono("mini")}</button>
           <button class="boton-icono" id="r-full" title="Pantalla completa">${icono("completa")}</button>

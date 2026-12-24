@@ -124,7 +124,7 @@ function tarjeta(it) {
   const progreso = it.p ? `<div class="progreso"><i style="transform:scaleX(${it.p.toFixed(3)})"></i></div>` : "";
   if (it.ancha) return `<button class="tarjeta ancha" ${clave}><div class="caja">${it.l || it.fondo ? "" : cartelLetras(it)}${Img.html(it.fondo || it.l, it.fondo ? "" : "de-cartel", `loading="lazy"`)}
       <span class="seguir">${icono("play")}</span>${progreso}</div>
-    <div class="titulo">${esc(it.n)}</div><div class="meta">${esc([it.ep ? capituloCorto(it.ep) : "", queda].filter(Boolean).join(", ") || it.nov || "")}</div></button>`;
+    <div class="titulo">${esc(it.n)}</div><div class="meta">${esc([it.ep ? capituloCorto(it.ep) : "", queda].filter(Boolean).join(", ").replace(/^q/, "Q") || it.nov || "")}</div></button>`;
   const meta = it.nov || (it.p && queda ? queda[0].toUpperCase() + queda.slice(1) : [it.a, it.r ? "★ " + String(it.r).replace(".", ",") : "", it.s].filter(Boolean).join("  ")) || it.g || "";
   return `<button class="tarjeta cartel" ${clave} aria-label="${esc(it.n)}" data-a="${esc(it.a || "")}">
     ${it.puesto ? `<span class="puesto-n">${it.puesto}</span>` : ""}<div class="caja">${it.l ? "" : cartelLetras(it)}${Img.html(it.l, "", `loading="lazy"`)}
