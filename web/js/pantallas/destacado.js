@@ -6,7 +6,8 @@
      peli o serie   su imagen de TMDB a todo tamaño (en el móvil, el cartel sin letras) y su título dibujado
      partido        el campo partido en dos con los colores y los escudos
      canal          el color de la cadena, con la foto del programa
-   Móvil y ordenador: pasa solo cada pocos segundos (y con el dedo o los puntos).
+   Móvil y ordenador: pasa solo cada pocos segundos; antes, con el dedo, las flechas de los lados o los puntos.
+   Con el mando o el teclado: ▶ en su último botón, la siguiente; ◀ en el primero, la anterior.
    Tele: se queda arriba y enseña lo que tengas seleccionado, pero solo cuando te paras un
    momento: así moverse por las filas va igual de rápido que siempre.
    ============================================================================= */
@@ -71,7 +72,8 @@ const Destacado = {
     this.lista = lista; this.i = 0;
     if (!lista.length) return "";
     return `<section class="destacado" id="destacado"><div class="d-fondos ${this.bloque(lista[0])}">${this.fondo(lista[0])}</div><div class="d-datos de-${lista[0].tipo}">${this.texto(lista[0])}</div>
-      ${lista.length > 1 ? `<div class="d-puntos">${lista.map((d, i) => `<button data-punto="${i}" class="${i ? "" : "activo"}" title="${esc(d.titulo)}"><i></i></button>`).join("")}</div>` : ""}</section>`;
+      ${lista.length > 1 ? `<div class="d-puntos">${lista.map((d, i) => `<button data-punto="${i}" class="${i ? "" : "activo"}" title="${esc(d.titulo)}"><i></i></button>`).join("")}</div>
+        ${ES_MOVIL || ES_TELE ? "" : `<button class="d-flecha izq" data-pasa="-1" aria-label="Anterior">${icono("flecha_izq")}</button><button class="d-flecha der" data-pasa="1" aria-label="Siguiente">${icono("flecha_der")}</button>`}` : ""}</section>`;
   },
 
   /** Cambia lo que enseña, con un fundido (solo opacidad: no cuesta nada ni en la caja más lenta). */
@@ -136,15 +138,23 @@ const Destacado = {
     this.botones(s, lista[0]); this.completar(lista[0]);
     s.querySelectorAll("[data-punto]").forEach(b => b.onclick = () => { this.mostrar(lista[+b.dataset.punto], +b.dataset.punto); this.empezarReloj(); });
     this.empezarReloj();
-    // Móvil: deslizar a los lados
-    let x = null, y = 0;
-    s.addEventListener("touchstart", e => { x = e.touches[0].clientX; y = e.touches[0].clientY; }, { passive: true });
-    s.addEventListener("touchend", e => {
+    s.querySelectorAll("[data-pasa]").forEach(b => b.onclick = () => this.pasar(+b.dataset.pasa));
+    // Móvil: deslizar a los lados (el texto sigue al dedo, para que se note que se puede)
+    let x = null, y = 0, lado = false;
+    const datos = s.querySelector(".d-datos"), mover = dx => { datos.style.transform = dx ? `translateX(${dx * .4}px)` : ""; datos.style.opacity = dx ? Math.max(.25, 1 - Math.abs(dx) / 260) : ""; };
+    s.addEventListener("touchstart", e => { x = lista.length > 1 && e.touches.length === 1 ? e.touches[0].clientX : null; y = e.touches[0].clientY; lado = false; }, { passive: true });
+    s.addEventListener("touchmove", e => {
       if (x === null) return;
-      const dx = e.changedTouches[0].clientX - x, dy = e.changedTouches[0].clientY - y; x = null;
-      if (Math.abs(dx) < 45 || Math.abs(dy) > Math.abs(dx) || lista.length < 2) return;
-      this.pasar(dx < 0 ? 1 : -1);
+      const dx = e.touches[0].clientX - x, dy = e.touches[0].clientY - y;
+      if (!lado && Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > 8) { x = null; return; }        // está bajando por la página
+      if (lado || Math.abs(dx) > 8) { lado = true; clearInterval(this.turno); mover(dx); }
     }, { passive: true });
+    const soltar = e => {
+      if (x === null) return;
+      const dx = e.changedTouches[0].clientX - x; x = null; mover(0);
+      if (lado && Math.abs(dx) > 45) this.pasar(dx < 0 ? 1 : -1); else this.empezarReloj();
+    };
+    s.addEventListener("touchend", soltar, { passive: true }); s.addEventListener("touchcancel", soltar, { passive: true });
     // Tele (o flechas): lo que se selecciona, al pararse un momento en ello
     if (!modoTele()) return;
     const porClave = new Map(vistas.map(v => [v.c, v]));

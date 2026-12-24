@@ -218,6 +218,7 @@ select option { background: var(--panel); }
 .d-texto { margin: 0; color: #ffffffc4; font-size: 15px; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .d-barra { height: 4px; border-radius: 2px; background: #ffffff45; overflow: hidden; width: min(320px, 70%); } .d-barra i { display: block; height: 100%; background: var(--telon); transform-origin: 0 50%; }
 .d-datos .botones { margin-top: 6px; }
+.destacado { touch-action: pan-y; } .d-flecha { position: absolute; top: 0; bottom: 90px; width: calc(var(--mx) + 26px); z-index: 4; display: grid; place-items: center; opacity: 0; transition: opacity .18s; } .d-flecha.izq { left: 0; } .d-flecha.der { right: 0; } .d-flecha svg.i { width: 40px; height: 40px; filter: drop-shadow(0 1px 6px #000c); transition: transform .2s var(--muelle); } @media (hover: hover) { .destacado:hover .d-flecha { opacity: .75; } .destacado .d-flecha:hover { opacity: 1; } .d-flecha:hover svg.i { transform: scale(1.25); } } .d-flecha:active svg.i { transform: scale(.9); } .teclado .d-flecha { display: none; }
 .d-puntos { display: flex; gap: 6px; } .d-puntos button { width: 34px; height: 32px; display: grid; align-items: center; } .d-puntos button::before { content: ""; grid-area: 1 / 1; height: 3px; border-radius: 2px; background: #ffffff4d; } .d-puntos i { grid-area: 1 / 1; z-index: 1; height: 3px; border-radius: 2px; background: #fff; transform: scaleX(0); transform-origin: 0 50%; }
 .debajo { position: relative; }
 
