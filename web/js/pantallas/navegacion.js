@@ -68,8 +68,8 @@ async function enrutar() {
     await pintarRuta();
   } catch (e) {
     console.error(e);
-    app.innerHTML = `<div class="cargando">⚠ Algo ha fallado al abrir esta pantalla (${esc(e.message)}).<br><br>
-      <button class="boton" onclick="location.reload()">Reintentar</button></div>`;
+    app.innerHTML = `<div class="cargando fallo"><p>Algo ha fallado al abrir esta pantalla (${esc(e.message)}).</p>
+      <button class="boton primario" onclick="location.reload()">Reintentar</button><button class="boton" onclick="location.hash = '#/inicio'; location.reload()">Ir a Inicio</button></div>`;
   }
   if (conTeclado()) restaurarFoco();                 // mando: dejar algo seleccionado
 }

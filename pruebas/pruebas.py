@@ -359,6 +359,26 @@ def avisos_de_equipos(nav, srv):
 
 
 @prueba
+def ajustes_con_datos(nav, srv):
+    print("Ajustes con todo puesto: avisos, favoritos, caídos, a medias… (recién instalada está vacío y no se nota lo que falla)")
+    for que in ("movil", "pc", "tele"):
+        a = preparado(nav, tele=que == "tele", escritorio=que == "pc"); a.js(GUIA_FALSA); a.js("renovarDeportes()"); a.esperar(.8)
+        a.js("""(() => { const it = Catalogo.items, t = Math.floor(Date.now() / 1000);
+          Avisos.anadirRegla('Pasapalabra', 'todo'); Avisos.anadirPrograma(it.find(i => i.d).c, t + 7200, 'Algo'); Avisos.alternarPartido(Deportes.partidos[0]);
+          Deportes.alternarFavorito({ id: 529, n: 'Barcelona', dep: 'soccer' }); Ajustes.poner('avisoPartido', true); Ajustes.poner('vigilarCuenta', true);
+          Perfil.alternarFav(it[0].c); Perfil.P[it.find(i => i.t === 'Películas').c] = [900, 6000, Date.now()]; Perfil.visto(it[0].c); Perfil.guardar();
+          for (let i = 0; i < 4; i++) Caidos.fallo(it[1].c); Teles.ocultas.push('10.0.0.9'); Nativo.historialCuenta = () => JSON.stringify([{ t: Date.now(), n: 1 }]); })()""")
+        for dev in (False, True):
+            a.js(f"Ajustes.poner('desarrollador', {str(dev).lower()})"); a.ir("#/mio", .5); a.ir("#/ajustes", .8)
+            t = a.js("document.querySelector('.ajustes')?.innerText || document.querySelector('#app').innerText")
+            R.comprobar(f"{que}: se abre{' (con las opciones de desarrollador)' if dev else ''}", "Algo ha fallado" not in t and "Reproducción" in t, t[:200])
+        if que != "tele":
+            v = a.js("document.querySelector('[data-accion=avisos] small').innerText")
+            R.comprobar(f"{que}: y resume tus avisos", "Barcelona" in v and "1 partido suelto" in v and "2 programas" in v, v)
+        R.sin_errores(a, que); a.cerrar(); srv.reiniciar_caja()
+
+
+@prueba
 def menu_contextual(nav, srv):
     print("Menú con clic derecho, pulsación larga u OK mantenido")
     p = preparado(nav, escritorio=True); p.pag.set_viewport_size({"width": 1366, "height": 800}); p.js(GUIA_FALSA)

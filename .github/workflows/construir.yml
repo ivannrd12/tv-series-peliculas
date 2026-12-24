@@ -49,6 +49,8 @@ jobs:
           pip install playwright
           python -m playwright install --with-deps chromium
           herramientas/preparar-web.sh
+      - name: Nombres que no existen
+        run: herramientas/revisar-nombres.sh
       - name: Pruebas
         # Las pruebas simulan una guía de unas horas: lejos de la medianoche para que no cambie el día a mitad
         env: { TZ: Asia/Tokyo }

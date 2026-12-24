@@ -10,6 +10,7 @@ escritorio/     app de Windows y Linux (Electron): puente.js es window.Nativo, n
                 y el vídeo lo reproduce mpv, controlado por su conexión JSON (nativo/reproductor.js)
 pruebas/        pruebas automáticas (móvil, tele y navegador simulados)
 herramientas/   preparar-web.sh: crea web/js/nucleo/claves.js con la clave de TMDB
+                revisar-nombres.sh: busca nombres que no existen en todo el código
                 iconos.py y graficos.py: el icono, y las letras e iconos de los reproductores nativos
 .github/        compila y publica todo en GitHub (construir.yml)
 ```
@@ -176,6 +177,8 @@ herramientas/preparar-web.sh                  # una vez (crea claves.js, aunque 
 cd pruebas && python3 pruebas.py              # todas (unos 15 minutos; pip install playwright)
 python3 pruebas.py sincronizar avisos         # solo algunas
 ```
+
+Antes, `herramientas/revisar-nombres.sh` mira en unos segundos que no se use ningún nombre que no exista (también lo hace GitHub).
 
 Simulan un móvil, una tele y un navegador con una lista de ejemplo, una caja falsa
 (sincronización y mando) y TMDB falso. **Pasarlas antes de cada versión.**

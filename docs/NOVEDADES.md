@@ -27,6 +27,8 @@ club. Se pueden marcar como favoritos y avisan antes de empezar.
 «Las diez de hoy» usa tu clave de TMDB: cinco de lo más visto hoy en el mundo que esté en tu lista y cinco de las bien valoradas por
 miles de personas. Sin clave, se sortean cada día entre las bien valoradas de tu lista. No repite lo de los siete días anteriores.
 
+Ajustes ya no falla al abrirse cuando tienes guardado algún aviso de partido o de programa.
+
 El botón «En directo» decide por lo que haces (parar, retroceder) y no por los segundos exactos de retraso, que suben y bajan solos.
 
 

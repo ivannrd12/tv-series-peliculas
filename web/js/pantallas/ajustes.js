@@ -26,6 +26,8 @@ const OPCIONES_AJUSTES = {
   deportes: [[true, "Activados"], [false, "Desactivados"]],
 };
 
+/** cuenta(1, "programa", "programas") → "1 programa" */
+const cuenta = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
 const textoAjuste = k => (OPCIONES_AJUSTES[k].find(([v]) => String(v) === String(Ajustes.valores[k])) || [, ""])[1];
 
 function mostrarAjustes() {
@@ -41,7 +43,6 @@ function mostrarAjustes() {
     const f = clave && $(clave);
     if (f) f.focus({ preventScroll: true });
   });
-  const cuenta = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
   // Fila que abre opciones / acción / solo información
   const elegir = (k, titulo, ayuda) => `<button class="aj-fila" data-elegir="${k}">
       <span class="txt"><b>${titulo}</b>${ayuda ? `<small>${ayuda}</small>` : ""}</span>
@@ -130,9 +131,9 @@ function mostrarAjustes() {
     ])}`}
   </div>`;
 
-  Conexion.ahora(10).then(cuenta => {
-    if ($("#aj-conexion")) $("#aj-conexion").textContent = cuenta ? textoConexion(cuenta) : "El proveedor no lo indica";
-    if ($("#aj-caduca")) $("#aj-caduca").textContent = cuenta ? textoCaducidad(cuenta) : "—";
+  Conexion.ahora(10).then(c => {
+    if ($("#aj-conexion")) $("#aj-conexion").textContent = c ? textoConexion(c) : "El proveedor no lo indica";
+    if ($("#aj-caduca")) $("#aj-caduca").textContent = c ? textoCaducidad(c) : "—";
   }).catch(() => {});
   c.querySelectorAll("[data-elegir]").forEach(b => b.onclick = () => elegirAjuste(b.dataset.elegir, b.querySelector("b").textContent));
   c.querySelectorAll("[data-accion]").forEach(b => b.onclick = () => accionAjuste(b.dataset.accion, b.querySelector("b").textContent));

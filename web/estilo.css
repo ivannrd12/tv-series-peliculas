@@ -105,7 +105,7 @@ button.estado-cuenta:active { transform: scale(.96); } .estado-cuenta { flex: 0 
 .ver-mas { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; width: 124px; min-height: 120px; align-self: stretch; border-radius: var(--r1); background: var(--tarjeta); color: var(--texto2); font-size: 15px; } .ver-mas svg.i { width: 26px; height: 26px; } .ver-mas b { font-weight: 650; }
 .ver-todo::after { content: ""; position: absolute; inset: -10px -8px; }
 .nota-fila { font-size: 13.5px; color: var(--texto2); font-weight: 400; font-stretch: 100%; }
-.cargando { color: var(--texto2); text-align: center; padding: 34px 20px; line-height: 1.5; }
+.cargando { color: var(--texto2); text-align: center; padding: 34px 20px; line-height: 1.5; } .cargando.fallo { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; } .fallo p { max-width: 44ch; margin: 0 0 10px; }
 .vacio { display: flex; flex-direction: column; align-items: center; gap: 10px; max-width: 430px; margin: 0 auto; padding: clamp(28px, 11vh, 110px) 16px 40px; text-align: center; animation: aparece .3s; } .vacio h2 { margin: 0; font-size: 30px; line-height: 1; color: var(--texto); } .vacio p { margin: 0; color: var(--texto2); font-size: 15.5px; line-height: 1.5; text-wrap: balance; } .vacio .boton { margin-top: 12px; }
 .v-icono { width: 76px; height: 76px; margin-bottom: 6px; border-radius: 50%; display: grid; place-items: center; background: #ffffff14; } .v-icono svg.i { width: 36px; height: 36px; } #mas:empty { padding: 0; } .arriba { padding-top: 30vh; }
 .nota-menu { color: var(--texto2); font-size: 14px; line-height: 1.5; margin: 6px 2px; }
