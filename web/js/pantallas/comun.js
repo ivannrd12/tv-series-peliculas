@@ -102,7 +102,7 @@ const cartelLetras = it => `<div class="marca l${it.n.length < 14 ? 1 : it.n.len
  */
 function tarjeta(it) {
   if (it.prog) return `<button class="tarjeta programa" data-clave="${esc(it.c)}" style="--c:${colorCanal({ l: it.l, n: it.de.n })}"><div class="caja">${Img.html(it.foto, "", `loading="lazy"`)}
-      <span class="logo-c">${Img.logo(it.l)}<b>${esc(it.de.n)}</b></span><b class="p-hora">${hora(it.prog[0])}</b></div><div class="titulo">${esc(it.n)}</div><div class="meta">${esc(it.de.n)}</div></button>`;
+      <span class="logo-c">${Img.logo(it.l)}<b>${esc(it.de.n)}</b></span>${it.prog[0] <= Date.now() / 1000 ? `<i class="directo">En directo</i>` : `<b class="p-hora">${hora(it.prog[0])}</b>`}</div><div class="titulo">${esc(it.n)}</div><div class="meta">${esc(it.sub || it.de.n)}</div></button>`;
   const canal = it.d, clave = `data-clave="${esc(it.c)}" data-ep="${it.ep ? 1 : ""}"`;
   if (canal && it.m) {
     const m = it.m;

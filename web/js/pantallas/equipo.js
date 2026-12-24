@@ -16,12 +16,35 @@
    equipos) y desde el escudo en la ficha de un partido. Los datos: datos/deportes.js.
    ============================================================================= */
 
+/** Un club de los que solo se conocen por la guía (baloncesto español, balonmano, fútbol sala: datos/clubes.js). */
+function fichaClub(c, id) {
+  const e = Clubes.lista().find(x => x.id === id);
+  if (!e) { c.innerHTML = vacioHTML("trofeo", "No se encuentra este equipo", "Puede que el enlace sea de otra versión.", "Ver los partidos", "#/s/Deportes"); return; }
+  const deporte = Clubes.porId.get(id).deporte, de = p => p.local.id === id || p.visit.id === id, todos = Deportes.propios().filter(p => p.juego === deporte).sort((a, b) => a.ini - b.ini);
+  const suyos = todos.filter(de), otros = todos.filter(p => !de(p)).slice(0, 12), color = colorDeEquipo(e);
+  const lista = l => `<div class="px-rejilla">${l.map(m => tarjetaProximo({ m, ini: m.ini, canales: Deportes.canalesDe(m.id), fav: false })).join("")}</div>`;
+  $("#titulo").textContent = e.n;
+  c.innerHTML = `<div class="ficha-partido ficha-equipo" ${color ? `style="--c1:${color}"` : ""}>
+    <header class="eq-cabecera"><div class="eq-fondo" style="background-image:url(&quot;${esc(logoEquipo(e))}&quot;)"></div>
+      <img class="eq-escudo" src="${esc(logoEquipo(e))}" alt=""><div class="eq-nombre"><h2>${esc(e.n)}</h2><small>${esc(e.liga)}</small></div>
+      <div class="eq-botones"><button class="boton" id="eq-fav" data-clave="eq-fav"></button>${ES_MOVIL ? `<button class="boton" id="eq-avisar">${icono("campana")} Avisos</button>` : ""}</div></header>
+    <div class="fp-guia"><div class="fila-titulo">Sus próximos partidos</div>${suyos.length ? lista(suyos) : `<p class="fp-nota">Salen aquí desde el día antes, con su hora y su canal, en cuanto los trae la guía.</p>`}
+      ${otros.length ? `<div class="fila-titulo">Más ${esc(NOMBRE_DEPORTE[deporte].toLowerCase())} en tus canales</div>${lista(otros)}` : ""}</div></div>`;
+  const pintarFav = () => { const si = Deportes.esFavorito(id, "club"); $("#eq-fav").innerHTML = `<b class="dorado">${si ? "★" : "☆"}</b> ${si ? "Favorito" : "Hacer favorito"}`; };
+  pintarFav();
+  $("#eq-fav").onclick = () => { Deportes.alternarFavorito(e); pintarFav(); };
+  const av = $("#eq-avisar"); if (av) av.onclick = () => avisosDeEquipo(e);
+  c.querySelectorAll("[data-px]").forEach(b => { b.onclick = () => ir("#/partido/" + b.dataset.px); });
+  if (conTeclado()) seleccionar($("#eq-fav"));
+}
+
 async function mostrarEquipo(clave) {
   const [dep, id] = clave.includes(":") ? [clave.split(":")[0], +clave.split(":")[1]] : ["soccer", +clave];
   const sabido = Deportes.favoritos().find(e => e.id === id && e.dep === dep);
   estado.seccion = "Partido";
   const c = marco(sabido ? sabido.n : "Equipo", true, { cartel: true }), ruta = location.hash;
   const sigue = () => location.hash === ruta && document.contains(c);          // ¿se sigue en esta pantalla?
+  if (dep === "club") return fichaClub(c, id);
   c.innerHTML = `<div class="cargando arriba"><span class="girando"></span></div>`;
   let d;
   try { d = await Deportes.delEquipo(id, dep); }
@@ -89,10 +112,7 @@ async function mostrarEquipo(clave) {
   const pintarAvisar = () => { if (bAvisar) { bAvisar.innerHTML = `${icono("campana")} ${avisa() ? "Te avisa" : "Avisarme"}`; bAvisar.classList.toggle("puesto", avisa()); } };
   pintarAvisar();
   $("#eq-fav").onclick = () => { Deportes.alternarFavorito(e); pintarFav(); pintarAvisar(); };
-  if (bAvisar) bAvisar.onclick = () => {
-    const si = avisa(); if (si) Avisos.callar(e, true); else Avisos.seguirEquipo(e);
-    pintarFav(); pintarAvisar(); nota(si ? `Ya no te avisaré de ${e.n}` : `Te avisaré de ${e.n}. Qué, en Ajustes → Avisos`);
-  };
+  if (bAvisar) bAvisar.onclick = () => avisosDeEquipo({ ...e, id, dep }, () => { pintarFav(); pintarAvisar(); });
   c.querySelectorAll("button[data-p]:not([disabled])").forEach(b => b.onclick = () => ir("#/partido/" + b.dataset.p));
   c.querySelectorAll("[data-ver]").forEach(b => b.onclick = () => reproducir(b.dataset.ver, 0, Deportes.canalesDe(primero.id).map(k => k.c)));
   c.querySelectorAll("[data-tabla]").forEach(b => b.onclick = () => {

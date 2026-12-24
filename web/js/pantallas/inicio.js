@@ -43,14 +43,8 @@ function abrirPartido(p) {
 }
 const filaPartidos = (partidos, titulo = "Partidos de hoy", id = "partidos", ver = "", desde = 0) => partidos.length ? `<div class="fila-titulo">${titulo}${botonVer({ ver })}</div>
     <div class="carril"><div class="fila partidos" id="${id}">${partidos.map((p, i) => tarjetaPartido(p, i + desde)).join("")}${botonVer({ ver }, true)}</div></div>` : "";
-/** Tus equipos: sus escudos en fila; llevan a su ficha. */
-function filaEquipos() {
-  const equipos = Deportes.activo() ? Deportes.favoritos() : [];
-  return equipos.length ? `<div class="mis-equipos">${equipos.map(e => { const k = Deportes.claveEquipo(e.id, e.dep).slice(2);
-    return `<button class="chip-equipo" data-equipo="${esc(k)}" data-clave="equipo:${esc(k)}">${Img.html(logoEquipo(e))}<span>${esc(e.n)}</span></button>`; }).join("")}</div>` : "";
-}
 function activarPartidos(c, partidos) {
-  c.querySelectorAll(".chip-equipo").forEach(b => b.onclick = () => ir("#/equipo/" + b.dataset.equipo));
+  activarEquipos(c);
   c.querySelectorAll(".partido").forEach(b => { b.partido = partidos[+b.dataset.p]; b.onclick = () => abrirPartido(b.partido); });
 }
 
@@ -162,7 +156,7 @@ async function mostrarInicio(suave = false) {
     { titulo: "Vistos hace poco", items: Perfil.rec.map(item).filter(i => i && !(i.d && yaSale.has(i.c))).slice(0, 20).sort((a, b) => a.d - b.d).map(i => vista(i)), ver: "#/s/Vistos" },
   ].filter(f => f.items.length);
   const destacados = Destacado.elegir({ partidos, seguir, ahora: todosAhora, nuevo: paraDestacar() }), nueva = Actualizar.nueva();
-  const firma = JSON.stringify([Deportes.activo() ? Deportes.favoritos().map(e => e.dep + e.id) : [], nueva?.version, destacados.map(d => [d.clave, d.titulo, d.vivo, d.foto]),
+  const firma = JSON.stringify([Deportes.activo() ? Deportes.favoritos().map(e => [e.dep + e.id, Deportes.siguienteDe(e)?.id]) : [], nueva?.version, destacados.map(d => [d.clave, d.titulo, d.vivo, d.foto]),
     partidos.map(p => [p.equipos, p.ini <= Date.now() / 1000, p.m ? p.m.id : 0, !!p.m?.fav]),
     filas.map(f => [f.titulo, f.items.map(x => [x.c, x.f, Math.round((x.p || 0) * 50), x.e, x.foto, x.l, x.m ? x.m.id : 0])])]);
   if (suave && firma === estado.firmaInicio && $(".fila")) return;   // nada nuevo: no tocar

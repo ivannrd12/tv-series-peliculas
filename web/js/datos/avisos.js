@@ -77,8 +77,8 @@ const Avisos = {
   cambiado() { this.programar(); Deportes.configurarAvisosGol(); },
   tienePartido: id => !!Perfil.A?.["m:" + id]?.[0],
   alternarPartido(f) {
-    const on = !this.tienePartido(f.id), eq = e => ({ id: e.id, n: e.n, l: logoEquipo(e) });
-    Perfil.A["m:" + f.id] = [on ? 1 : 0, on ? { partido: { id: f.id, ini: f.ini, comp: f.comp, liga: f.liga, deporte: f.deporte, local: eq(f.local), visit: eq(f.visit) } } : null, Date.now()];
+    const on = !this.tienePartido(f.id), eq = e => ({ id: e.id, n: e.n, l: f.propio ? e.l : logoEquipo(e) });
+    Perfil.A["m:" + f.id] = [on ? 1 : 0, on ? { partido: { id: f.id, ini: f.ini, comp: f.comp, liga: f.liga, deporte: f.deporte, ...(f.propio ? { propio: true } : {}), local: eq(f.local), visit: eq(f.visit) } } : null, Date.now()];
     Perfil.guardar(); this.programar();
     return on;
   },
@@ -89,7 +89,7 @@ const Avisos = {
     const hoy = id => Deportes.partidos.find(p => p.id === id);           // (los de hoy y mañana llevan la hora más al día)
     if (Ajustes.valores.avisoPartido && Deportes.activo()) {
       const suyos = this.equipos(), de = p => suyos.find(e => e.dep === (p.deporte || "soccer") && (e.id === p.local.id || e.id === p.visit.id));
-      for (const p of [...Deportes.partidos, ...this.deEquipos]) { const e = de(p); if (e) meter(p, e.n); }
+      for (const p of [...Deportes.partidos, ...this.deEquipos, ...(suyos.some(e => e.dep === "club") ? Deportes.propios() : [])]) { const e = de(p); if (e) meter(p, e.n); }
     }
     for (const a of this.lista()) if (a.partido) meter({ ...a.partido, ...(hoy(a.partido.id) || {}) }, "Partido que marcaste");
     return [...res.values()].filter(p => p.ini < ahora + 7 * 864e2).sort((a, b) => a.ini - b.ini);
@@ -195,7 +195,7 @@ const Avisos = {
           texto: p.partido ? [cuandoEs, p.partido.comp, donde].filter(Boolean).join(", ") : `En ${donde}${p.motivo ? ". Aviso: " + p.motivo : ""}`,
           clave: p.canales[0]?.c || "",
           // De un partido: los escudos y su ficha (allí se elige canal)
-          ...(p.partido ? { partido: p.partido.id, logos: [p.partido.local, p.partido.visit].map(logoEquipo) } : {}) };
+          ...(p.partido ? { partido: p.partido.id, ...(p.partido.propio ? {} : { logos: [p.partido.local, p.partido.visit].map(logoEquipo) }) } : {}) };
       }).filter(a => a.t > Date.now() - 60_000).slice(0, 40);
       if (Nativo.programarAvisos) Nativo.programarAvisos(JSON.stringify(this.cola));
     }, 500);

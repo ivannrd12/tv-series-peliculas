@@ -3,7 +3,7 @@
 
    Guia            descarga y lee la guía; se guarda en Catalogo.epg
    canalesGuia()   los canales con programación (para la pantalla Guía y los avisos)
-   partidosDeHoy() los partidos en directo de hoy (fila de Inicio)
+   partidosDeHoy() los partidos en directo de hoy (fila de Inicio) · otrosDirectos() lo demás: motor, esquí, tenis…
    MARCA_DIRECTO / NO_PARTIDO   reconocer emisiones en directo y previas/resúmenes
    ============================================================================= */
 
@@ -214,12 +214,24 @@ function mismoPartido(a, b) {
   return !!a2 && !!b2 && igual(a1, b1) && igual(a2, b2);
 }
 
+const finDeHoy = () => { const d = new Date(); d.setHours(24, 0, 0, 0); return d / 1000 + 6 * 3600; };      // hasta las 6:00 (madrugada: NBA, NFL…)
+/** Al pintar una pantalla se preguntan muchas veces los mismos partidos: se calculan una y valen mientras se pinta. */
+const deUnaVez = { hecho: new Map(),
+  de(k, hacer) { if (!this.hecho.size) setTimeout(() => this.hecho.clear()); if (!this.hecho.has(k)) this.hecho.set(k, hacer()); return this.hecho.get(k); } };
 function partidosDeHoy() {
-  const { base, canales } = Catalogo.epg;
-  const ahora = Date.now() / 1000;
-  const mañana = new Date(); mañana.setHours(24, 0, 0, 0);
-  const finDia = mañana / 1000 + 6 * 3600;                   // hasta las 6:00 (madrugada: NBA, NFL…)
-  const porPartido = new Map();
+  return [...deUnaVez.de("hoy", () => {
+    const ahora = Date.now() / 1000, finDia = finDeHoy(), porPartido = juntarPartidos(ahora, finDia);
+    sumarPartidosDeLaApi(porPartido, ahora, finDia);
+    return [...porPartido.values()].sort((x, y) => x.ini - y.ini);
+  })];
+}
+/** Los que la guía da en directo entre dos horas (segundos), sin mirar nada más. */
+const partidosDeLaGuia = (desde, hasta) => deUnaVez.de(Math.round(desde / 60) + "-" + Math.round(hasta / 60), () => [...juntarPartidos(desde, hasta).values()].sort((x, y) => x.ini - y.ini));
+/** Qué clase de programa dice la guía que es ("Deportes, Baloncesto"). */
+const claseDe = (canal, ini) => Catalogo.extra?.[canal]?.[ini]?.[2] || "";
+
+function juntarPartidos(ahora, finDia) {
+  const { base, canales } = Catalogo.epg, porPartido = new Map();
   for (const tipo of ["Deportes", "TV"]) {
     for (const it of canalesGuia(tipo, "")) {
       for (const [a, b, titulo] of canales[it.c]) {
@@ -228,16 +240,34 @@ function partidosDeHoy() {
         const x = leerPartido(titulo);
         if (!x) continue;
         const k = normalizar(x.equipos).replace(/[^a-z0-9]/g, "");
-        const p = porPartido.get(k) || [...porPartido.values()].find(y => mismoPartido(y, { ...x, ini })) || { ...x, ini, fin, canales: [] };
+        const que = claseDe(it.c, ini);
+        if (/programa deportes/i.test(que)) continue;             // una previa que no lo dice en el título
+        const p = porPartido.get(k) || [...porPartido.values()].find(y => mismoPartido(y, { ...x, ini })) || { ...x, que, ini, fin, canales: [] };
         if (!p.canales.some(c => c.c === it.c)) p.canales.push(it);
         p.ini = Math.min(p.ini, ini); p.fin = Math.max(p.fin, fin);
         if (![...porPartido.values()].includes(p)) porPartido.set(k, p);
       }
     }
   }
-  sumarPartidosDeLaApi(porPartido, ahora, finDia);
-  return [...porPartido.values()].sort((x, y) => x.ini - y.ini);
+  return porPartido;
 }
+
+/** Lo demás de deporte que hoy va en directo y no es un partido (una carrera, el esquí, el snooker): [{canal, ini, fin, t, sub, que}], uno por prueba. */
+function otrosDirectos() {
+  const { base, canales } = Catalogo.epg || {}, ahora = Date.now() / 1000, finDia = finDeHoy(), res = new Map();
+  if (!canales) return [];
+  for (const tipo of ["Deportes", "TV"]) for (const it of canalesGuia(tipo, "")) for (const [a, b, titulo] of canales[it.c]) {
+    const ini = base + a * 60, fin = base + b * 60;
+    if (fin <= ahora || ini >= finDia || b - a < 40 || !MARCA_DIRECTO.test(titulo) || NO_PARTIDO.test(titulo)) continue;
+    const que = claseDe(it.c, ini), [uno, dos = ""] = tituloLimpio(titulo).split(" · ");
+    if (leerPartido(titulo) || !/^deportes, (?!programa)/i.test(que)) continue;
+    // "Día 4 - 3ª ronda · Abierto de Escocia de snooker" → la prueba en grande y lo que toca, debajo
+    const t = dos || uno, sub = dos ? uno : "", k = normalizar(t + "|" + sub);
+    if (!res.has(k)) res.set(k, { canal: it, ini, fin, t, sub, que: que.replace(/^deportes, /i, "").split(",")[0] });
+  }
+  return [...res.values()].sort((x, y) => x.ini - y.ini);
+}
+const tituloLimpio = t => t.replace(MARCA_DIRECTO, "").replace(/\s+T(20\d\d|\d\d\/\d\d)(\s+E\d+)?(?=\s|$)/, "").trim();
 
 /**
  * Lo contrario: partidos de las competiciones que se siguen (ESPN) que la guía echa con otro formato

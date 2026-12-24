@@ -156,7 +156,7 @@ const Destacado = {
     };
     s.addEventListener("touchend", soltar, { passive: true }); s.addEventListener("touchcancel", soltar, { passive: true });
     // Tele (o flechas): lo que se selecciona, al pararse un momento en ello
-    if (!modoTele()) return;
+    if (!modoTele() || estado.seccion === "Deportes") return;           // (en Deportes las tarjetas ya lo dicen todo: la cartelera se va al bajar y cabe más)
     const porClave = new Map(vistas.map(v => [v.c, v]));
     c.addEventListener("focusin", e => {
       clearTimeout(this.reloj);
