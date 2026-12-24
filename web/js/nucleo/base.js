@@ -203,6 +203,7 @@ const Ajustes = {
     avisoPartido: false, avisosGol: false, avisoFinal: false, avisoRivales: false,   // de tus equipos, en este aparato (avisos.js, Goles.java, nativo/goles.js)
     desarrollador: false,                                       // Ajustes: enseñar también lo técnico
     pantallaCompleta: true,                                     // escritorio: el vídeo se abre a pantalla completa
+    menuOculto: true,                                           // tele y ordenador: el menú de la izquierda se esconde solo
     tamano: localStorage.getItem("tamano") || "normal",         // tamaño de la interfaz (tele)
   }, (a => a.avisosGol && a.avisoFinal === undefined ? { ...a, avisoFinal: true, avisoRivales: true } : a)(      // hasta la 3.17, un solo ajuste para los tres
     JSON.parse(localStorage.getItem("ajustes") || "{}"))),

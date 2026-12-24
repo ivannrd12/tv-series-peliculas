@@ -87,6 +87,7 @@ function mostrarAjustes() {
     ])}
     ${grupo(ES_TELE ? "Esta tele" : EN_ESCRITORIO ? "Este ordenador" : "Este aparato", [
       ES_TELE && EN_APP ? elegir("tamano", "Tamaño de la interfaz", "Cuánto ocupa todo en la pantalla") : "",
+      Lateral.puede() ? interruptor("menuOculto", "Esconder el menú", ES_TELE ? "Sale al pulsar ◀ en el borde izquierdo" : "Sale al llevar el ratón al borde izquierdo o a la T de arriba", Ajustes.valores.menuOculto !== false) : "",
       EN_ESCRITORIO && Nativo.abrirAlEncender ? interruptor("arranque", "Abrir al encender el ordenador",
         "Se queda junto al reloj, para que las grabaciones y los avisos funcionen siempre", Nativo.abrirAlEncender()) : "",
       HAY_MANDO ? accion("mando", "Usar el móvil como mando", "De la tele y del ordenador con la app, en la misma Wi‑Fi") : "",
@@ -199,6 +200,7 @@ const ACCIONES_AJUSTES = {
   mando: () => ir("#/mando"),
   avisos: () => ir("#/avisos"),
   bienvenida: () => Bienvenida.abrir(),
+  menuOculto: () => { Ajustes.poner("menuOculto", Ajustes.valores.menuOculto === false); Lateral.aplicar(); mostrarAjustes(); },
   desarrollador: () => { Ajustes.poner("desarrollador", !Ajustes.valores.desarrollador); mostrarAjustes(); },
   lista: () => ir("#/lista"),
   fuentes: () => ir("#/fuentes"),

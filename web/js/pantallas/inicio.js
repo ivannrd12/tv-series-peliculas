@@ -41,8 +41,8 @@ function abrirPartido(p) {
     return dialogoPrograma(p.canales[0], p.ini, p.equipos, () => reproducir(p.canales[0].c, 0, p.canales.map(x => x.c)));
   reproducir(p.canales[0].c, 0, p.canales.map(x => x.c));
 }
-const filaPartidos = (partidos, titulo = "Partidos de hoy", id = "partidos", ver = "", desde = 0) => partidos.length ? `<div class="fila-titulo">${titulo}${ver ? `<button class="ver-todo" data-ver="${ver}">Ver todo</button>` : ""}</div>
-    <div class="carril"><div class="fila partidos" id="${id}">${partidos.map((p, i) => tarjetaPartido(p, i + desde)).join("")}</div></div>` : "";
+const filaPartidos = (partidos, titulo = "Partidos de hoy", id = "partidos", ver = "", desde = 0) => partidos.length ? `<div class="fila-titulo">${titulo}${botonVer({ ver })}</div>
+    <div class="carril"><div class="fila partidos" id="${id}">${partidos.map((p, i) => tarjetaPartido(p, i + desde)).join("")}${botonVer({ ver }, true)}</div></div>` : "";
 /** Tus equipos: sus escudos en fila; llevan a su ficha. */
 function filaEquipos() {
   const equipos = Deportes.activo() ? Deportes.favoritos() : [];
@@ -101,8 +101,12 @@ function estaNoche(n = 16, d = new Date()) {
 /** Una fila de tarjetas con su título; ver: a dónde lleva «Ver todo»; clase: "diez" (con el puesto en grande). */
 /** Cuántas tarjetas de esas se ven de una vez (y una más). */
 const caben = it => Math.ceil(innerWidth / (it.d || it.ancha ? 236 : innerWidth < 700 ? 116 : 148)) + 1;
-const filaHTML = ({ titulo, items, ver, clase = "" }, i) => `<div class="fila-titulo">${esc(titulo)}${ver ? `<button class="ver-todo" data-ver="${esc(ver)}">Ver todo</button>` : ""}</div>
-    <div class="carril"><div class="fila ${clase}" data-fila="${i}">${items.slice(0, caben(items[0])).map(tarjeta).join("")}</div></div>`;
+const filaHTML = (f, i) => `<div class="fila-titulo">${esc(f.titulo)}${botonVer(f)}</div>
+    <div class="carril"><div class="fila ${f.clase || ""}" data-fila="${i}">${f.items.slice(0, caben(f.items[0])).map(tarjeta).join("")}${botonVer(f, true)}</div></div>`;
+/** «Ver todo»: junto al título (dedo y ratón) y al final de la fila (también con el mando: se llega con ▶). ver: a dónde lleva; filtro: el género o el grupo. */
+const botonVer = ({ ver, filtro }, alFinal = false) => ver || filtro ? `<button class="${alFinal ? "ver-mas" : "ver-todo"}" ${ver ? `data-ver="${esc(ver)}"` : `data-filtro="${esc(filtro)}"`}>${alFinal ? icono("flecha_der") + "<b>Ver todo</b>" : "Ver todo"}</button>` : "";
+/** Cuántas tarjetas tiene ya puestas una fila. */
+const puestas = fila => fila.children.length - fila.querySelectorAll(".ver-mas").length;
 /** Las tarjetas que quedan a la derecha, fuera de la vista: se ponen después, fila a fila, cuando la pantalla ya se ha enseñado. */
 const Resto = {
   cola: [],
@@ -110,8 +114,9 @@ const Resto = {
   una() {
     const [fila, items] = this.cola.shift() || [];
     if (!fila?.isConnected) return;
-    const tmp = document.createElement("div"); tmp.innerHTML = items.slice(fila.children.length).map(tarjeta).join("");
-    activarTarjetas(tmp, items); completarAnchas(tmp); fila.append(...tmp.children);
+    const tmp = document.createElement("div"); tmp.innerHTML = items.slice(puestas(fila)).map(tarjeta).join("");
+    const mas = fila.querySelector(".ver-mas");
+    activarTarjetas(tmp, items); completarAnchas(tmp); mas ? mas.before(...tmp.children) : fila.append(...tmp.children);
   },
   /** La fila donde está esa tarjeta, ya (si es de las que faltan). */
   la(c) {
@@ -124,7 +129,7 @@ const Resto = {
 };
 function activarFilas(c, filas) {
   Resto.cola = [];
-  filas.forEach((f, i) => { const fila = c.querySelector(`[data-fila="${i}"]`); activarTarjetas(fila, f.items); if (f.items.length > fila.children.length) Resto.cola.push([fila, f.items]); });
+  filas.forEach((f, i) => { const fila = c.querySelector(`[data-fila="${i}"]`); activarTarjetas(fila, f.items); if (f.items.length > puestas(fila)) Resto.cola.push([fila, f.items]); });
   Resto.seguir();
   c.querySelectorAll("[data-ver]").forEach(b => b.onclick = () => ir(b.dataset.ver));
   completarAnchas(c);

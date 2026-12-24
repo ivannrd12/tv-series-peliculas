@@ -12,6 +12,9 @@ const DIRECCIONES = { ArrowUp: "arriba", ArrowDown: "abajo", ArrowLeft: "izq", A
 
 const ENFOCABLES = "button, a[href], input, select, pre.diag, section[tabindex]";
 
+/** Con las flechas no hacen falta: a la cartelera se le da la vuelta con ◀ ▶ y «Ver todo» está al final de cada fila. */
+const SOLO_RATON = "#abrir-menu, .d-puntos button, .d-flecha, .ver-todo[data-ver], .ver-todo[data-filtro]";
+
 const reproductorAbierto = () => !!$(".reproductor:not(.oculto)");
 
 /** Elementos que se pueden seleccionar ahora mismo (visibles y de la capa de arriba). */
@@ -20,7 +23,7 @@ const seVe = e => {
   const r = e.getBoundingClientRect();
   return r.width > 0 && r.height > 0;
 };
-const seleccionables = (raiz = $(".dialogo-capa") || (reproductorAbierto() ? $(".reproductor") : app)) => [...raiz.querySelectorAll(ENFOCABLES)].filter(seVe);
+const seleccionables = (raiz = $(".dialogo-capa") || (reproductorAbierto() ? $(".reproductor") : app)) => [...raiz.querySelectorAll(ENFOCABLES)].filter(e => seVe(e) && !e.matches(SOLO_RATON));
 
 /** Busca el elemento más cercano en una dirección (lo que hacen las teles). */
 /** estricto (solo ◀ ▶): únicamente lo que está a la misma altura (se solapan en vertical). */
@@ -48,15 +51,34 @@ function vecino(actual, dir, lista, estricto = false) {
   return mejor;
 }
 
+/** La pantalla, de arriba abajo: la cabecera con sus pestañas, la cartelera y lo demás. Y a la izquierda, el menú. */
+const ZONA = { menu: 0, techo: 1, cartel: 2, cuerpo: 3 };
+const zonaDe = e => e.closest(".dialogo-capa") ? ZONA.cuerpo : e.closest(".lateral") ? ZONA.menu : e.closest(".techo") ? ZONA.techo : e.closest("#destacado") ? ZONA.cartel : ZONA.cuerpo;
+/** ▲ ▼ cuando en su zona ya no queda nada: la de encima o la de debajo. */
+function otraZona(zona, abajo, desde, lista) {
+  const r = desde.getBoundingClientRect(), x = r.left + r.width / 2, cerca = l => l.sort((p, q) => Math.abs(centro(p) - x) - Math.abs(centro(q) - x))[0];
+  const centro = e => { const c = e.getBoundingClientRect(); return c.left + c.width / 2; };
+  for (let z = zona + (abajo ? 1 : -1); z >= ZONA.techo && z <= ZONA.cuerpo; z += abajo ? 1 : -1) {
+    const suyos = lista.filter(e => zonaDe(e) === z);
+    if (!suyos.length) continue;
+    if (z === ZONA.cartel) return suyos.find(e => e.matches(".principal")) || suyos[0];
+    if (z === ZONA.techo) return suyos.find(e => e.matches(".sub-pestanas .activo")) || cerca(suyos);
+    const arriba = suyos[0].getBoundingClientRect();                       // la primera línea de lo de debajo
+    return cerca(suyos.filter(e => { const c = e.getBoundingClientRect(); return Math.min(c.bottom, arriba.bottom) - Math.max(c.top, arriba.top) > 4; }));
+  }
+  return null;
+}
+
 function seleccionar(e) {
   if (!e) return;
   e.focus({ preventScroll: true });
+  if (e.closest(".lateral")) return;               // (puede estar aún entrando desde fuera: mover la página lo descolocaría todo)
   e.scrollIntoView({ block: "nearest", inline: "nearest" });
   // En la tele la página entera se desplaza: al llegar al primer o al último elemento,
   // llevarla del todo arriba / abajo (si no, se quedan títulos o filas a medio ver)
   // (en el ordenador, lo mismo con la zona de contenido, que es la que se desplaza)
-  if (conTeclado() && !e.closest(".lateral, .dialogo-capa, .reproductor")) {
-    const lista = [...app.querySelectorAll(ENFOCABLES)].filter(x => x.closest("#contenido")), c = modoTele() ? window : $("#contenido");
+  if (conTeclado() && !e.closest(".dialogo-capa, .reproductor")) {
+    const lista = [...app.querySelectorAll(ENFOCABLES)].filter(x => x.closest("#contenido") && !x.matches(SOLO_RATON)), c = modoTele() ? window : $("#contenido");
     if (lista.find(seVe) === e) c.scrollTo({ top: 0 });
     else if (lista.reverse().find(seVe) === e) c.scrollTo({ top: 1e7 });
   }
@@ -118,29 +140,26 @@ document.addEventListener("keydown", e => {
       if (dir === "arriba" && r.top < ini - 8) z.scrollTop -= Math.min(260, ini - r.top + 8);
       if (z.scrollTop !== antes) return;
     }
-    const horizontal = dir === "izq" || dir === "der";
-    const enDialogo = !!$(".dialogo-capa");
-    let destino = null;
+    const horizontal = dir === "izq" || dir === "der", zona = zonaDe(ya), enDialogo = !!$(".dialogo-capa");
     // Del menú lateral al contenido: a lo último elegido en esta pantalla (o lo de al lado)
-    if (dir === "der" && ya.closest(".lateral")) {
-      destino = elegidoEnRuta() || vecino(ya, dir, lista.filter(e => !e.closest(".lateral")), true)
-        || lista.find(e => e.closest("#contenido"));
-      return seleccionar(destino);
+    if (dir === "der" && zona === ZONA.menu) {
+      const fuera = lista.filter(e => zonaDe(e) !== ZONA.menu);
+      return seleccionar(elegidoEnRuta() || vecino(ya, dir, fuera, true) || fuera.find(e => e.closest("#contenido")) || fuera[0]);
     }
-    // ◀ ▶ dentro de una fila (Inicio, guía): quedarse en esa fila mientras haya algo a ese lado
+    // Lo que está a la misma altura (◀ ▶) o en la misma columna (▲ ▼), siempre dentro de su zona: la cartelera y la cabecera
+    // se quedan quietas mientras las filas pasan por debajo, y comparar sus posiciones llevaba a sitios sin sentido
+    const suyos = lista.filter(e => zonaDe(e) === zona);
     const fila = ya.closest(".fila, .guia-fila");
-    if (fila && horizontal) destino = vecino(ya, dir, lista.filter(e => fila.contains(e)));
-    // ▲ ▼ no cambian de zona: en el menú se queda en el menú, y en el contenido no se cae al menú
-    const enMenu = !!ya.closest(".lateral");
-    const zona = horizontal ? lista : lista.filter(e => !!e.closest(".lateral") === enMenu);
-    // ◀ ▶ solo a algo que esté a la misma altura: si no hay nada a ese lado, NO se baja ni se sube
-    if (!destino) destino = vecino(ya, dir, zona, horizontal);
+    let destino = (fila && horizontal && vecino(ya, dir, suyos.filter(e => fila.contains(e)))) || vecino(ya, dir, suyos, horizontal);
     // Buscar en la tele: del teclado en pantalla se pasa a los resultados con ▶ y se vuelve con ◀, estén a la altura que estén
     if (dir === "der" && !destino && ya.closest(".teclado-tele")) destino = lista.find(e => e.matches(".b-res :is(.tarjeta, .partido, .resultado, .chip-equipo, .tema, .reciente)") && e.getBoundingClientRect().bottom > 60);
-    if (dir === "izq" && ya.closest(".b-res") && (!destino || destino.closest(".lateral, .teclado-tele"))) destino = $(".t-teclas .ultima") || $(".t-teclas button:nth-child(6)") || destino;
-    // ◀ hacia el menú (o sin nada a la izquierda): siempre a la sección activa, esté donde esté
-    if (dir === "izq" && !enDialogo && !enMenu && (!destino || destino.closest(".lateral")))
-      destino = $(".lateral .nav.activo") || $(".lateral .nav") || destino;
+    if (dir === "izq" && ya.closest(".b-res") && (!destino || destino.closest(".teclado-tele"))) destino = $(".t-teclas .ultima") || $(".t-teclas button:nth-child(6)") || destino;
+    if (!destino && !enDialogo) {
+      // La cartelera: ▶ en el último botón pasa a la siguiente, y ◀ en el primero, a la anterior
+      if (horizontal && zona === ZONA.cartel && Destacado.conFlechas(dir === "der" ? 1 : -1)) return;
+      if (dir === "izq") destino = $(".lateral .nav.activo") || $(".lateral .nav");           // al menú, siempre a la sección activa
+      else if (!horizontal && zona !== ZONA.menu) destino = otraZona(zona, dir === "abajo", ya, lista);
+    }
     if (destino) seleccionar(destino);
     return;
   }
