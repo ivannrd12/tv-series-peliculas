@@ -45,5 +45,8 @@ function mostrarCine() {
   });
   Destacado.activar(c, destacados, filas.flatMap(f => f.items));
   flechasEnFilas(c);
-  Diez.preparar().then(cambia => { if (cambia && estado.seccion === "Cine" && !$(".dialogo-capa")) repintarSinMover(async () => mostrarCine()); });
+  Diez.preparar().then(async cambia => {
+    if (!cambia || estado.seccion !== "Cine" || $(".dialogo-capa") || reproductorAbierto()) return;
+    await repintarSinMover(async () => mostrarCine()); if (conTeclado()) restaurarFoco();
+  });
 }

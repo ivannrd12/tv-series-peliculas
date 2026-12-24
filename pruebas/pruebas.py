@@ -1714,6 +1714,9 @@ def las_diez(nav, srv):
     R.comprobar("con TMDB: primero lo más visto hoy de tu lista, y de las buenas de verdad", r[0] and r[1] and r[2] and r[4] == 10, r)
     R.comprobar("con su nota de verdad", r[3] == 7.4, r[3])
     a.ir("#/cine", 1); R.comprobar("salen en Cine y series, con su puesto", "Las diez de hoy" in a.js("document.querySelector('#contenido').innerText") and a.js("document.querySelectorAll('.diez .cartel').length") == 10)
+    r = a.js("""(async () => { const d = Diez.dia(); Diez.dia = () => d + 30; Diez._intento = 0; let veces = 0; Tmdb.pedir = async () => { veces++; throw new Error('sin red'); };
+      const uno = await Diez.preparar(), n = veces, otra = await Diez.preparar(); return [uno, Diez.items().length, otra, veces === n]; })()""")
+    R.comprobar("sin TMDB a mano salen las de la lista, y no se insiste a cada momento (ni se repinta sin fin)", r == [True, 10, False, True], r)
     R.sin_errores(a, "las diez"); a.cerrar()
 
 

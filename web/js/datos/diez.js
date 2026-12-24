@@ -11,7 +11,7 @@
    ============================================================================= */
 const Diez = {
   hoy: null,                                      // {dia, tmdb, claves: [...], historia: {clave: día}}
-  _haciendo: null,
+  _haciendo: null, _intento: 0,
 
   async cargar() { this.hoy = await BD.leer("diez").catch(() => null) || { dia: 0, claves: [], historia: {} }; },
   dia: () => Math.floor((Date.now() - new Date().getTimezoneOffset() * 60e3) / 864e5),
@@ -23,11 +23,12 @@ const Diez = {
   /** Elegir las de hoy, si aún no están (o si se eligieron sin TMDB y ahora hay clave). Devuelve true si han cambiado. */
   async preparar() {
     if (!this.hoy) await this.cargar();
-    if (!Catalogo.items.length || (this.hoy.dia === this.dia() && (this.hoy.tmdb || !claveTmdb()) && this.items().length >= 8)) return false;
+    if (!Catalogo.items.length || (this.hoy.dia === this.dia() && (this.hoy.tmdb || !claveTmdb() || Date.now() - this._intento < 30 * 60e3) && this.items().length >= 8)) return false;
     return (this._haciendo ||= this.elegir().catch(() => false).finally(() => { this._haciendo = null; }));
   },
   async elegir() {
-    const dia = this.dia(), buenas = this.candidatas();
+    const dia = this.dia(), buenas = this.candidatas(), antes = this.items().map(i => i.c).join();
+    this._intento = Date.now();                                     // (si TMDB no contesta, no volver a probar en un rato)
     if (buenas.length < 20) return false;                           // con cuatro títulos no hay nada que elegir
     let moda = [], fijas = [], tmdb = false;
     if (claveTmdb()) try {
@@ -50,7 +51,7 @@ const Diez = {
     for (const c of claves) historia[c] = dia;
     this.hoy = { dia, tmdb, claves, historia };
     BD.guardar("diez", this.hoy).catch(() => {});
-    return true;
+    return claves.join() !== antes;
   },
 
   /** Las de la lista con una nota creíble: ni flojas ni de esas de un 9,8 (la mejor de TMDB no llega a 8,8: por encima son cuatro votos). */
