@@ -34,10 +34,18 @@ const Img = {
   },
   /** Sitios que dejan leer sus imágenes (hace falta para sacar el color del logo sin descargarlo dos veces). */
   CORS: /^https:\/\/(raw\.githubusercontent\.com|image\.tmdb\.org)\//,
+  /** El logo de un canal: en blanco si es de un solo color que se perdería sobre su bloque (como el rojo de Cuatro sobre rojo). */
+  logo(l, clase = "logo", extra = "") {
+    return this.html(l, `${clase} ${Color.enBlanco(l) ? "en-blanco" : ""}`, `loading="lazy" ${this.CORS.test(l) ? `crossorigin="anonymous"` : ""} ${extra}`);
+  },
   lista(i) {
-    this.vistas.add(i.getAttribute("src")); i.classList.add("ok");
-    const t = i.classList.contains("logo") && i.closest("[data-tinte]");
-    if (t) { t.removeAttribute("data-tinte"); const c = Color.bloque(Color.deImagen(i)); if (c) t.style.setProperty("--c", c); }
+    const src = i.getAttribute("src"); this.vistas.add(src);
+    if (i.classList.contains("logo") && i.crossOrigin && !Color.sabe(src)) {
+      const c = Color.bloque(Color.deImagen(i)), t = i.closest("[data-tinte]");
+      if (t) { t.removeAttribute("data-tinte"); if (c) t.style.setProperty("--c", c); }
+      i.classList.toggle("en-blanco", Color.enBlanco(src));
+    }
+    i.classList.add("ok");
   },
   /** No carga: se quita y se enseña lo que hubiera debajo (en un cartel, el nombre en letras). */
   fallo(i) { if (i.hasAttribute("crossorigin") && !i.dataset.otra) { i.dataset.otra = 1; i.removeAttribute("crossorigin"); i.src = i.src; return; } const caja = i.parentElement, t = caja?.closest(".cartel");
@@ -52,23 +60,25 @@ const Color = {
   RESERVA: ["#7a1f2b", "#1d4e6b", "#5b2a86", "#1f5c46", "#7a4312", "#2b3f8c", "#6b1f5c", "#3f5a17", "#0f5e66", "#7a2f14"],
   deNombre(n) { return this.RESERVA[colorDe(String(n || "")) % this.RESERVA.length]; },
 
-  sabido(url) { return this._mem[this.clave(url)] || ""; },
+  // Lo recordado es "#rrggbb", con un * detrás si el logo hay que ponerlo en blanco
+  sabido(url) { return (this._mem[this.clave(url)] || "").slice(0, 7); },
+  enBlanco(url) { return (this._mem[this.clave(url)] || "").endsWith("*"); },
   clave: url => String(url || "").replace(/^https?:\/\//, "").replace(/\/t\/p\/[^/]+/, "").slice(-60),
 
   sabe(url) { return this.clave(url) in this._mem; },
   /** El de una que ya está en pantalla. */
-  deImagen(i) { let c = ""; try { c = this.leer(i); } catch (e) { return ""; } this.recordar(this.clave(i.getAttribute("src")), c); return c; },
+  deImagen(i) { let c = ""; try { c = this.leer(i); } catch (e) { return ""; } this.recordar(this.clave(i.getAttribute("src")), c); return c.slice(0, 7); },
 
   /** El color de una imagen: "#rrggbb" (o "" si es gris, blanca o no se puede leer). */
   de(url) {
     if (!url) return Promise.resolve("");
     const k = this.clave(url);
-    if (k in this._mem) return Promise.resolve(this._mem[k]);
+    if (k in this._mem) return Promise.resolve(this.sabido(url));
     if (!this._pidiendo.has(k)) this._pidiendo.set(k, new Promise(ok => {
       const i = new Image();
       i.crossOrigin = "anonymous"; i.decoding = "async";
       const fin = c => { this._pidiendo.delete(k); ok(c); };
-      i.onload = () => { let c = ""; try { c = this.leer(i); } catch (e) { return fin(""); } this.recordar(k, c); fin(c); };
+      i.onload = () => { let c = ""; try { c = this.leer(i); } catch (e) { return fin(""); } this.recordar(k, c); fin(c.slice(0, 7)); };
       i.onerror = () => fin("");
       i.src = Img.mini(url);
     }));
@@ -82,15 +92,29 @@ const Color = {
     const N = 24, t = this._lienzo ||= Object.assign(document.createElement("canvas"), { width: N, height: N }), x = t.getContext("2d", { willReadFrequently: true });
     x.clearRect(0, 0, N, N); x.drawImage(img, 0, 0, N, N);
     const d = x.getImageData(0, 0, N, N).data, tonos = new Map();
+    let pintados = 0;
     for (let i = 0; i < d.length; i += 4) {
       if (d[i + 3] < 128) continue;
+      pintados++;
       const [r, g, b] = [d[i], d[i + 1], d[i + 2]], mx = Math.max(r, g, b), mn = Math.min(r, g, b), s = mx - mn;
       if (s < 28 || mx < 36) continue;                                       // gris, blanco o casi negro: no cuenta
       const h = mx === r ? ((g - b) / s + 6) % 6 : mx === g ? (b - r) / s + 2 : (r - g) / s + 4, k = Math.round(h * 4) % 24;
       const v = tonos.get(k) || [0, 0, 0, 0]; v[0] += s; v[1] += r * s; v[2] += g * s; v[3] += b * s; tonos.set(k, v);
     }
     const m = [...tonos.values()].sort((a, b) => b[0] - a[0])[0];
-    return m && m[0] > 220 ? this.hex(m[1] / m[0], m[2] / m[0], m[3] / m[0]) : "";
+    if (!m || m[0] <= 220) return "";
+    const c = this.hex(m[1] / m[0], m[2] / m[0], m[3] / m[0]);
+    // ¿Es de un solo color, sin fondo propio, y no se distingue de su bloque?
+    // (se cuentan los píxeles casi iguales a ese color: una letra blanca dentro de un círculo rosa ya no lo es, y en blanco sería una mancha)
+    const [r0, g0, b0] = this.rgb(c); let suyos = 0;
+    for (let i = 0; i < d.length; i += 4) if (d[i + 3] >= 128 && Math.hypot(d[i] - r0, d[i + 1] - g0, d[i + 2] - b0) < 46) suyos++;
+    const liso = suyos >= pintados * .92 && pintados < N * N * .8;
+    return c + (liso && this.contraste(c, this.bloque(c)) < 3.6 ? "*" : "");
+  },
+  /** Contraste entre dos colores como lo mide la norma de accesibilidad (1 a 21). */
+  contraste(a, b) {
+    const l = h => { const [r, g, z] = this.rgb(h).map(v => (v /= 255) <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return .2126 * r + .7152 * g + .0722 * z; };
+    const [x, y] = [l(a), l(b)].sort((p, q) => q - p); return (x + .05) / (y + .05);
   },
   /** Fondo para un logo de ese color: el mismo tono, pero lejos del del logo para que se distinga encima (y con texto blanco se lea). */
   bloque(h) { const l = this.luz(h); return !h ? "" : this.tono(h, l < .15 ? .3 : Math.min(.24, l * .5)); },

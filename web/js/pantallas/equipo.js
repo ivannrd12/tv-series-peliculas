@@ -25,10 +25,10 @@ async function mostrarEquipo(clave) {
   c.innerHTML = `<div class="cargando arriba"><span class="girando"></span></div>`;
   let d;
   try { d = await Deportes.delEquipo(id, dep); }
-  catch (e) { if (sigue()) c.innerHTML = `<p class="vacio arriba">No se pudieron cargar los datos (${esc(e.message)}).</p>`; return; }
+  catch (e) { if (sigue()) c.innerHTML = vacioHTML("trofeo", "No se han podido cargar los datos", "Comprueba tu conexión y vuelve a entrar."); return; }
   if (!sigue()) return;
   if (!d.equipo || !d.comps.length) {
-    c.innerHTML = `<p class="vacio arriba">No sigues ninguna competición de este equipo.<br>Se eligen en Ajustes → Deportes → Competiciones.</p>`;
+    c.innerHTML = vacioHTML("trofeo", "No sigues su competición", "Elige la competición en la que juega este equipo para ver sus partidos y su clasificación.", "Ir a Ajustes", "#/ajustes");
     return;
   }
   const e = d.equipo, futbol = dep === "soccer";

@@ -23,6 +23,7 @@ function mostrarMio() {
       ${acceso("#/ajustes", "ajustes", "Ajustes", "Reproducción, deportes y aspecto")}
       ${EN_APP && !EN_ESCRITORIO ? acceso("salir", "cerrar", "Salir de la app", "") : ""}</div></div>
     ${filas.map(filaHTML).join("")}`;
+  c.querySelector(".accesos").style.setProperty("--n", c.querySelectorAll(".acceso").length);
   activarFilas(c, filas);
   c.querySelectorAll("[data-ir]").forEach(b => b.onclick = () => b.dataset.ir === "salir" ? Nativo.salir() : ir(b.dataset.ir));
   $("#cambiar").onclick = salirDelPerfil;

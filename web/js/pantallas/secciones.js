@@ -20,6 +20,17 @@ async function mostrarSeccion(nombre) {
   await activarRejilla(c, nombre);
 }
 
+/** Lo que se dice cuando una sección no tiene nada. */
+function nadaEn(tipo) {
+  const f = estado.filtros || {}, tiene = Catalogo.items.some(i => i.t === tipo);
+  if (estado.q) return vacioHTML("buscar", "Nada por aquí", "Prueba con menos palabras.");
+  if (tipo === "Favoritos") return vacioHTML("estrella", "Aún no tienes favoritos", `${COMO_MENU} un canal, una peli o una serie y elige «Añadir a favoritos».`, "Ver los canales", "#/s/TV");
+  if (tipo === "Vistos") return vacioHTML("historial", "Aún no has visto nada", "Aquí tendrás lo último que veas, para volver a ello.", "Ver qué hay ahora", "#/s/TV");
+  if (tiene && (f.cat || f.genero || f.idioma)) return vacioHTML("filtro", "Nada con estos filtros", "Elige otro género o vuelve a «Todos».");
+  const que = { TV: "canales", Deportes: "canales de deportes", Películas: "películas", Series: "series" }[tipo] || "contenido";
+  return vacioHTML(tipo === "TV" || tipo === "Deportes" ? "tv" : "peliculas", `No tienes ${que}`, tipo === "TV" ? "Añade los canales que emiten en abierto, que son gratis, o la lista de tu proveedor." : `Tu lista no trae ${que}. Puedes añadir otra.`, "Añadir contenido", "#/fuentes");
+}
+
 /** Los filtros de una sección y la rejilla vacía (la llena cargarItems). */
 function rejillaHTML(nombre) {
   const vod = ["Películas", "Series"].includes(nombre), directo = ["TV", "Deportes"].includes(nombre);
@@ -39,14 +50,16 @@ function rejillaHTML(nombre) {
   if (conIdioma) estado.filtros.idioma = idi[previo.idioma] ? previo.idioma : "";
   const chipsIdioma = !conIdioma ? "" : `<div class="chips">${[["", "Todas"], ["Castellano", "Castellano", idi.Castellano], ["Latino", "Latino", idi.Latino]]
     .map(([v, t, k]) => `<button class="chip ${v === estado.filtros.idioma ? "activo" : ""}" data-idioma="${v}">${t}${v ? `<small>${k}</small>` : ""}</button>`).join("")}</div>`;
-  const desplegables = `${filtros.generos.length ? `<select id="genero"><option value="">Todos los géneros</option>${filtros.generos.map(g => `<option ${g === estado.filtros.genero ? "selected" : ""}>${esc(g)}</option>`).join("")}</select>` : ""}
-      ${ordenes.length ? `<select id="orden">${ordenes.map(([v, t]) => `<option value="${v}" ${v === guardado ? "selected" : ""}>${t}</option>`).join("")}</select>` : ""}`;
-  return `<div class="filtros">
+  const desplegables = `${filtros.generos.length ? `<select id="genero" aria-label="Género"><option value="">Todos los géneros</option>${filtros.generos.map(g => `<option ${g === estado.filtros.genero ? "selected" : ""}>${esc(g)}</option>`).join("")}</select>` : ""}
+      ${ordenes.length ? `<select id="orden" aria-label="Orden">${ordenes.map(([v, t]) => `<option value="${v}" ${v === guardado ? "selected" : ""}>${t}</option>`).join("")}</select>` : ""}`;
+  return `<div class="filtros ${filtros.categorias.length > 1 && !filtros.generos.length && !conIdioma ? "solo-orden" : ""}">
       ${filtros.categorias.length > 1 ? `<div class="chips">${[["", "Todos"]].concat(filtros.categorias.map(([n, k]) => [n, n, k]))
         .map(([v, t, k]) => `<button class="chip ${v === estado.filtros.cat ? "activo" : ""}" data-cat="${esc(v)}">${esc(t)}${k ? `<small>${k}</small>` : ""}</button>`).join("")}</div>` : ""}${chipsIdioma}
-      ${desplegables.trim() ? `<div class="desplegables">${desplegables}</div>` : ""}</div>${rejillaVacia(directo ? "canales" : vod ? "carteles" : "carteles mixta")}`;
+      ${desplegables.trim() ? `<div class="desplegables">${desplegables}</div>` : ""}</div>${rejillaVacia(directo ? "canales" : vod ? "carteles" : "")}`;
 }
-const rejillaVacia = clase => `<div class="aviso-resultados" id="aviso-busqueda"></div><div class="rejilla ${clase}" id="rejilla"></div><div class="cargando" id="mas"></div>`;
+/** clase "": mezcla de canales y pelis (Favoritos, Vistos), cada cosa en su grupo. */
+const GRUPOS = `<section hidden><h2 class="fila-titulo">Canales</h2><div class="rejilla canales"></div></section><section hidden><h2 class="fila-titulo">Películas y series</h2><div class="rejilla carteles"></div></section>`;
+const rejillaVacia = clase => `<div class="aviso-resultados" id="aviso-busqueda" role="status"></div><div class="${clase ? "rejilla " + clase : "grupos"}" id="rejilla"></div><div class="cargando" id="mas"></div>`;
 
 async function activarRejilla(c, nombre) {
   c.querySelectorAll("[data-idioma]").forEach(b => b.onclick = () => {
@@ -117,20 +130,22 @@ async function cargarItems(reiniciar, quieta = false) {
   const r = { total: estado.lista.length, items: estado.lista.slice(desde, desde + (desde ? 90 : 42)).map(i => vista(i)) };
   const rejilla = $("#rejilla");
   if (!rejilla) { estado.cargandoMas = false; return; }
-  if (reiniciar) { estado.items = []; rejilla.innerHTML = ""; if (!quieta) subirARejilla(rejilla); }
+  const grupos = rejilla.classList.contains("grupos");
+  if (reiniciar) { estado.items = []; rejilla.innerHTML = grupos ? GRUPOS : ""; if (!quieta) subirARejilla(rejilla); }
   estado.items = estado.items.concat(r.items); estado.total = r.total;
   const tmp = document.createElement("div"); tmp.innerHTML = r.items.map(tarjeta).join("");
   activarTarjetas(tmp, estado.items);
-  // Favoritos y Vistos: los canales primero y las pelis y series empiezan en su propia fila
-  if (rejilla.classList.contains("mixta")) { const k = r.items.findIndex(x => !x.d); if (k >= 0 && !rejilla.querySelector(".corte") && (k || desde)) tmp.children[k].classList.add("corte"); }
-  rejilla.append(...tmp.children);
+  if (grupos) {
+    const [canales, otros] = rejilla.children, tarjetas = [...tmp.children];
+    r.items.forEach((x, k) => { const s = x.d ? canales : otros; s.hidden = false; s.lastElementChild.append(tarjetas[k]); });
+  } else rejilla.append(...tmp.children);
   $("#contador").textContent = r.total ? r.total.toLocaleString("es-ES") : "";
   // Búsqueda con faltas: se dice encima de los resultados (en la cabecera taparía el título)
   const aviso = $("#aviso-busqueda");
   if (aviso) aviso.innerHTML = estado.q && Catalogo.aproximada
     ? `No hay nada exacto con <b>«${esc(estado.q)}»</b>: estos son los más parecidos.` : "";
   const mas = $("#mas");
-  mas.textContent = estado.items.length < r.total ? "Cargando más…" : (r.total ? "" : ({ Favoritos: "Aún no tienes favoritos. Deja pulsado un canal, una peli o una serie para guardarlo aquí.", Vistos: "Lo que vayas viendo saldrá aquí." })[estado.q ? "" : estado.tipo] || "Nada por aquí.");
+  if (r.total) mas.textContent = estado.items.length < r.total ? "Cargando más…" : ""; else mas.innerHTML = nadaEn(estado.tipo);
   estado.cargandoMas = false;
   // Si el final sigue a la vista (pantalla grande o scroll rápido), volver a vigilarlo
   // para que salte otra vez y cargue el siguiente bloque (antes se quedaba "pensando").

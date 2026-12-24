@@ -53,8 +53,8 @@ function mostrarAjustes() {
   const ocultas = Teles.ocultas.length;
 
   const dev = !!Ajustes.valores.desarrollador;
-  const interruptor = (id, titulo, ayuda, si) => `<button class="aj-fila" data-accion="${id}"><span class="txt"><b>${titulo}</b>${ayuda ? `<small>${ayuda}</small>` : ""}</span>
-      <span class="interruptor ${si ? "si" : ""}" role="switch" aria-checked="${!!si}"></span></button>`;
+  const interruptor = (id, titulo, ayuda, si) => `<button class="aj-fila" data-accion="${id}" role="switch" aria-checked="${!!si}"><span class="txt"><b>${titulo}</b>${ayuda ? `<small>${ayuda}</small>` : ""}</span>
+      <span class="interruptor ${si ? "si" : ""}"></span></button>`;
 
   // Primero, lo que usa cualquiera. Lo técnico y lo que borra datos, detrás de «Opciones de desarrollador».
   c.innerHTML = `<div class="ajustes">
@@ -321,9 +321,9 @@ async function elegirEquiposFavoritos() {
 
 /** Competiciones que sigue el perfil: la lista por grupos, con buscador. Las que sigues, con ✓. */
 function elegirCompeticiones() {
-  const fila = (id, n) => `<button class="equipo-fila comp-fila ${Deportes.sigue(id) ? "elegido" : ""}" data-id="${esc(id)}">
+  const fila = (id, n) => `<button class="equipo-fila comp-fila ${Deportes.sigue(id) ? "elegido" : ""}" aria-pressed="${!!Deportes.sigue(id)}" data-id="${esc(id)}">
       ${logoLiga(id) ? `<img src="${esc(logoLiga(id))}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">` : `<span class="sin-logo"></span>`}<span>${esc(n)}</span>
-      <b class="estrella">${Deportes.sigue(id) ? "✓" : "＋"}</b></button>`;
+      <b class="marca-si">${Deportes.sigue(id) ? "✓" : "＋"}</b></button>`;
   const pintar = (filtro = "") => {
     const f = normalizar(filtro), grupos = {};
     for (const [id, [n, g]] of Object.entries(COMPETICIONES))

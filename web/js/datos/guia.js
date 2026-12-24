@@ -63,7 +63,7 @@ const Guia = {
     const limpio = t => this.texto(t).replace(/\[\/?COLOR[^\]]*\]/gi, "");
     const [que, anio] = limpio(sub).split("|").map(t => t.trim());
     const texto = limpio(desc).split(/\n\s*·?\s*(?:País|Dirección|Productora|Reparto|Intérpretes|Presentador|Guion|Música|Género)/i)[0].replace(/^\s*·\s*/, "").replace(/\s+/g, " ").trim();
-    if (/^(sin informaci[oó]n|no disponible)/i.test(texto)) return [this.acortar(this.texto(foto)), "", ""];
+    if (/^(sin informaci[oó]n|no disponible|programa(ci[oó]n)? por determinar)/i.test(texto)) return [this.acortar(this.texto(foto)), "", ""];
     return [this.acortar(this.texto(foto)), this.cortar(texto, 220), [que?.replace(/\s*,\s*/g, ", "), /^\d{4}/.test(anio || "") ? anio.slice(0, 4) : ""].filter(Boolean).join(", ").slice(0, 60)];
   },
   /** Casi todas las fotos vienen del mismo sitio: se guarda solo el final, que son miles. */

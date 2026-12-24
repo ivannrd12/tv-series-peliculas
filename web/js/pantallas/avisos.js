@@ -12,7 +12,7 @@ function mostrarAvisos() {
   const programas = Avisos.programas(), proximos = Avisos.proximos();
   const equipos = Deportes.activo() ? Deportes.favoritos() : [];
   const tipo = a => a.q ? (TIPOS_AVISO.find(x => x[0] === a.d) || DEPORTES.find(x => x[0] === a.d) || [, ""])[1] : `${esc(Catalogo.porClave.get(a.canal)?.n || "")} · ${cuando(a.ini, a.ini + 1)}`;
-  const inter = (k, t, s, si) => `<button class="aj-fila" data-que="${k}"><span class="txt"><b>${t}</b><small>${s}</small></span><span class="interruptor ${si ? "si" : ""}" role="switch" aria-checked="${!!si}"></span></button>`;
+  const inter = (k, t, s, si) => `<button class="aj-fila" data-que="${k}" role="switch" aria-checked="${!!si}"><span class="txt"><b>${t}</b><small>${s}</small></span><span class="interruptor ${si ? "si" : ""}"></span></button>`;
   const escudo = e => `<img src="${esc(logoEquipo(e))}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">`;
   const dia = ini => { const d = new Date(ini * 1000), k = d.toDateString();
     return (k === new Date().toDateString() ? "Hoy" : k === new Date(Date.now() + 864e5).toDateString() ? "Mañana" : d.toLocaleDateString("es-ES", { weekday: "long", day: "numeric" })) + ", " + hora(ini); };

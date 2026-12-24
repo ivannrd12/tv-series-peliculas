@@ -1533,7 +1533,7 @@ def diseno(nav, srv):
     t = a.js("document.querySelector('.ficha').innerText")
     R.comprobar("ficha: capítulo con su título, duración y foto", "1. El regreso" in t and "50 min" in t and a.js("!!document.querySelector('.episodio img[src*=\"/s1.jpg\"]') || !!document.querySelector('.ep-foto.sin-imagen')"), t[:300])
     R.comprobar("y el reparto, que lleva a lo suyo", "Ana Actriz" in t and a.js("!!document.querySelector('#f-reparto [data-actor]')"))
-    R.comprobar("el título dibujado se pide a TMDB (y si no carga, queda el escrito)", a.js("!!document.querySelector('.f-titulo h2')"))
+    R.comprobar("el título dibujado se pide a TMDB (y si no carga, queda el escrito)", a.js("!!document.querySelector('.f-titulo h1')"))
     a.js("document.querySelector('[data-actor]').click()"); a.esperar(.6)
     R.comprobar("tocar un actor lo busca", a.js("estado.q") == "Ana Actriz")
     a.js("document.querySelector('#mio2').click()"); a.esperar(.6)

@@ -9,7 +9,7 @@ async function mostrarFicha(clave) {
   const it = Catalogo.porClave.get(clave);
   if (it) estado.seccion = it.t;                            // en el menú, la sección de lo que se ve (aunque se venga de Inicio)
   const c = marco(it?.t || "", true, { cartel: !!it });
-  if (!it) { c.innerHTML = `<div class="cargando">Ya no está en tus listas.</div>`; return; }
+  if (!it) { c.innerHTML = vacioHTML("peliculas", "Ya no está en tus listas", "Tu proveedor la ha quitado o ha cambiado de nombre.", "Buscarla", "#/buscar"); return; }
   const sigue = () => location.hash === "#/ficha/" + encodeURIComponent(clave) && document.contains(c);
   Novedades.visto(it.c);                                   // ya se ha visto que hay capítulos nuevos
   // Sin carátula/sinopsis todavía: buscarla ya en TMDB y repintar la ficha si sigue abierta
@@ -40,7 +40,7 @@ async function mostrarFicha(clave) {
     generos.length ? `<span>${esc(generos.join(", "))}</span>` : ""].join("");
   const escena = x => { const v = Destacado.vertical(), f = v && x.limpia ? Img.tmdb(x.limpia, "w780") : x.fondo ? Img.fondo(x.fondo) : "";
     return f ? Img.html(f, "f-imagen") : d.l ? Img.html(d.l, "f-poster") : cartelLetras(it); };
-  const titulo = x => (x.logo ? `<img class="d-dibujado" src="${esc(Img.tmdb(x.logo, "w500"))}" alt="${esc(d.n)}" onerror="this.nextElementSibling.classList.remove('leido');this.remove()">` : "") + `<h2 class="${x.logo ? "leido" : ""} l${d.n.length < 18 ? 1 : d.n.length < 34 ? 2 : 3}">${esc(d.n)}</h2>`;
+  const titulo = x => (x.logo ? `<img class="d-dibujado" src="${esc(Img.tmdb(x.logo, "w500"))}" alt="${esc(d.n)}" onerror="this.nextElementSibling.classList.remove('leido');this.remove()">` : "") + `<h1 class="${x.logo ? "leido" : ""} l${d.n.length < 18 ? 1 : d.n.length < 34 ? 2 : 3}">${esc(d.n)}</h1>`;
   const x = Detalle.sabido(it) || {}, tinte = Color.tono(Color.sabido(it.l), .16) || Color.tono(Color.deNombre(d.n), .16);
   c.innerHTML = `<div class="ficha ${x.fondo || x.limpia ? "con-fondo" : ""}" style="--c:${tinte}">
     <div class="f-escena">${escena(x)}</div>
@@ -59,7 +59,7 @@ async function mostrarFicha(clave) {
       <div id="tambien"></div>
     </div>
     ${serie ? `<section class="episodios"><div class="cab"><h3>Episodios</h3>
-        <select id="temp">${d.temporadas.map(t => `<option value="${t.t}">Temporada ${t.t}</option>`).join("")}</select></div><div id="eps"></div></section>` : ""}
+        <select id="temp" aria-label="Temporada">${d.temporadas.map(t => `<option value="${t.t}">Temporada ${t.t}</option>`).join("")}</select></div><div id="eps"></div></section>` : ""}
     <section id="f-reparto" hidden></section><section id="f-parecidas" hidden></section></div>`;
 
   const ponerGente = x => {

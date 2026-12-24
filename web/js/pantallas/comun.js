@@ -93,13 +93,16 @@ const CON_NOMBRE = ES_TELE || EN_ESCRITORIO || !matchMedia("(hover: none)").matc
 const cartelLetras = it => `<div class="marca l${it.n.length < 14 ? 1 : it.n.length < 30 ? 2 : 3}" style="--c:${Color.deNombre(it.n)}"><b>${esc(it.n)}</b>${it.a ? `<small>${esc(it.a)}</small>` : ""}</div>`;
 
 /**
- * Las cuatro tarjetas de la app:
+ * Las cinco tarjetas de la app:
  *   canal    bloque del color de la cadena, con la foto de lo que echan y por dónde va
  *   partido  el duelo (dos colores y los escudos), en el canal que lo da
  *   ancha    lo que dejaste a medias: imagen apaisada, por dónde ibas y qué capítulo es
+ *   programa lo de esta noche: la foto del programa, a qué hora y en qué canal
  *   cartel   una peli o serie: su carátula entera; el nombre sale al pasar por encima o seleccionarla
  */
 function tarjeta(it) {
+  if (it.prog) return `<button class="tarjeta programa" data-clave="${esc(it.c)}" style="--c:${colorCanal({ l: it.l, n: it.de.n })}"><div class="caja">${Img.html(it.foto, "", `loading="lazy"`)}
+      <span class="logo-c">${Img.logo(it.l)}<b>${esc(it.de.n)}</b></span><b class="p-hora">${hora(it.prog[0])}</b></div><div class="titulo">${esc(it.n)}</div><div class="meta">${esc(it.de.n)}</div></button>`;
   const canal = it.d, clave = `data-clave="${esc(it.c)}" data-ep="${it.ep ? 1 : ""}"`;
   if (canal && it.m) {
     const m = it.m;
@@ -109,9 +112,9 @@ function tarjeta(it) {
   if (canal) {
     const que = it.web ? (/youtu/i.test(it.web) ? "En YouTube" : "En la web de la cadena") : it.e;
     const cors = Img.CORS.test(it.l);
-    return `<button class="tarjeta canal ${it.k ? "caida" : ""} ${it.foto ? "con-foto" : ""} ${que ? "" : "sin-guia"}" ${clave}>
+    return `<button class="tarjeta canal ${it.k ? "caida" : ""} ${it.foto ? "con-foto" : ""} ${que ? "" : "sin-guia"} ${it.l ? "" : "sin-logo-c"}" ${clave}>
     <div class="caja" ${cors && !Color.sabe(it.l) ? "data-tinte" : ""} style="--c:${colorCanal(it)}">${Img.html(it.foto, "foto", `loading="lazy"`)}
-      <span class="logo-c">${it.l ? Img.html(it.l, "logo", `loading="lazy" ${cors ? `crossorigin="anonymous"` : ""}`) : ""}<b>${esc(it.n)}</b></span>
+      <span class="logo-c">${Img.logo(it.l)}<b>${esc(it.n)}</b></span>
       <span class="c-pie">${que ? `<b class="meta">${esc(que)}</b>` : ""}<small><span class="titulo">${esc(it.n)}</span>${it.e && !it.web ? `<span class="queda">${minutos(it.qa)}</span>` : ""}</small></span>
       ${marcas}${it.web ? `<span class="fuera">${icono("ampliar")}</span>` : ""}
       ${it.e && !it.web ? `<div class="progreso aire"><i style="transform:scaleX(${it.pa.toFixed(3)})"></i></div>` : ""}
@@ -136,15 +139,22 @@ function activarTarjetas(contenedor, items) {
   contenedor.querySelectorAll(".tarjeta").forEach(b => b.addEventListener("click", () => {
     const it = items.find(x => x.c === b.dataset.clave);
     if (!it) return;
+    if (it.prog) return dialogoPrograma(it.de, it.prog[0], it.n, () => reproducir(it.de.c, 0, [it.de.c]));
     if (it.d) reproducir(it.c, 0, items.filter(x => x.d).map(x => x.c));
     else if (it.ep) reproducir(it.c, -1);                 // episodio de "Seguir viendo": reanudar
     else volar(b.querySelector(".caja > img.ok"), () => ir("#/ficha/" + encodeURIComponent(it.c)));
   }));
 }
 
+/** Cómo se abre el menú de una tarjeta en este aparato. */
+const COMO_MENU = ES_TELE ? "Mantén pulsado OK sobre" : EN_ESCRITORIO ? "Haz clic derecho en" : "Deja pulsado";
+/** Una pantalla sin nada que enseñar: qué pasa, por qué y un botón para arreglarlo. ir: la ruta a la que lleva. */
+const vacioHTML = (ic, titulo, texto = "", boton = "", ruta = "") => `<div class="vacio"><span class="v-icono">${icono(ic)}</span><h2>${titulo}</h2>${texto ? `<p>${texto}</p>` : ""}${boton ? `<button class="boton principal" data-va="${esc(ruta)}">${boton}</button>` : ""}</div>`;
+app.addEventListener("click", e => { const b = e.target.closest("[data-va]"); if (b) ir(b.dataset.va); });
+
 function nota(texto) {
   let n = $(".nota");
-  if (!n) { n = document.createElement("div"); n.className = "nota"; document.body.appendChild(n); }
+  if (!n) { n = document.createElement("div"); n.className = "nota"; n.setAttribute("role", "status"); document.body.appendChild(n); }
   n.textContent = texto; n.classList.add("visible");
   clearTimeout(n.t); n.t = setTimeout(() => n.classList.remove("visible"), 2500);
 }
@@ -176,16 +186,16 @@ function marco(titulo, conAtras = false, { cartel = false } = {}) {
           <button class="nav" id="ir-mio" data-s="Lo mío"></button></div></aside>
       <main class="zona">
         <div class="techo" id="techo"><header class="cabecera">
-          <button class="boton-icono oculto" id="atras" title="Volver">${icono("volver")}</button>
+          <button class="boton-icono oculto" id="atras" title="Volver" aria-label="Volver">${icono("volver")}</button>
           <div class="logo">${MARCA}<span>Telón</span></div>
           <h1 id="titulo"></h1><span class="contador" id="contador"></span>
           ${EN_APP ? `<div class="estado-cuenta" id="estado-cuenta"></div>` : ""}
-          <label class="buscador oculto">${icono("buscar")}<input id="q" type="search" enterkeyhint="search" autocomplete="off" placeholder="Canales, programas, equipos, películas, series, actores">
+          <label class="buscador oculto">${icono("buscar")}<input id="q" type="search" enterkeyhint="search" autocomplete="off" aria-label="Buscar" placeholder="${innerWidth < 600 ? "Canales, pelis, equipos, actores" : "Canales, programas, equipos, películas, series, actores"}">
             ${HAY_VOZ ? `<button class="voz" id="voz" type="button" title="Buscar con la voz">${icono("voz")}</button>` : ""}</label>
           <span class="hueco"></span>
-          <button class="boton-icono" id="abrir-buscar" title="Buscar aquí">${icono("buscar")}</button>
-          ${ES_TELE ? "" : `<button class="boton-icono destino" id="destino" title="Dónde ver">${icono("tv")}<span id="destino-nombre"></span></button>`}
-          <button class="boton-icono" id="mio2" data-s="Lo mío" title="Lo mío"></button>
+          <button class="boton-icono" id="abrir-buscar" title="Buscar aquí" aria-label="Buscar aquí">${icono("buscar")}</button>
+          ${ES_TELE ? "" : `<button class="boton-icono destino" id="destino" title="Dónde ver" aria-label="Dónde ver">${icono("tv")}<span id="destino-nombre"></span></button>`}
+          <button class="boton-icono" id="mio2" data-s="Lo mío" title="Lo mío" aria-label="Lo mío"></button>
         </header>
         <div class="sub-pestanas" id="sub"></div></div>
         <div class="contenido" id="contenido"></div>

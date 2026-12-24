@@ -25,7 +25,7 @@ async function mostrarPartido(id, pedido = false) {
     await Deportes.actualizar().catch(() => {});
     return location.hash.endsWith("/" + id) ? mostrarPartido(id, true) : undefined;
   }
-  if (!f) { c.innerHTML = `<p class="vacio">Este partido ya no está en los datos de hoy ni de mañana.</p>`; return; }
+  if (!f) { c.innerHTML = vacioHTML("deportes", "Este partido ya no está", "Solo se guardan los de hoy y los próximos días.", "Ver los partidos", "#/s/Deportes"); return; }
   const canales = Deportes.canalesDe(f.id);
   const ahora = Date.now() / 1000, empezado = f.ini <= ahora;
   const futbol = esFutbol(f.liga);
@@ -36,6 +36,7 @@ async function mostrarPartido(id, pedido = false) {
   // Colores de cada equipo (los da ESPN) para la cabecera y las barras de la comparativa
   const c1 = Color.tono(colorEquipo(f.local.co, f.local.co2), .34), c2 = Color.tono(colorEquipo(f.visit.co, f.visit.co2, colorEquipo(f.local.co, f.local.co2)), .34);
   c.innerHTML = `<div class="ficha-partido" style="--c1:${c1};--c2:${c2}">
+    <h1 class="leido">${esc(f.local.n)} – ${esc(f.visit.n)}</h1>
     <header class="fp-cabecera">
       ${escudo(f.local, "izq")}
       <div class="fp-centro">
@@ -141,10 +142,10 @@ async function mostrarPartido(id, pedido = false) {
   // Forma: últimos 5 de cada uno (de ESPN, el más reciente a la derecha)
   Deportes.racha(f).then(r => {
     const letras = futbol ? { W: "V", D: "E", L: "D" } : { W: "V", L: "D" };
-    poner("#fp-racha", [f.local, f.visit].filter(e => r[e.id]).map(e => `<div class="fp-racha">
+    poner("#fp-racha", [f.local, f.visit].filter(e => r[e.id]?.length).map(e => `<div class="fp-racha">
         <span class="fp-mini"><img src="${esc(logoEquipo(e))}" alt="" onerror="this.remove()"><b>${esc(e.n)}</b></span>
         <span>${[...r[e.id]].map(x => `<i class="r-${x}" title="${{ W: "Victoria", D: "Empate", L: "Derrota" }[x] || ""}">${letras[x] || x}</i>`).join("")}</span></div>`).join("")
-      + (Object.keys(r).length ? `<p class="fp-nota">Últimos 5 partidos; el más reciente, a la derecha.</p>` : ""));
+      + ([f.local, f.visit].some(e => r[e.id]?.length) ? `<p class="fp-nota">Últimos 5 partidos; el más reciente, a la derecha.</p>` : ""));
   }).catch(() => {});
 
   // Enfrentamientos ya jugados: fecha, escudos y marcador (gana en negrita)

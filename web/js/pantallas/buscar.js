@@ -104,7 +104,7 @@ function pintarBusqueda() {
     caja.innerHTML = cab + rejillaVacia(tipo === "Canales" ? "canales" : "carteles");
     llenarRejilla($("#contenido"));
   } else if (tipo === "Programas") {
-    caja.innerHTML = cab + avisarme + (programas.length ? listaProgramas(programas.slice(0, 150)) : `<div class="cargando">Nada en la programación con «${esc(q)}».</div>`);
+    caja.innerHTML = cab + avisarme + (programas.length ? listaProgramas(programas.slice(0, 150)) : vacioHTML("guia", `Nada con «${esc(q)}»`, "Ningún canal de tu guía lo echa en los próximos días."));
   } else {
     const fila = (titulo, items, t) => ({ titulo, items: items.slice(0, 20).map(i => vista(i)), t });
     const suelta = todo[0] && normalizar(todo[0].n) === normalizar(q) ? todo[0].t : "";          // se ha escrito el nombre justo: eso, lo primero
@@ -116,7 +116,7 @@ function pintarBusqueda() {
       ${programas.length && !tipo ? `<div class="fila-titulo">En la programación</div>${listaProgramas(programas.slice(0, 5))}` : ""}
       ${filas.slice(1).map((f, i) => filaHTML(f, i + 1)).join("")}
       ${tipo ? "" : `<div id="persona"></div><div id="donde"></div>`}
-      ${nada ? `<div class="cargando" id="b-nada">Nada con «${esc(q)}» en ${tipo === "Deportes" ? "los partidos de hoy" : "tus listas ni en la programación"}.</div>` : ""}`;
+      ${nada ? `<div id="b-nada">${vacioHTML("buscar", `Nada con «${esc(q)}»`, tipo === "Deportes" ? "No juega hoy en las competiciones que sigues." : "No está en tus listas ni en la programación. Prueba con menos palabras.")}</div>` : ""}`;
     activarFilas(caja, filas); activarPartidos(caja, partidos); flechasEnFilas(caja);
     pintarEquipos(q);
     if (!tipo) pintarDonde(q);

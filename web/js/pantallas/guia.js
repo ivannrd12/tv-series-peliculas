@@ -31,14 +31,14 @@ async function mostrarGuia() {
   for (let t = Math.ceil(ahora / 3600) * 3600, i = 0; i < 14; i++, t += 3600) proximas.push(t);
   let momento = proximas.includes(elegido.hora) ? elegido.hora : 0;
   const pos = proximas.indexOf(momento);                                          // −1: ahora
-  const horas = `<button class="boton-icono g-mover" data-mover="-1" title="Antes" ${pos < 0 ? "disabled" : ""}>${icono("flecha_izq")}</button><select id="guia-hora" title="A qué hora">${[[0, "Ahora"], ...proximas.map(t => [t, horaCorta(t)])].map(([v, t]) =>
+  const horas = `<button class="boton-icono g-mover" data-mover="-1" title="Antes" ${pos < 0 ? "disabled" : ""}>${icono("flecha_izq")}</button><select id="guia-hora" title="A qué hora" aria-label="A qué hora">${[[0, "Ahora"], ...proximas.map(t => [t, horaCorta(t)])].map(([v, t]) =>
     `<option value="${v}" ${v === momento ? "selected" : ""}>${t}</option>`).join("")}</select><button class="boton-icono g-mover" data-mover="1" title="Más tarde" ${pos === proximas.length - 1 ? "disabled" : ""}>${icono("flecha_der")}</button>`;
 
   const lista = canalesGuia(tipo, cat);
   const claves = lista.map(i => i.c);
   c.innerHTML = `${barra(horas)}
     ${lista.length ? `<div class="g-previa" id="g-previa"></div><div class="guia2" id="guia-filas"></div><div class="cargando" id="mas"></div>`
-      : `<div class="cargando">No hay programación para estos canales todavía.</div>`}`;
+      : vacioHTML("guia", "No hay programación", "Tus canales no traen guía, o aún se está descargando.")}`;
   alPulsar();
   c.querySelectorAll("[data-mover]").forEach(b => b.onclick = () => {
     const d = +b.dataset.mover, n = pos + d; guardar({ hora: n < 0 ? 0 : proximas[n] });
@@ -53,7 +53,7 @@ async function mostrarGuia() {
   const campana = (it, a) => ES_MOVIL && Avisos.tienePrograma(it.c, a) ? " " + icono("campana", "campanita") : "";
   const hecho = (a, b) => ((ahora - a) / (b - a)).toFixed(3), alAire = (a, b) => a <= ahora && b > ahora;
   const color = it => { const l = Catalogo.logo(it); return `${Img.CORS.test(l) && !Color.sabe(l) ? "data-tinte" : ""} style="--c:${colorCanal({ l, n: it.n })}"`; };
-  const logo = it => { const l = Catalogo.logo(it); return `<span class="g-logo">${Img.html(l, "logo", `loading="lazy" ${Img.CORS.test(l) ? `crossorigin="anonymous"` : ""}`)}<i>${esc(it.n)}</i></span>`; };
+  const logo = it => { const l = Catalogo.logo(it); return `<span class="g-logo">${Img.logo(l)}<i>${esc(it.n)}</i></span>`; };
   const fotoDe = (it, a) => Guia.foto(Catalogo.extra[it.c]?.[a]?.[0]);
   const linea = (it, progs) => {
     const i = progs.findIndex(([, b]) => b > t), p = progs[i], s = progs[i + 1];
@@ -114,7 +114,7 @@ function activarPrevia(c, filas, primero, t) {
     puesto = k;
     const [foto, texto, que] = Catalogo.extra[it.c]?.[ini] || [], l = Catalogo.logo(it), vivo = p[0] <= ya && p[1] > ya;
     caja.style.setProperty("--c", colorCanal({ l, n: it.n }));
-    caja.innerHTML = `<div class="gp-texto">${Img.html(l, "gp-logo")}<h2>${esc(tituloPrograma(p[2]))}</h2>
+    caja.innerHTML = `<div class="gp-texto">${Img.logo(l, "gp-logo")}<h2>${esc(tituloPrograma(p[2]))}</h2>
         <p class="gp-hora">${vivo ? `<span class="directo">En directo</span>` : ""}${esc(it.n)}, ${vivo ? "" : cuando(p[0], p[1]).toLowerCase() + " "}hasta las ${hora(p[1])}${que ? `<span>${esc(que)}</span>` : ""}</p>
         <p class="gp-de">${esc(texto || "")}</p></div>${Img.html(Guia.foto(foto), "gp-foto")}`;
   };
@@ -148,16 +148,19 @@ function mostrarGuiaCanal(clave) {
   let dia = "", html = "";
   for (const [a, b, titulo] of progs) {
     const d = new Date(a * 1000).toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long" }), [foto, texto, que] = Catalogo.extra[clave]?.[a] || [];
-    if (d !== dia) { dia = d; html += `<h3 class="guia-dia">${esc(d[0].toUpperCase() + d.slice(1))}</h3>`; }
+    if (d !== dia) { dia = d; html += `<h2 class="guia-dia">${esc(d[0].toUpperCase() + d.slice(1))}</h2>`; }
     const emitiendo = a <= ahora;
     html += `<button class="resultado ${emitiendo ? "ahora" : ""}" data-c="${esc(clave)}" data-ini="${a}">
-      <span class="cuando">${emitiendo ? "Ahora" : hora(a)}</span><span class="r-foto">${Img.html(Guia.foto(foto), "", `loading="lazy"`)}</span>
-      <span class="que"><b>${esc(tituloPrograma(titulo))}</b><small>${hora(a)} – ${hora(b)}${que ? `, ${esc(que)}` : ""}</small>${texto ? `<small class="r-texto">${esc(texto)}</small>` : ""}</span>
+      <span class="cuando">${emitiendo ? "Ahora" : hora(a)}</span><span class="r-foto">${foto ? Img.html(Guia.foto(foto), "", `loading="lazy"`) : Img.logo(logo, "es-logo")}</span>
+      <span class="que"><b>${esc(tituloPrograma(titulo))}</b><small>Hasta las ${hora(b)}${que ? `, ${esc(que.split(", ")[0])}` : ""}</small>${texto ? `<small class="r-texto">${esc(texto)}</small>` : ""}</span>
       ${puedeGrabar && Grabaciones.programada(clave, a) ? `<span class="se-graba">${icono("grabar")}Se graba</span>` : ""}</button>`;
   }
-  c.innerHTML = `${it ? `<div class="canal-cab" style="--c:${colorCanal({ l: logo, n: it.n })}">${logo ? Img.html(logo) : `<b>${esc(it.n)}</b>`}
-      <button class="boton principal" id="canal-ver">${icono("play")}Ver ahora</button><button class="boton" id="canal-fav"></button></div>` : ""}
-    <div class="guia-resultados completa">${html || `<div class="cargando">No hay programación de este canal.</div>`}</div>`;
+  // Arriba, el canal con lo que está echando: su foto, por dónde va y el botón de verlo
+  const v = it ? vista(it) : {}, color = it ? `style="--c:${colorCanal({ l: logo, n: it.n })}"` : "";
+  c.innerHTML = `${it ? `<div class="canal-cab" ${color}>${Img.html(v.foto, "cc-foto")}
+      <div class="cc-txt">${logo ? Img.logo(logo) : `<b class="cc-nombre">${esc(it.n)}</b>`}${v.e ? `<h2>${esc(v.e)}</h2><p>Ahora, quedan ${minutos(v.qa)}</p><div class="d-barra aire"><i style="transform:scaleX(${v.pa.toFixed(3)})"></i></div>` : ""}
+        <div class="botones"><button class="boton principal" id="canal-ver">${icono("play")}Ver ahora</button><button class="boton" id="canal-fav"></button></div></div></div>` : ""}
+    <div class="guia-resultados completa" ${color}>${html || vacioHTML("guia", "Sin programación", "La guía no trae datos de este canal. Verlo sí puedes.")}</div>`;
   if (it) {
     const f = $("#canal-fav"), pintar = () => { const si = Perfil.esFav(clave); f.innerHTML = `${icono(si ? "estrella_llena" : "estrella")}${si ? "En favoritos" : "Favorito"}`; };
     pintar(); f.onclick = () => { Perfil.alternarFav(clave); pintar(); };
@@ -204,5 +207,5 @@ function programasCon(texto) {
 /** Una lista de programas: su foto, cuándo es, qué es y en qué canal. */
 const listaProgramas = l => { const ahora = Date.now() / 1000; return `<div class="guia-resultados">${l.map(r => { const foto = Guia.foto(Catalogo.extra[r.it.c]?.[r.ini]?.[0]);
   return `<button class="resultado ${r.ini <= ahora ? "ahora" : ""}" data-c="${esc(r.it.c)}" data-ini="${r.ini}" style="--c:${colorCanal({ l: Catalogo.logo(r.it), n: r.it.n })}">
-    <span class="r-foto">${Img.html(foto || Catalogo.logo(r.it), foto ? "" : "es-logo", `loading="lazy"`)}</span>
+    <span class="r-foto">${Img.html(foto || Catalogo.logo(r.it), foto ? "" : "es-logo" + (Color.enBlanco(Catalogo.logo(r.it)) ? " en-blanco" : ""), `loading="lazy"`)}</span>
     <span class="que"><b>${esc(tituloPrograma(r.titulo))}</b><small>${esc(r.it.n)}, de ${hora(r.ini)} a ${hora(r.fin)}</small></span><span class="cuando">${cuando(r.ini, r.fin)}</span></button>`; }).join("")}</div>`; };
