@@ -1535,6 +1535,8 @@ def buscar(nav, srv):
     a.js("Catalogo.items.filter(i => i.t === 'Películas').slice(0, 30).forEach((i, k) => { i.gen = [['Acción', 'Drama'][k % 2]]; }); FilasCine.version = null")
     a.js("document.querySelector('.pestanas [data-s=Buscar]').click()"); a.esperar(.6)
     R.comprobar("sin escribir, los temas", "Acción" in a.js("[...document.querySelectorAll('.tema')].map(b => b.innerText)"), a.js("document.querySelector('.b-res').innerText"))
+    t = a.js("[...document.querySelectorAll('.b-res .fila-titulo')].map(e => e.firstChild.textContent)")
+    R.comprobar("y debajo, algo que ver ya", "Ahora en directo" in t and a.js("document.querySelectorAll('.b-res .fila .tarjeta').length") > 3, t)
     a.js("[...document.querySelectorAll('.tema')].find(b => b.innerText === 'Acción').click()"); a.esperar(.6)
     R.comprobar("un tema lleva a su lista ya filtrada", "Películas" in a.js("decodeURIComponent(location.hash)") and a.js("estado.total") == 15, a.js("estado.total"))
     a.ir("#/buscar"); escribir(a, "barcelona")

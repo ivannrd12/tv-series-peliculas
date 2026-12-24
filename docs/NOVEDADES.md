@@ -17,7 +17,7 @@ Las fotos de los programas y las carátulas grandes salen de la guía de tu prov
 app pinta el fondo con el color del canal o del título, así no quedan huecos grises.
 
 Los logos de un solo color que se perdían sobre su bloque (Cuatro, Mega, Nova…) salen en blanco. Cada canal sale una sola vez en
-Inicio: si da un partido, está en «Partidos de hoy». Las pantallas sin nada dicen por qué y tienen un botón para arreglarlo.
+Inicio: si da un partido, está en «Partidos de hoy». Buscar, sin escribir nada, enseña lo que echan ahora y lo mejor valorado. Las pantallas sin nada dicen por qué y tienen un botón para arreglarlo.
 
 Se ha quitado el cine gratis de Internet Archive. Los canales en abierto siguen.
 
