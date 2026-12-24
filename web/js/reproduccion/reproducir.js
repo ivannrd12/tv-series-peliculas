@@ -67,7 +67,7 @@ function reproducirNativo(clave, inicio = 0, canales = null, ocupada = false) {
   // Lo gratuito no ocupa la cuenta: no se apunta como «viendo» (no cuenta para la conexión)
   if (!gratis) Conexion.avisarViendo(d.sub && !d.directo ? `${d.titulo} · ${d.sub}` : d.titulo);
   Nativo.reproducir(JSON.stringify({
-    clave, titulo: d.titulo, sub: d.sub || "", directo: d.directo, gratis, libre: !!libre, subtitulos: d.subtitulos || [],
+    clave, titulo: d.titulo, sub: capituloCorto(d.sub || ""), directo: d.directo, gratis, libre: !!libre, subtitulos: d.subtitulos || [],
     urls,
     inicio, canales: lista, ahora: d.directo ? textoAhora(clave) : "",
     teles: ES_MOVIL ? Teles.lista : [],          // móvil: botón "mandar a la tele" en el reproductor
