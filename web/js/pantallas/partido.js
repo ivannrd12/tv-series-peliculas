@@ -43,7 +43,7 @@ async function mostrarPartido(id, pedido = false) {
       ${escudo(f.local, "izq")}
       <div class="fp-centro">
         <span class="fp-comp-fila">${logoLiga(f.liga) ? `<img class="fp-comp" src="${esc(logoLiga(f.liga))}" alt="" onerror="this.remove()">` : ""}
-          <span>${esc(f.comp)}${textoRonda(f.ronda) || f.fase ? `<br><small>${esc(textoRonda(f.ronda) || f.fase)}</small>` : ""}</span></span>
+          <span>${esc(f.comp)}${textoRonda(f.ronda) || (f.fase && f.fase !== f.comp) ? `<br><small>${esc(textoRonda(f.ronda) || f.fase)}</small>` : ""}</span></span>
         <b class="fp-estado ${empezado && !terminado(f) ? "en-juego" : ""}">${estadoGrande(f)}</b>
         <small class="fp-cuenta"></small>
       </div>
@@ -175,7 +175,7 @@ function deLaGuiaHTML(f, canales) {
   const texto = canales.map(k => Catalogo.extra[k.c]?.[Deportes.inicioEnGuia(f.id)]?.[1]).find(Boolean) || "";
   const otros = Deportes.propios().filter(p => p.id !== f.id && p.juego === f.juego).sort((a, b) => (b.comp === f.comp) - (a.comp === f.comp) || a.ini - b.ini).slice(0, 12);
   return `<div class="fp-guia">${texto ? `<p>${esc(texto)}</p>` : ""}
-    ${otros.length ? `<div class="fila-titulo">Más ${esc((NOMBRE_DEPORTE[f.juego] || "deporte").toLowerCase())} en tus canales</div><div class="px-rejilla">${otros.map(m => tarjetaProximo({ m, ini: m.ini, canales: Deportes.canalesDe(m.id), fav: false })).join("")}</div>` : ""}</div>`;
+    ${otros.length ? `<div class="fila-titulo">Más ${esc((NOMBRE_DEPORTE[f.juego] || "deporte").toLowerCase())} en tus canales</div><div class="px-rejilla">${otros.map(m => tarjetaProximo({ m, ini: m.ini, canales: Deportes.canalesDe(m.id), fav: false }, true)).join("")}</div>` : ""}</div>`;
 }
 
 /** "1 h 32 min", "25 min", "2 días" */

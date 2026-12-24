@@ -22,7 +22,7 @@ function fichaClub(c, id) {
   if (!e) { c.innerHTML = vacioHTML("trofeo", "No se encuentra este equipo", "Puede que el enlace sea de otra versión.", "Ver los partidos", "#/s/Deportes"); return; }
   const deporte = Clubes.porId.get(id).deporte, de = p => p.local.id === id || p.visit.id === id, todos = Deportes.propios().filter(p => p.juego === deporte).sort((a, b) => a.ini - b.ini);
   const suyos = todos.filter(de), otros = todos.filter(p => !de(p)).slice(0, 12), color = colorDeEquipo(e);
-  const lista = l => `<div class="px-rejilla">${l.map(m => tarjetaProximo({ m, ini: m.ini, canales: Deportes.canalesDe(m.id), fav: false })).join("")}</div>`;
+  const lista = l => `<div class="px-rejilla">${l.map(m => tarjetaProximo({ m, ini: m.ini, canales: Deportes.canalesDe(m.id), fav: false }, true)).join("")}</div>`;
   $("#titulo").textContent = e.n;
   c.innerHTML = `<div class="ficha-partido ficha-equipo" ${color ? `style="--c1:${color}"` : ""}>
     <header class="eq-cabecera"><div class="eq-fondo" style="background-image:url(&quot;${esc(logoEquipo(e))}&quot;)"></div>

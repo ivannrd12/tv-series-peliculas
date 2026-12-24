@@ -35,6 +35,7 @@ let enMarcha = false;
 function ponerEnMarcha() {
   if (enMarcha) return;
   enMarcha = true;
+  Diez.luego();
   Meta.empezar();                                   // carátulas, sinopsis y notas que falten
   setTimeout(avisarVersion, 6000);                  // ¿hay una versión nueva de la app?
   setInterval(() => { if (!document.hidden) avisarVersion(); }, 6 * 3600_000);

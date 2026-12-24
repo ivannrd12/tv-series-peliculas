@@ -10,7 +10,7 @@
 
 const Meta = {
   VERSION: 1,                      // súbela si mejora la búsqueda: reintenta los no encontrados
-  datos: new Map(),                // clave -> [id, géneros "A,B", año, nota, sinopsis, póster] | 0 (no encontrado)
+  datos: new Map(),                // clave -> [id, géneros "A,B", año, nota, sinopsis, póster, votos] | 0 (no encontrado)
   generos: null,
   trabajando: false,
   pendienteGuardar: false,
@@ -31,10 +31,10 @@ const Meta = {
   aplicar(i) {
     const m = this.datos.get(i.c);
     if (!m) return;
-    const [, gen, anio, nota, sin, poster] = m;
+    const [, gen, anio, nota, sin, poster, votos] = m;
     if (gen && !i.gen.length) i.gen = gen.split(",");
     if (anio && !i.a) { i.a = anio; i.b = normalizar(`${i.n} ${i.a} ${i.g}`); }
-    if (nota && !i.r) i.r = nota;
+    if (votos < 20) i.r = 0; else if (nota) i.r = nota;                 // (un 10 de tres votos no dice nada: mejor sin nota)
     if (sin && !i.sin) i.sin = sin;
     if (poster && !i.l) i.l = "~" + poster.replace(/^\//, "");
   },
@@ -61,7 +61,7 @@ const Meta = {
     const nombres = await this.nombresGeneros();
     const fecha = r.release_date || r.first_air_date || "";
     this.datos.set(i.c, [r.id, (r.genre_ids || []).map(g => nombres.get(g)).filter(Boolean).join(","),
-      fecha.slice(0, 4), Math.round((r.vote_average || 0) * 10) / 10, (r.overview || "").slice(0, 450), r.poster_path || ""]);
+      fecha.slice(0, 4), Math.round((r.vote_average || 0) * 10) / 10, (r.overview || "").slice(0, 450), r.poster_path || "", r.vote_count]);
     this.aplicar(i);
   },
 

@@ -26,9 +26,9 @@ const masDeporte = () => otrosDirectos().slice(0, 24).map(x => ({ c: `prog:${x.c
 
 // ------------------------------------------------------------- próximos días
 /** Un partido de otro día, en pequeño: los dos equipos, la hora y el canal (o la competición, si aún no se sabe). */
-const tarjetaProximo = x => { const m = x.m, eq = e => `<span class="px-eq">${Img.html(logoEquipo(e), "", `loading="lazy"`)}<b>${esc(e.n)}</b></span>`;
+const tarjetaProximo = (x, conDia = false) => { const m = x.m, eq = e => `<span class="px-eq">${Img.html(logoEquipo(e), "", `loading="lazy"`)}<b>${esc(e.n)}</b></span>`;
   return `<button class="prox ${x.fav ? "suyo" : ""}" data-px="${m.id}" data-clave="prox:${m.id}" aria-label="${esc(`${m.local.n} – ${m.visit.n}, ${hora(x.ini)}`)}"><span class="px-equipos">${eq(m.local)}${eq(m.visit)}</span>
-    <span class="px-cuando"><b>${hora(x.ini)}</b><small class="${x.canales.length ? "en-canal" : ""}">${esc(x.canales[0]?.n || m.comp)}</small></span></button>`; };
+    <span class="px-cuando"><b>${hora(x.ini)}</b><small class="${x.canales.length ? "en-canal" : ""}">${conDia && diaCorto(x.ini) !== "Hoy" ? diaCorto(x.ini) + ", " : ""}${esc(x.canales[0]?.n || m.comp)}</small></span></button>`; };
 const Proximos = {
   dia: "", hechos: new Map(),                     // día → lista (mientras la app está abierta; los datos se guardan 12 h)
   html() {
@@ -39,7 +39,7 @@ const Proximos = {
       <nav class="chips px-dias">${dias.map((d, i) => `<button class="chip ${d === this.dia ? "activo" : ""}" data-dia="${d}" data-clave="dia:${d}">${nombre(d, i)}</button>`).join("")}</nav>
       <div class="px-caja">${this.dia && this.hechos.has(this.dia) ? this.lista(this.hechos.get(this.dia)) : `<div class="px-lista">${`<i class="prox hueco"></i>`.repeat(4)}</div>`}</div></section>`;
   },
-  lista: l => l.length ? `<div class="carril"><div class="fila px-lista ${l.length > 5 ? "dos" : ""}">${l.map(tarjetaProximo).join("")}</div></div>` : `<p class="fp-nota">Ese día no juega nadie de lo que sigues.</p>`,
+  lista: l => l.length ? `<div class="carril"><div class="fila px-lista ${l.length > 5 ? "dos" : ""}">${l.map(x => tarjetaProximo(x)).join("")}</div></div>` : `<p class="fp-nota">Ese día no juega nadie de lo que sigues.</p>`,
   activar(c) {
     const s = c.querySelector(".proximos"); if (!s) return;
     s.querySelectorAll("[data-dia]").forEach(b => b.onclick = () => this.poner(s, b.dataset.dia));

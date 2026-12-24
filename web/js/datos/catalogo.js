@@ -98,7 +98,8 @@ const Catalogo = {
     if (criterio === "recientes") return l.sort((x, y) => y.o - x.o);
     if (criterio === "nuevas") return l.sort((x, y) => anio(y) - anio(x) || y.o - x.o);
     if (criterio === "antiguas") return l.sort((x, y) => (!anio(x)) - (!anio(y)) || anio(x) - anio(y) || y.o - x.o);
-    if (criterio === "valoradas") return l.sort((x, y) => (y.r || 0) - (x.r || 0));
+    // (más de un 9 son cuatro votos: la película mejor valorada de TMDB no llega. Se ponen después de las buenas de verdad)
+    if (criterio === "valoradas") { const nota = i => !i.r ? 0 : i.r > 9 ? 6 : i.r; return l.sort((x, y) => nota(y) - nota(x)); }
     if (criterio === "az") return l.sort((x, y) => x.b.localeCompare(y.b, "es", { numeric: true }));
     if (criterio === "za") return l.sort((x, y) => y.b.localeCompare(x.b, "es", { numeric: true }));
     if (criterio === "anadidos") return l.sort((x, y) => y.o - x.o);
@@ -211,6 +212,7 @@ async function iniciarDatos() {
   Catalogo.version = guardado?.version || "sin-lista";
   await Meta.cargar();
   await Detalle.cargar();
+  await Diez.cargar();
   await Novedades.cargar();
   await Guia.cargarGuardada();
   return true;

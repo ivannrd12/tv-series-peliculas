@@ -10,7 +10,7 @@ const Bienvenida = {
     return [
       ["tv", "Esto es Telón", `Canales, deportes, películas y series, cada cosa en su sitio: tu lista, los canales gratis o las dos cosas.`, [
         "Cada persona de casa tiene su perfil. En tu avatar está <b>Lo mío</b>: favoritos, avisos y ajustes.",
-        "En <b>Inicio</b> sale lo que dejaste a medias, lo que echan ahora y los partidos de hoy.",
+        Lateral.puede() ? (tele ? `El <b>menú</b> está escondido a la izquierda: sale con ${k("◀")}.` : `El <b>menú</b> está escondido a la izquierda: sale al llevar allí el ratón o al pulsar la T.`) : "En <b>Inicio</b> sale lo que dejaste a medias, lo que echan ahora y los partidos de hoy.",
         "En <b>Buscar</b> encuentras cualquier cosa, aunque la escribas con alguna falta."]],
       ["play", "Ver un canal", "Entra en Directo y elige un canal. Mientras lo ves:", [
         tele ? `${k("▲")} ${k("▼")} cambian de canal y los números van directos a uno.` : pc ? `${k("▲")} ${k("▼")} cambian de canal, ${k("Espacio")} para y ${k("F")} pone la pantalla completa.` : "Desliza hacia arriba o hacia abajo para cambiar de canal.",
@@ -29,14 +29,14 @@ const Bienvenida = {
         "Las <b>películas y capítulos</b> que descargues desde su ficha.",
         "Mientras se graba no se puede ver otro canal con tu cuenta: la app te avisa antes."]] : null,
       ["deportes", "Deportes", "Partidos de hoy, clasificaciones y todo sobre tus equipos.", [
-        "En <b>Ajustes → Deportes</b> elige tus competiciones y tus equipos favoritos.",
+        "Añade <b>tus equipos</b> desde la propia sección. Las competiciones que sigues, en <b>Ajustes → Deportes</b>.",
         "Toca un partido para ver qué se juegan, cómo llegan y en qué canal lo echan.",
-        movil || pc ? "Con la <b>campana</b> te aviso antes de cada partido de tus equipos y, si quieres, de los goles." : "",
+        movil || pc ? "Con la <b>campana</b> de cada equipo te aviso antes de sus partidos y, si quieres, de los goles." : "",
         "Nunca se enseña el resultado sin que lo pidas."]],
       ["perfil", "En todos tus aparatos", "Si tienes la app en la tele, el móvil y el ordenador, van a la par.", [
         "En la misma Wi‑Fi, favoritos y capítulos vistos se <b>sincronizan solos</b>.",
         tele ? "Desde el móvil puedes mandar un vídeo a esta tele o usarlo de mando." : "Con el botón de la tele (arriba) eliges <b>dónde verlo</b>: aquí o en la tele." + (movil ? " Y puedes usar el móvil de <b>mando</b>." : ""),
-        "Bajo el título ves si tu conexión está <b>libre</b> o quién la está usando."]],
+        "Arriba a la derecha ves si tu conexión está <b>libre</b> o quién la está usando."]],
       ["ajustes", "Ya está", "En <b>Ajustes</b> cambias el idioma, los subtítulos y lo demás.", [
         "Este repaso lo tienes siempre en <b>Ajustes → Cómo funciona la app</b>.",
         claveTmdb() ? "" : "Para ver carátulas y sinopsis, pon tu clave gratuita de TMDB en Ajustes.",

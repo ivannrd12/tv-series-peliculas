@@ -152,11 +152,11 @@ const COMO_MENU = ES_TELE ? "Mantén pulsado OK sobre" : EN_ESCRITORIO ? "Haz cl
 const vacioHTML = (ic, titulo, texto = "", boton = "", ruta = "") => `<div class="vacio"><span class="v-icono">${icono(ic)}</span><h2>${titulo}</h2>${texto ? `<p>${texto}</p>` : ""}${boton ? `<button class="boton principal" data-va="${esc(ruta)}">${boton}</button>` : ""}</div>`;
 app.addEventListener("click", e => { const b = e.target.closest("[data-va]"); if (b) ir(b.dataset.va); });
 
-function nota(texto) {
+function nota(texto, ms = 2500) {
   let n = $(".nota");
   if (!n) { n = document.createElement("div"); n.className = "nota"; n.setAttribute("role", "status"); document.body.appendChild(n); }
   n.textContent = texto; n.classList.add("visible");
-  clearTimeout(n.t); n.t = setTimeout(() => n.classList.remove("visible"), 2500);
+  clearTimeout(n.t); n.t = setTimeout(() => n.classList.remove("visible"), ms);
 }
 
 /** Los desplegables (orden, género, temporada) con OK: se abre la lista;
@@ -184,7 +184,11 @@ const Lateral = {
     this.aplicar();
     const l = $(".lateral"), t = $("#abrir-menu"), abrir = si => l.classList.toggle("abierto", si);
     t.onclick = () => getComputedStyle(l).display === "none" ? ir("#/inicio") : abrir(!l.classList.contains("abierto"));
-    if (modoTele()) return;
+    if (modoTele()) {                                     // una vez: que nadie se quede sin saber dónde está
+      if (this.puede() && Ajustes.valores.menuOculto !== false && localStorage.getItem("bienvenida") && !localStorage.getItem("pista-menu"))
+        setTimeout(() => { localStorage.setItem("pista-menu", "1"); nota("El menú está escondido: pulsa ◀ para abrirlo", 6000); }, 1800);
+      return;
+    }
     let espera = 0;                                      // que no salte solo por pasar por encima
     for (const e of [t, $(".tirador")]) { e.onmouseenter = () => { espera = setTimeout(() => abrir(true), 110); }; e.onmouseleave = () => clearTimeout(espera); }
     l.onmouseleave = () => abrir(false);
