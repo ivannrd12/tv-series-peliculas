@@ -92,6 +92,9 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
     private Rotulo rotulo;                     // tele: el faldón con el canal y lo que echan
     private View cabezal;                      // tele, pelis y series: el título, con la barra de tiempo
     private String nombreSolo = "", subtitulo = "";
+    private String sig = "";                   // en una serie, el capítulo que viene ("T1 E4, La promesa"); vacío si no hay
+    private boolean sigSolo = true, irAlSiguiente;   // ¿se pone solo al acabar? (Ajustes) · se ha pedido ya
+    private Siguiente tarjetaSiguiente;
     private static final String EN_DIRECTO = "En directo";
     private TextView estado, marcador, stats;
     private boolean verStats, conRetroceso = true, parado;
@@ -157,6 +160,7 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
             nombreSolo = d.optString("titulo"); subtitulo = d.optString("sub");
             titulo = nombreSolo + (subtitulo.isEmpty() ? "" : " · " + subtitulo);
             directo = d.optBoolean("directo");
+            sig = directo ? "" : d.optString("sig");
             ahora = d.optString("ahora");
             JSONObject aj = d.optJSONObject("ajustes");          // Ajustes de la app
             if (aj != null) {
@@ -165,6 +169,7 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
                 minutosDirecto = aj.optInt("minutos", 10);
                 verStats = aj.optBoolean("stats", false);
                 conRetroceso = aj.optBoolean("retroceso", true);
+                sigSolo = aj.optBoolean("siguiente", true);
             }
             inicioMs = (long) (d.optDouble("inicio", 0) * 1000);
             urls = lista(d.getJSONArray("urls"));
@@ -254,9 +259,10 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
         setContentView(raiz);
         if (!enTele) {
             panel = new PanelTactil(this, raiz, directo, !teles.isEmpty(),
-                    Build.VERSION.SDK_INT >= 26, this);
+                    Build.VERSION.SDK_INT >= 26, !sig.isEmpty(), this);
             ponerTituloPanel();
         }
+        if (!sig.isEmpty()) tarjetaSiguiente = new Siguiente(this, raiz, sig, enTele, this::siguiente);
     }
 
     /** Tele, pelis y series: el título en grande arriba, que sale y se va con la barra de tiempo. */
@@ -830,6 +836,16 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
         return reloj((long) (f * Math.max(0, player.getDuration())));
     }
 
+    private boolean tarjetaVisible() { return tarjetaSiguiente != null && tarjetaSiguiente.visible(); }
+
+    /** El capítulo que viene, ya: se cierra este (guardando por dónde iba) y la web abre el otro. */
+    @Override
+    public void siguiente() {
+        if (sig.isEmpty() || irAlSiguiente) return;
+        irAlSiguiente = true;
+        finish();
+    }
+
     /** Móvil: mandar lo que se está viendo a una tele de casa y cerrar el reproductor. */
     @Override
     public void mandarALaTele() {
@@ -1183,15 +1199,18 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
             }
         }
         if (!enTele) return super.dispatchKeyEvent(e);
+        if (k == KeyEvent.KEYCODE_BACK && tarjetaVisible()) { if (!abajo) tarjetaSiguiente.descartar(); return true; }
 
         // OK: pulsación corta = pausa; mantenido = ajustes
         if (k == KeyEvent.KEYCODE_DPAD_CENTER || k == KeyEvent.KEYCODE_ENTER) {
             if (abajo && e.getRepeatCount() == 0) okLargo = false;
             else if (abajo && !okLargo) { okLargo = true; ajustes(); }
+            else if (!abajo && !okLargo && tarjetaVisible()) siguiente();
             else if (!abajo && !okLargo) { pausa(); if (directo) avisar(titulo, null); else mostrarBarra(); }
             return true;
         }
         if (k == KeyEvent.KEYCODE_MENU || k == KeyEvent.KEYCODE_SETTINGS) { if (abajo) ajustes(); return true; }
+        if (k == KeyEvent.KEYCODE_MEDIA_NEXT && !sig.isEmpty()) { if (abajo) siguiente(); return true; }
         if (k == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) { if (abajo) pausa(); return true; }
 
         if (directo) {
@@ -1271,6 +1290,12 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
     /** Cada medio segundo: el "−2:35" de arriba (tele) y la línea de tiempo (móvil). */
     private void refrescar() {
         if (player == null) return;
+        if (tarjetaSiguiente != null) {
+            long dura = player.getDuration();
+            tarjetaSiguiente.mirar(dura - player.getCurrentPosition(), dura, sigSolo,
+                    enTele && vista.isControllerFullyVisible(),
+                    !enVentana && !terminado && (enTele || !panel.visible() && !panel.bloqueado()));      // (en el móvil, con los controles puestos ya está su botón)
+        }
         long r = retraso();
         boolean atrasado = modoGrabado && r >= MARGEN_DIRECTO;
         marcador.setText("−" + reloj(r));
@@ -1313,7 +1338,7 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
             r.putExtra("terminado", terminado);
             try {
                 r.putExtra("estado", new JSONObject()
-                        .put("bien", new org.json.JSONArray(bien)).put("fallos", new org.json.JSONArray(fallos)).toString());
+                        .put("bien", new org.json.JSONArray(bien)).put("fallos", new org.json.JSONArray(fallos)).put("siguiente", irAlSiguiente).toString());
             } catch (Exception ignorado) { }
             setResult(RESULT_OK, r);
         }

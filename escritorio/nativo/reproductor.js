@@ -194,7 +194,8 @@ function decirDatos() {
   if (!e) return;
   const c = e.canales[e.actual], d = e.datos;
   telon("datos", JSON.stringify({ titulo: e.directo ? (c ? c.n : d.titulo) : d.titulo, sub: d.sub || "", directo: e.directo, canales: e.canales.length,
-    ...(c && e.directo ? { numero: e.canales.length > 1 ? e.actual + 1 : undefined, programa: c.pt, ini: c.pi, fin: c.pf, luego: c.ps, luegoIni: c.psi } : {}), partido: paneles.has(e.clave) }));
+    ...(c && e.directo ? { numero: e.canales.length > 1 ? e.actual + 1 : undefined, programa: c.pt, ini: c.pi, fin: c.pf, luego: c.ps, luegoIni: c.psi } : {}), partido: paneles.has(e.clave),
+    ...(d.sig && !e.directo ? { sig: d.sig, sigSolo: d.ajustes?.siguiente !== false } : {}) }));
 }
 
 /** Abrir lo que toca (con la posición de inicio, si es una peli o un capítulo). */
@@ -351,6 +352,7 @@ function tecla(accion, valor) {
       clearTimeout(tNumero);
       tNumero = setTimeout(() => { const n = parseInt(numero, 10); numero = ""; if (n >= 1 && n <= e.canales.length) irACanal(n - 1); else texto("No hay canal " + n); }, 1400);
       break;
+    case "siguiente": if (e.datos.sig && !e.directo) { e.siguiente = true; salir(); } break;            // el capítulo que viene, ya
     case "anterior": if (e.previo >= 0) irACanal(e.previo); break;
     case "info": if (e.directo) infoCanal(); else if (!telon("controles")) mpv("show-progress"); break;
     case "panel": panel && panel.tipo === "partido" ? quitarPanel() : ponerPanel(); break;
@@ -448,7 +450,7 @@ function quitarPanel() { if (panel) mandar({ name: "osd-overlay", id: 1, format:
 const t = (k, q) => `<tt><font color="#ffcc66">${k.padEnd(9, "\u00a0")}</font></tt> ${q}<br>`;
 const AYUDA = "<b>Teclas</b><br><br>"
   + t("Espacio", "Pausa") + t("◀ ▶", "10 segundos atrás / adelante") + t("▲ ▼", "Canal (en pelis, 1 minuto)")
-  + t("0–9", "Ir a un canal por su número") + t("Retroceso", "Canal anterior") + t("Intro", "Qué estoy viendo")
+  + t("0–9", "Ir a un canal por su número") + t("Retroceso", "Canal anterior") + t("Intro", "Qué estoy viendo") + t("N", "Siguiente capítulo")
   + "<br>" + t("I", "Datos del partido") + t("A", "Cambiar el audio") + t("S", "Subtítulos") + t("P", "Forma de la imagen (16:9, 4:3)")
   + t("F", "Pantalla completa (o doble clic)") + t("+ −", "Volumen (o la rueda del ratón)") + t("M", "Silencio")
   + "<br>" + t("D", "¿Por qué se corta?") + t("H", "Esta ayuda") + t("Esc", "Cerrar el vídeo");
@@ -488,7 +490,7 @@ function terminar() {
   if (otra) return abrir(otra);                             // se pidió otra cosa mientras se cerraba
   alCerrarse();
   let hecho = Promise.resolve();
-  if (e) hecho = web.llamar("alSalirDelReproductor", e.clave, e.pos || 0, e.dur || 0, e.terminado, { bien: [...e.bien], fallos: [...e.fallos] });
+  if (e) hecho = web.llamar("alSalirDelReproductor", e.clave, e.pos || 0, e.dur || 0, e.terminado, { bien: [...e.bien], fallos: [...e.fallos], siguiente: !!e.siguiente });
   if (!saliendoDeLaApp) {
     web.llamar("alVolverALaApp");
     const v = web.ventana();

@@ -35,7 +35,8 @@ La interfaz es la misma en todos los aparatos. Lo que solo existe en algunos est
   **capítulos nuevos** de las series que sigues.
 - **Seguir viendo**: vuelve justo donde lo dejaste, en cualquier aparato de casa.
   En 📺 Google TV también aparece en la pantalla de inicio de la tele.
-- **Siguiente episodio automático** al acabar un capítulo.
+- **Siguiente capítulo**: en los últimos segundos sale una tarjeta con el que viene (OK, un toque o un clic y empieza ya); si no
+  la tocas, se pone solo al acabar. También hay un botón en los controles, para pasar cuando quieras.
 - **Idioma del audio y subtítulos** elegidos una vez (español, inglés u original) y cambiables durante el vídeo.
 - **Ordenar** los canales por favoritos, vistos, calidad, temática, con partido…, y filtrar pelis y series por género e
   idioma (castellano o latino, si tu lista lo indica).
@@ -47,7 +48,7 @@ La interfaz es la misma en todos los aparatos. Lo que solo existe en algunos est
 - **Ficha de cada peli y serie**: imagen de fondo, duración, reparto con fotos y dirección, tráiler, títulos parecidos y favorito.
 - **Si el canal se corta, se vuelve a pedir solo**, sin tocar nada.
 - 💻 Pantalla completa o ventana (F, F11 o doble clic) y teclas (**H** las enseña todas): ↑/↓ canal, números,
-  Retroceso (canal anterior), I (datos del partido), Espacio (pausa), ←/→ (10 s), A (audio), S (subtítulos),
+  Retroceso (canal anterior), N (siguiente capítulo), I (datos del partido), Espacio (pausa), ←/→ (10 s), A (audio), S (subtítulos),
   P (forma de la imagen), + − (volumen), D (¿por qué se corta?), Esc (salir).
 - **Menú de cada canal, película, serie o equipo**: clic derecho 💻, dejar el dedo puesto 📱 o mantener OK 📺. Favorito,
   programación, grabar, descargar, verlo en otro aparato, quitarlo de «Seguir viendo»…

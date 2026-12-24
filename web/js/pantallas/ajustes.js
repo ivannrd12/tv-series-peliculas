@@ -61,7 +61,7 @@ function mostrarAjustes() {
     ${grupo("Reproducción", [
       elegir("audio", "Idioma del audio", "Si el vídeo trae varios"),
       elegir("subs", "Subtítulos", "Se ponen solos si el vídeo los trae"),
-      elegir("siguiente", "Siguiente episodio automático"),
+      elegir("siguiente", "Siguiente capítulo automático", "Al acabar uno, se pone el que viene"),
       EN_APP ? elegir("retroceso", "Pausa y retroceso en directo", "Para parar un canal o volver atrás") : "",
       EN_ESCRITORIO ? elegir("pantallaCompleta", "Abrir el vídeo a pantalla completa", "Con F o doble clic se cambia mientras lo ves") : "",
     ])}

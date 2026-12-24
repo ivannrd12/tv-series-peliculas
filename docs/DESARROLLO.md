@@ -111,6 +111,9 @@ vídeo anterior se descartan por su `playlist_entry_id`. Si se pide abrir algo m
 `porAbrir`. Los controles son de la app: `mpv-config/scripts/telon.lua` (barra, rótulo del canal y avisos), que recibe el
 programa y los datos con `script-message`; si no contesta al abrir, se vuelve a los de mpv. El panel de la derecha (partido, ayuda, diagnóstico) son rótulos ASS línea a línea (`lineasAss`).
 
+**Siguiente capítulo**: la web manda `sig` (nombre del que viene). En los últimos 25 s sale la tarjeta (`Siguiente.java` en Android,
+`tarjeta()` en `telon.lua`). Pedirlo cierra el vídeo con `resultado.siguiente = true`, y `alSalirDelReproductor` abre el otro.
+
 **Grabar en HLS** (`nativo/hls.js` y `Hls.java`): se lee la lista, se bajan los trozos nuevos y se pegan. La cuenta
 (`{U}`/`{P}`) se pone al pedir cada dirección; en los archivos de grabaciones y descargas nunca se guarda.
 

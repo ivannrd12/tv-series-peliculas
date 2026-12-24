@@ -8,7 +8,7 @@
 - **Buscar** tiene su propio apartado, con canales, partidos, equipos, programas, películas y series a la vez.
 - **Fichas nuevas**: capítulos con su imagen, reparto con fotos y títulos parecidos.
 - **Esta noche**: en Inicio, lo mejor que empieza en tus canales, con su foto; lo tocas y te avisa, lo graba o lo ves.
-- **Reproductor** con el mismo aspecto en los tres: canal, programa y lo que viene después al cambiar de canal.
+- **Reproductor** con el mismo aspecto en los tres y, al acabar un capítulo, la tarjeta «Siguiente capítulo» para no esperar.
 - **Lo mío** junta lo que sigues, lo guardado, los avisos y los ajustes; se abre desde tu avatar.
 
 **Detalles**
@@ -20,6 +20,10 @@ Los logos de un solo color que se perdían sobre su bloque (Cuatro, Mega, Nova�
 Inicio: si da un partido, está en «Partidos de hoy». Las pantallas sin nada dicen por qué y tienen un botón para arreglarlo.
 
 Se ha quitado el cine gratis de Internet Archive. Los canales en abierto siguen.
+
+En las series, los controles tienen el botón «Siguiente capítulo» (en el ordenador, también la tecla N; en la tele, OK cuando sale
+la tarjeta y Atrás para quitarla). En el móvil, el doble toque enseña cuánto se salta y, al arrastrar la línea de tiempo, a qué
+momento se va.
 
 En el ordenador, los controles del vídeo son ahora los de la app. Si algo fallara con ellos, vuelven solos los de mpv.
 

@@ -38,6 +38,7 @@ public class PanelTactil {
         void mandarALaTele();
         void ajustes();
         void ventanaFlotante();
+        void siguiente();                 // el capítulo que viene
     }
 
     private static final long OCULTAR = 3500;
@@ -60,7 +61,7 @@ public class PanelTactil {
     private boolean bloqueado, arrastrando;
 
     public PanelTactil(Activity act, FrameLayout padre, boolean esDirecto, boolean hayTeles,
-                       boolean hayVentanaFlotante, Acciones acc) {
+                       boolean hayVentanaFlotante, boolean haySiguiente, Acciones acc) {
         this.act = act;
         this.acc = acc;
 
@@ -133,6 +134,7 @@ public class PanelTactil {
         directo.setPadding(dp(12), dp(7), dp(12), dp(7));
         directo.setOnClickListener(v -> { acc.irAlDirecto(); mostrar(); });
         if (esDirecto) acciones.addView(directo, margen(dp(6)));
+        if (haySiguiente) acciones.addView(conNombre(R.drawable.ic_siguiente, "Siguiente capítulo", v -> acc.siguiente()));
         acciones.addView(new View(act), new LinearLayout.LayoutParams(0, 1, 1));
         acciones.addView(conNombre(R.drawable.ic_ajustes, "Audio y más", v -> acc.ajustes()));
         if (hayTeles) acciones.addView(conNombre(R.drawable.ic_tele, "En la tele", v -> acc.mandarALaTele()));
