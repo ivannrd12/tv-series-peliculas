@@ -31,6 +31,7 @@ const Detalle = {
   async cargar() { const g = await BD.leer("detalles").catch(() => null); if (g?.v === this.VERSION) this.cache = new Map(g.d); },
   guardar() { clearTimeout(this._t); this._t = setTimeout(() => BD.guardar("detalles", { v: this.VERSION, d: [...this.cache].slice(-400) }).catch(() => {}), 2500); },
   sabido(i) { return this.cache.get(i.c) || null; },
+  compartir(a, b) { for (const [x, y] of [[a, b], [b, a]]) if (this.cache.has(x.c) && !this.cache.has(y.c)) this.cache.set(y.c, this.cache.get(x.c)); },
   puede(i) { return !!claveTmdb() && !!Meta.datos.get(i.c); },
   de(i) {
     if (this.cache.has(i.c)) return Promise.resolve(this.cache.get(i.c));
@@ -42,12 +43,13 @@ const Detalle = {
     const serie = i.t === "Series";
     const d = await Tmdb.pedir(`/${serie ? "tv" : "movie"}/${Meta.datos.get(i.c)[0]}`, { append_to_response: "credits,images,recommendations", include_image_language: "es,en,null" });
     const min = d.runtime || 0, im = d.images || {}, nota = x => (x.vote_average || 0) + (x.vote_count > 3 ? 1 : 0);
-    const mejor = (l, idi) => (l || []).filter(x => (x.iso_639_1 || "") === idi).sort((a, b) => nota(b) - nota(a))[0];
+    // (a igualdad, las grandes: estas van a pantalla completa)
+    const mejor = (l, idi, ancho = 0) => (l || []).filter(x => (x.iso_639_1 || "") === idi).sort((a, b) => nota(b) + (b.width >= ancho ? 3 : 0) - nota(a) - (a.width >= ancho ? 3 : 0))[0];
     const logo = (mejor(im.logos, "es") || mejor(im.logos, "en"));
     const r = {
-      fondo: (mejor(im.backdrops, "") || {}).file_path || d.backdrop_path || "",
+      fondo: (mejor(im.backdrops, "", 1920) || {}).file_path || d.backdrop_path || "",
       logo: logo && !/\.svg$/.test(logo.file_path) ? logo.file_path : "", logoAncho: logo?.aspect_ratio || 0,
-      limpia: (mejor(im.posters, "") || {}).file_path || "",
+      limpia: (mejor(im.posters, "", 1000) || {}).file_path || "",
       duracion: min ? (min >= 60 ? `${Math.floor(min / 60)} h ${min % 60 ? `${min % 60} min` : ""}`.trim() : `${min} min`) : "",
       reparto: (d.credits?.cast || []).slice(0, 14).map(x => ({ n: x.name, p: x.character || "", f: x.profile_path || "" })),
       direccion: (d.credits?.crew || []).filter(x => x.job === "Director").map(x => x.name).concat((d.created_by || []).map(x => x.name)).slice(0, 2),
@@ -77,7 +79,8 @@ const Detalle = {
       const comun = x => x.gen.filter(y => g.has(y)).length * 2 + (x.r || 0) / 4 - Math.abs((+x.a || 0) - (+i.a || 0)) / 25;
       for (const x of l.map(x => [comun(x), x]).sort((a, b) => b[0] - a[0]).slice(0, cuantas - res.size)) res.set(x[1].c, x[1]);
     }
-    return [...res.values()].filter(x => x.c !== i.c).slice(0, cuantas);
+    const otra = Catalogo.otroIdioma(i)?.c;
+    return Catalogo.sinRepetir([...res.values()].filter(x => x.c !== i.c && x.c !== otra)).slice(0, cuantas);
   },
 };
 

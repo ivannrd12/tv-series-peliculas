@@ -8,6 +8,7 @@ const web = require("./web");
 const registro = require("./registro");
 const cuenta = require("./cuenta");
 const red = require("./red");
+const mirainicio = require("./mirainicio");
 const reproductor = require("./reproductor");
 const descargas = require("./descargas");
 const grabaciones = require("./grabaciones");
@@ -77,6 +78,7 @@ const FUNCIONES = {
   borrarListaLeida: () => red.borrarListaLeida(),
   pedirWeb: (id, url) => red.pedirWeb(id, url),
   pedirWebCon: (id, url, cab) => red.pedirWebCon(id, url, cab),
+  mirarInicio: (id, url, bytes) => { mirainicio.mirar(cuenta.completar(url), Math.max(1024, Math.min(1_000_000, Number(bytes) || 0))).then(r => web.llamar("alMirarInicio", id, r)); },
   listaPendiente: () => receptor.tomarListaPendiente(),
   pendiente: () => receptor.tomarPendiente(),
   // Cuenta protegida

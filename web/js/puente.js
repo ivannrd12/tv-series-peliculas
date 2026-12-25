@@ -11,6 +11,8 @@
      descargar(json) descargas() descargada(c) borrarDescarga(c)   descargas (móvil)
      programarAvisos(json)                                avisos (móvil)
      voz() diagnostico()
+     mirarInicio(id, url, bytes)                          qué contesta un servidor, sin abrir el reproductor (→ alMirarInicio, datos/comprobar.js)
+     compartirTexto(texto)                                el menú de compartir (móvil)
      abrirAlEncender() ponerAbrirAlEncender(si)           arrancar con el sistema (solo ordenador)
 
    ANDROID LLAMA A LA WEB (window.al…). Las de una sola función están junto a ella:

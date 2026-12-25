@@ -57,9 +57,14 @@ const Destacado = {
   fondo(d) {
     if (d.tipo === "partido") return `<div class="d-fondo partido-d" style="${coloresDuelo(d.m)}">${Img.html(logoEquipo(d.m.local), "e1")}${Img.html(logoEquipo(d.m.visit), "e2")}<b class="d-hora">${d.vivo ? "VS" : d.hora}</b></div>`;
     if (d.tipo === "canal") return `<div class="d-fondo canal-d" style="--c:${d.color}">${Img.logo(d.logo, d.foto ? "logo-d" : "logo-d solo")}${Img.html(d.foto, "foto-d")}</div>`;
-    const v = this.vertical(), ancha = v ? d.limpia && Img.tmdb(d.limpia, "w780") : d.img && Img.fondo(d.img);
-    if (ancha || d.img) return `<div class="d-fondo">${Img.html(ancha || Img.tmdb(d.img, "w1280"), "llena")}</div>`;
-    return `<div class="d-fondo poster-d" style="--c:${Color.tono(Color.sabido(d.poster), .2) || Color.deNombre(d.titulo)}">${Img.html(Img.tmdb(d.poster, "w780"))}</div>`;
+    const [ancha, otra] = this.grandes(d);
+    if (ancha) return `<div class="d-fondo">${Img.html(ancha, "llena", otra ? `data-otra-src="${esc(otra)}"` : "")}</div>`;
+    const [cartel, menor] = this.vertical() ? Img.alto(d.poster) : [Img.tmdb(d.poster, "w780")];
+    return `<div class="d-fondo poster-d" style="--c:${Color.tono(Color.sabido(d.poster), .2) || Color.deNombre(d.titulo)}">${Img.html(cartel, "suelto", menor && menor !== cartel ? `data-otra-src="${esc(menor)}"` : "")}</div>`;
+  },
+  /** La imagen a sangre: solo si es de esa forma (de pie, el cartel sin letras; apaisada, el fondo). Una de lado estirada de pie se ve borrosa. */
+  grandes(d) {
+    return this.vertical() ? d.limpia ? Img.alto(d.limpia) : [] : d.img ? [Img.fondo(d.img), Img.tmdb(d.img, "w1280")] : [];
   },
   texto(d) {
     const dibujado = d.dibujado ? `<img class="d-dibujado" src="${esc(Img.tmdb(d.dibujado, "w500"))}" alt="${esc(d.titulo)}" onerror="this.nextElementSibling.classList.remove('leido');this.remove()">` : "";
@@ -99,12 +104,13 @@ const Destacado = {
   completar(d) {
     if (d.tipo !== "titulo" || d.completo || !Detalle.puede(d.it) || Detalle.sabido(d.it)) return;
     d.completo = true;
-    Detalle.de(d.it).then(x => {
+    Detalle.de(d.it).then(async x => {
       if (!x) return;
       d.img = x.fondo; d.limpia = x.limpia; d.dibujado = x.logo;
+      const [src] = await Promise.all([Img.traer(...this.grandes(d)), x.logo && Img.traer(Img.tmdb(x.logo, "w500"))]);        // (bajadas antes de quitar lo que hay)
       const s = $("#destacado");
       if (!s || s.dataset.clave !== d.clave) return;
-      if (x.fondo || x.limpia) this.poner(s, this.fondo(d));
+      if (src) this.poner(s, `<div class="d-fondo">${Img.html(src, "llena")}</div>`);
       if (x.logo && !s.querySelector(".d-dibujado")) { const f = document.activeElement?.dataset?.boton, datos = s.querySelector(".d-datos"), dentro = datos.contains(document.activeElement);
         datos.innerHTML = this.texto(d); this.botones(datos, d); if (dentro && f) datos.querySelector(`[data-boton="${f}"]`)?.focus({ preventScroll: true }); }
     }).catch(() => {});

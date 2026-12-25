@@ -14,7 +14,7 @@ const SINCRONAS = ["esTele", "nombre", "version", "listaPendiente", "pendiente",
 const ASINCRONAS = ["reproducir", "bajarLista", "borrarListaLeida", "pedirWeb", "pedirWebCon", "borrarGrabacion",
   "pararGrabacion", "panelPartido", "avisosGol", "avisoPartido", "vigilarCuenta", "borrarHistorialCuenta",
   "programarAvisos", "descargar", "borrarDescarga", "seguirViendo", "buscarTeles", "teleDlnaPorIp", "enviarDlna", "ponerAbrirAlEncender", "salir",
-  "actualizar", "elegirCarpeta", "videosDeCarpeta"];
+  "actualizar", "elegirCarpeta", "videosDeCarpeta", "mirarInicio"];
 
 const Nativo = { escritorio: true };
 for (const m of SINCRONAS) Nativo[m] = (...args) => ipcRenderer.sendSync("nativo-sinc", m, args);

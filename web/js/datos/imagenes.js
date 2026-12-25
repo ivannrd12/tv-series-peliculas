@@ -2,7 +2,9 @@
    datos/imagenes.js — Imágenes al tamaño justo y colores sacados de ellas.
 
    Img      pide cada imagen al tamaño en que se va a ver: las listas traen carátulas de 300 px
-            y TMDB las tiene de 500; los fondos, a 1920 si la pantalla lo es.
+            y TMDB las tiene de 500; los fondos, a 1920 si la pantalla lo es. Nunca se enseña una
+            más grande de lo que es: lo que ocupa toda la pantalla se baja antes (traer) y, si no
+            hay una a su medida, se deja el cartel enmarcado (enmarcar).
    Color    el color principal de una imagen (carátula, logo de canal), para teñir la pantalla y
             los bloques. Se calcula una vez en una copia de 24×24 y se recuerda.
    ============================================================================= */
@@ -12,7 +14,7 @@ const Img = {
   /** Píxeles de verdad que caben a lo ancho (la tele dibuja a 1280 pero suele ser 1920 o 3840). */
   ancho: () => Math.max(innerWidth, ES_TELE ? 1280 : 0) * Math.min(3, devicePixelRatio || 1),
   get CARTEL() { return (devicePixelRatio || 1) >= 1.5 || innerWidth >= 1500 ? "w500" : "w342"; },
-  get FONDO() { return this.ancho() > 1500 ? "w1920_and_h1080_bestv2" : this.ancho() > 800 ? "w1280" : "w780"; },
+  get FONDO() { return this.ancho() > 2400 && !ES_TELE ? "original" : this.ancho() > 1280 ? "w1920_and_h1080_bestv2" : this.ancho() > 780 ? "w1280" : "w780"; },
 
   /** Ruta de TMDB ("/x.jpg"), "~/x.jpg", una dirección de TMDB de cualquier tamaño, o cualquier otra (se deja como está). */
   tmdb(l, tam) {
@@ -25,6 +27,27 @@ const Img = {
   cartel(l) { return this.tmdb(l, this.CARTEL); },
   fondo(l) { return this.tmdb(l, this.FONDO); },
   mini(l) { return this.tmdb(l, "w92"); },
+  /** El cartel que hace falta para enseñarlo así de ancho (px de la página). */
+  aAncho(l, px) { const n = px * Math.min(3, devicePixelRatio || 1) * .94; return this.tmdb(l, n <= 342 ? "w342" : n <= 500 ? "w500" : "w780"); },
+  /** Un cartel sin letras a todo lo ancho de un móvil: [el bueno, otro por si acaso]. */
+  alto(l) { return this.ancho() > 860 ? [this.tmdb(l, "w1280"), this.tmdb(l, "w780")] : [this.tmdb(l, "w780")]; },
+
+  /** Baja una imagen sin enseñarla. Se cumple con la primera de la lista que cargue (ya lista para pintarse de golpe), o "". */
+  async traer(...l) {
+    for (const src of l) if (src) {
+      if (this.vistas.has(src)) return src;
+      const i = new Image(); i.src = src;
+      const bien = await (i.decode ? i.decode().then(() => true, () => i.complete && i.naturalWidth > 0) : new Promise(ok => { i.onload = () => ok(true); i.onerror = () => ok(false); }));
+      if (bien) { this.vistas.add(src); return src; }
+    }
+    return "";
+  },
+  /** Un cartel de otra lista puede ser pequeño: enmarcado, como mucho a su tamaño. */
+  enmarcar(i) {
+    if (!i.naturalHeight) return;
+    if (i.offsetWidth > i.naturalWidth && i.closest(".poster-d")) i.classList.add("chico");
+    i.style.maxHeight = i.naturalHeight + "px";
+  },
 
   /** Las que ya se han visto salen de golpe; las nuevas, con un fundido (así repintar no parpadea). */
   vistas: new Set(),
@@ -45,10 +68,13 @@ const Img = {
       if (t) { t.removeAttribute("data-tinte"); if (c) t.style.setProperty("--c", c); }
       i.classList.toggle("en-blanco", Color.enBlanco(src));
     }
+    if (i.classList.contains("suelto")) this.enmarcar(i);
     i.classList.add("ok");
   },
   /** No carga: se quita y se enseña lo que hubiera debajo (en un cartel, el nombre en letras). */
-  fallo(i) { if (i.hasAttribute("crossorigin") && !i.dataset.otra) { i.dataset.otra = 1; i.removeAttribute("crossorigin"); i.src = i.src; return; } const caja = i.parentElement, t = caja?.closest(".cartel");
+  fallo(i) {
+    if (i.dataset.otraSrc) { const s = i.dataset.otraSrc; delete i.dataset.otraSrc; i.src = s; return; }       // (de ese tamaño no la hay: la de siempre)
+    if (i.hasAttribute("crossorigin") && !i.dataset.otra) { i.dataset.otra = 1; i.removeAttribute("crossorigin"); i.src = i.src; return; } const caja = i.parentElement, t = caja?.closest(".cartel");
     caja?.classList.add("sin-imagen"); i.remove();
     if (t && !caja.querySelector(".marca")) caja.insertAdjacentHTML("afterbegin", cartelLetras({ n: t.getAttribute("aria-label"), a: t.dataset.a })); },
 };

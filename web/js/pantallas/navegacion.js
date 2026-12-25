@@ -40,8 +40,9 @@ function ir(ruta, { reemplazar = false } = {}) {
 }
 
 /**
- * La carátula que se pulsa «vuela» hasta la ficha: una copia crece desde su sitio hasta la imagen
- * de arriba y se funde con ella. Solo transform y opacity; en la tele no (allí, un fundido).
+ * La carátula que se pulsa «vuela» hasta su sitio en la ficha, donde espera enmarcada: una copia va de un sitio al otro
+ * y deja paso a la de verdad (nunca crece más de lo que mide). Si la ficha ya tiene la imagen grande, no hace falta.
+ * Solo transform; en la tele no (allí, un fundido).
  */
 function volar(img, irA) {
   if (!img || modoTele() || matchMedia("(prefers-reduced-motion: reduce)").matches) return irA();
@@ -52,11 +53,15 @@ function volar(img, irA) {
   setTimeout(() => copia.remove(), 900);
   irA();
   requestAnimationFrame(() => {
-    const cartel = $(".ficha:not(.con-fondo) .f-poster"), d = (cartel || $(".f-escena"))?.getBoundingClientRect();
-    if (!d || !copia.animate) return copia.remove();
-    const k = d.width / a.width;
-    copia.animate([{ transform: "none", opacity: 1 }, { opacity: cartel ? 1 : .85, offset: .6 }, { transform: `translate(${d.left - a.left}px, ${d.top - a.top}px) scale(${k})`, opacity: 0 }],
-      { duration: 380, easing: "cubic-bezier(.3, .7, .2, 1)", fill: "forwards" }).onfinish = () => copia.remove();
+    const cartel = $(".ficha:not(.con-fondo, .espera) .f-poster");
+    if (!cartel || !copia.animate) return copia.remove();
+    if (cartel.getAttribute("src") === copia.getAttribute("src")) cartel.style.maxHeight = img.naturalHeight + "px";
+    const d = cartel.getBoundingClientRect(), fin = () => { cartel.style.visibility = ""; copia.remove(); };
+    if (!d.width) return copia.remove();
+    cartel.style.visibility = "hidden";
+    copia.animate([{ transform: "none" }, { transform: `translate(${d.left - a.left}px, ${d.top - a.top}px) scale(${d.width / a.width})` }],
+      { duration: 360, easing: "cubic-bezier(.3, .7, .2, 1)", fill: "forwards" }).onfinish = () => { if (cartel.complete) fin(); else { cartel.addEventListener("load", fin); setTimeout(fin, 500); } };
+    setTimeout(fin, 900);
   });
 }
 

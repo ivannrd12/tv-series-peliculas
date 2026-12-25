@@ -57,7 +57,7 @@ const Diez = {
   /** Las de la lista con una nota creíble: ni flojas ni de esas de un 9,8 (la mejor de TMDB no llega a 8,8: por encima son cuatro votos). */
   candidatas() {
     const desde = new Date().getFullYear() - 12;
-    return Catalogo.items.filter(i => (i.t === "Películas" || i.t === "Series") && i.l && i.r >= 6.8 && i.r <= 8.8 && +i.a >= desde && !Caidos.es(i.c));
+    return Catalogo.sinRepetir(Catalogo.items.filter(i => (i.t === "Películas" || i.t === "Series") && i.l && i.r >= 6.8 && i.r <= 8.8 && +i.a >= desde && !Caidos.es(i.c)));
   },
   titulo: n => normalizar(n.replace(Meta.RE_LIMPIAR, " ")).replace(/[^a-z0-9]+/g, " ").trim(),
   /** Para encontrar en la lista un resultado de TMDB: por su número o, si aún no se ha buscado, por el título y el año. */

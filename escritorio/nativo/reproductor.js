@@ -326,10 +326,11 @@ function noSeAbre(e) {
     e.reintento = setTimeout(() => { if (estado !== e || cerrandose) return; e.fallo.olvidar(); e.intento = 0; cargar(); texto("Volviendo a intentarlo…", 8000); }, espera);
     return;
   }
+  // Se cierra, y la web dice por qué y qué se puede hacer (pantallas/nosve.js)
   if (e.fallo.delTitulo && !archivo) e.fallos.add(e.clave);
   registro.apuntar(porque);
-  texto(enLineas(porque), 12_000);
-  e.reintento = setTimeout(() => { if (estado === e) salir(); }, 9000);
+  e.sinManera = { causa: e.fallo.causa || "otra", http: e.fallo.http || 0, texto: porque, archivo };
+  salir();
 }
 
 // ---------------------------------------------------------------- canales
@@ -520,7 +521,7 @@ function terminar() {
   if (otra) return abrir(otra);                             // se pidió otra cosa mientras se cerraba
   alCerrarse();
   let hecho = Promise.resolve();
-  if (e) hecho = web.llamar("alSalirDelReproductor", e.clave, e.pos || 0, e.dur || 0, e.terminado, { bien: [...e.bien], fallos: [...e.fallos], va: e.directo ? -1 : e.va, siguiente: !!e.siguiente });
+  if (e) hecho = web.llamar("alSalirDelReproductor", e.clave, e.pos || 0, e.dur || 0, e.terminado, { bien: [...e.bien], fallos: [...e.fallos], va: e.directo ? -1 : e.va, siguiente: !!e.siguiente, fallo: e.sinManera || null });
   if (!saliendoDeLaApp) {
     web.llamar("alVolverALaApp");
     const v = web.ventana();

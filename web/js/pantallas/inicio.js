@@ -132,7 +132,7 @@ function activarFilas(c, filas) {
 async function mostrarInicio(suave = false) {
   estado.seccion = "Inicio";
   const P = Catalogo.porClave, item = c => P.get(c), hay = t => Catalogo.items.some(i => i.t === t);
-  const primeros = (tipo, orden) => Catalogo.ordenar(Catalogo.filtrar(tipo), orden).slice(0, 24).map(i => vista(i));
+  const primeros = (tipo, orden) => Catalogo.ordenar(Catalogo.sinRepetir(Catalogo.filtrar(tipo)), orden).slice(0, 24).map(i => vista(i));
   const novedades = Novedades.delPerfil().map(([c, { n }]) => P.has(c)
     ? vista(P.get(c), { nov: n === 1 ? "1 capítulo nuevo" : `${n} capítulos nuevos` }) : null).filter(Boolean);
   const seguir = aMedias(), partidos = partidosConDatos().slice(0, 24), noche = estaNoche();

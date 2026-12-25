@@ -198,6 +198,16 @@ const Lista = {
     Guia.actualizar(true).catch(() => {});             // la guía, para los canales de esta lista
   },
 
+  /** Direcciones que han cambiado ({ clave: la nueva }): en lo que se está viendo y en la lista guardada. */
+  async corregir(cambios) {
+    const p = Catalogo.principal;
+    if (!p) return;
+    for (const f of p.items) if (cambios[f[0]]) f[7] = cambios[f[0]];
+    for (const [c, l] of Object.entries(p.eps)) for (const e of l) { const u = cambios[`ep:${c.slice(4)}|${e[0]}|${e[1]}`]; if (u) e[2] = u; }
+    for (const [c, u] of Object.entries(cambios)) { const i = Catalogo.porClave.get(c), x = Catalogo.episodios.get(c); if (i) i.u = u; if (x) x.ep.u = u; Caidos.bien(c); }
+    await BD.guardar("paquete", { version: Catalogo.version, datos: p }).catch(() => {});
+  },
+
   /** Lista desde un archivo elegido en el aparato (input type=file). */
   async desdeArchivo(archivo, avance) {
     const paquete = await this.procesar(archivo.stream(), avance);

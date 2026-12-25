@@ -417,6 +417,26 @@ public class MainActivity extends Activity {
             }).start();
         }
 
+        /** Qué contesta el servidor de un vídeo (solo el principio): MiraInicio.java → window.alMirarInicio(id, json). */
+        @JavascriptInterface
+        public void mirarInicio(String id, String url, int bytes) {
+            new Thread(() -> {
+                java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream();
+                JSONObject r = MiraInicio.mirar(Cuenta.completar(MainActivity.this, url), Math.max(1024, Math.min(1_000_000, bytes)), b);
+                try { r.put("b64", android.util.Base64.encodeToString(b.toByteArray(), android.util.Base64.NO_WRAP)); } catch (Exception ignorado) { }
+                runOnUiThread(() -> web.evaluateJavascript("window.alMirarInicio && window.alMirarInicio(" + JSONObject.quote(id) + "," + r + ")", null));
+            }).start();
+        }
+
+        /** El menú de compartir de Android, con un texto (el informe de «Comprobar por qué no se ve»). */
+        @JavascriptInterface
+        public void compartirTexto(String texto) {
+            runOnUiThread(() -> {
+                try { startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, texto), null)); }
+                catch (Exception ignorado) { }
+            });
+        }
+
         /** Ya leída la lista descargada: borrar el archivo (lleva el usuario y la contraseña dentro). */
         @JavascriptInterface
         public void borrarListaLeida() { //noinspection ResultOfMethodCallIgnored
