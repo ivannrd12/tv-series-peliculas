@@ -212,14 +212,17 @@ async function pruebaReproductor() {
   // Pelis: si su servidor no contesta, la misma en otro de la cuenta; si no está en ninguno, se dice y solo entonces cuenta como caída
   const { FalloPeli } = require("./nativo/fallopeli"), peli = (clave, urls) => nativo.llamar("reproducir", [JSON.stringify({ clave, titulo: "Peli", directo: false, urls, canales: [], ajustes: { pantallaCompleta: false } })]);
   await web("__salidas = []; 1");
-  peli("p2", ["http://127.0.0.1:9/movie/u/p/1.mp4", b + "/no-existe.mp4", b + "/peli.mp4"]); await espera(3500);
-  e = rep.estadoActual(); r.peli_en_otro_servidor = !!e && e.intento === 2 && e.bien.has("p2") && e.va === 2;
+  peli("p2", ["http://127.0.0.1:9/movie/u/p/1.mp4", b + "/no-existe.mp4", b + "/peli.mp4"]);
+  const hasta = async (f, s) => { for (let i = 0; i < s * 5 && !((e = rep.estadoActual()) && f(e)); i++) await espera(200); return !!e && !!f(e); };
+  r.peli_en_otro_servidor = await hasta(x => x.intento === 2 && x.bien.has("p2") && x.va === 2, 20);        // (Windows no nota un puerto cerrado hasta los 10 s)
+  // Un servidor que acepta la conexión y no manda nada: tampoco se queda esperando para siempre
+  const mudo = require("net").createServer(() => {}); await new Promise(ok => mudo.listen(0, "127.0.0.1", ok));
+  peli("p5", [`http://127.0.0.1:${mudo.address().port}/movie/u/p/1.mp4`, b + "/peli.mp4"]);
+  r.peli_servidor_mudo = await hasta(x => x.clave === "p5" && x.bien.has("p5") && x.va === 1, 20); mudo.close();
   peli("p3", [b + "/no-existe.mp4", b + "/tampoco.mp4"]); await espera(2000);
   e = rep.estadoActual(); r.peli_que_ya_no_esta = !!e && e.fallos.has("p3") && e.fallo.causa === "no_esta" && e.fallo.http === 404;
-  peli("p4", ["http://127.0.0.1:9/movie/u/p/1.mp4", b + "/no-existe.mp4"]);
-  // (Windows tarda unos 2 s en dar por cerrado un puerto: se mira hasta que haya dado las dos vueltas)
-  for (let i = 0; i < 70 && !((e = rep.estadoActual()) && e.fallo.vueltas === 1 && e.fallo.causa === "red" && i > 25); i++) await espera(200);
-  r.peli_sin_servidor = !!e && !e.fallos.size && e.fallo.causa === "red" && e.fallo.vueltas === 1;
+  peli("p4", ["http://no.existe.invalid/movie/u/p/1.mp4", b + "/no-existe.mp4"]);
+  r.peli_sin_servidor = await hasta(x => x.clave === "p4" && x.fallo.causa === "red" && x.fallo.vueltas === 1, 12) && !e.fallos.size;
   r.sin_curl = !registro.texto().includes("[curl]") && registro.texto().includes("HTTP error 404");         // con FFmpeg, que sabe reconectar
   rep._pulsar("q"); await espera(1500);
   const f1 = new FalloPeli(); f1.apuntar("[ffmpeg] http: HTTP error 403 Forbidden"); f1.apuntar("[ffmpeg] http: HTTP error 404 Not Found");

@@ -308,7 +308,7 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
     private void crearReproductor() {
         DefaultHttpDataSource.Factory http = new DefaultHttpDataSource.Factory()
                 .setUserAgent(AGENTE).setAllowCrossProtocolRedirects(true)
-                .setConnectTimeoutMs(directo ? 15000 : 8000).setReadTimeoutMs(directo ? 60000 : 30000);
+                .setConnectTimeoutMs(directo ? 15000 : 8000).setReadTimeoutMs(directo ? 60000 : 20000);
 
         DefaultLoadControl reserva = directo
                 ? new DefaultLoadControl.Builder().setBufferDurationsMs(5_000, 30_000, 1_000, 5_000).build()      // empieza a verse con 1 s guardado; tras un parón, espera a tener 5 s

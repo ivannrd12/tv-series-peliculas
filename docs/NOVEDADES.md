@@ -15,6 +15,9 @@
 Muchos proveedores tienen los canales en unos servidores y las películas en otro: por eso pueden ir los canales y no las películas. Las
 descargas y lo que se manda a una tele por DLNA también prueban los demás servidores.
 
+En Windows, si el servidor aceptaba la conexión y no mandaba nada, la película se quedaba en negro sin decir nada. Ahora espera 10 segundos
+y prueba en otro.
+
 En la tele, la portada se pasa con ▶ desde su último botón; de la última se vuelve a la primera. Con el menú abierto, Atrás solo lo cierra.
 
 ## 3.22 — Deportes a fondo, un mando que no se pierde y más pantalla

@@ -90,7 +90,7 @@ trap 'kill $SERVIDOR $VIDEO 2>/dev/null; sleep 1; rm -rf "$VIDEOS" 2>/dev/null |
 sleep 1
 unset TVSP_PRUEBA_JS
 TVSP_PRUEBA_ESPERA=1500 TVSP_PRUEBA_REPRODUCTOR=http://127.0.0.1:9556 TVSP_MPV_EXTRA="--vo=null --ao=null" \
-  timeout 240 $XVFB $ELECTRON . --no-sandbox > "$LOG" 2>&1 || true
+  timeout 280 $XVFB $ELECTRON . --no-sandbox > "$LOG" 2>&1 || true
 [ -n "$TVSP_VERBOSO" ] && cat "$LOG"
 OUT=$(grep "^PRUEBA " "$LOG" | sed 's/^PRUEBA //' | tr -d '\r')
 [ -n "$OUT" ] || { echo "✗ reproductor: la app no contestó. Lo que dijo:"; cat "$LOG"; exit 1; }

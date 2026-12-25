@@ -168,8 +168,9 @@ function conectar(p, tuberia, intento) {
     tubo = s; buffer = "";
     if (cerrandose) { mpv("quit"); return; }                // se cerró antes de llegar a abrirse
     for (const [i, n] of OBSERVAR.entries()) mpv("observe_property", i + 1, n);
-    // Desde la 0.42 (la de Windows) mpv pide los vídeos con curl, que no hace caso de los «reconnect» de arriba: con FFmpeg, como
-    // siempre. Se dice por aquí y no al arrancar porque las versiones que no conocen la opción no se abrirían.
+    // Desde la 0.42 (la de Windows) mpv pide los vídeos con curl, que no hace caso de los «reconnect» de arriba ni pone límite a la
+    // espera: con un servidor que no contesta se quedaba en negro para siempre. Con FFmpeg, como antes. Se dice por aquí y no al
+    // arrancar porque las versiones que no conocen la opción no se abrirían.
     mpv("set_property", "curl-enabled", false);
     preguntarTelon(p, 0);
     cargar();
@@ -216,6 +217,7 @@ function cargar() {
   // Al abrir, mpv espera a conocer todas las pistas que anuncia el canal. Muchos anuncian alguna que no llega nunca
   // (un segundo audio, teletexto…) y se perdían 5–7 s por eso: en directo, como mucho 1 s (0 = lo de siempre).
   mpv("set_property", "demuxer-lavf-analyzeduration", e.directo ? 1 : 0);
+  mpv("set_property", "network-timeout", e.directo ? 20 : 10);          // (una peli tiene otros servidores donde probar)
   mpv("set_property", "force-media-title", e.titulo);
   mpv("loadfile", e.urls[e.intento], "replace");
   mpv("set_property", "title", e.titulo + " — Telón");
