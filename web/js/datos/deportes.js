@@ -58,6 +58,12 @@ const familiaDe = slug => ({ wnba: "wnba", "mens-college-basketball": "ncaa", "c
 /** Los que se juegan de madrugada en España: ESPN los apunta en el día de EE. UU., que es el de antes. */
 const deMadrugada = slug => !esFutbol(slug) || /^(usa|mex|arg|bra|conmebol)\./.test(slug);
 const esFutbol = slug => deporteDe(slug) === "soccer";
+/** El número de cada competición de fútbol en ESPN: en «todo el fútbol de un día» solo viene eso. Las que no están aquí salen con el nombre que les da ESPN. */
+const NUMERO_LIGA = Object.fromEntries(Object.entries({ "esp.1": 740, "esp.2": 3921, "esp.copa_del_rey": 3951, "esp.super_cup": 8102, "esp.w.1": 20956, "esp.copa_de_la_reina": 20381,
+  "uefa.champions": 775, "uefa.europa": 776, "uefa.europa.conf": 20296, "uefa.super_cup": 5462, "uefa.wchampions": 19483, "eng.1": 700, "eng.2": 3914, "eng.fa": 3918, "eng.league_cup": 3920,
+  "ita.1": 730, "ita.coppa_italia": 3956, "ita.super_cup": 8103, "ger.1": 720, "ger.dfb_pokal": 3954, "fra.1": 710, "fra.coupe_de_france": 3952, "por.1": 715, "ned.1": 725, "bel.1": 3901, "sco.1": 735, "tur.1": 3946,
+  "ksa.1": 21231, "usa.1": 770, "mex.1": 760, "arg.1": 745, "bra.1": 630, "conmebol.libertadores": 783, "conmebol.sudamericana": 5454, "fifa.world": 606, "uefa.euro": 781, "uefa.nations": 2395, "fifa.cwc": 5501,
+  "conmebol.america": 780, "caf.nations": 3908, "fifa.wwc": 795, "uefa.weuro": 17915, "fifa.worldq.uefa": 786, "fifa.friendly": 3922 }).map(([slug, n]) => [n, slug]));
 const POR_DEFECTO = ["esp.1", "esp.2", "esp.copa_del_rey", "esp.super_cup", "uefa.champions", "uefa.europa", "uefa.europa.conf"];
 /** De los ids de antes (API-Football) a los códigos de ESPN, para no perder lo ya elegido. */
 const DE_API_FOOTBALL = { 140: "esp.1", 141: "esp.2", 143: "esp.copa_del_rey", 556: "esp.super_cup", 142: "esp.w.1",
@@ -169,10 +175,10 @@ const Deportes = {
 
   /**
    * Un dato con nombre: aparato → caja → ESPN. "vale" = cuánto tiempo sirve (ms).
-   * hacer() lo pide a ESPN y devuelve ya el dato simplificado (lo que se guarda).
+   * hacer() lo pide a ESPN y devuelve ya el dato simplificado (lo que se guarda). "vale" puede ser una función del dato.
    */
   async dato(nombre, vale, hacer) {
-    const fresco = x => x && Date.now() - x.t < vale;
+    const fresco = x => x && Date.now() - x.t < (typeof vale === "function" ? vale(x.datos) : vale);
     let x = this._mem[nombre];
     if (!fresco(x)) { try { x = JSON.parse(localStorage.getItem("dep:" + nombre) || "null"); } catch (e) { x = null; } }
     if (fresco(x)) return (this._mem[nombre] = x).datos;
@@ -211,20 +217,36 @@ const Deportes = {
   },
 
   // ------------------------------------------------------------- datos
-  /** Partidos de una competición un día (YYYY-MM-DD). Hoy: 30 min (horarios que cambian); otros días: 12 h. */
+  /** Cuánto vale la lista de un día: hoy, 30 min (horarios que cambian); otros días, 12 h, pero si vino vacía solo 1 h (puede que aún no estuviera). */
+  valeDia: dia => dia === hoyTexto() || dia === hoyTexto(new Date(Date.now() - 864e5)) ? 30 * 60e3 : l => l?.length ? 12 * 3600e3 : 3600e3,
+  /** Partidos de una competición un día (YYYY-MM-DD). (Pedir varios días de una vez, «dates=20261226-20270101», ESPN ya no lo deja: error 400.) */
   partidosDia(slug, dia) {
-    const reciente = dia === hoyTexto() || dia === hoyTexto(new Date(Date.now() - 864e5));
-    return this.dato(`dia:${slug}:${dia}`, reciente ? 30 * 60e3 : 12 * 3600e3, async () => {
+    return this.dato(`dia:${slug}:${dia}`, this.valeDia(dia), async () => {
       const j = await this.pedirJson(`/site/v2/sports/${deporteDe(slug)}/${slug}/scoreboard?dates=${dia.replace(/-/g, "")}`);
       recordarLogoLiga(slug, j.leagues?.[0]?.logos?.[0]?.href);
-      return (j.events || []).map(e => espnPartido(e, slug));
+      return deLaLista(j).map(e => espnPartido(e, slug));
     });
+  },
+  /** TODO el fútbol de un día, de todas las competiciones que tiene ESPN, en una sola petición (un sábado, 1 MB). Las que la app no conoce llevan liga "all". */
+  futbolDia(dia, vale = this.valeDia(dia)) {
+    return this.dato("todo:" + dia, vale, async () => deLaLista(await this.pedirJson(`/site/v2/sports/soccer/all/scoreboard?dates=${dia.replace(/-/g, "")}&limit=500`))
+      .map(e => espnPartido(e, NUMERO_LIGA[(/~l:(\d+)/.exec(e.uid) || [])[1]] || "all")));
   },
   /** Un partido por su id: de los de hoy y mañana, de los de otras competiciones que echa la guía o de los días que se han mirado. */
   partido(id) {
     const de = l => l.find(p => p.id === +id);
     return de(this.partidos) || de(this._prestados) || this._propios.get(+id) || this._otrosDias.get(+id)
-      || (+id >= 1_600_000_000 && Catalogo.epg?.canales ? this.propios().find(p => p.id === +id) : null) || null;
+      || (+id >= 1_600_000_000 && Catalogo.epg?.canales ? this.propios().find(p => p.id === +id) : this.deLoGuardado(+id)) || null;
+  },
+  /** El de un día que se miró en la agenda antes de cerrar la app. */
+  deLoGuardado(id) {
+    try {
+      for (const k of Object.keys(localStorage)) if (/^dep:(todo|dia):/.test(k)) {
+        const texto = localStorage.getItem(k), p = texto.includes(`"id":${id},`) && JSON.parse(texto).datos.find(x => x.id === id);
+        if (p) { this._otrosDias.set(id, p); return p; }
+      }
+    } catch (e) { /* sin almacén */ }
+    return null;
   },
 
   /** Clasificación: [{pos, id, n, pts, pj, g, e, p, dg, zona}] (el primer grupo). Vale 1 h. */
@@ -285,7 +307,7 @@ const Deportes = {
     const fav = this.favoritos().find(e => e.id === id && e.dep === dep);
     let equipo = fav ? { ...fav } : null, error = null;
     // Las que sigues y, si sale en un partido de hoy de otra (la NFL sin seguirla), también esa
-    const otras = this._prestados.filter(p => p.deporte === dep && (p.local.id === id || p.visit.id === id)).map(p => [p.liga, { n: COMPETICIONES[p.liga][0], tabla: !!COMPETICIONES[p.liga][2] }]);
+    const otras = [...this._prestados, ...this._otrosDias.values()].filter(p => COMPETICIONES[p.liga] && p.deporte === dep && (p.local.id === id || p.visit.id === id)).map(p => [p.liga, { n: COMPETICIONES[p.liga][0], tabla: !!COMPETICIONES[p.liga][2] }]);
     const comps = (await Promise.all(Object.entries({ ...Object.fromEntries(otras), ...this.competiciones() }).filter(([slug]) => familiaDe(slug) === dep).map(async ([slug, c]) => {
       try {
         // Con lista de equipos se sabe si juega; en las copas se mira si tiene partidos
@@ -404,9 +426,9 @@ const Deportes = {
 
   // ------------------------------------------------------------- emparejar con la guía
   partidos: [],                                  // hoy y mañana, de las competiciones que sigues
-  _prestados: [],                                // hoy y mañana, de otras que hoy echa algún canal (solo para sus escudos y su ficha)
+  _prestados: [],                                // hoy y mañana, de otras (para sus escudos, su ficha y encontrarlos en la guía)
   _propios: new Map(),                           // los que no tiene ESPN, montados con la guía (clubes.js)
-  _otrosDias: new Map(),                         // los de los días que se han mirado en «Próximos partidos»
+  _otrosDias: new Map(),                         // los de los días que se han mirado en la agenda
   async actualizar() {
     if (!this.activo()) { this._todos = []; this._prestados = []; return this.repartir(); }
     const [ayer, hoy, manana] = [-1, 0, 1].map(n => hoyTexto(new Date(Date.now() + n * 864e5)));
@@ -417,49 +439,64 @@ const Deportes = {
     await this.pedirPrestados();
   },
   /**
-   * Un partido de una competición que no sigues (la NFL de esta noche en DAZN) también merece sus escudos: se piden los
-   * partidos de ese día de esa competición, y solo si la guía los echa. No cuentan para los avisos ni para «lo que sigues».
+   * Un partido de una competición que no sigues (la NFL de esta noche en DAZN) también merece sus escudos. Del fútbol se pide todo el de hoy (y el de
+   * mañana, si la guía echa alguno de otra competición): así también se encuentran los que un canal da sin decir que van en directo. De lo demás, solo
+   * la competición de ese día, y solo si la guía la echa. No cuentan para los avisos ni para «lo que sigues».
    */
   async pedirPrestados() {
     if (!Catalogo.epg?.canales) return;
-    const ahora = Date.now() / 1000, sigo = this.competiciones(), pedir = new Set();
+    const ahora = Date.now() / 1000, sigo = this.competiciones(), pedir = new Set(), futbol = new Set([diaDeESPN(ahora)]);
     for (const p of partidosDeLaGuia(ahora, ahora + 36 * 3600)) {
       const slug = ligaDeLaGuia(p.competicion, p.que);
+      if (deporteGuia(p.competicion, p.que) === "futbol") { if (!sigo[slug]) futbol.add(diaDeESPN(p.ini)); continue; }
       if (!slug || sigo[slug] || this.noExiste(slug)) continue;
       pedir.add(slug + "|" + hoyTexto(new Date(p.ini * 1000)));
       if (deMadrugada(slug)) pedir.add(slug + "|" + hoyTexto(new Date((p.ini - 12 * 3600) * 1000)));
     }
-    if (!pedir.size) return;
-    const listas = await Promise.all([...pedir].slice(0, 24).map(k => this.partidosDia(...k.split("|")).catch(() => [])));
+    const listas = await Promise.all([...[...futbol].map(d => this.futbolDia(d, 3 * 3600e3)), ...[...pedir].slice(0, 24).map(k => this.partidosDia(...k.split("|")))].map(l => l.catch(() => [])));
     const antes = this._prestados.length;
-    this._prestados = sinRepetir(listas.flat());
+    this._prestados = sinRepetir(listas.flat()).filter(p => !sigo[p.liga]);
     if (this._prestados.length || antes) this.repartir();
   },
-  /** Los partidos de hoy y mañana que solo salen en la guía (baloncesto español, balonmano…). */
+  /** Los partidos que solo salen en la guía (baloncesto español, balonmano…), hasta donde llegue: el directo de varios días. */
   propios() {
     if (!this.activo() || !Catalogo.epg?.canales) return [];
     const ahora = Date.now() / 1000;
-    return partidosDeLaGuia(ahora, ahora + 36 * 3600).map(p => this.emparejar(p)).filter(f => f?.propio);
+    return partidosDeLaGuia(ahora, ahora + Guia.DIRECTOS).map(p => this.emparejar(p)).filter(f => f?.propio);
   },
 
-  /** Los días que se pueden mirar en «Próximos partidos»: mañana y los seis siguientes. */
+  /** Los días que tiene la agenda después de hoy: mañana y los seis siguientes. */
   dias: () => Array.from({ length: 7 }, (_, i) => { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() + i + 1); return hoyTexto(d); }),
-  /** Los partidos de un día (de las 6:00 a las 6:00), de lo que sigues: los de tus equipos, los que ya se sabe en qué canal van y los demás; al final, los de otras competiciones que echan tus canales. */
+  /**
+   * Todo lo de un día (de las 6:00 a las 6:00; de hoy, lo que queda): { partidos: [{m, ini, liga, canales, fav, sigo}], otros: [lo que no son partidos: motor, esquí…],
+   * faltan: [qué no se ha podido cargar], fallo: no se ha podido cargar nada }. Se juntan todas las COMPETICIONES (las sigas o no), el resto del fútbol que
+   * tiene ESPN y lo que da la guía de tus canales.
+   */
   async delDia(dia) {
-    const d0 = new Date(dia + "T06:00:00"), desde = d0 / 1000, hasta = desde + 24 * 3600, antes = hoyTexto(new Date(+d0 - 864e5)), luego = hoyTexto(new Date(+d0 + 864e5));
-    let error = null, bien = 0;
-    const slugs = Object.keys(this.competiciones());
-    const listas = await Promise.all(slugs.flatMap(slug => [dia, ...(deMadrugada(slug) ? [antes] : esFutbol(slug) ? [] : [luego])]
-      .map(d => this.partidosDia(slug, d).then(l => { bien++; return l; }, e => { error = e; return []; }))));
-    if (error && !bien) throw error;
-    const suyos = sinRepetir(listas.flat()).filter(f => f.ini >= desde && f.ini < hasta && f.estado !== "post");
+    const d0 = new Date(dia + "T06:00:00"), d1 = new Date(d0), ahora = Date.now() / 1000, esHoy = dia === hoyTexto(); d1.setDate(d1.getDate() + 1);
+    const desde = esHoy ? Math.min(d0 / 1000, ahora - 4 * 3600) : d0 / 1000, hasta = d1 / 1000, dias = [...new Set([diaDeESPN(desde), diaDeESPN(hasta - 1)])];
+    const sigo = this.competiciones(), faltan = new Set();
+    let bien = 0;
+    const de = slug => dias.map(d => this.partidosDia(slug, d).then(l => { bien++; return l; }, () => { faltan.add(COMPETICIONES[slug]?.[0] || slug); return []; }));
+    // El fútbol, todo de una vez; si eso falla, al menos lo que sigues, una a una
+    const futbol = Promise.all(dias.map(d => this.futbolDia(d))).then(l => { bien++; return l; }, () => { faltan.add("otras ligas de fútbol"); return Promise.all(Object.keys(sigo).filter(esFutbol).flatMap(de)); });
+    const listas = !this.activo() ? [] : (await Promise.all([futbol, Promise.all(Object.keys(COMPETICIONES).filter(s => !esFutbol(s) && !this.noExiste(s)).flatMap(de))])).flat();
+    const suyo = m => this.esFavorito(m.local.id, m.deporte) || this.esFavorito(m.visit.id, m.deporte);
+    const suyos = sinRepetir(listas.flat()).filter(f => f.ini >= desde && f.ini < hasta && (f.raro ? sigo[f.liga] || suyo(f) : (f.estado !== "post" && (!esHoy || f.estado === "in" || f.ini > ahora - (f.deporte === "soccer" ? 2.1 : 3) * 3600))));
     for (const f of suyos) this._otrosDias.set(f.id, f);
-    const conGuia = desde < Date.now() / 1000 + 36 * 3600 && Catalogo.epg?.canales ? partidosDeLaGuia(desde, hasta).filter(p => p.ini >= desde) : [];
-    const res = new Map(suyos.map(f => [f.id, { m: f, canales: [] }]));
-    for (const p of conGuia) { const f = this.emparejar(p); if (f) res.set(f.id, { m: f, canales: p.canales }); }
-    const orden = Object.keys(COMPETICIONES), sigo = this.competiciones(), peso = x => (x.fav ? 0 : !sigo[x.m.liga] ? 3 : x.canales.length ? 1 : 2);
-    return [...res.values()].map(x => ({ ...x, ini: x.m.ini, fav: this.esFavorito(x.m.local.id, x.m.deporte) || this.esFavorito(x.m.visit.id, x.m.deporte) }))
-      .sort((a, b) => peso(a) - peso(b) || (peso(a) === 2 ? orden.indexOf(a.m.liga) - orden.indexOf(b.m.liga) : 0) || a.ini - b.ini).slice(0, 40);
+    // Lo que echan tus canales: los de ESPN, con su canal; los que ESPN no tiene (Liga Endesa, ASOBAL…), montados con la guía
+    const res = new Map(suyos.map(f => [f.id, { m: f, ini: f.ini, liga: f.liga, canales: [] }])), otros = [];
+    if (Catalogo.epg?.canales) {
+      for (const p of esHoy ? partidosDeHoy() : partidosDeLaGuia(desde, hasta).filter(x => x.ini >= desde)) {
+        const f = this.activo() && (elDeLaGuia(suyos, p) || this.emparejar(p));
+        if (f) res.set(f.id, { m: f, ini: f.ini, liga: f.propio ? ligaDeLaGuia(p.competicion, p.que) || f.liga : f.liga, canales: p.canales });
+        else otros.push({ canales: p.canales, ini: p.ini, fin: p.fin, t: p.equipos.replace(SEPARA_EQUIPOS, " – "), sub: p.competicion || p.fase, que: familiaDeporte(p.que, p.competicion) || "Otros deportes" });
+      }
+      for (const x of buscarEnGuia(suyos.filter(f => !res.get(f.id).canales.length && !f.raro), esHoy ? ahora : desde, hasta)) res.get(x.f.id).canales = x.canales;
+      otros.push(...otrosDirectos(esHoy ? ahora : desde, hasta).filter(x => esHoy || x.ini >= desde));
+    }
+    return { partidos: [...res.values()].map(x => ({ ...x, fav: suyo(x.m), sigo: !!sigo[x.liga] })).sort((a, b) => a.ini - b.ini), otros: otros.sort((a, b) => a.ini - b.ini),
+      faltan: [...faltan], fallo: this.activo() && !bien };
   },
 
   /** El próximo partido de un equipo tuyo, con lo que ya se sabe (sin pedir nada): el de la guía, el de hoy o mañana, o el último que se trajo. */
@@ -487,10 +524,7 @@ const Deportes = {
   emparejar(p) {
     if (!this.activo()) return null;
     if (this._emparejados.has(p.equipos + p.ini)) return this._emparejados.get(p.equipos + p.ini);
-    const texto = normalizar(p.equipos);
-    // (de haber varios —la liga masculina y la femenina a la vez—, el de hora más parecida)
-    let f = [...this.partidos, ...this._prestados].filter(x => Math.abs(x.ini - p.ini) <= 90 * 60 && equipoEn(x.local, texto) && equipoEn(x.visit, texto))
-      .sort((x, y) => Math.abs(x.ini - p.ini) - Math.abs(y.ini - p.ini))[0] || null;
+    let f = elDeLaGuia([...this.partidos, ...this._prestados], p) || null;
     if (!f && (f = Clubes.partido(p))) this._propios.set(f.id, f);
     this._emparejados.set(p.equipos + p.ini, f);
     return f;
@@ -568,6 +602,15 @@ function fotoDeWikipedia(j, campo) {
 /** El nombre corto de un equipo; si ESPN lo abrevia ("R Sociedad", "C Palace"), el entero. */
 const nombreEquipo = t => { const c = t?.shortDisplayName || t?.displayName || t?.name || "?"; return /(^|\s)\p{L}\.?(\s|$)/u.test(c) && t.displayName ? t.displayName : c; };
 
+const RAROS = { STATUS_POSTPONED: "Aplazado", STATUS_CANCELED: "Cancelado", STATUS_SUSPENDED: "Suspendido", STATUS_ABANDONED: "Suspendido", STATUS_FORFEIT: "No se juega" };
+/** Los partidos de una respuesta. Sin la lista (un error que llega como si estuviera bien) no es «no hay partidos»: que no se guarde. */
+function deLaLista(j) { if (!Array.isArray(j?.events)) throw new Error("los datos de deportes han llegado mal"); return j.events; }
+/** El día en que ESPN apunta un partido: el de Nueva York. De 6:00 a 6:00 de España casi siempre es uno solo (no, en las semanas en que cambia la hora allí y aquí aún no). */
+function diaDeESPN(t) {
+  try { const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date(t * 1000)).map(x => [x.type, x.value])); return `${p.year}-${p.month}-${p.day}`; }
+  catch (e) { return hoyTexto(new Date((t - 6 * 3600) * 1000)); }
+}
+
 /** Un partido de ESPN → { id, ini, estado ("pre" | "in" | "post"), liga, comp, ronda, local, visit, goles, min } */
 function espnPartido(e, slug) {
   const c = e.competitions?.[0] || {};
@@ -579,8 +622,9 @@ function espnPartido(e, slug) {
     const a = (futbol ? [t.displayName, t.shortDisplayName] : [t.displayName, t.location]).filter(x => x && x !== n);
     return { id: +t.id || 0, n, a, l: t.logo || t.logos?.[0]?.href || "", g: +(x.score?.value ?? x.score) || 0, co: t.color || "", co2: t.alternateColor || "" }; };
   const l = eq("home"), v = eq("away");
-  return { id: +e.id, ini: Math.round(new Date(e.date) / 1000), estado: e.status?.type?.state || "pre",
-    liga: slug, deporte: familiaDe(slug), comp: COMPETICIONES[slug]?.[0] || e.season?.name || slug, ronda: e.season?.slug || "",
+  const raro = RAROS[e.status?.type?.name];                                    // (aplazado: ESPN lo da como acabado)
+  return { id: +e.id, ini: Math.round(new Date(e.date) / 1000), estado: e.status?.type?.state || "pre", ...(raro ? { raro } : {}), ...(c.timeValid === false ? { sinHora: 1 } : {}),
+    liga: slug, deporte: familiaDe(slug), comp: COMPETICIONES[slug]?.[0] || c.altGameNote?.split(",")[0] || e.season?.name || "Otras ligas", ronda: e.season?.slug || "",
     local: { id: l.id, n: l.n, a: l.a, l: l.l, co: l.co, co2: l.co2 }, visit: { id: v.id, n: v.n, a: v.a, l: v.l, co: v.co, co2: v.co2 }, goles: [l.g, v.g], min: e.status?.displayClock || "" };
 }
 
@@ -697,6 +741,12 @@ const ALIAS_API_EQUIPOS = { "atletico madrid": ["atleti"], "athletic club": ["at
   "deportivo la coruna": ["deportivo", "depor"], "sporting gijon": ["sporting"], "racing santander": ["racing"],
   "real sociedad": ["la real"], "tottenham hotspur": ["spurs"], "man city": ["manchester city"], "man utd": ["manchester united"],
   "celta vigo": ["rc celta", "celta de vigo"], "turquia": ["turkiye"], "paises bajos": ["holanda"], "chequia": ["republica checa"], "manchester united": ["man united", "man utd"], "manchester city": ["man city"] };
+/** De una lista de partidos de ESPN, el que echa la guía: por los dos equipos y la hora (de haber varios —la liga masculina y la femenina a la vez—, el de
+ *  hora más parecida) o, si un nombre lo escriben de otra forma («Al Nasser» y «Al Nassr»), por el otro, la misma competición y la hora justa. */
+function elDeLaGuia(lista, p) {
+  const texto = normalizar(p.equipos), dif = x => Math.abs(x.ini - p.ini), cerca = lista.filter(x => dif(x) <= 90 * 60).map(x => [x, equipoEn(x.local, texto), equipoEn(x.visit, texto)]), slug = ligaDeLaGuia(p.competicion, p.que);
+  return cerca.filter(([, l, v]) => l && v).sort(([x], [y]) => dif(x) - dif(y))[0]?.[0] || (slug && cerca.find(([x, l, v]) => (l || v) && x.liga === slug && dif(x) <= 25 * 60)?.[0]);
+}
 /** ¿Sale este equipo (de un partido de ESPN) en el texto? Por su nombre o, si los tiene, por los otros. */
 const equipoEn = (eq, texto) => [eq.n, ...(eq.a || [])].some(n => n && equipoEnTexto(n, texto));
 function equipoEnTexto(nombre, texto) {
