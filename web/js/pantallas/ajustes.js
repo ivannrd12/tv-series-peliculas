@@ -84,6 +84,7 @@ function mostrarAjustes() {
       accion("lista", Lista.fuente ? "Cambiar tu lista principal" : "Añadir tu lista", Lista.fuente ? (Lista.fuente.tipo === "url" ? "Desde una dirección" : esc(Lista.fuente.nombre || "Archivo"))
         + (Lista.fuente.fecha ? " · cargada el " + new Date(Lista.fuente.fecha).toLocaleString("es-ES", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "") : ""),
       ES_MOVIL ? accion("mandar-lista", "Mandar mi lista a otro aparato", "A una tele o un ordenador con la app, en la misma Wi‑Fi") : "",
+      Comprobar.puede() && Catalogo.items.some(i => i.t === "Películas" && !i.fu) ? accion("comprobar", "Comprobar por qué no se ve una película", (c => c ? `La última que falló: ${esc((Catalogo.porClave.get(c) || Catalogo.episodios.get(c)?.serie).n)}` : "Prueba unas cuantas y dice qué contesta el servidor")(NoSeVe.ultima())) : "",
       accion("tmdb", "Carátulas y sinopsis: clave de TMDB", { propia: "Usando tu clave", incluida: "Usando la clave incluida en la app" }[ClaveTmdb.origen()] || "Sin clave: pon la tuya (es gratis)"),
     ])}
     ${grupo(ES_TELE ? "Esta tele" : EN_ESCRITORIO ? "Este ordenador" : "Este aparato", [
@@ -221,6 +222,7 @@ const ACCIONES_AJUSTES = {
   "deportes-favoritos": () => elegirEquiposFavoritos(),
   "deportes-competiciones": () => elegirCompeticiones(),
   tmdb: () => pedirClaveTmdb(),
+  comprobar: () => NoSeVe.comprobar(),
   "conexion-detalle": () => detalleConexion(),
   "act-lista": () => hechoEnAjustes(async () => {
     nota("Descargando la lista…");

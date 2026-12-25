@@ -104,6 +104,9 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
     private long inicioFallos;
     private volatile boolean listoAbierto;        // llegó a verse desde que se abrió (también lo mira el hilo de la descarga)
     private final FalloPeli falloPeli = new FalloPeli();       // películas y capítulos: por qué no se abre, y otras vueltas
+    private JSONObject sinManera;                 // no se ha podido ver: { causa, http, texto, archivo } (lo cuenta la web al cerrar)
+    private volatile boolean esHls;               // lo último que ha contestado el servidor es una lista HLS
+    private boolean comoHls;                      // se está abriendo como tal
     private int vaPor = -1;                       // la dirección por la que se ha visto (la app la prueba la primera la próxima vez)
     private int fallosSeguidos;
     // Diagnóstico de cortes: cuántos cortes ha habido en esta sesión y cuándo
@@ -320,12 +323,16 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
                 .setEnableDecoderFallback(true)
                 .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON);
 
+        FuentePaciente.Memoria memoria = new FuentePaciente.Memoria();
+        androidx.media3.datasource.DataSource.Factory red = directo ? http : () -> new FuentePaciente(http.createDataSource(), memoria);
         player = new ExoPlayer.Builder(this, decodificadores)
                 // DefaultDataSource: internet (http) y también archivos del móvil (descargas)
-                .setMediaSourceFactory(new DefaultMediaSourceFactory(new DefaultDataSource.Factory(this, http)).setLoadErrorHandlingPolicy(new DefaultLoadErrorHandlingPolicy() {
+                .setMediaSourceFactory(new DefaultMediaSourceFactory(new DefaultDataSource.Factory(this, red)).setLoadErrorHandlingPolicy(new DefaultLoadErrorHandlingPolicy() {
                     // Una peli que no llega a abrirse: que no insista ExoPlayer por su cuenta (4 veces la misma dirección); lo lleva alFallar
                     @Override public long getRetryDelayMsFor(LoadErrorInfo fallo) {
-                        return directo || listoAbierto ? super.getRetryDelayMsFor(fallo) : C.TIME_UNSET;
+                        if (directo || listoAbierto) return super.getRetryDelayMsFor(fallo);
+                        // (estaba llegando y se ha cortado: seguir por donde iba)
+                        return fallo.errorCount <= 3 && fallo.loadEventInfo.bytesLoaded > 0 && respuestaDe(fallo.exception) == 0 && !(fallo.exception instanceof androidx.media3.common.ParserException) ? 1_000L : C.TIME_UNSET;
                     }
                 }))
                 .setLoadControl(reserva)
@@ -344,9 +351,22 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
 
         player.addAnalyticsListener(new androidx.media3.exoplayer.analytics.AnalyticsListener() {
             @Override public void onBandwidthEstimate(EventTime t, int ms, long bytes, long estimacion) { estimacionRed = estimacion; }
+            @Override public void onLoadError(EventTime t, androidx.media3.exoplayer.source.LoadEventInfo c, androidx.media3.exoplayer.source.MediaLoadData d, java.io.IOException e, boolean cancelada) {
+                // ¿Lo que ha contestado es una lista HLS, aunque la dirección diga .mp4?
+                List<String> tipo = new ArrayList<>();
+                for (java.util.Map.Entry<String, List<String>> x : c.responseHeaders.entrySet()) if ("content-type".equalsIgnoreCase(x.getKey())) tipo = x.getValue();
+                esHls = String.valueOf(c.uri.getPath()).endsWith(".m3u8") || String.valueOf(tipo).toLowerCase(Locale.ROOT).contains("mpegurl");
+            }
         });
         player.addListener(new Player.Listener() {
             @Override public void onPlayerError(PlaybackException error) { alFallar(error); }
+            @Override public void onTracksChanged(Tracks pistas) {
+                // El aparato no sabe con esa imagen: ExoPlayer no da error, pone solo el sonido con la pantalla en negro
+                if (directo || !pistas.containsType(C.TRACK_TYPE_VIDEO) || pistas.isTypeSupported(C.TRACK_TYPE_VIDEO, true)) return;
+                for (Tracks.Group g : pistas.getGroups()) if (g.getType() == C.TRACK_TYPE_VIDEO) falloPeli.formato = formatoVideo(g.getTrackFormat(0));
+                player.stop();
+                noHayManera(PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED);
+            }
             @Override public void onPlaybackStateChanged(int s) {
                 if (s == Player.STATE_ENDED && !directo) { terminado = true; finish(); }
                 if (s == Player.STATE_ENDED && modoGrabado) pasarCorte();
@@ -468,7 +488,7 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
     }
 
     private void abrirNormal(int i, long posMs) {
-        listoAbierto = false;
+        listoAbierto = false; esHls = false;
         intento = i;
         apuntarViendo(true);
         if (gratis && !libre && i == 0) Diagnostico.apuntar("Abriendo " + titulo + " (emisión gratuita oficial: no gasta la cuenta)");
@@ -482,7 +502,7 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
     private MediaItem pieza(int i) {
         String url = urls.get(i);
         MediaItem.Builder item = new MediaItem.Builder().setUri(url);
-        if (url.contains(".m3u8")) item.setMimeType(MimeTypes.APPLICATION_M3U8);
+        if (url.contains(".m3u8") || comoHls) item.setMimeType(MimeTypes.APPLICATION_M3U8);
         else if (directo) item.setMimeType(MimeTypes.VIDEO_MP2T);
         if (!subtitulos.isEmpty()) {
             List<MediaItem.SubtitleConfiguration> l = new ArrayList<>();
@@ -546,10 +566,10 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
             reloj.postDelayed(() -> { if (player != null && !parado) abrirNormal(intento, pos); }, 2000L * fallosSeguidos);      // (parado: se ha salido a otra app; al volver lo abre onStart)
             return;
         }
-        int http = 0;
-        for (Throwable t = error; t != null; t = t.getCause())
-            if (t instanceof HttpDataSource.InvalidResponseCodeException) http = ((HttpDataSource.InvalidResponseCodeException) t).responseCode;
-        falloPeli.apuntar(error.errorCode, http);
+        if (esHls && !comoHls) { comoHls = true; abrirNormal(intento, pos); return; }
+        comoHls = false;
+        int http = respuestaDe(error);
+        falloPeli.apuntar(error.errorCode, http, "certificado".equals(MiraInicio.error(error)));
         Diagnostico.apuntar("No se abre por la dirección " + (intento + 1) + " de " + urls.size() + (http > 0 ? ": el servidor contesta " + http : ""));
         if (intento + 1 < urls.size()) { abrirNormal(intento + 1, pos); avisar(titulo, "Probando en otro servidor…"); return; }
         boolean archivo = !urls.get(0).startsWith("http");
@@ -560,10 +580,32 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
             reloj.postDelayed(() -> { if (player != null && !parado) { falloPeli.olvidar(false); abrirNormal(0, pos); avisar(titulo, "Volviendo a intentarlo…"); } }, espera);
             return;
         }
+        noHayManera(0);
+    }
+
+    /** Se cierra el reproductor y la web dice por qué y qué se puede hacer (pantallas/nosve.js). codigo: 0 si ya está apuntado. */
+    private void noHayManera(int codigo) {
+        if (codigo != 0) { falloPeli.olvidar(true); falloPeli.apuntar(codigo, 0); }
+        boolean archivo = !urls.get(0).startsWith("http");
+        String porque = falloPeli.texto(!libre, archivo);
         if (falloPeli.delTitulo() && !archivo) fallos.add(claveActual());
+        bien.remove(claveActual());
         Diagnostico.apuntar(porque);
-        intento = 0; falloPeli.olvidar(true); player.setMediaItem(pieza(0), pos);          // si se le da a reproducir, todo desde el principio
-        decirFallo(porque);
+        try { sinManera = new JSONObject().put("causa", falloPeli.nombre()).put("http", falloPeli.http()).put("texto", porque).put("archivo", archivo); } catch (Exception ignorado) { }
+        finish();
+    }
+
+    /** Lo que contestó el servidor (404, 403…), o 0 si el fallo es de otra cosa. */
+    private static int respuestaDe(Throwable e) {
+        for (Throwable t = e; t != null; t = t.getCause())
+            if (t instanceof HttpDataSource.InvalidResponseCodeException) return ((HttpDataSource.InvalidResponseCodeException) t).responseCode;
+        return 0;
+    }
+
+    private static String formatoVideo(Format f) {
+        String m = String.valueOf(f.sampleMimeType), c = String.valueOf(f.codecs);
+        return m.equals(MimeTypes.VIDEO_H265) ? "HEVC" + (c.matches("h(vc|ev)1\\.2.*") ? " de 10 bits" : "") : m.equals(MimeTypes.VIDEO_DOLBY_VISION) ? "Dolby Vision" : m.equals(MimeTypes.VIDEO_AV1) ? "AV1"
+                : m.equals(MimeTypes.VIDEO_H264) ? "H.264" + (c.startsWith("avc1.6E") ? " de 10 bits" : "") : m.equals(MimeTypes.VIDEO_MP4V) ? "MPEG-4 antiguo, DivX o XviD" : m.equals(MimeTypes.VIDEO_VP9) ? "VP9" : m.replace("video/", "");
     }
 
     // ------------------------------------------------------------------
@@ -1384,7 +1426,7 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
             r.putExtra("terminado", terminado);
             try {
                 r.putExtra("estado", new JSONObject()
-                        .put("bien", new org.json.JSONArray(bien)).put("fallos", new org.json.JSONArray(fallos)).put("va", vaPor).put("siguiente", irAlSiguiente).toString());
+                        .put("bien", new org.json.JSONArray(bien)).put("fallos", new org.json.JSONArray(fallos)).put("va", vaPor).put("siguiente", irAlSiguiente).put("fallo", sinManera).toString());
             } catch (Exception ignorado) { }
             setResult(RESULT_OK, r);
         }

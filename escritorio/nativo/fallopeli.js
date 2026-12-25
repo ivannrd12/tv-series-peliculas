@@ -11,6 +11,8 @@ const ESPERAS = [3000, 6000, 10000];
 function causaDe(texto) {
   const http = +(/HTTP error (\d{3})|Server returned (\d{3})/i.exec(texto)?.slice(1).find(Boolean) || 0);
   if (http === 404 || http === 410) return { causa: "no_esta", http };
+  // Los paneles IPTV contestan con números propios (509, 551…) cuando no quieren dar el vídeo: no es que estén averiados
+  if (http === 509 || (http > 511 && http < 520) || http > 530) return { causa: "rechazada", http };
   if (http >= 500 || /Server returned 5XX/i.test(texto)) return { causa: "servidor", http };
   if (http >= 400 || /Server returned 4XX/i.test(texto)) return { causa: "rechazada", http };
   if (/Failed to resolve|Could not (resolve|connect)|Timeout was reached|Connection to \S+ failed|Connection (refused|timed out|reset)|Network is unreachable|No route to host|timed out|I\/O error|Input\/output error/i.test(texto)) return { causa: "red", http: 0 };

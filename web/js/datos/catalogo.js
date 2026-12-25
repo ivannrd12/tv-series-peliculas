@@ -45,6 +45,7 @@ const Catalogo = {
       serie.s = `${serie.temps.length}T, ${serie.eps.length} ep`;
       serie.eps.forEach((e, i) => this.episodios.set(e.c, { serie, ep: e, i }));
     }
+    this.pares = null;
     if (paquete.epg?.base || !this.epg.base) this.epg = paquete.epg || { base: 0, canales: {} };
   },
 
@@ -130,6 +131,36 @@ const Catalogo = {
 
   /** "Latino", "Castellano" o "" (la lista no lo dice). Se saca de su grupo y, si no, de su nombre. */
   idioma(i) { return i.idi ??= idiomaDe(i.g) || idiomaDe((i.n.match(/[([|][^)\]|]*[)\]|]|\b(latino|castellano)\b/gi) || []).join(" ")); },
+  /** El mismo título en el otro idioma (o null). Lo es si se llaman igual y son del mismo año, o si llevan el mismo cartel. */
+  otroIdioma(i) {
+    if (!i || i.d || !this.idioma(i)) return null;
+    this.pares ||= this.emparejar();
+    return this.pares.get(i.c) || null;
+  },
+  llaveTitulo: i => i.t[0] + normalizar(i.n.replace(/\[.*?\]|\b(castellano|latino|4k|uhd|hdr|fhd|hd|1080p?|720p?|2160p?)\b/gi, " ")).replace(/[^\p{L}\p{N}]/gu, "") + "|" + (i.a || ""),
+  emparejar() {
+    const pares = new Map(), una = l => { const m = new Map(); for (const i of this.items) if (!i.d) { const k = l(i), idi = k && this.idioma(i); if (idi) { const x = m.get(k) || m.set(k, {}).get(k); (x[idi] ||= []).push(i); } } return m; };
+    // (el cartel: solo los de TMDB, y solo si no hay duda de cuál es cuál)
+    const cartel = i => /^(?:https?:\/\/image\.tmdb\.org\/t\/p\/[^/]+|~)\/?(\w{20,}\.\w+)$/.exec(i.l || "")?.[1];
+    for (const [m, claro] of [[una(i => this.llaveTitulo(i)), false], [una(i => cartel(i) && i.t[0] + cartel(i)), true]])
+      for (const { Castellano: a = [], Latino: b = [] } of m.values()) {
+        const x = a.filter(i => !pares.has(i.c)), y = b.filter(i => !pares.has(i.c));
+        if (claro && (x.length !== 1 || y.length !== 1)) continue;
+        for (let k = 0; k < Math.min(x.length, y.length); k++) { pares.set(x[k].c, y[k]); pares.set(y[k].c, x[k]); }
+      }
+    return pares;
+  },
+  /** Una película que está en los dos idiomas, una sola vez: la castellana (si no está caída), donde saliera la primera. En su ficha se elige. */
+  sinRepetir(items) {
+    const estan = new Set(items.map(i => i.c)), puestas = new Set(), l = [];
+    for (const i of items) {
+      const o = this.otroIdioma(i);
+      if (!o || !estan.has(o.c)) { l.push(i); continue; }
+      const [cast, lat] = this.idioma(i) === "Castellano" ? [i, o] : [o, i], buena = Caidos.es(cast.c) && !Caidos.es(lat.c) ? lat : cast;
+      if (!puestas.has(buena.c)) { puestas.add(buena.c); l.push(buena); }
+    }
+    return l;
+  },
   idiomas(tipo) {
     const cuenta = { Castellano: 0, Latino: 0 };
     for (const i of this.items) if (i.t === tipo && this.idioma(i)) cuenta[this.idioma(i)]++;

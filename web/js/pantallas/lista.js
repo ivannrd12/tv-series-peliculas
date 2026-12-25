@@ -90,12 +90,17 @@ async function pintarQrLista(intento = 0) {
   }
   $("#qr-direccion").textContent = dir;
   try {
-    if (!window.qrcode) await new Promise((ok, mal) => { const s = document.createElement("script");
-      s.src = "js/terceros/qrcode.js"; s.onload = ok; s.onerror = mal; document.head.appendChild(s); });
-    const qr = qrcode(0, "M");                                   // tamaño automático, corrección media
-    qr.addData(dir); qr.make();
-    caja.innerHTML = qr.createSvgTag({ cellSize: 6, margin: 3, scalable: true });
+    caja.innerHTML = await qrDe(dir);
   } catch (e) { caja.remove(); }
+}
+/** Un QR con ese texto (SVG). correccion: M, o L si el texto es largo. */
+async function qrDe(texto, correccion = "M") {
+  if (!window.qrcode) await new Promise((ok, mal) => { const s = document.createElement("script");
+    s.src = "js/terceros/qrcode.js"; s.onload = ok; s.onerror = mal; document.head.appendChild(s); });
+  qrcode.stringToBytes = qrcode.stringToBytesFuncs["UTF-8"];
+  const qr = qrcode(0, correccion);                              // tamaño automático
+  qr.addData(texto); qr.make();
+  return qr.createSvgTag({ cellSize: 6, margin: 3, scalable: true });
 }
 
 /** Tele y ordenador: un móvil ha mandado su lista. */

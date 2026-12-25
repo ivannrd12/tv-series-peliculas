@@ -58,6 +58,7 @@ const estado = {
 function vista(i, extra = {}) {
   const prog = Perfil.progreso(extra.c || i.c), p = i.d ? Catalogo.programa(i.c) : null;
   return Object.assign({ c: i.c, t: i.t, n: i.n, l: i.d ? Catalogo.logo(i) : Catalogo.imagen(i.l), a: i.a, g: i.cat || i.g,
+    lat: !i.d && Catalogo.idioma(i) === "Latino" && !!Catalogo.otroIdioma(i),         // también está en castellano: que se sepa cuál es cuál
     d: i.d, u: i.u, f: Perfil.esFav(i.c), s: i.s, r: i.r, k: Caidos.es(i.c),
     p: prog ? prog.pos / prog.dur : 0, falta: prog ? prog.dur - prog.pos : 0, web: i.u ? "" : i.web,
     // lo que echan ahora: qué es, su foto, por dónde va y cuántos minutos le quedan
@@ -128,7 +129,7 @@ function tarjeta(it) {
   const meta = it.nov || (it.p && queda ? queda[0].toUpperCase() + queda.slice(1) : [it.a, it.r ? "★ " + String(it.r).replace(".", ",") : "", it.s].filter(Boolean).join("  ")) || it.g || "";
   return `<button class="tarjeta cartel" ${clave} aria-label="${esc(it.n)}" data-a="${esc(it.a || "")}">
     ${it.puesto ? `<span class="puesto-n">${it.puesto}</span>` : ""}<div class="caja">${it.l ? "" : cartelLetras(it)}${Img.html(it.l, "", `loading="lazy"`)}
-      ${marcas}${it.nov ? `<span class="etiqueta nueva">${esc(it.nov)}</span>` : ""}
+      ${marcas}${it.nov ? `<span class="etiqueta nueva">${esc(it.nov)}</span>` : it.lat ? `<span class="etiqueta nueva lat">Latino</span>` : ""}
       ${CON_NOMBRE ? `<span class="c-pie"><b class="titulo">${esc(it.n)}</b><small class="meta">${esc(meta)}</small></span>` : ""}${progreso}
     </div></button>`;
 }

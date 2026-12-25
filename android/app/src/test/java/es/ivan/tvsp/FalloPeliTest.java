@@ -8,6 +8,8 @@ public class FalloPeliTest {
         assertEquals(FalloPeli.Causa.NO_ESTA, FalloPeli.de(2004, 404));
         assertEquals(FalloPeli.Causa.RECHAZADA, FalloPeli.de(2004, 403));
         assertEquals(FalloPeli.Causa.SERVIDOR, FalloPeli.de(2004, 502));
+        assertEquals(FalloPeli.Causa.SERVIDOR, FalloPeli.de(2004, 522));
+        for (int panel : new int[]{406, 456, 458, 509, 551}) assertEquals("no está averiado: no quiere", FalloPeli.Causa.RECHAZADA, FalloPeli.de(2004, panel));
         assertEquals(FalloPeli.Causa.RED, FalloPeli.de(2001, 0));
         assertEquals(FalloPeli.Causa.RED, FalloPeli.de(2002, 0));
         assertEquals(FalloPeli.Causa.NO_ES_VIDEO, FalloPeli.de(3003, 0));
@@ -33,5 +35,15 @@ public class FalloPeliTest {
     @Test public void archivoDelAparato() {
         FalloPeli f = new FalloPeli(); f.apuntar(2005, 0);
         assertTrue(f.texto(true, true).contains("archivo"));
+    }
+    @Test public void certificado() {
+        FalloPeli f = new FalloPeli(); f.apuntar(2001, 0, true);
+        assertEquals("certificado", f.nombre()); assertEquals("no se arregla esperando", -1, f.otraVuelta()); assertFalse(f.delTitulo()); assertTrue(f.texto(true, false).contains("certificado"));
+    }
+    @Test public void loQueSeCuentaALaWeb() {
+        FalloPeli f = new FalloPeli(); f.apuntar(2004, 404);
+        assertEquals("no_esta", f.nombre()); assertEquals(404, f.http());
+        f = new FalloPeli(); f.formato = "HEVC de 10 bits"; f.apuntar(4003, 0);
+        assertEquals("formato", f.nombre()); assertTrue(f.texto(true, false).contains("(HEVC de 10 bits)")); assertTrue(f.delTitulo());
     }
 }

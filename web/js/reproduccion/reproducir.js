@@ -160,6 +160,8 @@ window.alSalirDelReproductor = (clave, pos, dur, terminado, resultado) => {
   publicarSeguirViendo();
   if (Catalogo.porClave.get(clave)?.d) Perfil.visto(clave);          // el canal en el que se acabó, aunque se entrara por otro
   if (d?.siguiente && (resultado?.siguiente || (terminado && Ajustes.valores.siguiente))) return reproducirNativo(d.siguiente, 0);
+  // No ha habido manera: por qué, y qué se puede hacer (pantallas/nosve.js)
+  if (resultado?.fallo && d && !d.directo) setTimeout(() => NoSeVe.tras(clave, resultado.fallo), 60);
   // En las secciones todo sigue igual (filtro, sitio, selección); solo cambia lo que va por lo último visto
   if (location.hash.startsWith("#/s/")) { if (estado.filtros.orden === "vistos") refrescarLista(); return; }
   repintarSinMover();                                // repintar "Seguir viendo", etc., en el mismo sitio

@@ -39,6 +39,11 @@ const Meta = {
     if (poster && !i.l) i.l = "~" + poster.replace(/^\//, "");
   },
 
+  /** La misma película en dos idiomas: lo que se sabe de una vale para la otra (y no se pregunta dos veces). */
+  compartir(a, b) {
+    for (const [x, y] of [[a, b], [b, a]]) if (this.datos.get(x.c) && !this.datos.get(y.c)) { this.datos.set(y.c, this.datos.get(x.c)); this.aplicar(y); this.guardarPronto(); }
+  },
+
   async nombresGeneros() {
     if (this.generos) return this.generos;
     const g = new Map();

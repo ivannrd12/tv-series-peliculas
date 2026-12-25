@@ -11,7 +11,7 @@ Eventos.escuchar("catalogo", () => { FilasCine.version = null; });
 function filasCine() {
   const firma = Catalogo.items.length + ":" + Meta.datos.size + ":" + Ajustes.valores.ocultarCaidos + ":" + Diez.hoy?.dia + Diez.hoy?.tmdb;
   if (FilasCine.version === firma) return FilasCine.filas;
-  const pelis = Catalogo.filtrar("Películas"), series = Catalogo.filtrar("Series"), filas = [];
+  const pelis = Catalogo.sinRepetir(Catalogo.filtrar("Películas")), series = Catalogo.sinRepetir(Catalogo.filtrar("Series")), filas = [];        // (en los dos idiomas: una vez; en la ficha se elige)
   const n = (l, orden, k = 24) => Catalogo.ordenar(l, orden).slice(0, k);
   filas.push({ titulo: "Películas recién añadidas", items: n(pelis, "recientes"), ver: "#/s/Películas", nuevas: true });
   const diez = Diez.items();                       // otras cada día (datos/diez.js)
