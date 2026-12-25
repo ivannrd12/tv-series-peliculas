@@ -133,7 +133,7 @@ const Comprobar = {
     const camino = [...new Set(x.saltos.map(s => letras.get(s.a)).filter(Boolean))], formato = [x.video, x.audio].filter(Boolean).join(" + ");
     return [x.http ? `respuesta ${x.http}` : "", x.error ? this.ERROR[x.error] || this.ERROR.red : "",
       x.es === "web" ? `una página web${x.titulo ? `: «${x.titulo}»` : ""}` : x.es === "texto" ? `un texto: «${x.titulo}»` : x.es === "nada" && x.como === "otra_cosa" ? "vacío" : x.como === "bien" ? [x.es === "otro" ? "" : x.es, formato || (x.alFinal ? "índice al final" : "")].filter(Boolean).join(", ") : "",
-      camino.length > 1 ? `servidor ${camino.join(" → ")}` : camino.length ? `servidor ${camino[0]}` : "", x.ms ? `${(x.ms / 1000).toFixed(1).replace(".", ",")} s` : "", x.segunda ? "a la segunda" : ""].filter(Boolean).join(", ");
+      camino.length > 1 ? `servidor ${camino.join(" → ")}` : camino.length ? `servidor ${camino[0]}` : "", x.ms ? `${(x.ms / 1000).toFixed(1).replace(".", ",")}\u00a0s` : "", x.segunda ? "a la segunda" : ""].filter(Boolean).join(", ");
   },
   /** Una frase con lo que pasa. */
   concluir({ filas, lista = {} }) {
@@ -142,7 +142,7 @@ const Comprobar = {
     const porque = l => { const n = {}; for (const f of l) if (f.x.como !== "bien") { const k = f.x.como; n[k] = (n[k] || 0) + 1; } return Object.entries(n).sort((a, b) => b[1] - a[1])[0]?.[0]; };
     const servidor = l => { const s = [...new Set(l.filter(f => f.x.como !== "bien").map(f => this.final(f.x)))]; return s.length === 1 && s[0] ? letras.get(s[0]) : ""; };
     const FRASE = { no_esta: "dice que no las tiene", no_deja: "no deja verlas", falla: "está fallando", no_contesta: "no contesta", otra_cosa: "manda otra cosa en vez del vídeo" };
-    const bloqueo = c => c === "no_contesta" || c === "otra_cosa" ? " Prueba con los datos del móvil en vez de la Wi‑Fi: si así funciona, es tu compañía de internet, que bloquea ese servidor; si tampoco, es cosa del proveedor." : " Es cosa de tu proveedor: enséñale este informe.";
+    const bloqueo = c => c === "no_contesta" || c === "otra_cosa" ? " Pruébala en un móvil con datos, sin la Wi‑Fi: si así va, es tu compañía de internet, que bloquea ese servidor; si tampoco, es cosa del proveedor." : " Es cosa de tu proveedor: enséñale este informe.";
     if (!filas.length) return "No hay ninguna película que probar.";
     if (cambiadas) return `Tu lista estaba vieja: el proveedor ha cambiado de sitio ${cambiadas.toLocaleString("es-ES")} películas. Ya están corregidas: prueba a verla ahora.`;
     const unas = (l, cuales, resto, otros) => { const c = porque(l), s = servidor(l), so = servidor(resto) || letras.get(this.final(resto.find(f => f.x.como === "bien")?.x || { saltos: [] }));
