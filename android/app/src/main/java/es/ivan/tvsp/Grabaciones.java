@@ -109,16 +109,21 @@ public class Grabaciones extends BroadcastReceiver {
         return l.toString();
     }
 
-    /** Al encender el móvil las alarmas se pierden: volver a ponerlas. Lo que se quedó a medias, "cortada". */
+    /**
+     * Volver a poner las alarmas: se pierden al apagar el móvil y cuando Android (o el ahorro de batería) cierra la app del todo.
+     * También al abrir la app. Lo que se quedó «grabando» sin que nadie lo grabe: si el programa sigue, se sigue en el mismo
+     * archivo; si no, «cortada» (antes se quedaba «grabando» para siempre y avisaba de ello cada vez que se ponía algo).
+     */
     static synchronized void reprogramar(Context c) {
         JSONArray l = todas(c);
         long ahora = System.currentTimeMillis();
         for (int i = 0; i < l.length(); i++) {
             JSONObject g = l.optJSONObject(i);
             try {
-                if ("grabando".equals(g.optString("estado"))) g.put("estado", "cortada").put("motivo", "El móvil se apagó");
+                if ("grabando".equals(g.optString("estado")) && !GrabacionServicio.viva())
+                    g.put("estado", g.getLong("fin") > ahora + 60_000 ? "programada" : "cortada").put("motivo", "Android cerró la app o se apagó el móvil");
                 if ("programada".equals(g.optString("estado"))) {
-                    if (g.getLong("fin") <= ahora) g.put("estado", "fallo").put("motivo", "El móvil estaba apagado");
+                    if (g.getLong("fin") <= ahora) g.put("estado", "fallo").put("motivo", "La app o el móvil estaban apagados");
                     else alarma(c, g);
                 }
             } catch (Exception ignorado) { }
@@ -144,6 +149,8 @@ public class Grabaciones extends BroadcastReceiver {
     @Override
     public void onReceive(Context c, Intent i) {
         String id = i.getStringExtra("id");
-        if (id != null) GrabacionServicio.empezar(c, id);
+        if (id == null) return;
+        try { GrabacionServicio.empezar(c, id); }
+        catch (Exception noDeja) { cambiar(c, id, "estado", "fallo"); cambiar(c, id, "motivo", "Android no dejó empezar a grabar"); }
     }
 }

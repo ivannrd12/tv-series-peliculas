@@ -37,6 +37,7 @@ function ponerEnMarcha() {
   enMarcha = true;
   Diez.luego();
   Meta.empezar();                                   // carátulas, sinopsis y notas que falten
+  retomarActualizacion();                           // ¿se quedó una actualización a medias? (Android cierra la app al dar el permiso)
   setTimeout(avisarVersion, 6000);                  // ¿hay una versión nueva de la app?
   setInterval(() => { if (!document.hidden) avisarVersion(); }, 6 * 3600_000);
   setTimeout(() => { Fuentes.actualizar(); Gratis.comprobar().catch(() => {}); }, 8000);      // las demás listas, cada 12 h

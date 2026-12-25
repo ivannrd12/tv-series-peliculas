@@ -62,6 +62,8 @@ public class GrabacionServicio extends Service {
     }
 
     static boolean grabando() { return activo != null && !activo.parar; }
+    /** ¿Hay una en marcha, aunque esté acabando de guardarse? */
+    static boolean viva() { return activo != null; }
 
     @Override public IBinder onBind(Intent i) { return null; }
 
@@ -70,8 +72,13 @@ public class GrabacionServicio extends Service {
         if ("parar".equals(intent != null ? intent.getAction() : null)) { parar(this, "parada"); return START_NOT_STICKY; }
         String id = intent != null ? intent.getStringExtra("id") : null;
         Notification n = notificacion("Preparando la grabación…", "", true);
-        if (Build.VERSION.SDK_INT >= 34) startForeground(NOTI, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC);
-        else startForeground(NOTI, n);
+        try {
+            if (Build.VERSION.SDK_INT >= 34) startForeground(NOTI, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
+            else startForeground(NOTI, n);
+        } catch (Exception noDeja) {
+            if (id != null && activo == null) { Grabaciones.cambiar(this, id, "estado", "fallo"); Grabaciones.cambiar(this, id, "motivo", "Android no dejó empezar a grabar"); }
+            stopSelf(); return START_NOT_STICKY;
+        }
         if (id == null || activo != null) { if (activo == null) stopSelf(); return START_NOT_STICKY; }
         activo = this;
         despierto = ((PowerManager) getSystemService(POWER_SERVICE)).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "tvsp:grabar");
@@ -99,8 +106,9 @@ public class GrabacionServicio extends Service {
     private void grabar(String id) {
         JSONObject g = Grabaciones.buscar(this, id);
         String estadoFinal = "fallo", motivo = "";
+        // Ya está grabada, o la han quitado: no hay nada que hacer (y no se toca cómo quedó)
+        if (g == null || !"programada".equals(g.optString("estado"))) { activo = null; stopForeground(true); stopSelf(); return; }
         try {
-            if (g == null || !"programada".equals(g.optString("estado"))) return;
             long ahora = System.currentTimeMillis();
             long hasta = Math.min(g.getLong("fin") + Grabaciones.DESPUES, ahora + Grabaciones.MAXIMO);
             String titulo = g.optString("titulo"), canal = g.optString("canal");

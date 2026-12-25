@@ -1418,7 +1418,7 @@ def actualizar_app(nav, srv):
     a.pag.click(".dialogo [data-si]"); a.esperar(.3); d = a.js("window.__actualiza")
     R.comprobar("descarga el archivo de este aparato, con su huella", d["url"].endswith("android.apk") and d["sha256"] == "a" * 64)
     a.js("alActualizar('bajando', '42')"); R.comprobar("enseña el progreso", "42" in a.pag.inner_text("#act-texto"))
-    a.js("alActualizar('permiso', '')"); R.comprobar("explica el permiso de Android", "permiso" in a.pag.inner_text("#act-texto") and "seguir" in a.pag.inner_text(".dialogo"))
+    a.js("alActualizar('permiso', '')"); R.comprobar("explica el permiso de Android", "permiso" in a.pag.inner_text("#act-texto") and "sigue sola" in a.pag.inner_text(".dialogo"))
     a.js("alActualizar('error', 'Se ha cortado')"); R.comprobar("un fallo se dice y deja reintentar", "cortado" in a.pag.inner_text("#act-texto") and "Reintentar" in a.pag.inner_text(".dialogo"))
     a.js("cerrarDialogo()"); a.esperar(.4)
     R.comprobar("queda el aviso en Inicio", a.js("!!document.querySelector('[data-version]')"))

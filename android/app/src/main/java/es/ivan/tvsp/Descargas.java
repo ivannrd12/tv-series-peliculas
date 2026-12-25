@@ -22,8 +22,9 @@ import java.io.File;
  * reintenta sola mientras haya Wi‑Fi.
  *
  * Cada descarga se apunta en "descargas" (clave -> datos JSON):
- *   {clave, titulo, sub, ext, imagen, url, archivo, estado, hecho, total}
- *   estado: "cola" | "bajando" | "esperando" (sin Wi‑Fi / reintentando) | "lista" | "error"
+ *   {clave, titulo, sub, ext, imagen, url, otras[], archivo, estado, motivo, hecho, total, t (cuándo se pidió), dur (s), foto}
+ *   estado: "cola" | "bajando" | "esperando" (motivo: wifi, ver, grabar o corte) | "parada" (a mano) | "lista" | "error" (motivo: la frase que se enseña)
+ * Lo tocan a la vez el servicio y la web: siempre por cambiar(), que lee y guarda de una vez (si no, el progreso borraría una pausa).
  */
 public class Descargas {
 
@@ -38,17 +39,52 @@ public class Descargas {
     /** Empieza a descargar. d = {clave, titulo, sub, url, ext, imagen} */
     public void descargar(JSONObject d) throws Exception {
         String clave = d.getString("clave");
-        if (prefs.contains(clave)) return;                          // ya está (o se está bajando)
-        String nombre = clave.replaceAll("[^A-Za-z0-9._-]", "_") + "." + d.optString("ext", "mp4");
+        JSONObject antes = leer(prefs, clave);
+        if (antes != null) {                                        // ya está, o se está bajando. Si dio error (o su archivo ya no está), otra vez por donde iba
+            if (antes.has("id")) estadoViejo(antes);
+            boolean falta = "lista".equals(antes.optString("estado")) && archivo(clave).isEmpty();
+            if (!falta && !"error".equals(antes.optString("estado"))) return;
+            if (!antes.has("id")) {
+                cambiar(prefs, clave, x -> { x.put("url", d.getString("url")).put("otras", d.optJSONArray("otras")).put("estado", "cola").put("motivo", ""); if (falta) x.put("hecho", 0); });
+                DescargaServicio.arrancar(ctx);
+                return;
+            }
+        }
+        // (el número del final: dos títulos que solo cambian en los signos, «¿Qué?» y «¡Qué!», no pueden compartir archivo)
+        String nombre = clave.replaceAll("[^A-Za-z0-9._-]", "_") + "-" + Integer.toHexString(clave.hashCode()) + "." + d.optString("ext", "mp4");
         File carpeta = ctx.getExternalFilesDir(Environment.DIRECTORY_MOVIES);
         if (carpeta != null) carpeta.mkdirs();
         d.put("archivo", new File(carpeta, nombre).getAbsolutePath());
         d.put("estado", "cola");
         d.put("hecho", 0);
         d.put("total", 0);
+        d.put("t", System.currentTimeMillis());
         prefs.edit().putString(clave, d.toString()).apply();
         DescargaServicio.arrancar(ctx);
     }
+
+    /** Dejarla en pausa, o que siga por donde iba (también una que dio error). */
+    public void pausar(String clave, boolean si) {
+        boolean falta = archivo(clave).isEmpty();
+        cambiar(prefs, clave, d -> { if (falta) d.put("estado", si ? "parada" : "cola").put("motivo", ""); });
+        if (si) DescargaServicio.soltar(clave); else DescargaServicio.arrancar(ctx);
+    }
+
+    // --- Leer y guardar una descarga de una vez (el servicio y la web escriben a la vez)
+    interface Cambio { void hacer(JSONObject d) throws Exception; }
+    static JSONObject leer(SharedPreferences p, String clave) {
+        String s = p.getString(clave, null);
+        try { return s == null ? null : new JSONObject(s); } catch (Exception e) { return null; }
+    }
+    /** Devuelve cómo queda, o null si ya no está. */
+    static synchronized JSONObject cambiar(SharedPreferences p, String clave, Cambio que) {
+        JSONObject d = leer(p, clave);
+        if (d == null) return null;
+        try { que.hacer(d); } catch (Exception ignorado) { }
+        p.edit().putString(clave, d.toString()).apply();
+        return d;
+    }
+    private static synchronized void quitar(SharedPreferences p, String clave) { p.edit().remove(clave).apply(); }
 
     /** Al abrir la app: si quedó alguna a medias (p. ej. tras reiniciar el móvil), seguir. */
     public void reanudar() {
@@ -74,11 +110,15 @@ public class Descargas {
                 else {
                     long hecho = d.optLong("hecho"), total = d.optLong("total");
                     String e = d.optString("estado");
-                    d.put("estado", e.equals("cola") ? "bajando" : e.equals("esperando") ? "pausada" : e);
+                    if (e.equals("lista") && !new File(d.optString("archivo")).exists()) { e = "error"; d.put("motivo", "El archivo ya no está en el móvil"); }
+                    if (e.equals("cola")) d.put("motivo", "cola"); else if (e.equals("parada")) d.put("motivo", "mano");
+                    d.put("estado", e.equals("cola") || e.equals("esperando") || e.equals("parada") ? "pausada" : e);
                     d.put("progreso", total > 0 ? (double) hecho / total : 0);
                     d.put("mb", Math.round((total > 0 ? total : hecho) / 1048576.0));
                 }
-                d.remove("url"); d.remove("otras");
+                String foto = d.optString("foto");                 // su carátula, guardada con ella: se ve sin internet
+                if (!foto.isEmpty()) d.put("foto", "/datos/caratulas/" + foto);
+                d.remove("url"); d.remove("otras"); d.remove("archivo");
                 salida.put(d);
             } catch (Exception ignorado) { }
         }
@@ -121,10 +161,19 @@ public class Descargas {
         try {
             JSONObject d = new JSONObject(prefs.getString(clave, "{}"));
             if (d.has("id")) ((DownloadManager) ctx.getSystemService(Context.DOWNLOAD_SERVICE)).remove(d.getLong("id"));
-            prefs.edit().remove(clave).apply();                      // el servicio lo ve y deja de bajarla
+            quitar(prefs, clave);                                    // el servicio lo ve y deja de bajarla
+            DescargaServicio.soltar(clave);
             if (d.has("archivo")) new File(d.getString("archivo")).delete();
+            if (d.has("foto")) new File(caratulas(ctx), d.getString("foto")).delete();
         } catch (Exception ignorado) {
-            prefs.edit().remove(clave).apply();
+            quitar(prefs, clave);
         }
+    }
+
+    /** Las carátulas de lo descargado (la web las pide en /datos/caratulas/). */
+    static File caratulas(Context c) {
+        File f = new File(ListaM3u.carpeta(c), "caratulas");
+        f.mkdirs();
+        return f;
     }
 }

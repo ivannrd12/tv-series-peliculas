@@ -4,7 +4,7 @@ descargas y grabaciones («Guardado») y actualizar la app desde la propia app.
 """
 import json
 
-from pruebas import R, prueba, preparado
+from pruebas import R, prueba, preparado, red_320
 
 # Descargas en todos los estados, como las cuenta Android (Descargas.java) y el ordenador (nativo/descargas.js)
 BAJADAS = """(() => {
@@ -118,3 +118,46 @@ def descargada_desde_todas_partes(nav, srv):
     R.comprobar("sin internet no ofrece un siguiente que no está bajado", a.js("window.__reproducido.sig") == "" and a.js("rep.datos.siguiente") is None, a.js("window.__reproducido.sig"))
     a.js("alSalirDelReproductor(__eps[0], 100, 2400, false, null)"); a.ctx.set_offline(False)
     R.sin_errores(a, "descargada desde todas partes"); a.cerrar()
+
+
+@prueba
+def actualizar_de_un_toque(nav, srv):
+    print("Actualizar: se pulsa una vez; lo de Google y el permiso no son errores")
+    a = preparado(nav); red_320(a)
+    a.js("""window.__pedidas = []; window.__sigue = 0; window.__cancelada = 0; window.__marcha = '';
+      Object.assign(Nativo, { actualizar: j => __pedidas.push(JSON.parse(j)), actualizando: () => __marcha, seguirActualizando: () => __sigue++, cancelarActualizar: () => __cancelada++ })""")
+    texto = lambda: a.js("document.querySelector('.dialogo')?.innerText || ''"); botones = lambda: a.js("[...document.querySelectorAll('.dialogo .dlg-botones button')].map(b => b.innerText)")
+    paso = lambda e, v="": (a.js(f"alActualizar({json.dumps(e)}, {json.dumps(v)})"), a.esperar(.15))
+    a.js("avisarVersion()"); a.esperar(.8); a.pag.click(".dialogo [data-si]"); a.esperar(.3)
+    R.comprobar("pide la versión con su huella", a.js("__pedidas.length") == 1 and a.js("__pedidas[0].version") == "9.1", a.js("__pedidas"))
+    paso("permiso"); R.comprobar("el permiso: qué activar y que sigue sola", "Telón" in texto() and "sigue sola" in texto() and "Abrir esa pantalla" in botones(), texto())
+    a.pag.click(".dialogo [data-b=permiso]"); R.comprobar("y se puede volver a abrir esa pantalla", a.js("__sigue") == 1)
+    paso("bajando", "42"); R.comprobar("dado el permiso, descarga sin pulsar nada", "42 %" in texto() and a.js("__pedidas.length") == 1)
+    paso("instalando"); paso("google", "23"); t = texto()
+    R.comprobar("si Google la para, no es un error", "Google está comprobando la app" in t and "sola" in t and "error" not in t.lower() and "Reintentar" not in botones() and not a.js("!!document.querySelector('#act-texto.error')"), t)
+    a.esperar(2.3); n = int(a.js("document.querySelector('[data-cuenta]').textContent")); R.comprobar("con su cuenta atrás", n in (20, 21, 22), n)
+    paso("preguntando"); R.comprobar("con el aviso de Android delante no se dice que ha fallado", "Actualizar" in texto() and "No se ha" not in texto(), texto())
+    paso("preguntando", "otra"); a.pag.click(".dialogo [data-b=aviso]"); R.comprobar("si se cerró sin contestar, se vuelve a abrir", a.js("__sigue") == 2)
+    paso("cancelada"); R.comprobar("decir que no tampoco es un error", "cuando quieras" in texto() and not a.js("!!document.querySelector('#act-texto.error')") and "Actualizar" in botones(), texto())
+    a.pag.click(".dialogo [data-b=actualizar]"); a.esperar(.3); R.comprobar("y se puede volver a pedir", a.js("__pedidas.length") == 2)
+    paso("error", "Google Play Protect no ha dejado instalarla. <b>x</b>"); R.comprobar("un fallo de verdad: qué hacer, reintentar o a mano", "<b>x</b>" in texto() and botones() == ["Descargar a mano", "Reintentar"], [texto(), botones()])
+    a.pag.click(".dialogo [data-b=otra]"); a.esperar(.3); R.comprobar("reintentar la pide otra vez", a.js("__pedidas.length") == 3)
+    paso("repite", "9"); a.pag.click(".dialogo [data-b=dejar]"); a.esperar(.4); R.comprobar("se puede dejar para luego", a.js("__cancelada") == 1 and not a.js("!!document.querySelector('.dialogo')"))
+    # Android cierra la app al dar el permiso (o por memoria): al volver se ve por dónde va
+    a.js("__marcha = JSON.stringify({ estado: 'google', valor: '12', version: '9.1' }); alVolverALaApp()"); a.esperar(.4)
+    R.comprobar("al volver a la app se ve por dónde va, sin volver a pedirla", "Google está" in texto() and "9.1" in texto() and a.js("__pedidas.length") == 3, texto())
+    a.js("cerrarDialogo()"); a.esperar(.4); a.js("__marcha = JSON.stringify({ estado: 'bajando', valor: '12', version: '9.1' }); alVolverALaApp()"); a.esperar(.3)
+    R.comprobar("pero si solo está bajando no molesta", not a.js("!!document.querySelector('.dialogo')"))
+    a.js("dialogoActualizar()"); a.esperar(.3); R.comprobar("tocar el aviso de Inicio enseña el progreso, no la pide otra vez", "12 %" in texto() and a.js("__pedidas.length") == 3, texto())
+    a.js("cerrarDialogo()"); a.esperar(.4)
+    # Ya instalada: se dice una vez
+    a.js("__marcha = ''; Nativo.version = () => '9.1'; avisarVersion()"); a.esperar(.5)
+    R.comprobar("al abrirse ya actualizada, lo dice", "se ha actualizado a la 9.1" in a.js("document.querySelector('.nota')?.textContent || ''"), a.js("document.querySelector('.nota')?.textContent"))
+    R.comprobar("y solo una vez", a.js("Actualizar.reciente()") == "")
+    R.sin_errores(a, "actualizar de un toque"); a.cerrar()
+    # En la tele, con el mando
+    t = preparado(nav, tele=True); red_320(t); t.js("window.__n = 0; Nativo.actualizar = () => __n++; Nativo.seguirActualizando = () => { window.__s = 1; }; avisarVersion()"); t.esperar(.8)
+    t.pag.keyboard.press("Enter"); t.esperar(.4); t.js("alActualizar('permiso', '')"); t.esperar(.2)
+    R.comprobar("tele: OK en «Actualizar» y el botón que toca queda elegido", t.js("__n") == 1 and t.js("document.activeElement.dataset.b") == "permiso", t.js("document.activeElement.outerHTML"))
+    t.pag.keyboard.press("Enter"); t.js("alActualizar('google', '5')"); t.esperar(.2); R.comprobar("y nunca se queda sin nada elegido", t.js("window.__s") == 1 and t.js("document.activeElement.dataset.b") == "dejar")
+    R.sin_errores(t, "actualizar (tele)"); t.cerrar()

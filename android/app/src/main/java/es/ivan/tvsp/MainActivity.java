@@ -55,6 +55,11 @@ public class MainActivity extends Activity {
     /** La pantalla principal abierta (para que el reproductor le diga cosas a la web), o null. */
     private static MainActivity viva;
 
+    /** ¿Se está viendo esta pantalla? (con el reproductor u otra app encima, no) */
+    static volatile boolean delante;
+    /** La pantalla principal si se está viendo, o null: solo desde ella deja Android abrir otras pantallas. */
+    static MainActivity siDelante() { return delante ? viva : null; }
+
     /** Ejecutar JavaScript en la web (desde el reproductor u otras partes). Si no está abierta, nada. */
     static void ejecutarEnWeb(String js) {
         MainActivity m = viva;
@@ -85,14 +90,12 @@ public class MainActivity extends Activity {
         Actualizador.limpiar(this);
         if (!esTele(this)) {
             try { descargas.reanudar(); } catch (Exception ignorado) { }
+            Grabaciones.reprogramar(this);           // las que Android cortó o cuyas alarmas quitó al cerrar la app
         }
 
-        web = new WebView(this);
-        web.setBackgroundColor(0xFF000000);          // mismo fondo oscuro que la web: sin destello blanco
         // La web va dentro de un marco: el marco deja el hueco de las barras del sistema
-        android.widget.FrameLayout marco = new android.widget.FrameLayout(this);
+        marco = new android.widget.FrameLayout(this);
         marco.setBackgroundColor(0xFF000000);
-        marco.addView(web);
         setContentView(marco);
         // La imagen va de borde a borde, también por debajo de la barra de estado y de la de botones: lo que
         // ocupan se le dice a la web (--barra-t y --barra-b en estilo.css), que deja ese sitio a sus botones.
@@ -113,6 +116,33 @@ public class MainActivity extends Activity {
             return ins;
         });
 
+        montarWeb();
+
+        // En el móvil se ve la barra de estado (hora, batería) sobre el fondo oscuro de la app,
+        // en vez de dejar una franja negra vacía arriba
+        if (!esTele(this)) {
+            getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_FULLSCREEN);
+            getWindow().setStatusBarColor(0xFF000000);
+            getWindow().setNavigationBarColor(0xFF000000);
+        }
+        guardarPendiente(getIntent());
+        if (esTele(this)) {
+            ReceptorService.arrancar(this);       // para recibir lo que manden los móviles
+            ReceptorService.alCambiarPerfiles = () -> runOnUiThread(() -> { if (web != null)
+                web.evaluateJavascript("window.alCambioRemoto && window.alCambioRemoto()", null); });
+            pedirPermisoAbrirSola();
+        }
+        cargarWeb();
+    }
+
+    private android.widget.FrameLayout marco;
+    private long ultimaCaida;
+
+    /** Crea la web (sin cargarla) y la pone en la pantalla. */
+    private void montarWeb() {
+        web = new WebView(this);
+        web.setBackgroundColor(0xFF000000);          // mismo fondo oscuro que la web: sin destello blanco
+        marco.addView(web);
         WebSettings w = web.getSettings();
         w.setJavaScriptEnabled(true);
         w.setDomStorageEnabled(true);                // localStorage e IndexedDB: lista, perfiles, carátulas…
@@ -139,6 +169,22 @@ public class MainActivity extends Activity {
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest pet) {
                 return cargador.shouldInterceptRequest(pet.getUrl());
+            }
+
+            /**
+             * Android ha cerrado la página por falta de memoria (pasa en las teles justas mientras se ve un vídeo).
+             * Sin esto cerraba también la app entera, con el vídeo. Se monta otra y se vuelve a donde se estaba.
+             */
+            @Override
+            public boolean onRenderProcessGone(WebView v, android.webkit.RenderProcessGoneDetail d) {
+                Diagnostico.apuntar("Android ha cerrado la página" + (d != null && d.didCrash() ? " (un fallo)" : " (falta de memoria)") + ": se vuelve a cargar");
+                String donde = v.getUrl();
+                boolean seguidas = System.currentTimeMillis() - ultimaCaida < 20_000;      // dos seguidas: puede ser esa pantalla; a la portada
+                ultimaCaida = System.currentTimeMillis();
+                marco.removeView(v); v.destroy();
+                montarWeb();
+                if (donde != null && donde.startsWith(ORIGEN) && !seguidas) web.loadUrl(donde); else cargarWeb();
+                return true;
             }
 
             /**
@@ -183,22 +229,6 @@ public class MainActivity extends Activity {
 
         // "Nativo" es el puente: desde JavaScript se llama Nativo.reproducir(...), etc.
         web.addJavascriptInterface(new Puente(), "Nativo");
-
-        // En el móvil se ve la barra de estado (hora, batería) sobre el fondo oscuro de la app,
-        // en vez de dejar una franja negra vacía arriba
-        if (!esTele(this)) {
-            getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_FULLSCREEN);
-            getWindow().setStatusBarColor(0xFF000000);
-            getWindow().setNavigationBarColor(0xFF000000);
-        }
-                guardarPendiente(getIntent());
-        if (esTele(this)) {
-            ReceptorService.arrancar(this);       // para recibir lo que manden los móviles
-            ReceptorService.alCambiarPerfiles = () -> runOnUiThread(() -> { if (web != null)
-                web.evaluateJavascript("window.alCambioRemoto && window.alCambioRemoto()", null); });
-            pedirPermisoAbrirSola();
-        }
-        cargarWeb();
     }
 
     /** ¿Estamos en una tele (Google TV / Android TV) o en un móvil? */
@@ -258,6 +288,17 @@ public class MainActivity extends Activity {
                 .show();
     }
 
+    private static boolean notiPedida;
+    /** Android 13+: permiso para las notificaciones. Una vez por arranque: lo piden varias cosas a la vez, y pedirlo cuando
+     *  ya se ha dicho que no dos veces solo hace parpadear la app. En la tele no hay notificaciones. */
+    private void pedirNotificaciones() {
+        runOnUiThread(() -> {
+            if (Build.VERSION.SDK_INT < 33 || notiPedida || esTele(this) || checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) return;
+            notiPedida = true;
+            requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 77);
+        });
+    }
+
     private void cargarWeb() {
         web.loadUrl(ORIGEN + "/web/index.html");
     }
@@ -306,6 +347,14 @@ public class MainActivity extends Activity {
         public String tipoInstalacion() { return "android"; }
         @JavascriptInterface
         public void actualizar(String json) { Actualizador.empezar(MainActivity.this, json); }
+        /** Si hay una a medias (Android pudo cerrar la app): {estado, valor, version} o "". */
+        @JavascriptInterface
+        public String actualizando() { return Actualizador.estado(MainActivity.this); }
+        /** Abrir otra vez la pantalla del permiso o el aviso de Android que se cerró sin contestar. */
+        @JavascriptInterface
+        public void seguirActualizando() { Actualizador.pulsarSeguir(MainActivity.this); }
+        @JavascriptInterface
+        public void cancelarActualizar() { Actualizador.cancelar(MainActivity.this); }
         // --- Tus vídeos (móvil): CarpetaVideos.java y web/js/datos/misvideos.js
         @JavascriptInterface
         public void elegirCarpeta() {
@@ -354,9 +403,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void avisosGol(String json) {
             try {
-                if (new JSONObject(json).optBoolean("activo") && Build.VERSION.SDK_INT >= 33
-                        && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED)
-                    runOnUiThread(() -> requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 80));
+                if (new JSONObject(json).optBoolean("activo")) pedirNotificaciones();
             } catch (Exception ignorado) { }
             Goles.configurar(MainActivity.this, json);
         }
@@ -367,9 +414,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void vigilarCuenta(String json) {
             try {
-                if (new JSONObject(json).optBoolean("activa") && Build.VERSION.SDK_INT >= 33
-                        && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED)
-                    runOnUiThread(() -> requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 79));
+                if (new JSONObject(json).optBoolean("activa")) pedirNotificaciones();
             } catch (Exception ignorado) { }
             VigilaCuenta.configurar(MainActivity.this, json);
         }
@@ -454,9 +499,7 @@ public class MainActivity extends Activity {
         // --- Avisos de partidos y programas ---
         @JavascriptInterface
         public void programarAvisos(String json) {
-            if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
-                    != android.content.pm.PackageManager.PERMISSION_GRANTED && !json.equals("[]"))
-                runOnUiThread(() -> requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 78));
+            if (!json.equals("[]")) pedirNotificaciones();
             Avisos.programar(MainActivity.this, json);
         }
 
@@ -464,13 +507,10 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void descargar(String datosJson) {
             try {
-                // Android 13+: permiso para mostrar la notificación con el progreso
-                if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
-                        != android.content.pm.PackageManager.PERMISSION_GRANTED)
-                    runOnUiThread(() -> requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 77));
+                pedirNotificaciones();                               // (para la del progreso)
                 descargas.descargar(new JSONObject(datosJson));       // con {U} y {P}: se ponen al descargar, no se guardan
                 runOnUiThread(() -> android.widget.Toast.makeText(MainActivity.this,
-                        "Descargando (solo con Wi-Fi). Lo verás en la barra de notificaciones.",
+                        "Descargando con la Wi‑Fi. Está en Lo mío → Guardado.",
                         android.widget.Toast.LENGTH_LONG).show());
             } catch (Exception e) {
                 runOnUiThread(() -> android.widget.Toast.makeText(MainActivity.this,
@@ -488,6 +528,9 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void borrarDescarga(String clave) { descargas.borrar(clave); }
+        /** si: dejarla en pausa; no: que siga por donde iba (también una que dio error). */
+        @JavascriptInterface
+        public void pausarDescarga(String clave, boolean si) { descargas.pausar(clave, si); }
 
         /** Botón del micrófono del buscador: escuchar y devolver el texto a la web. */
         @JavascriptInterface
@@ -616,7 +659,9 @@ public class MainActivity extends Activity {
                 web.evaluateJavascript("window.alOirVoz && window.alOirVoz(" + JSONObject.quote(oido.get(0)) + ")", null);
             return;
         }
-        if (peticion != PEDIR_VIDEO || datos == null) return;
+        if (peticion != PEDIR_VIDEO) return;
+        web.postDelayed(() -> { if (delante) Actualizador.alVolver(this); }, 800);      // (esperaba a que se cerrase el vídeo; con la ventana flotante no pasa por onResume)
+        if (datos == null) return;
         String js = "window.alSalirDelReproductor && window.alSalirDelReproductor("
                 + JSONObject.quote(datos.getStringExtra("clave")) + ","
                 + datos.getLongExtra("pos", 0) + ","
@@ -660,10 +705,17 @@ public class MainActivity extends Activity {
         return super.onKeyDown(tecla, evento);
     }
 
-    @Override protected void onDestroy() { if (viva == this) viva = null; super.onDestroy(); }
-    @Override protected void onPause()  { super.onPause();  web.onPause(); Mando.yaNoEstaDelante(this); Avisos.alSonar = null; }
+    @Override protected void onDestroy() {
+        if (viva == this) { viva = null; delante = false; ReceptorService.alCambiarPerfiles = null; }      // (si ya hay otra abierta, son suyos)
+        super.onDestroy();
+        // En la tele la app sigue viva para recibir del móvil: sin esto, la página cerrada seguía trabajando y ocupando memoria
+        marco.removeAllViews();
+        web.destroy();
+    }
+    @Override protected void onPause()  { super.onPause();  delante = false; web.onPause(); Mando.yaNoEstaDelante(this); Avisos.alSonar = null; }
     @Override protected void onResume() {
         super.onResume();
+        delante = true;
         Mando.estaDelante(this);
         Avisos.alSonar = () -> runOnUiThread(() -> web.evaluateJavascript("window.alSonarAviso && window.alSonarAviso()", null));
         web.onResume();
@@ -673,6 +725,7 @@ public class MainActivity extends Activity {
             web.requestFocus();
             web.invalidate();
             web.evaluateJavascript("window.alVolverALaApp && window.alVolverALaApp()", null);
+            if (delante) Actualizador.alVolver(this);        // ¿una actualización a medias? (permiso dado, aviso de Android cerrado…)
         }, 150);
     }
 }

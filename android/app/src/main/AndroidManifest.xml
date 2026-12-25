@@ -14,8 +14,6 @@
          y poder abrir la app sola ("Mostrar sobre otras apps") -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
-    <!-- Descargas propias (pelis y capítulos para ver sin conexión) -->
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Grabaciones: empezar a la hora exacta aunque el móvil esté en reposo -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
@@ -41,11 +39,13 @@
         android:theme="@android:style/Theme.DeviceDefault.NoActionBar.Fullscreen">
 
         <!-- Pantalla principal: la web con carátulas, secciones y fichas -->
+        <!-- configChanges: todo lo que puede cambiar con la app abierta (modo oscuro automático, pantalla partida, la resolución de la tele…).
+             Lo que falte aquí hace que Android cierre la pantalla y la abra otra vez desde el principio -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
             android:launchMode="singleTask"
-            android:configChanges="orientation|screenSize|screenLayout|keyboard|keyboardHidden|navigation">
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|fontScale|fontWeightAdjustment|uiMode|colorMode|locale|layoutDirection|keyboard|keyboardHidden|navigation|touchscreen|mcc|mnc">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -61,13 +61,19 @@
             android:exported="false"
             android:supportsPictureInPicture="true"
             android:resizeableActivity="true"
-            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation" />
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|fontScale|fontWeightAdjustment|uiMode|colorMode|locale|layoutDirection|keyboard|keyboardHidden|navigation|touchscreen|mcc|mnc" />
 
-        <!-- Receptor de la tele (puerto 8738): lo que mandan los móviles -->
+        <!-- Servicios en segundo plano. Son «specialUse» y no «dataSync»: desde Android 15 los dataSync tienen 6 horas al día entre
+             todos, y al pasarse Android cierra la app (una tarde de partidos con descargas llega) -->
         <service
             android:name=".DescargaServicio"
             android:exported="false"
-            android:foregroundServiceType="dataSync" />
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Descargar vídeos para verlos sin internet" />
+        </service>
+        <!-- Receptor de la tele (puerto 8738): lo que mandan los móviles -->
         <service
             android:name=".ReceptorService"
             android:exported="false"
@@ -82,7 +88,11 @@
         <service
             android:name=".GrabacionServicio"
             android:exported="false"
-            android:foregroundServiceType="dataSync" />
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Grabar un programa a su hora" />
+        </service>
 
         <!-- Recordatorios de partidos y programas -->
         <receiver android:name=".Avisos" android:exported="false" />
@@ -92,7 +102,11 @@
         <service
             android:name=".GolesServicio"
             android:exported="false"
-            android:foregroundServiceType="dataSync" />
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Avisar de los goles mientras se juegan los partidos" />
+        </service>
 
         <!-- Lo que contesta el instalador de Android al actualizar -->
         <receiver android:name=".Actualizador" android:exported="false" />

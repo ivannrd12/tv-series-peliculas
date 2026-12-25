@@ -37,12 +37,22 @@ const Actualizar = {
   /** La versión que se puede instalar ya (o null si esta es la última). */
   nueva() { const s = this.sabida; return s?.v && s.tipo === this.tipo() && this.mayor(s.v.version, Nativo.version()) ? s.v : null; },
 
+  /** Si hay una a medias, por dónde va: { estado, valor, version } (o null). */
+  enMarcha() { try { return (EN_APP && Nativo.actualizando && JSON.parse(Nativo.actualizando() || "null")) || null; } catch (e) { return null; } },
+  /** La versión a la que se acaba de pasar, una sola vez (o ""): la que se ofrecía ya es la que hay. */
+  reciente() {
+    const s = this.sabida;
+    if (!s?.v || s.dicha || s.tipo !== this.tipo() || s.v.version !== Nativo.version()) return "";
+    localStorage.setItem("version-nueva", JSON.stringify({ ...s, dicha: 1 }));
+    return s.v.version;
+  },
+
   async mirar(forzar = false) {
     if (!this.puede()) return null;
     const s = this.sabida;
     if (forzar || !s || Date.now() - s.t > 12 * 3600e3) {
       const v = this.leer(JSON.parse(await pedirSinNavegador(this.API, { Accept: "application/vnd.github+json", "User-Agent": "TVSP" })));
-      localStorage.setItem("version-nueva", JSON.stringify({ t: Date.now(), tipo: this.tipo(), v }));
+      localStorage.setItem("version-nueva", JSON.stringify({ t: Date.now(), tipo: this.tipo(), v, ...(v?.version === Nativo.version() ? { dicha: 1 } : {}) }));
       Eventos.lanzar("version");
     }
     return this.nueva();

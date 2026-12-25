@@ -10,6 +10,7 @@
      seguirViendo(json)                                   «Seguir viendo» de Google TV
      descargar(json) descargas() descargada(c) borrarDescarga(c) pausarDescarga(c, si)   descargas (móvil y ordenador)
      programarAvisos(json)                                avisos (móvil)
+     actualizar(json) actualizando() seguirActualizando() cancelarActualizar()   actualizar la app (→ alActualizar)
      voz() diagnostico()
      abrirAlEncender() ponerAbrirAlEncender(si)           arrancar con el sistema (solo ordenador)
 
@@ -31,6 +32,7 @@ window.alVolverALaApp = () => {
   document.body.style.transform = "translateZ(0)";                 // obliga a redibujar la pantalla
   requestAnimationFrame(() => { document.body.style.transform = ""; });
   if (conTeclado() && !reproductorAbierto()) restaurarFoco();
+  if (!$(".dialogo-capa")) retomarActualizacion(true);                // una actualización a medias: por dónde va
 };
 
 /** Tele: otro aparato ha cambiado algo de los perfiles (lo avisa su caja): ponerse al día ya. */

@@ -42,8 +42,10 @@ public class GolesServicio extends Service {
         Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(this, "goles-siguiendo") : new Notification.Builder(this);
         Notification n = b.setSmallIcon(R.drawable.ic_telon).setContentTitle("Siguiendo los partidos de tus equipos")
                 .setContentText("Te avisaré de los goles (Ajustes → Deportes para quitarlo)").setOngoing(true).build();
-        if (Build.VERSION.SDK_INT >= 34) startForeground(NOTI, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC);
-        else startForeground(NOTI, n);
+        try {
+            if (Build.VERSION.SDK_INT >= 34) startForeground(NOTI, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
+            else startForeground(NOTI, n);
+        } catch (Exception noDeja) { Goles.programar(this, 2 * 60_000L); stopSelf(); return START_NOT_STICKY; }      // con alarma
         if (activo != null) return START_NOT_STICKY;
         activo = this;
         despierto = ((PowerManager) getSystemService(POWER_SERVICE)).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "tvsp:goles");
