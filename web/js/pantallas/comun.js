@@ -301,10 +301,15 @@ function marco(titulo, conAtras = false, { cartel = false, buscar = "" } = {}) {
   estado.rutaPintada = location.hash;
   return nuevo;
 }
+/** Un botón de una tira que se desliza, a la vista: solo se mueve la tira (scrollIntoView movería también la página, y en la tele se perdía lo elegido). */
+function aLaVista(b) {
+  const t = b.parentElement;
+  if (b.offsetLeft + b.offsetWidth > t.scrollLeft + t.clientWidth || b.offsetLeft < t.scrollLeft) t.scrollLeft = b.offsetLeft - 40;
+}
 /** La raya roja se desliza de una pestaña a otra. */
 function moverRaya(sub) {
   const b = sub.querySelector(".activo"), r = sub.querySelector(".raya");
-  if (b && r) { r.style.transform = `translateX(${b.offsetLeft}px) scaleX(${b.offsetWidth / 100})`; b.scrollIntoView?.({ block: "nearest", inline: "nearest" }); }
+  if (b && r) { r.style.transform = `translateX(${b.offsetLeft}px) scaleX(${b.offsetWidth / 100})`; aLaVista(b); }
 }
 
 /** Ordenador: flechas a los lados de cada fila para moverla con el ratón (en el móvil se desliza y en la tele se va con el mando). */

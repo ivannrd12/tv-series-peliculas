@@ -97,7 +97,8 @@ def agenda_guia(nav, srv):
     R.sin_errores(a, "directos de la guía"); a.cerrar()
 
 
-ESPN = """(() => { const s = (d, h, m = 0) => { const x = new Date(); x.setHours(h, m, 0, 0); return Math.floor(x / 1000) + d * 86400; };
+ESPN = """(() => { Baloncesto.partidosDia = async () => { if (window.__espnFalla === 'espn' || window.__espnMal) throw new Error('nada'); return []; };       // (el baloncesto, en pruebas_acb.py)
+  const s = (d, h, m = 0) => { const x = new Date(); x.setHours(h, m, 0, 0); return Math.floor(x / 1000) + d * 86400; };
   window.__iniPartido = 1e6; window.__iniNba = 1e6; window.__iniNba2 = 1e6;        // (los de siempre de las pruebas, fuera)
   window.__espn = { 'esp.1': [[1, s(1, 21), [529, 'Barcelona'], [97, 'Osasuna']], [2, s(1, 18, 30), [533, 'Villarreal'], [546, 'Getafe']]], 'uefa.champions': [[3, s(3, 21), [529, 'Barcelona'], [364, 'Liverpool']]],
     'eng.1': [[11, s(1, 13, 30), [362, 'Aston Villa'], [357, 'Leeds United']], [12, s(1, 16), [368, 'Everton'], [366, 'Sunderland']], [13, s(1, 21), [361, 'Newcastle'], [382, 'Manchester City']]],

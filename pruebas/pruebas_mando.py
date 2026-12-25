@@ -110,7 +110,7 @@ def mando_recorrido(nav, srv):
 
     # Las ventanitas: al abrirlas hay algo elegido, se llega a todo y las flechas no se salen
     a.ir("#/s/Deportes", 1); a.js("Ajustes.poner('desarrollador', true)")
-    for abre, nombre in (("elegirEquiposFavoritos()", "elegir equipos"), ("elegirCompeticiones()", "elegir competiciones"), ("Proximos.abrir()", "próximos días"), ("elegirAjuste('tamano', 'Tamaño')", "un ajuste"),
+    for abre, nombre in (("elegirEquiposFavoritos()", "elegir equipos"), ("elegirCompeticiones()", "elegir competiciones"), ("Agenda.abrir()", "agenda"), ("elegirAjuste('tamano', 'Tamaño')", "un ajuste"),
                          ("abrirMenu(document.querySelector('#rejilla .tarjeta'))", "menú de un canal"), ("dialogoPrograma(Catalogo.items.find(i => i.d), Catalogo.epg.base + 12000, 'Algo', () => {})", "un programa"),
                          ("preguntarConexion('x')", "cuenta en uso"), ("pedirTexto('Nombre', 'Nombre', '', () => {})", "escribir"), ("elegirAvatar(Perfil.ficha)", "avatar"), ("Bienvenida.abrir()", "bienvenida"),
                          ("confirmar('Borrar', 'x', 'Borrar', () => {})", "confirmar"), ("pedirClaveTmdb()", "clave de TMDB"), ("ACCIONES_AJUSTES.diagnostico()", "diagnóstico"), ("detalleConexion()", "conexión")):

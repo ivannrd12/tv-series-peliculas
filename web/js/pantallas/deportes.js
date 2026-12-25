@@ -54,7 +54,7 @@ const Agenda = {
     this.dia = dia;
     s.querySelectorAll("[data-dia]").forEach(b => b.classList.toggle("activo", b.dataset.dia === dia));
     const b = s.querySelector(`[data-dia="${dia}"]`), tira = b.parentElement, caja = s.querySelector(".px-caja");
-    if (b.offsetLeft + b.offsetWidth > tira.scrollLeft + tira.clientWidth || b.offsetLeft < tira.scrollLeft) tira.scrollLeft = b.offsetLeft - 40;
+    aLaVista(b);
     caja.classList.add("cargando-dia");
     const d = await this.traer(dia).catch(e => { console.error(e); return { partidos: [], otros: [], faltan: [], fallo: true }; });
     if (!s.isConnected || this.dia !== dia) return null;

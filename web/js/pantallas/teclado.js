@@ -143,8 +143,11 @@ function seleccionar(e) {
   // (en el ordenador, lo mismo con la zona de contenido, que es la que se desplaza)
   if (conTeclado() && e.closest("#contenido")) {
     const c = modoTele() ? window : $("#contenido");
-    if (esExtremo(e, "previousElementSibling")) c.scrollTo({ top: 0 });
-    else if (esExtremo(e, "nextElementSibling")) c.scrollTo({ top: 1e7 });
+    const alBorde = esExtremo(e, "previousElementSibling") ? 0 : esExtremo(e, "nextElementSibling") ? 1e7 : -1;
+    if (alBorde < 0) return;
+    c.scrollTo({ top: alBorde });
+    const r = e.getBoundingClientRect();
+    if (r.top < 0 || r.bottom > innerHeight) e.scrollIntoView({ block: "nearest", inline: "nearest" });        // (lo primero puede estar muy abajo, con cosas encima que no se eligen)
   }
 }
 /** ¿Es lo primero (o lo último) que se puede elegir de la pantalla? Se mira lo que tiene antes (o después), no la lista entera. */
