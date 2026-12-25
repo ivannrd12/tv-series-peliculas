@@ -63,6 +63,7 @@ instalador de Windows; su código está en github.com/mpv-player/mpv), [Electron
 (MIT), [ExoPlayer/Media3](https://developer.android.com/media/media3) (Apache 2.0), el decodificador
 FFmpeg de [Jellyfin](https://github.com/jellyfin/jellyfin-androidx-media) (FFmpeg, LGPL/GPL), qrcode.js (MIT) y
 hls.js (Apache 2.0). Datos de [TMDB](https://www.themoviedb.org) (esta app usa su API pero no está
-respaldada ni certificada por TMDB), de JustWatch (a través de TMDB) y de ESPN. Direcciones de canales en abierto de
+respaldada ni certificada por TMDB), de JustWatch (a través de TMDB), de ESPN, de acb.com y de
+la EuroLeague; escudos y fotos de estadios, también de Wikipedia. Los nombres y escudos son de sus clubes y ligas, que no tienen relación con esta app. Direcciones de canales en abierto de
 [TDTChannels](https://github.com/LaQuay/TDTChannels) y [Free-TV/IPTV](https://github.com/Free-TV/IPTV). Letra
 [Archivo](https://github.com/Omnibus-Type/Archivo) (OFL) e iconos [Phosphor](https://phosphoricons.com) (MIT).
