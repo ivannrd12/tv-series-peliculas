@@ -290,7 +290,7 @@ function elegirCompeticiones() {
   const pintar = (filtro = "") => {
     const f = normalizar(filtro), grupos = {};
     for (const [id, [n, g]] of Object.entries(COMPETICIONES))
-      if ((!f || normalizar(n).includes(f)) && !Deportes.noExiste(id)) (grupos[g] = grupos[g] || []).push(fila(id, n));
+      if ((!f || normalizar(`${n} ${g} ${id}`).includes(f)) && !Deportes.noExiste(id)) (grupos[g] = grupos[g] || []).push(fila(id, n));
     $(".lista-equipos").innerHTML = Object.entries(grupos).map(([g, l]) => `<h4>${esc(g)}</h4>${l.join("")}`).join("") || "<p>Ninguna con ese nombre</p>";
     $(".lista-equipos").querySelectorAll(".comp-fila").forEach(b => b.onclick = () => {
       const id = b.dataset.id;

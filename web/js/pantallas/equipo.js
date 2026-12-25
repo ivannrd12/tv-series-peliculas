@@ -16,7 +16,7 @@
    equipos) y desde el escudo en la ficha de un partido. Los datos: datos/deportes.js.
    ============================================================================= */
 
-/** Un club de los que solo se conocen por la guía (baloncesto español, balonmano, fútbol sala: datos/clubes.js). */
+/** Un club de los que solo se conocen por la guía (balonmano, fútbol sala…: datos/clubes.js), o de baloncesto si su liga no contesta. */
 function fichaClub(c, id) {
   const e = Clubes.lista().find(x => x.id === id);
   if (!e) { c.innerHTML = vacioHTML("trofeo", "No se encuentra este equipo", "Puede que el enlace sea de otra versión.", "Ver los partidos", "#/s/Deportes"); return; }
@@ -44,12 +44,13 @@ async function mostrarEquipo(clave) {
   estado.seccion = "Partido";
   const c = marco(sabido ? sabido.n : "Equipo", true, { cartel: true }), ruta = location.hash;
   const sigue = () => location.hash === ruta && document.contains(c);          // ¿se sigue en esta pantalla?
-  if (dep === "club") return fichaClub(c, id);
+  if (dep === "club" && !Object.keys(Baloncesto.deClub(id)).length) return fichaClub(c, id);
   c.innerHTML = `<div class="cargando arriba"><span class="girando"></span></div>`;
   let d;
   try { d = await Deportes.delEquipo(id, dep); }
-  catch (e) { if (sigue()) c.innerHTML = vacioHTML("trofeo", "No se han podido cargar los datos", "Comprueba tu conexión y vuelve a entrar."); return; }
+  catch (e) { if (sigue() && dep === "club") return fichaClub(c, id); if (sigue()) c.innerHTML = vacioHTML("trofeo", "No se han podido cargar los datos", "Comprueba tu conexión y vuelve a entrar."); return; }
   if (!sigue()) return;
+  if (dep === "club" && (!d.equipo || !d.comps.some(k => k.fila))) return fichaClub(c, id);
   if (!d.equipo || !d.comps.length) {
     c.innerHTML = vacioHTML("trofeo", "No sigues su competición", "Elige la competición en la que juega este equipo para ver sus partidos y su clasificación.", "Ir a Ajustes", "#/ajustes");
     return;

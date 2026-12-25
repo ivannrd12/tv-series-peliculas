@@ -161,7 +161,8 @@ async function mostrarPartido(id, pedido = false) {
     }).join("")}</ul>` : `<p class="fp-nota">No se han enfrentado ${futbol ? "en los últimos años" : "todavía esta temporada"}.</p>`);
   }).catch(e => poner("#fp-h2h", `<p class="fp-nota">No se pudieron cargar (${esc(e.message)}).</p>`));
 
-  Deportes.alineaciones(f).then(l => {
+  if (Baloncesto.tiene(f.liga)) poner("#fp-alin", "");              // sus fuentes no dan los quintetos
+  else Deportes.alineaciones(f).then(l => {
     if (!l.length) return poner("#fp-alin", `<p class="fp-nota">Salen unos 40 minutos antes del partido${f.ini - ahora > 75 * 60 ? ` (sobre las ${hora(f.ini - 40 * 60)})` : ""}.</p>`);
     const eq = x => x.equipo === f.local.id ? f.local : f.visit;
     poner("#fp-alin", `<div class="fp-alineaciones">${l.map(x => `<div><h3><img src="${esc(logoEquipo(eq(x)))}" alt="" onerror="this.remove()">${esc(eq(x).n)} <small>${esc(x.formacion)}</small></h3>
@@ -253,6 +254,7 @@ function textoRonda(r) {
 /** De la descripción de la API a algo corto en español. (ESPN mezcla inglés y español, incluso en la misma tabla.) */
 function zonaCorta(d) {
   d = String(d || "");
+  if (/por el t[ií]tulo/i.test(d)) return "playoff";                                 // Liga Endesa: los ocho primeros
   if (/champions/i.test(d)) return "Champions";
   if (/europa league/i.test(d)) return "Europa League";
   if (/conference/i.test(d)) return "Conference";
@@ -307,7 +309,7 @@ function tablaHTML(tabla, marcar = [], futbol = true) {
   return `<div class="fp-tabla-caja" tabindex="0"><table class="fp-tabla">
     <thead><tr><th><span class="leido">Puesto</span></th><th><span class="leido">Escudo</span></th><th class="izq">Equipo</th>${cab}</tr></thead>
     <tbody>${tabla.map(r => {
-      const titulo = !futbol && r.grupo !== grupo ? `<tr class="fp-grupo"><td colspan="6">${esc(r.grupo)}</td></tr>` : "";
+      const titulo = !futbol && r.grupo && r.grupo !== grupo ? `<tr class="fp-grupo"><td colspan="6">${esc(r.grupo)}</td></tr>` : "";
       grupo = r.grupo;
       const datos = futbol ? `<td>${r.pj}</td><td>${r.g}</td><td>${r.e}</td><td>${r.p}</td><td class="ancha">${r.gf}</td><td class="ancha">${r.gc}</td><td>${r.dg > 0 ? "+" : ""}${r.dg}</td><td><b>${r.pts}</b></td>`
         : `<td><b>${r.g}</b></td><td>${r.p}</td><td>${(r.pct || 0).toFixed(3).replace(/^0/, "")}</td>`;

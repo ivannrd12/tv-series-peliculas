@@ -124,7 +124,15 @@ window.Nativo = {
   borrarHistorialCuenta: () => { window.__historial = []; },
   // Proveedor IPTV falso (player_api.php): window.__proveedor = { enUso, maximo, caduca (s) } o null = no lo ofrece
   // ESPN simulado (deportes.js): window.__apiLlamadas cuenta las peticiones
-  pedirWeb: (id, url) => url.includes('site.api.espn.com') ? setTimeout(() => {
+  // Otras fuentes de deportes (acb.com, EuroLeague, Wikipedia): window.__fuera = { 'acb.com': texto o url => texto }; sin ella, no contestan
+  _deFuera: (id, url) => {
+    const F = window.__fuera || {}, k = Object.keys(F).find(x => url.includes(x));
+    if (!k && !/acb\\.com|euroleague/.test(url)) return false;
+    (window.__fueraPedidas = window.__fueraPedidas || []).push(url);
+    setTimeout(() => { const r = k ? (typeof F[k] === 'function' ? F[k](url) : F[k]) : null; alRespuestaWeb(id, r != null, r ?? 'HTTP 404'); }, 30);
+    return true;
+  },
+  pedirWeb: (id, url) => window.Nativo._deFuera(id, url) ? 0 : url.includes('site.api.espn.com') ? setTimeout(() => {
     window.__apiLlamadas = (window.__apiLlamadas || 0) + 1;
     const COLORES = { 529: ['a50044', '004d98'], 541: ['febe10', 'ffffff'], 9: ['1d428a', 'ffc72c'], 21: ['1d1160', 'e56020'] };
     const eq = (id, n) => ({ id: String(id), displayName: n, shortDisplayName: n, color: (COLORES[id] || [])[0], alternateColor: (COLORES[id] || [])[1] });
@@ -205,7 +213,7 @@ window.Nativo = {
     alRespuestaWeb(id, true, JSON.stringify(r));
   }, 30) : NATIVO_PEDIR_WEB(id, url),
   // Wikipedia simulada: en la española, la «foto» del Camp Nou es un mapa; la buena está en la inglesa
-  pedirWebCon: (id, url) => setTimeout(() => alRespuestaWeb(id, true, JSON.stringify(!url.includes('Camp') ? {} : { query: { pages: {
+  pedirWebCon: (id, url) => window.Nativo._deFuera(id, url) || setTimeout(() => alRespuestaWeb(id, true, JSON.stringify(!url.includes('Camp') ? {} : { query: { pages: {
     1: { pageid: 1, index: 1, title: 'Camp Nou', description: url.includes('//es.') ? 'estadio de fútbol en Barcelona' : 'Football stadium in Barcelona',
       pageimage: url.includes('//es.') ? 'Location_map_Barcelona.png' : 'Camp_Nou_aerial.jpg', thumbnail: { source: 'https://a.espncdn.com/campo.svg', width: 1280 } },
     2: { pageid: 2, index: 2, title: 'Estación de Camp Nou', description: 'estación de metro', pageimage: 'Metro.jpg', thumbnail: { source: 'https://a.espncdn.com/metro.svg', width: 1280 } } } } })), 30),
@@ -244,6 +252,10 @@ class Aparato:
         # Escudos y logos de ESPN: un dibujo cualquiera (sin red en las pruebas)
         self.ctx.route("https://a.espncdn.com/**", lambda r: r.fulfill(status=200, content_type="image/svg+xml",
                        body='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><circle cx="5" cy="5" r="5" fill="#888"/></svg>'))
+        # Los escudos de verdad de los demás clubes (escudos.js), igual; "/falla/" es uno que ya no está
+        for sitio in ("https://static.acb.com/**", "https://media-cdn.incrowdsports.com/**", "https://media-cdn.cortextech.io/**", "https://thumb.wikimedia.org/**", "https://upload.wikimedia.org/**"):
+            self.ctx.route(sitio, lambda r: r.fulfill(status=404) if "/falla/" in r.request.url else r.fulfill(status=200, content_type="image/svg+xml",
+                           body='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><path d="M1 1h8v5L5 9.5 1 6z" fill="#3a7"/></svg>'))
         self.pag = self.ctx.new_page()
         self.errores = []
         self.pag.on("pageerror", lambda e: self.errores.append(str(e)))

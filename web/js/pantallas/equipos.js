@@ -72,7 +72,7 @@ function avisosDeEquipo(e, alCerrar) {
   const cuerpo = () => `<div class="dlg-equipo">${Img.html(logoEquipo(e))}<div><h3>${esc(e.n)}</h3><p>${avisaDe(e) ? "Te avisa de sus partidos" : "No te avisa de sus partidos"}</p></div></div>
     <div class="aj-lista">${inter("equipo", "Avisarme de este equipo", "", avisaDe(e))}</div>
     ${avisaDe(e) ? `<div class="dlg-de-que"><h4>De qué, para todos tus equipos</h4><div class="aj-lista">${Avisos.QUE.filter(([k]) => conGoles || k === "avisoPartido").map(([k, t, s]) => inter(k, t, s, V[k])).join("")}</div>
-      ${propio ? `<p class="fp-nota">De este equipo solo se conocen la hora y el canal: no hay avisos de su resultado.</p>` : ""}</div>` : ""}
+      ${propio ? `<p class="fp-nota">De este equipo se avisa de sus partidos, pero no de su resultado.</p>` : ""}</div>` : ""}
     <div class="dlg-botones"><button class="boton" data-todos>Todos los avisos</button><button class="boton primario" data-listo>Listo</button></div>`;
   const activar = dlg => {
     dlg.querySelectorAll("[data-q]").forEach(b => b.onclick = () => {

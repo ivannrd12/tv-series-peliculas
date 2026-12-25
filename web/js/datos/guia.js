@@ -239,10 +239,10 @@ function juntarPartidos(ahora, finDia) {
         if (fin <= ahora || ini >= finDia || fin - ini < 60 * 60) continue;
         const x = leerPartido(titulo);
         if (!x) continue;
-        const k = normalizar(x.equipos).replace(/[^a-z0-9]/g, "");
-        const que = claseDe(it.c, ini);
+        const que = claseDe(it.c, ini), juego = deporteGuia(x.competicion, que);      // (un Barcelona – Real Madrid de fútbol y otro de baloncesto el mismo día son dos)
+        const k = normalizar(x.equipos).replace(/[^a-z0-9]/g, "") + "|" + juego;
         if (/programa deportes/i.test(que)) continue;             // una previa que no lo dice en el título
-        const p = porPartido.get(k) || [...porPartido.values()].find(y => mismoPartido(y, { ...x, ini })) || { ...x, que, ini, fin, canales: [] };
+        const p = porPartido.get(k) || [...porPartido.values()].find(y => (y.juego === juego || y.juego === "otro" || juego === "otro") && mismoPartido(y, { ...x, ini })) || { ...x, juego, que, ini, fin, canales: [] };
         if (!p.canales.some(c => c.c === it.c)) p.canales.push(it);
         p.ini = Math.min(p.ini, ini); p.fin = Math.max(p.fin, fin);
         if (![...porPartido.values()].includes(p)) porPartido.set(k, p);
