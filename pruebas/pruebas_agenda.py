@@ -185,7 +185,7 @@ def deportes_corta(nav, srv):
         a = preparado(nav, tele=tele); donde = "tele" if tele else "móvil"
         a.js(GUIA_FALSA); a.js(MUCHOS); a.js(ESPN); a.js("renovarDeportes()"); a.esperar(1)
         a.js("Deportes.alternarFavorito({ id: 529, n: 'Barcelona', dep: 'soccer' }); void 0"); a.ir("#/s/Deportes", 1.2)
-        filas = a.js("[...document.querySelectorAll('.debajo > .fila-titulo')].map(e => e.innerText.trim())")
+        filas = a.js("[...document.querySelectorAll('.debajo > .fila-titulo')].map(e => e.innerText.trim().split('\\n')[0])")
         R.comprobar(f"{donde}: una sola fila de partidos, tus equipos y los canales", filas == ["Partidos de hoy", "Tus equipos", "Canales de deportes"], filas)
         alto = a.js("(() => { const z = document.querySelector('.tele') ? document.scrollingElement : document.querySelector('#contenido'), t = [...document.querySelectorAll('.fila-titulo')].at(-1); return (t.getBoundingClientRect().top + z.scrollTop) / innerHeight; })()")
         R.comprobar(f"{donde}: a los canales se llega con menos de una pantalla y media", alto < 1.5, alto)

@@ -1728,7 +1728,7 @@ def mas_deportes(nav, srv):
         R.comprobar("pero no cuenta como competición tuya ni avisa", a.js("!Deportes.sigue('nfl') && !Deportes.partidos.some(p => p.id === 8801) && !Avisos.partidos().some(p => p.id === 8801)"))
         a.ir("#/partido/8801", .8); R.comprobar("y tiene su ficha", "Eagles" in a.js("document.querySelector('.ficha-partido')?.innerText || ''"))
     u = [x for x in m if x and x[0] == "Unicaja"]
-    R.comprobar("Liga Endesa, sin su fuente: sacado de la guía, con su escudo de verdad", len(u) == 1 and u[0][1] == "Baskonia" and u[0][2] and a.js("logoEquipo(Clubes.de('Unicaja', 'baloncesto'))").startswith("https://static.acb.com/"), m)
+    R.comprobar("Liga Endesa, sin su fuente: sacado de la guía, con su escudo de verdad", len(u) == 1 and u[0][1] == "Baskonia" and u[0][2] and a.js("logoEquipo(Clubes.de('Unicaja', 'baloncesto'))").startswith("https://thumb.wikimedia.org/"), m)
     a.ir(f"#/partido/{u[0][3]}", .8); t = a.js("document.querySelector('.ficha-partido')?.innerText || ''")
     R.comprobar("su ficha: la competición, el canal y de qué va, sin bloques vacíos", "Liga Endesa" in t and "Partido de la Liga Endesa." in t and "Alineaciones" not in t and a.js("!!document.querySelector('.fp-botones [data-ver]')"), t)
     a.ir("#/s/Deportes", 1.2)

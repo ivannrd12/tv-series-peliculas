@@ -127,7 +127,7 @@ function programasDe(clave) {
 /** "21:00" o "Mañana 01:00" */
 function horaCorta(t) {
   const d = new Date(t * 1000), hoy = new Date();
-  return d.getDate() === hoy.getDate() ? hora(t) : "Mañana " + hora(t);
+  return d <= hoy || d.getDate() === hoy.getDate() ? hora(t) : "Mañana " + hora(t);
 }
 
 /** Programación completa de un canal, por días: se lee todo y se ve qué viene después. */

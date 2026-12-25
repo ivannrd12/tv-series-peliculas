@@ -2,25 +2,24 @@
    datos/escudos.js — Los escudos de verdad de los clubes que no están en ESPN.
 
    De dónde salen (direcciones públicas, comprobadas en diciembre de 2026):
-     acb.com (static.acb.com)          los de la Liga Endesa
      EuroLeague (media-cdn.…)          los de Euroliga y EuroCup
-     Wikipedia (thumb./upload.wikimedia.org) y ESPN   balonmano, fútbol sala, rugby, Primera Federación…
+     Wikipedia (thumb./upload.wikimedia.org) y ESPN   Liga Endesa, balonmano, fútbol sala, rugby, Primera Federación…
    El orden para un club: 1) el que da su liga hoy (baloncesto.js), 2) el de las tablas de aquí abajo,
    3) una búsqueda en Wikipedia, una vez por club (se recuerda semanas) y muy estricta: mejor el dibujo
    que el escudo de otro. Si ninguno vale, o la imagen no carga, se ve el dibujado (Clubes.dibujo).
    ============================================================================= */
 
 /** Principio de cada dirección. "t:" es una miniatura de Wikipedia de 330 px (las SVG se piden en PNG). */
-const SITIOS_ESCUDO = { a: "https://static.acb.com/img/www/", l: "https://static.acb.com/logos/", i: "https://media-cdn.incrowdsports.com/", c: "https://media-cdn.cortextech.io/", w: "https://upload.wikimedia.org/wikipedia/" };
+const SITIOS_ESCUDO = { i: "https://media-cdn.incrowdsports.com/", c: "https://media-cdn.cortextech.io/", w: "https://upload.wikimedia.org/wikipedia/" };
 
-/** Los de TABLA_CLUBES (clubes.js), por su id. En los de la ACB, la versión para fondo oscuro. */
+/** Los de TABLA_CLUBES (clubes.js), por su id. */
 const ESCUDOS_CLUBES = {
-  // Liga Endesa
-  1: "a:clubes2024/2324RealMadrid_Logoweb.png", 2: "a:clubes2024/2324BarcaLogoweb.png", 3: "a:clubes2024/2324UnicajaLogo.png", 4: "a:clubes2026/202627ValenciaBasket40Anys.png",
-  5: "a:clubes2025/2526KosnerBaskoniaLogoNegativo.png", 6: "a:clubes2026/202526AsisaJoventutLogoNegativo.png", 7: "a:clubes2025/2526SanPabloLogo.png", 8: "a:clubes2022/logo_surnebb_neg.png",
-  9: "a:clubes2024/2425LaLagunaTenerifeLogoneg.png", 10: "a:clubes2026/202627ucamcblogoverticalfondooscuro.png", 11: "a:clubes2026/202627KidsUsManresaLogoNegativo.png", 12: "a:clubes2024/2425CasademontZaragoza.png",
-  13: "a:clubes2026/202627FIATCGironaLogoNegativo.png", 14: "l:1718/breogan_00.png", 15: "a:clubes2026/20252026MorabancAndorraLogoNegativo.png", 16: "a:clubes2026/202526IlernaLleidaLogoPositivo.png",
-  17: "a:clubes2026/202627MonbusObradoiroLogoNegativo.png", 18: "a:clubes2026/202627LeymaCorunaLogoNegativoOK.png", 19: "t:en/c/c7/CB_Gran_Canaria_logo.svg", 20: "w:en/1/11/Coviran_Granada.png",
+  // Liga Endesa, de Wikipedia (la web de la ACB no deja enlazar sus imágenes). Sin escudo encontrado: Breogán y Lleida
+  1: "w:en/b/be/Real_Madrid_Baloncesto.png", 2: "t:en/4/47/FC_Barcelona_%28crest%29.svg", 3: "t:en/4/46/Fundaci%C3%B3n_Unicaja_Baloncesto.svg", 4: "t:en/5/5c/Valencia_Basket_%2840_anys%29.svg",
+  5: "w:en/6/6a/Saski_Baskonia.png", 6: "t:en/5/5a/Asisa_Joventut.svg", 7: "t:en/e/ee/San_Pablo_Burgos.svg", 8: "t:en/9/9d/Surne_Bilbao_Basket.svg",
+  9: "t:en/c/c0/La_Laguna_Tenerife.svg", 10: "t:en/7/7a/CB_Murcia_logo.svg", 11: "t:en/a/aa/Kids%26Us_Manresa.svg", 12: "t:en/b/bc/Casademont_Zaragoza.svg",
+  13: "t:en/2/2b/B%C3%A0squet_Girona.svg", 15: "t:en/6/62/BC_Andorra_logo.svg", 17: "w:en/3/3e/Obradoiro_CAB_logo.png", 18: "t:en/9/97/B%C3%A1squet_Coru%C3%B1a.svg",
+  19: "t:en/c/c7/CB_Gran_Canaria_logo.svg", 20: "w:en/1/11/Coviran_Granada.png",
   // Euroliga
   31: "i:e3dff28a-9ec6-4faf-9d96-ecbc68f75780.png", 32: "i:789423ac-3cdf-4b89-b11c-b458aa5f59a6.png", 33: "c:1dU3kpCqReRp93/1BSdBWIjCiezrk/aa39750a-6203-49ee-a87d-edd0c6f0397d.png", 34: "c:1dU3kpCqReRp93/1BSdBWIjCgOCxM/a844756c-a58d-4666-93b8-48f7337bc79d.png",
   35: "i:0aa09358-3847-4c4e-b228-3582ee4e536d.png", 36: "c:1b533342-78f5-4932-b714-a7d80b5826b5.png", 37: "i:cbb1c3ad-03d5-426a-b5ef-2832a4eee484.png", 38: "c:1dU3kpCqReRp93/1BSdBWIjChWbHH/5c2f0ab6-f86a-4df0-b2f3-f9ab92f7267b.png",
@@ -93,7 +92,7 @@ const Escudos = {
     return u;
   },
   /** La liga dice cuál lleva hoy (cambian cada verano): manda sobre la tabla. */
-  poner(l, url) { if (/^https:\/\//.test(url || "")) this._hoy.set(l, url); },
+  poner(l, url) { if (/^https:\/\/(?!([\w-]+\.)*acb\.com\/)/.test(url || "")) this._hoy.set(l, url); },       // (los de acb.com, no: su aviso legal no deja enlazarlos)
 
   // ------------------------------------------------------------- buscar los que faltan
   _mem: null,

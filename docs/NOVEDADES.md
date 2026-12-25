@@ -1,5 +1,27 @@
 # Novedades
 
+## 3.24 — Filtros en una línea, agenda de partidos y Liga Endesa
+
+- **Filtros**: una sola línea de botones desplegables, sin filas de etiquetas. En la guía, además, se puede buscar.
+- **Agenda**: todos los partidos de hoy y de los siete días siguientes, y el resto del deporte en directo.
+- **Liga Endesa, Euroliga y EuroCup**, con clasificación, y escudos de verdad en casi todos los clubes.
+- **Películas**: si tu proveedor las ha cambiado de sitio, la app las encuentra. Castellano o latino, a elegir en su ficha.
+- **«Comprobar por qué no se ve»**: prueba unas cuantas películas y te dice qué contesta tu proveedor.
+- **Guardado**: lo descargado y lo grabado se ve con un toque, también sin internet.
+- **Actualizar la app**: basta con pulsar una vez, y casi sin avisos.
+- **Mando de la tele**: se llega a todo en todas las pantallas, y al volver sigue elegido lo de antes.
+
+**Detalles**
+
+Pulsar «Directo» lleva siempre a los canales. En Deportes, encima de los canales solo quedan la portada, los partidos de hoy y tus equipos.
+
+La imagen de una película ya no se amplía al entrar en su ficha.
+
+En Android, se ven más vídeos: los que llevan el índice al final, las listas HLS con nombre de vídeo y los que se cortan a medias.
+
+Al actualizar, si Google se para a comprobar la app, Telón espera y sigue sola. Desde Android 12, la app se actualiza sin preguntar. El aviso
+de Google Play Protect puede seguir saliendo: lo pone Google.
+
 ## 3.23 — Películas que buscan otro camino y un menú que siempre sale
 
 - **Películas y series**: si su servidor no contesta, la app prueba al momento la misma en los otros servidores de tu cuenta.

@@ -118,7 +118,7 @@ familia `club`: los favoritos de antes valen igual. Si la página cambia: el úl
 plantillas ni avisos del resultado. No se usa la otra API de la ACB (pide una clave ajena) ni TheSportsDB (su clave gratuita no permite una app publicada).
 
 **Escudos** (`datos/escudos.js`): `Clubes.escudo(l)` da el de verdad (el que dice hoy su liga, el de las tablas o el que se encontró en Wikipedia, una búsqueda
-por club cada 30 días y muy estricta) y, si no hay o no carga, el dibujado (`Clubes.dibujo`). Mejor el dibujo que el escudo de otro.
+por club cada 30 días y muy estricta) y, si no hay o no carga, el dibujado (`Clubes.dibujo`). Mejor el dibujo que el escudo de otro. Nunca se enlazan las imágenes de acb.com: su aviso legal no lo permite (y el calendario, solo para uso personal: lo pide cada aparato para su dueño).
 
 **Agenda** (`Agenda` en `pantallas/deportes.js`, datos en `Deportes.delDia(dia)`): junta todas las `COMPETICIONES` (se sigan o no), el resto del fútbol y la
 guía, y devuelve también qué ha faltado por cargar. Todo el fútbol de un día va en una petición (`futbolDia`, `soccer/all/scoreboard?dates=`): no trae el código de la
@@ -274,9 +274,9 @@ cd escritorio && ./construir.sh --win         # Windows: instalador .exe (necesi
 ## Publicar una versión
 
 1. Pasar las pruebas y apuntar los cambios en `docs/NOVEDADES.md` (es el texto de la versión).
-2. En GitHub: **Actions → Probar y compilar → Run workflow**, escribir la versión (`3.23`) y pulsar *Run*.
-   (O con una etiqueta: `git tag v3.23 && git push origin v3.23`.) GitHub pasa las pruebas, compila Android,
-   Windows y Linux y lo publica en Releases (Android: versión 3.23, código 3230).
+2. En GitHub: **Actions → Probar y compilar → Run workflow**, escribir la versión (`3.24`) y pulsar *Run*.
+   (O con una etiqueta: `git tag v3.24 && git push origin v3.24`.) GitHub pasa las pruebas, compila Android,
+   Windows y Linux y lo publica en Releases (Android: versión 3.24, código 3240).
 
 Secretos de GitHub (*Settings → Secrets and variables → Actions*), una sola vez:
 

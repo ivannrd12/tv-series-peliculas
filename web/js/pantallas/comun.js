@@ -83,7 +83,7 @@ function duelo(m, { canal = "", logo = "", fav = false, caido = false, mas = "" 
       ${m.fav || fav ? `<span class="fav">${icono("estrella_llena")}</span>` : ""}${caido ? `<span class="caido">No funciona</span>` : ""}
     </div>`;
 }
-const diaSiNoHoy = ini => new Date(ini * 1000).toDateString() === new Date().toDateString() ? "" : "Mañana";
+const diaSiNoHoy = ini => ini * 1000 <= Date.now() || new Date(ini * 1000).toDateString() === new Date().toDateString() ? "" : "Mañana";      // (lo que empezó anoche y sigue no es «mañana»)
 
 /** 45 → "45 min" · 95 → "1 h 35 min" */
 const minutos = m => (m = Math.max(1, Math.round(m)), m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ""}`);

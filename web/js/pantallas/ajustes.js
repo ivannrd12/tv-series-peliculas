@@ -32,12 +32,12 @@ const textoAjuste = k => (OPCIONES_AJUSTES[k].find(([v]) => String(v) === String
 
 function mostrarAjustes() {
   // Si ya se estaba en Ajustes (se repinta tras cambiar algo), volver al mismo sitio y a la misma fila
-  const repintando = $("#contenido")?.dataset.es === "ajustes";          // (otras pantallas, como Fuentes, también tienen grupos)
+  const repintando = !!$("#contenido .aj-grupo [data-elegir]");           // (otras pantallas, como Fuentes, también tienen grupos)
   const sitio = { y: scrollY, cont: $("#contenido")?.scrollTop || 0,
     fila: document.activeElement?.closest?.("[data-accion],[data-elegir]") };
   const clave = sitio.fila && (sitio.fila.dataset.accion ? `[data-accion="${sitio.fila.dataset.accion}"]` : `[data-elegir="${sitio.fila.dataset.elegir}"]`);
   estado.seccion = "";
-  const c = marco("Ajustes", true); c.dataset.es = "ajustes";
+  const c = marco("Ajustes", true);
   if (repintando) requestAnimationFrame(() => {
     scrollTo({ top: sitio.y }); if ($("#contenido")) $("#contenido").scrollTop = sitio.cont;
     const f = clave && $(clave);

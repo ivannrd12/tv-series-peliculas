@@ -99,7 +99,7 @@ def acb_liga(nav, srv):
       const x = [p('Barcelona - Real Madrid', 'LF Endesa', 'Deportes, Baloncesto'), p('Barcelona Atlètic - Real Madrid', 'Liga U', 'Deportes, Baloncesto'), p('Barça - Real Madrid', 'Liga Endesa')];
       Deportes.partidos.push({ ...Deportes.partidos.find(q => q.liga === 'esp.1'), id: 5, ini: __hoy, local: { id: 529, n: 'Barcelona' }, visit: { id: 541, n: 'Real Madrid' } });
       x.push(p('FC Barcelona - Real Madrid', 'LaLiga EA Sports', 'Deportes, Fútbol')[0], p('FC Barcelona - Real Madrid', 'Liga Endesa', 'Deportes, Baloncesto')[0]); Deportes._emparejados.clear(); return x; })()""")
-    R.comprobar("el femenino y el sub-22 son otro partido y no el equipo que sigues, pero con su escudo", r[0][:2] == ["guia:baloncesto", 0] and r[0][2].startswith("https://static.acb.com") and r[1][:2] == ["guia:baloncesto", 0] and r[2][:2] == ["acb", "fuente"], r)
+    R.comprobar("el femenino y el sub-22 son otro partido y no el equipo que sigues, pero con su escudo", r[0][:2] == ["guia:baloncesto", 0] and r[0][2].startswith("https://thumb.wikimedia.or") and r[1][:2] == ["guia:baloncesto", 0] and r[2][:2] == ["acb", "fuente"], r)
     R.comprobar("a la misma hora en fútbol y en baloncesto: cada uno con el suyo", r[3:] == ["esp.1", "acb"], r)
     r = a.js("""(() => { deUnaVez.hecho.clear(); Deportes._emparejados.clear(); const l = partidosDeHoy().map(p => [p.equipos, p.canales.length, Deportes.emparejar(p)?.liga]); return [...new Set(l.filter(x => x[0] === 'Barcelona - Real Madrid').map(x => x[2]))].sort(); })()""")
     R.comprobar("en la guía de hoy, los dos «Barcelona - Real Madrid» no se juntan en uno", r == ["acb", "esp.1"], r)
@@ -110,7 +110,7 @@ def acb_liga(nav, srv):
     R.comprobar("en la lista de equipos sale una vez", r == [["Liga Endesa, Euroliga"], True, 1], r)
     a.js("Ajustes.poner('avisoPartido', true); Avisos.programar()"); a.esperar(1.2)
     r = a.js("(window.__avisos || []).filter(x => x.titulo.includes('Barça'))")
-    R.comprobar("avisa de sus partidos una vez, con los dos escudos de verdad", len([x for x in r if x["ini"] == ini]) == 1 and len(r[0].get("logos", [])) == 2 and all(u.startswith("https://static.acb.com/") for u in r[0]["logos"]), r)
+    R.comprobar("avisa de sus partidos una vez, con los dos escudos de verdad", len([x for x in r if x["ini"] == ini]) == 1 and len(r[0].get("logos", [])) == 2 and all("wikimedia.org" in u for u in r[0]["logos"]), r)
     R.comprobar("al vigilante de goles de Android no se le pide (ESPN no la tiene)", a.js("(() => { let j; const v = Nativo.avisosGol; Nativo.avisosGol = x => { j = JSON.parse(x); }; Deportes.configurarAvisosGol(); Nativo.avisosGol = v; return j.ligas.every(l => l.slug !== 'acb') && j.ligas.length > 3; })()"))
     # Las fichas
     a.ir("#/partido/1300105410", 1); t = a.js("document.querySelector('.ficha-partido')?.innerText || ''")
@@ -180,12 +180,13 @@ def escudos_reales(nav, srv):
     print("Escudos de verdad en los clubes que ESPN no tiene; el dibujado, de reserva")
     a = preparado(nav); a.js(GUIA_FALSA)
     sin = a.js("TABLA_CLUBES.filter(([id]) => !/^https:/.test(logoEquipo({ id, l: 'club:' + id }))).map(x => x[2])")
-    R.comprobar("todos los de la tabla menos los cuatro que no se han encontrado", sorted(sin) == ["Manzanares", "Palma Futsal", "Torrelavega", "Valdepeñas"], sin)
+    R.comprobar("todos los de la tabla menos los seis que no se han encontrado", sorted(sin) == ["Lleida", "Manzanares", "Palma Futsal", "Río Breogán", "Torrelavega", "Valdepeñas"], sin)
     R.comprobar("cada dirección es válida y ninguna se repite entre clubes distintos", a.js("(() => { const l = Object.entries(ESCUDOS_CLUBES).filter(([id]) => ![201].includes(+id)).map(([, c]) => Escudos.direccion(c)); return l.every(u => /^https:\\/\\/[\\w.-]+\\/[^\\s]+\\.(png|jpg)$/i.test(u)) && new Set(l).size === l.length; })()"))
     r = a.js("[['Teruel', 'futbol', 'Primera Federación'], ['Real Madrid Castilla', 'futbol', 'Primera Federación'], ['Cartagena', 'futbol', 'Liga BetPlay'], ['Ademar León', 'balonmano', 'ASOBAL'], ['Unicaja', 'baloncesto', 'Liga Endesa'], ['Coria', 'futbol', 'Primera Federación'], ['Roma', 'baloncesto', 'EuroCup']].map(x => logoEquipo(Clubes.de(...x)).slice(0, 60))")
-    R.comprobar("Primera Federación, filiales y balonmano; y dibujado si puede ser otro", "wikimedia" in r[0] and r[1].endswith("/500/86.png") and r[2].startswith("data:") and "wikimedia" in r[3] and "static.acb.com" in r[4] and r[5].startswith("data:") and r[6].startswith("data:"), r)
+    R.comprobar("Primera Federación, filiales y balonmano; y dibujado si puede ser otro", "wikimedia" in r[0] and r[1].endswith("/500/86.png") and r[2].startswith("data:") and "wikimedia" in r[3] and "wikimedia" in r[4] and r[5].startswith("data:") and r[6].startswith("data:"), r)
+    a.js("Escudos.poner('club:3', 'https://static.acb.com/img/x.png')"); R.comprobar("nunca se enlazan las imágenes de acb.com (su aviso legal no lo deja)", "acb.com" not in a.js("logoEquipo({ l: 'club:3' })"))
     # Una imagen que ya no está: el dibujo, en su sitio y sin huecos
-    a.js("Escudos.poner('club:3', 'https://static.acb.com/falla/x.png'); window.__roto = logoEquipo({ l: 'club:3' }); document.body.insertAdjacentHTML('beforeend', `<p id=p1>${Img.html(__roto)}</p><p id=p2><img src=\"${logoEquipo({ l: 'club:3' })}\" onerror=\"this.remove()\"></p>`)")
+    a.js("Escudos.poner('club:3', 'https://media-cdn.incrowdsports.com/falla/x.png'); window.__roto = logoEquipo({ l: 'club:3' }); document.body.insertAdjacentHTML('beforeend', `<p id=p1>${Img.html(__roto)}</p><p id=p2><img src=\"${logoEquipo({ l: 'club:3' })}\" onerror=\"this.remove()\"></p>`)")
     try: a.pag.wait_for_function("['#p1', '#p2'].every(s => document.querySelector(s + ' img')?.src.startsWith('data:') && document.querySelector(s + ' img').naturalWidth > 0)", timeout=6000)
     except Exception: pass
     R.comprobar("si no carga, se ve el dibujado (y no un hueco)", a.js("['#p1', '#p2'].every(s => document.querySelector(s + ' img')?.getAttribute('src').startsWith('data:image/svg') && document.querySelector(s + ' img').naturalWidth > 0)"), a.js("['#p1', '#p2'].map(s => [document.querySelector(s)?.innerHTML.slice(0, 80), document.querySelector(s + ' img')?.naturalWidth])"))
