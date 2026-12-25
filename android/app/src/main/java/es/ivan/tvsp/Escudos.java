@@ -55,6 +55,7 @@ final class Escudos {
         try {
             HttpURLConnection h = (HttpURLConnection) new URL(url).openConnection();
             h.setConnectTimeout(5000); h.setReadTimeout(5000);
+            h.setRequestProperty("User-Agent", "TVSP/3 (https://github.com/ivannrd12/tv-series-peliculas)");   // Wikipedia pide que cada programa se identifique
             File tmp = new File(f.getPath() + ".parte");
             try (InputStream in = h.getInputStream(); FileOutputStream out = new FileOutputStream(tmp)) {
                 byte[] t = new byte[16384]; int n, total = 0;
@@ -78,9 +79,12 @@ final class Escudos {
         int n = 0;
         for (int i = 0; i < urls.length() && n < 2; i++) {
             try {
+                String f = archivo(c, urls.optString(i)).getPath();
                 BitmapFactory.Options o = new BitmapFactory.Options();
-                o.inSampleSize = 2;                                        // vienen a 500 px: con la mitad sobra
-                Bitmap x = BitmapFactory.decodeFile(archivo(c, urls.optString(i)).getPath(), o);
+                o.inJustDecodeBounds = true; BitmapFactory.decodeFile(f, o);
+                o.inSampleSize = Math.max(o.outWidth, o.outHeight) > 400 ? 2 : 1;      // los de 500 px, a la mitad: sobra (los de Wikipedia ya son pequeños)
+                o.inJustDecodeBounds = false;
+                Bitmap x = BitmapFactory.decodeFile(f, o);
                 if (x != null) b[n++] = x;
             } catch (Exception siguiente) { }
         }

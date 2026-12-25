@@ -1,0 +1,641 @@
+{
+"data": [
+{
+"identifier": "E2026_178",
+"gameCode": 178,
+"season": {
+"code": "E2026",
+"year": 2026,
+"competitionCode": "E"
+},
+"group": {
+"name": "Group Regular Season",
+"rawName": "Regular Season"
+},
+"phaseType": {
+"code": "RS",
+"name": "Regular Season",
+"isGroupPhase": true
+},
+"round": 18,
+"roundName": "Round 18",
+"played": true,
+"utcDate": "2026-12-18T19:45:00Z",
+"confirmedHour": true,
+"gameStatus": "Confirmed",
+"winner": null,
+"local": {
+"club": {
+"code": "BAR",
+"name": "FC Barcelona",
+"abbreviatedName": "FC Barcelona",
+"editorialName": "Barca",
+"tvCode": "BAR",
+"isVirtual": false,
+"images": {
+"crest": "https://media-cdn.incrowdsports.com/35dfa503-e417-481f-963a-bdf6f013763e.png"
+}
+},
+"score": 97
+},
+"road": {
+"club": {
+"code": "VIR",
+"name": "Virtus Bologna",
+"abbreviatedName": "Virtus Bologna",
+"editorialName": "Virtus",
+"tvCode": "VIR",
+"isVirtual": false,
+"images": {
+"crest": "https://media-cdn.incrowdsports.com/VIR.png"
+}
+},
+"score": 106
+}
+},
+{
+"identifier": "E2026_177",
+"gameCode": 177,
+"season": {
+"code": "E2026",
+"year": 2026,
+"competitionCode": "E"
+},
+"group": {
+"name": "Group Regular Season",
+"rawName": "Regular Season"
+},
+"phaseType": {
+"code": "RS",
+"name": "Regular Season",
+"isGroupPhase": true
+},
+"round": 18,
+"roundName": "Round 18",
+"played": true,
+"utcDate": "2026-12-18T19:30:00Z",
+"confirmedHour": true,
+"gameStatus": "Confirmed",
+"winner": null,
+"local": {
+"club": {
+"code": "BAS",
+"name": "Kosner Baskonia Vitoria-Gasteiz",
+"abbreviatedName": "Baskonia",
+"editorialName": "Baskonia",
+"tvCode": "BAS",
+"isVirtual": false,
+"images": {
+"crest": "https://media-cdn.incrowdsports.com/BAS.png"
+}
+},
+"score": 100
+},
+"road": {
+"club": {
+"code": "PRS",
+"name": "Paris Basketball",
+"abbreviatedName": "Paris",
+"editorialName": "Paris",
+"tvCode": "PRS",
+"isVirtual": false,
+"images": {
+"crest": "https://media-cdn.incrowdsports.com/PRS.png"
+}
+},
+"score": 83
+}
+},
+{
+"identifier": "E2026_175",
+"gameCode": 175,
+"season": {
+"code": "E2026",
+"year": 2026,
+"competitionCode": "E"
+},
+"group": {
+"name": "Group Regular Season",
+"rawName": "Regular Season"
+},
+"phaseType": {
+"code": "RS",
+"name": "Regular Season",
+"isGroupPhase": true
+},
+"round": 18,
+"roundName": "Round 18",
+"played": true,
+"utcDate": "2026-12-18T19:30:00Z",
+"confirmedHour": true,
+"gameStatus": "Confirmed",
+"winner": null,
+"local": {
+"club": {
+"code": "RED",
+"name": "Crvena Zvezda Meridianbet Belgrade",
+"abbreviatedName": "Crvena Zvezda",
+"editorialName": "Crvena",
+"tvCode": "RED",
+"isVirtual": false,
+"images": {
+"crest": "https://media-cdn.incrowdsports.com/RED.png"
+}
+},
+"score": 113
+},
+"road": {
+"club": {
+"code": "BES",
+"name": "Besiktas Fuzul Istanbul",
+"abbreviatedName": "Besiktas",
+"editorialName": "Besiktas",
+"tvCode": "BES",
+"isVirtual": false,
+"images": {
+"crest": "https://media-cdn.incrowdsports.com/BES.png"
+}
+},
+"score": 73
+}
+},
+{
+"identifier": "E2026_179",
+"gameCode": 179,
+"season": {
+"code": "E2026",
+"year": 2026,
+"competitionCode": "E"
+},
+"group": {
+"name": "Group Regular Season",
+"rawName": "Regular Season"
+},
+"phaseType": {
+"code": "RS",
+"name": "Regular Season",
+"isGroupPhase": true
+},
+"round": 18,
+"roundName": "Round 18",
+"played": true,
+"utcDate": "2026-12-18T19:00:00Z",
+"confirmedHour": true,
+"gameStatus": "Confirmed",
+"winner": null,
+"local": {
+"club": {
+"code": "MUN",
+"name": "FC Bayern Munich",
+"abbreviatedName": "Bayern Munich",
+"editorialName": "Bayern",
+"tvCode": "MUN",
+"isVirtual": false,
+"images": {
+"crest": "https://media-cdn.incrowdsports.com/MUN.png"
+}
+},
+"score": 70
+},
+"road": {
+"club": {
+"code": "PAN",
+"name": "Panathinaikos AKTOR Athens",
+"abbreviatedName": "Panathinaikos",
+"editorialName": "Panathinaikos",
+"tvCode": "PAN",
+"isVirtual": false,
+"images": {
+"crest": "https://media-cdn.incrowdsports.com/PAN.png"
+}
+},
+"score": 85
+}
+},
+{
+"identifier": "E2026_180",
+"gameCode": 180,
+"season": {
+"code": "E2026",
+"year": 2026,
+"competitionCode": "E"
+},
+"group": {
+"name": "Group Regular Season",
+"rawName": "Regular Season"
+},
+"phaseType": {
+"code": "RS",
+"name": "Regular Season",
+"isGroupPhase": true
+},
+"round": 18,
+"roundName": "Round 18",
+"played": true,
+"utcDate": "2026-12-18T18:30:00Z",
+"confirmedHour": true,
+"gameStatus": "Confirmed",
+"winner": null,
+"local": {
+"club": {
+"code": "OLY",
+"name": "Olympiacos Piraeus",
+"abbreviatedName": "Olympiacos",
+"editorialName": "Olympiacos",
+"tvCode": "OLY",
+"isVirtual": false,
+"images": {
+"crest": "https://media-cdn.incrowdsports.com/789423ac-3cdf-4b89-b11c-b458aa5f59a6.png"
+}
+},
+"score": 80
+},
+"road": {
+"club": {
+"code": "PAR",
+"name": "Partizan Mozzart Bet Belgrade",
+"abbreviatedName": "Partizan",
+"editorialName": "Partizan",
+"tvCode": "PAR",
+"isVirtual": false,
+"images": {
+"crest": "https://media-cdn.incrowdsports.com/PAR.png"
+}
+},
+"score": 71
+}
+},
+{
+"identifier": "E2026_176",
+"gameCode": 176,
+"season": {
+"code": "E2026",
+"year": 2026,
+"competitionCode": "E"
+},
+"group": {
+"name": "Group Regular Season",
+"rawName": "Regular Season"
+},
+"phaseType": {
+"code": "RS",
+"name": "Regular Season",
+"isGroupPhase": true
+},
+"round": 18,
+"roundName": "Round 18",
+"played": true,
+"utcDate": "2026-12-18T17:30:00Z",
+"confirmedHour": true,
+"gameStatus": "Confirmed",
+"winner": null,
+"local": {
+"club": {
+"code": "IST",
+"name": "Anadolu Efes Istanbul",
+"abbreviatedName": "Anadolu Efes",
+"editorialName": "Efes",
+"tvCode": "IST",
+"isVirtual": false,
+"images": {
+"crest": "https://media-cdn.incrowdsports.com/IST.png"
+}
+},
+"score": 72
+},
+"road": {
+"club": {
+"code": "MIL",
+"name": "Armani Olimpia Milan",
+"abbreviatedName": "Milan",
+"editorialName": "Milan",
+"tvCode": "MIL",
+"isVirtual": false,
+"images": {
+"crest": "https://media-cdn.incrowdsports.com/MIL.png"
+}
+},
+"score": 77
+}
+},
+{
+"identifier": "E2026_174",
+"gameCode": 174,
+"season": {
+"code": "E2026",
+"year": 2026,
+"competitionCode": "E"
+},
+"group": {
+"name": "Group Regular Season",
+"rawName": "Regular Season"
+},
+"phaseType": {
+"code": "RS",
+"name": "Regular Season",
+"isGroupPhase": true
+},
+"round": 18,
+"roundName": "Round 18",
+"played": true,
+"utcDate": "2026-12-17T19:45:00Z",
+"confirmedHour": true,
+"gameStatus": "Confirmed",
+"winner": null,
+"local": {
+"club": {
+"code": "MAD",
+"name": "Real Madrid",
+"abbreviatedName": "Real Madrid",
+"editorialName": "Real",
+"tvCode": "MAD",
+"isVirtual": false,
+"images": {
+"crest": "https://media-cdn.incrowdsports.com/MAD.png"
+}
+},
+"score": 107
+},
+"road": {
+"club": {
+"code": "PAM",
+"name": "Valencia Basket",
+"abbreviatedName": "Valencia",
+"editorialName": "Valencia",
+"tvCode": "PAM",
+"isVirtual": false,
+"images": {
+"crest": "https://media-cdn.incrowdsports.com/PAM.png"
+}
+},
+"score": 101
+}
+},
+{
+"identifier": "E2026_173",
+"gameCode": 173,
+"season": {
+"code": "E2026",
+"year": 2026,
+"competitionCode": "E"
+},
+"group": {
+"name": "Group Regular Season",
+"rawName": "Regular Season"
+},
+"phaseType": {
+"code": "RS",
+"name": "Regular Season",
+"isGroupPhase": true
+},
+"round": 18,
+"roundName": "Round 18",
+"played": true,
+"utcDate": "2026-12-17T19:00:00Z",
+"confirmedHour": true,
+"gameStatus": "Confirmed",
+"winner": null,
+"local": {
+"club": {
+"code": "ULK",
+"name": "Fenerbahce Tarfin Istanbul",
+"abbreviatedName": "Fenerbahce",
+"editorialName": "Fenerbahce",
+"tvCode": "ULK",
+"isVirtual": false,
+"images": {
+"crest": "https://media-cdn.incrowdsports.com/ULK.png"
+}
+},
+"score": 98
+},
+"road": {
+"club": {
+"code": "TEL",
+"name": "Maccabi Rapyd Tel Aviv",
+"abbreviatedName": "Maccabi",
+"editorialName": "Maccabi",
+"tvCode": "TEL",
+"isVirtual": false,
+"images": {
+"crest": "https://media-cdn.incrowdsports.com/TEL.png"
+}
+},
+"score": 85
+}
+},
+{
+"identifier": "E2026_172",
+"gameCode": 172,
+"season": {
+"code": "E2026",
+"year": 2026,
+"competitionCode": "E"
+},
+"group": {
+"name": "Group Regular Season",
+"rawName": "Regular Season"
+},
+"phaseType": {
+"code": "RS",
+"name": "Regular Season",
+"isGroupPhase": true
+},
+"round": 18,
+"roundName": "Round 18",
+"played": true,
+"utcDate": "2026-12-17T19:00:00Z",
+"confirmedHour": true,
+"gameStatus": "Confirmed",
+"winner": null,
+"local": {
+"club": {
+"code": "ASV",
+"name": "LDLC ASVEL Villeurbanne",
+"abbreviatedName": "LDLC ASVEL",
+"editorialName": "ASVEL",
+"tvCode": "ASV",
+"isVirtual": false,
+"images": {
+"crest": "https://media-cdn.incrowdsports.com/ASV.png"
+}
+},
+"score": 85
+},
+"road": {
+"club": {
+"code": "DUB",
+"name": "Dubai Basketball",
+"abbreviatedName": "Dubai",
+"editorialName": "Dubai",
+"tvCode": "DUB",
+"isVirtual": false,
+"images": {
+"crest": "https://media-cdn.incrowdsports.com/DUB.png"
+}
+},
+"score": 101
+}
+},
+{
+"identifier": "E2026_171",
+"gameCode": 171,
+"season": {
+"code": "E2026",
+"year": 2026,
+"competitionCode": "E"
+},
+"group": {
+"name": "Group Regular Season",
+"rawName": "Regular Season"
+},
+"phaseType": {
+"code": "RS",
+"name": "Regular Season",
+"isGroupPhase": true
+},
+"round": 18,
+"roundName": "Round 18",
+"played": true,
+"utcDate": "2026-12-17T18:00:00Z",
+"confirmedHour": true,
+"gameStatus": "Confirmed",
+"winner": null,
+"local": {
+"club": {
+"code": "HTA",
+"name": "Hapoel IBI Tel Aviv",
+"abbreviatedName": "Hapoel TLV",
+"editorialName": "Hapoel",
+"tvCode": "HTA",
+"isVirtual": false,
+"images": {
+"crest": "https://media-cdn.incrowdsports.com/HTA.png"
+}
+},
+"score": 109
+},
+"road": {
+"club": {
+"code": "ZAL",
+"name": "Zalgiris Kaunas",
+"abbreviatedName": "Zalgiris",
+"editorialName": "Zalgiris",
+"tvCode": "ZAL",
+"isVirtual": false,
+"images": {
+"crest": "https://media-cdn.incrowdsports.com/ZAL.png"
+}
+},
+"score": 110
+}
+},
+{
+"identifier": "E2026_379",
+"gameCode": 379,
+"season": {
+"code": "E2026",
+"year": 2026,
+"competitionCode": "E"
+},
+"group": {
+"name": "Group Regular Season",
+"rawName": "Regular Season"
+},
+"phaseType": {
+"code": "RS",
+"name": "Regular Season",
+"isGroupPhase": true
+},
+"round": 38,
+"roundName": "Round 38",
+"played": false,
+"utcDate": "2027-04-16T18:30:00Z",
+"confirmedHour": true,
+"gameStatus": "Confirmed",
+"winner": null,
+"local": {
+"club": {
+"code": "BAR",
+"name": "FC Barcelona",
+"abbreviatedName": "FC Barcelona",
+"editorialName": "Barca",
+"tvCode": "BAR",
+"isVirtual": false,
+"images": {
+"crest": "https://media-cdn.incrowdsports.com/35dfa503-e417-481f-963a-bdf6f013763e.png"
+}
+},
+"score": 0
+},
+"road": {
+"club": {
+"code": "PAR",
+"name": "Partizan Mozzart Bet Belgrade",
+"abbreviatedName": "Partizan",
+"editorialName": "Partizan",
+"tvCode": "PAR",
+"isVirtual": false,
+"images": {
+"crest": "https://media-cdn.incrowdsports.com/PAR.png"
+}
+},
+"score": 0
+}
+},
+{
+"identifier": "E2026_380",
+"gameCode": 380,
+"season": {
+"code": "E2026",
+"year": 2026,
+"competitionCode": "E"
+},
+"group": {
+"name": "Group Regular Season",
+"rawName": "Regular Season"
+},
+"phaseType": {
+"code": "RS",
+"name": "Regular Season",
+"isGroupPhase": true
+},
+"round": 38,
+"roundName": "Round 38",
+"played": false,
+"utcDate": "2027-04-16T18:15:00Z",
+"confirmedHour": true,
+"gameStatus": "Confirmed",
+"winner": null,
+"local": {
+"club": {
+"code": "OLY",
+"name": "Olympiacos Piraeus",
+"abbreviatedName": "Olympiacos",
+"editorialName": "Olympiacos",
+"tvCode": "OLY",
+"isVirtual": false,
+"images": {
+"crest": "https://media-cdn.incrowdsports.com/789423ac-3cdf-4b89-b11c-b458aa5f59a6.png"
+}
+},
+"score": 0
+},
+"road": {
+"club": {
+"code": "PAM",
+"name": "Valencia Basket",
+"abbreviatedName": "Valencia",
+"editorialName": "Valencia",
+"tvCode": "PAM",
+"isVirtual": false,
+"images": {
+"crest": "https://media-cdn.incrowdsports.com/PAM.png"
+}
+},
+"score": 0
+}
+}
+],
+"total": 12
+}

@@ -75,15 +75,16 @@ La interfaz es la misma en todos los aparatos. Lo que solo existe en algunos est
 - **Avisos de programas**: marcas un programa, o escribes su nombre para que te avise siempre que salga (o solo en
   directo), a la hora o unos minutos antes; tocando el aviso se abre el canal. 📱 💻
 
-## Fútbol y otros deportes (gratis, datos públicos de ESPN y de la guía)
+## Fútbol y otros deportes (gratis, datos públicos de ESPN, la ACB, la EuroLeague y la guía)
 
 - **Elige tus competiciones y equipos favoritos** en Ajustes: LaLiga, Segunda, Copa, Champions, Europa League,
-  Conference, Premier, Serie A, Bundesliga, Ligue 1, copas y selecciones… y también NBA, WNBA, NCAA, NFL, NHL y MLB.
+  Conference, Premier, Serie A, Bundesliga, Ligue 1, copas y selecciones… y también Liga Endesa, Euroliga, EuroCup, NBA, WNBA, NCAA, NFL, NHL y MLB.
 - **Tus equipos** en Inicio y Deportes: cuándo juega cada uno, contra quién y en qué canal, con su campana de avisos 📱 💻 y un botón para
   añadir más.
 - **Partidos de hoy** con escudos y el canal que los emite, también los de competiciones que no sigues.
-- **Baloncesto español y europeo, balonmano, fútbol sala, rugby…**: los que echan tus canales, sacados de la guía. Sin clasificación ni
-  resultados; los escudos son dibujos con los colores de cada club. Los clubes se pueden marcar como favoritos.
+- **Liga Endesa, Euroliga y EuroCup**: todos sus partidos, la clasificación y la ficha de cada equipo, aunque no los eche ningún canal tuyo.
+- **Balonmano, fútbol sala, rugby, Primera Federación…**: los que echan tus canales, sacados de la guía, sin clasificación ni resultados.
+- **Escudos de verdad** también en esos clubes; si de alguno no se encuentra, un dibujo con sus colores. Se pueden marcar como favoritos.
 - **Más deporte en directo**: motor, esquí, tenis, ciclismo, golf… con su hora y su canal.
 - **Próximos días**: un botón junto a los partidos de hoy abre los de los siete días siguientes.
 - **Carátulas de partido en los canales**: en la guía y en las secciones ves qué partido echan en cada canal.

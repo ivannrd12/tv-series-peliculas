@@ -95,9 +95,20 @@ mezcla idiomas, por eso `zonaCorta` entiende los dos. Si cambia cómo se lee la 
 
 **Los que ESPN no tiene o no sigues**: `Deportes.emparejar(p)` busca primero en lo que sigues, luego en `_prestados` (las competiciones que hoy
 echa la guía: `ligaDeLaGuia` traduce su nombre al código de ESPN) y, si no está, `Clubes.partido(p)` (`datos/clubes.js`) monta uno con la guía:
-lleva `propio: true`, `deporte: "club"` y escudos dibujados (`club:<id>` o `club:SIGLAS:color:color`, que `logoEquipo` convierte en SVG). Para un club
-nuevo, una línea en `TABLA_CLUBES` (el id no se puede cambiar: va en los favoritos). Se miró usar TheSportsDB para la ACB, pero su clave
-gratuita no permite una app publicada. Lo que no son partidos (motor, esquí…): `otrosDirectos()`. Otros días: `Deportes.delDia(dia)`.
+lleva `propio: true`, `deporte: "club"` y el escudo por su clave (`club:<id>` o `club:SIGLAS:color:color:deporte|nombre`). Para un club
+nuevo, una línea en `TABLA_CLUBES` (el id no se puede cambiar: va en los favoritos). Un partido solo casa con otro del mismo deporte, y la
+femenina o el sub-22 (`OTRO_EQUIPO`) no cuentan como el equipo que se sigue. Lo que no son partidos (motor, esquí…): `otrosDirectos()`. Otros días: `Deportes.delDia(dia)`.
+
+**Liga Endesa, Euroliga y EuroCup** (`datos/baloncesto.js`; códigos `acb`, `acb.copa`, `acb.supercopa`, `euroliga`, `eurocup`): ESPN no las tiene.
+La Liga Endesa sale de la página pública del calendario de acb.com, que lleva dentro la temporada entera (`leerAcb`: lo que Next.js deja en
+`self.__next_f.push`); las europeas, de la API pública de la EuroLeague (`leerEuroliga`). Se guarda una temporada por competición (`temp:<código>`,
+de 5 min a 6 h según haya partidos) y de ahí se calcula todo: el día, los próximos, la clasificación (`tablaBaloncesto`), la forma y los
+enfrentamientos, con la forma de los datos de ESPN; `deportes.js` solo pregunta `Baloncesto.tiene(slug)`. Los equipos llevan el id de `TABLA_CLUBES` y la
+familia `club`: los favoritos de antes valen igual. Si la página cambia: el último calendario guardado (tres semanas) y la guía. No hay quintetos,
+plantillas ni avisos del resultado. No se usa la otra API de la ACB (pide una clave ajena) ni TheSportsDB (su clave gratuita no permite una app publicada).
+
+**Escudos** (`datos/escudos.js`): `Clubes.escudo(l)` da el de verdad (el que dice hoy su liga, el de las tablas o el que se encontró en Wikipedia, una búsqueda
+por club cada 30 días y muy estricta) y, si no hay o no carga, el dibujado (`Clubes.dibujo`). Mejor el dibujo que el escudo de otro.
 
 **Las diez de hoy** (`datos/diez.js`): se eligen una vez al día y se guardan con las de los siete anteriores para no repetir.
 

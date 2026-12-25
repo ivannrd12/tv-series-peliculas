@@ -85,7 +85,7 @@ const Avisos = {
   /** Los partidos de los que hay que avisar en los próximos días: [{...partido, motivo}] (deEquipos: descargados antes). */
   deEquipos: [],
   partidos() {
-    const res = new Map(), ahora = Date.now() / 1000, meter = (p, motivo) => { if (p.ini > ahora - 2 * 3600 && p.estado !== "post" && !res.has(p.id)) res.set(p.id, { ...p, motivo }); };
+    const res = new Map(), ahora = Date.now() / 1000, meter = (p, motivo) => { if (p.ini > ahora - 2 * 3600 && p.estado !== "post" && !res.has(p.id) && ![...res.values()].some(x => mismoDuelo(x, p))) res.set(p.id, { ...p, motivo }); };
     const hoy = id => Deportes.partidos.find(p => p.id === id);           // (los de hoy y mañana llevan la hora más al día)
     if (Ajustes.valores.avisoPartido && Deportes.activo()) {
       const suyos = this.equipos(), de = p => suyos.find(e => e.dep === (p.deporte || "soccer") && (e.id === p.local.id || e.id === p.visit.id));
@@ -195,7 +195,7 @@ const Avisos = {
           texto: p.partido ? [cuandoEs, p.partido.comp, donde].filter(Boolean).join(", ") : `En ${donde}${p.motivo ? ". Aviso: " + p.motivo : ""}`,
           clave: p.canales[0]?.c || "",
           // De un partido: los escudos y su ficha (allí se elige canal)
-          ...(p.partido ? { partido: p.partido.id, ...(p.partido.propio ? {} : { logos: [p.partido.local, p.partido.visit].map(logoEquipo) }) } : {}) };
+          ...(p.partido ? { partido: p.partido.id, ...(l => l.every(u => /^https:/.test(u)) ? { logos: l } : {})([p.partido.local, p.partido.visit].map(logoEquipo)) } : {}) };
       }).filter(a => a.t > Date.now() - 60_000).slice(0, 40);
       if (Nativo.programarAvisos) Nativo.programarAvisos(JSON.stringify(this.cola));
     }, 500);

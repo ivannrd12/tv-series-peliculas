@@ -1,0 +1,752 @@
+{
+"nota": "Calendario de la Liga Endesa 2026-27 (acb.com, visto el 25-12-2026): equipos, jornadas 1, 2 y 3 con su resultado y 14 y 15 por jugar (las horas de la 15 son de ejemplo), con los campos con que lo lleva dentro la página. Lo envuelve pruebas_acb.py.",
+"teams": [
+{
+"id": 4473,
+"clubId": 8,
+"competitionId": 1,
+"editionId": 91,
+"abbreviatedName": "JOV",
+"fullName": "Asisa Joventut",
+"shortName": "Asisa Joventut",
+"logo": "https://static.acb.com/img/www/clubes2026/202526AsisaJoventutLogoPosisitvo.png",
+"secondaryLogo": "https://static.acb.com/img/www/clubes2026/202526AsisaJoventutLogoNegativo.png",
+"logoAlt": "Asisa Joventut logo",
+"contrastRequired": true,
+"primaryColorHex": "#2f8e62",
+"textColorHex": "#FFFFFF"
+},
+{
+"id": 4467,
+"clubId": 2,
+"competitionId": 1,
+"editionId": 91,
+"abbreviatedName": "BAR",
+"fullName": "Barça",
+"shortName": "Barça",
+"logo": "https://static.acb.com/img/www/clubes2024/2324BarcaLogoweb.png",
+"secondaryLogo": "https://static.acb.com/img/www/clubes2024/2324BarcaLogoweb.png",
+"logoAlt": "Barça logo",
+"contrastRequired": false,
+"primaryColorHex": "#154284",
+"textColorHex": "#FFFFFF"
+},
+{
+"id": 4474,
+"clubId": 16,
+"competitionId": 1,
+"editionId": 91,
+"abbreviatedName": "CAZ",
+"fullName": "Casademont Zaragoza",
+"shortName": "Casademont Zgz",
+"logo": "https://static.acb.com/img/www/clubes2024/2425CasademontZaragoza.png",
+"secondaryLogo": "https://static.acb.com/img/www/clubes2024/2425CasademontZaragoza.png",
+"logoAlt": "Casademont Zaragoza logo",
+"contrastRequired": false,
+"primaryColorHex": "#C8102E",
+"textColorHex": "#FFFFFF"
+},
+{
+"id": 4470,
+"clubId": 591,
+"competitionId": 1,
+"editionId": 91,
+"abbreviatedName": "GIR",
+"fullName": "FIATC Girona",
+"shortName": "FIATC Girona",
+"logo": "https://static.acb.com/img/www/clubes2026/202627FIATCGironaLogoPositivo.png",
+"secondaryLogo": "https://static.acb.com/img/www/clubes2026/202627FIATCGironaLogoNegativo.png",
+"logoAlt": "FIATC Girona logo",
+"contrastRequired": true,
+"primaryColorHex": "#b32836",
+"textColorHex": "#FFFFFF"
+},
+{
+"id": 4465,
+"clubId": 658,
+"competitionId": 1,
+"editionId": 91,
+"abbreviatedName": "ILE",
+"fullName": "iLERNA Lleida",
+"shortName": "iLERNA Lleida",
+"logo": "https://static.acb.com/img/www/clubes2026/202526IlernaLleidaLogoPositivo.png",
+"secondaryLogo": "https://static.acb.com/img/www/clubes2026/202526IlernaLleidaLogoPositivo.png",
+"logoAlt": "iLERNA Lleida logo",
+"contrastRequired": false,
+"primaryColorHex": "#ab1254",
+"textColorHex": "#FFFFFF"
+},
+{
+"id": 4471,
+"clubId": 10,
+"competitionId": 1,
+"editionId": 91,
+"abbreviatedName": "K&U",
+"fullName": "Kids&Us Manresa",
+"shortName": "Kids&Us Manresa",
+"logo": "https://static.acb.com/img/www/clubes2026/202526KidsUsManresa.png",
+"secondaryLogo": "https://static.acb.com/img/www/clubes2026/202627KidsUsManresaLogoNegativo.png",
+"logoAlt": "Kids&Us Manresa logo",
+"contrastRequired": false,
+"primaryColorHex": "#d5001e",
+"textColorHex": "#FFFFFF"
+},
+{
+"id": 4463,
+"clubId": 3,
+"competitionId": 1,
+"editionId": 91,
+"abbreviatedName": "BKN",
+"fullName": "Kosner Baskonia",
+"shortName": "Kosner Baskonia",
+"logo": "https://static.acb.com/img/www/clubes2025/2526KosnerBaskoniaLogo.png",
+"secondaryLogo": "https://static.acb.com/img/www/clubes2025/2526KosnerBaskoniaLogoNegativo.png",
+"logoAlt": "Kosner Baskonia logo",
+"contrastRequired": true,
+"primaryColorHex": "#c8102e",
+"textColorHex": "#FFFFFF"
+},
+{
+"id": 4478,
+"clubId": 28,
+"competitionId": 1,
+"editionId": 91,
+"abbreviatedName": "LLT",
+"fullName": "La Laguna Tenerife",
+"shortName": "La Laguna TFE",
+"logo": "https://static.acb.com/img/www/clubes2024/2425LaLagunaTenerifeLogo.png",
+"secondaryLogo": "https://static.acb.com/img/www/clubes2024/2425LaLagunaTenerifeLogoneg.png",
+"logoAlt": "La Laguna Tenerife logo",
+"contrastRequired": false,
+"primaryColorHex": "#e9cd5f",
+"textColorHex": "#000000"
+},
+{
+"id": 4480,
+"clubId": 657,
+"competitionId": 1,
+"editionId": 91,
+"abbreviatedName": "COR",
+"fullName": "Leyma Coruña",
+"shortName": "Leyma Coruña",
+"logo": "https://static.acb.com/img/www/clubes2026/202627LeymaCorunaLogoPositivoOK.png",
+"secondaryLogo": "https://static.acb.com/img/www/clubes2026/202627LeymaCorunaLogoNegativoOK.png",
+"logoAlt": "Leyma Coruña logo",
+"contrastRequired": true,
+"primaryColorHex": "#e85204",
+"textColorHex": "#FFFFFF"
+},
+{
+"id": 4479,
+"clubId": 57,
+"competitionId": 1,
+"editionId": 91,
+"abbreviatedName": "MOB",
+"fullName": "Monbus Obradoiro",
+"shortName": "Monbus Obra",
+"logo": "https://static.acb.com/img/www/clubes2026/202627MonbusObradoiroLogoPositivoOK.png",
+"secondaryLogo": "https://static.acb.com/img/www/clubes2026/202627MonbusObradoiroLogoNegativo.png",
+"logoAlt": "Monbus Obradoiro logo",
+"contrastRequired": false,
+"primaryColorHex": "#4a96c4",
+"textColorHex": "#000000"
+},
+{
+"id": 4466,
+"clubId": 22,
+"competitionId": 1,
+"editionId": 91,
+"abbreviatedName": "MBA",
+"fullName": "MoraBanc Andorra",
+"shortName": "MoraBanc And",
+"logo": "https://static.acb.com/img/www/clubes2026/20252026MorabancAndorraLogoPositivoOK.png",
+"secondaryLogo": "https://static.acb.com/img/www/clubes2026/20252026MorabancAndorraLogoNegativo.png",
+"logoAlt": "MoraBanc Andorra logo",
+"contrastRequired": false,
+"primaryColorHex": "#0165ba",
+"textColorHex": "#FFFFFF"
+},
+{
+"id": 4476,
+"clubId": 9,
+"competitionId": 1,
+"editionId": 91,
+"abbreviatedName": "RMB",
+"fullName": "Real Madrid",
+"shortName": "Real Madrid",
+"logo": "https://static.acb.com/img/www/clubes2024/2324RealMadrid_Logoweb.png",
+"secondaryLogo": "https://static.acb.com/img/www/clubes2023/RealMadridLogo202223.png",
+"logoAlt": "Real Madrid logo",
+"contrastRequired": false,
+"primaryColorHex": "#ffffff",
+"textColorHex": "#000000"
+},
+{
+"id": 4469,
+"clubId": 549,
+"competitionId": 1,
+"editionId": 91,
+"abbreviatedName": "BUR",
+"fullName": "Recoletas Salud San Pablo Burgos",
+"shortName": "Recoletas Salud",
+"logo": "https://static.acb.com/img/www/clubes2025/2526SanPabloLogo.png",
+"secondaryLogo": "https://static.acb.com/img/www/clubes2025/2526SanPabloLogo.png",
+"logoAlt": "Recoletas Salud San Pablo Burgos logo",
+"contrastRequired": false,
+"primaryColorHex": "#00669e",
+"textColorHex": "#FFFFFF"
+},
+{
+"id": 4464,
+"clubId": 25,
+"competitionId": 1,
+"editionId": 91,
+"abbreviatedName": "BRE",
+"fullName": "Río Breogán",
+"shortName": "Río Breogán",
+"logo": "https://static.acb.com/logos/1718/breogan_00.png",
+"secondaryLogo": "https://static.acb.com/logos/1718/breogan_00.png",
+"logoAlt": "Río Breogán logo",
+"contrastRequired": false,
+"primaryColorHex": "#85adea",
+"textColorHex": "#000000"
+},
+{
+"id": 4475,
+"clubId": 4,
+"competitionId": 1,
+"editionId": 91,
+"abbreviatedName": "SBB",
+"fullName": "Surne Bilbao",
+"shortName": "Surne Bilbao",
+"logo": "https://static.acb.com/img/www/clubes2022/logo_surnebb_pos.png",
+"secondaryLogo": "https://static.acb.com/img/www/clubes2022/logo_surnebb_neg.png",
+"logoAlt": "Surne Bilbao logo",
+"contrastRequired": true,
+"primaryColorHex": "#000000",
+"textColorHex": "#FFFFFF"
+},
+{
+"id": 4468,
+"clubId": 12,
+"competitionId": 1,
+"editionId": 91,
+"abbreviatedName": "UCM",
+"fullName": "UCAM Murcia",
+"shortName": "UCAM Murcia",
+"logo": "https://static.acb.com/img/www/clubes2026/202627ucamcblogoverticalcolor.png",
+"secondaryLogo": "https://static.acb.com/img/www/clubes2026/202627ucamcblogoverticalfondooscuro.png",
+"logoAlt": "UCAM Murcia logo",
+"contrastRequired": true,
+"primaryColorHex": "#a51a14",
+"textColorHex": "#FFFFFF"
+},
+{
+"id": 4477,
+"clubId": 14,
+"competitionId": 1,
+"editionId": 91,
+"abbreviatedName": "UNI",
+"fullName": "Unicaja",
+"shortName": "Unicaja",
+"logo": "https://static.acb.com/img/www/clubes2024/2324UnicajaLogo.png",
+"secondaryLogo": "https://static.acb.com/img/www/clubes2024/2324UnicajaLogo.png",
+"logoAlt": "Unicaja logo",
+"contrastRequired": false,
+"primaryColorHex": "#3d9c35",
+"textColorHex": "#FFFFFF"
+},
+{
+"id": 4472,
+"clubId": 13,
+"competitionId": 1,
+"editionId": 91,
+"abbreviatedName": "VBC",
+"fullName": "Valencia Basket",
+"shortName": "Valencia Basket",
+"logo": "https://static.acb.com/img/www/clubes2026/202627ValenciaBasket40Anys.png",
+"secondaryLogo": "https://static.acb.com/img/www/clubes2026/202627ValenciaBasket40Anys.png",
+"logoAlt": "Valencia Basket logo",
+"contrastRequired": false,
+"primaryColorHex": "#fc6c0f",
+"textColorHex": "#000000"
+}
+],
+"rounds": [
+{
+"roundNumber": 1,
+"matches": [
+{
+"id": 105375,
+"homeTeam": "$30:props:data:teams:14",
+"awayTeam": "$30:props:data:teams:5",
+"homeTeamScore": 107,
+"awayTeamScore": 92,
+"startDateTime": "2026-09-26T16:00:00Z",
+"matchStatus": "FINALIZED",
+"seasonStartYear": 2026
+},
+{
+"id": 105376,
+"homeTeam": "$30:props:data:teams:10",
+"awayTeam": "$30:props:data:teams:9",
+"homeTeamScore": 85,
+"awayTeamScore": 90,
+"startDateTime": "2026-09-26T17:30:00Z",
+"matchStatus": "FINALIZED",
+"seasonStartYear": 2026
+},
+{
+"id": 105377,
+"homeTeam": "$30:props:data:teams:1",
+"awayTeam": "$30:props:data:teams:8",
+"homeTeamScore": 119,
+"awayTeamScore": 101,
+"startDateTime": "2026-09-26T19:00:00Z",
+"matchStatus": "FINALIZED",
+"seasonStartYear": 2026
+},
+{
+"id": 105378,
+"homeTeam": "$30:props:data:teams:13",
+"awayTeam": "$30:props:data:teams:0",
+"homeTeamScore": 110,
+"awayTeamScore": 104,
+"startDateTime": "2026-09-27T10:00:00Z",
+"matchStatus": "FINALIZED",
+"seasonStartYear": 2026
+},
+{
+"id": 105379,
+"homeTeam": "$30:props:data:teams:12",
+"awayTeam": "$30:props:data:teams:6",
+"homeTeamScore": 97,
+"awayTeamScore": 98,
+"startDateTime": "2026-09-27T10:30:00Z",
+"matchStatus": "FINALIZED",
+"seasonStartYear": 2026
+},
+{
+"id": 105380,
+"homeTeam": "$30:props:data:teams:7",
+"awayTeam": "$30:props:data:teams:2",
+"homeTeamScore": 80,
+"awayTeamScore": 81,
+"startDateTime": "2026-09-27T11:00:00Z",
+"matchStatus": "FINALIZED",
+"seasonStartYear": 2026
+},
+{
+"id": 105381,
+"homeTeam": "$30:props:data:teams:3",
+"awayTeam": "$30:props:data:teams:15",
+"homeTeamScore": 84,
+"awayTeamScore": 77,
+"startDateTime": "2026-09-27T15:00:00Z",
+"matchStatus": "FINALIZED",
+"seasonStartYear": 2026
+},
+{
+"id": 105382,
+"homeTeam": "$30:props:data:teams:17",
+"awayTeam": "$30:props:data:teams:4",
+"homeTeamScore": 100,
+"awayTeamScore": 105,
+"startDateTime": "2026-09-27T16:00:00Z",
+"matchStatus": "FINALIZED",
+"seasonStartYear": 2026
+},
+{
+"id": 105383,
+"homeTeam": "$30:props:data:teams:11",
+"awayTeam": "$30:props:data:teams:16",
+"homeTeamScore": 89,
+"awayTeamScore": 87,
+"startDateTime": "2026-09-27T17:00:00Z",
+"matchStatus": "FINALIZED",
+"seasonStartYear": 2026
+}
+]
+},
+{
+"roundNumber": 2,
+"matches": [
+{
+"id": 105384,
+"homeTeam": "$30:props:data:teams:16",
+"awayTeam": "$30:props:data:teams:7",
+"homeTeamScore": 75,
+"awayTeamScore": 80,
+"startDateTime": "2026-10-03T17:30:00Z",
+"matchStatus": "FINALIZED",
+"seasonStartYear": 2026
+},
+{
+"id": 105385,
+"homeTeam": "$30:props:data:teams:5",
+"awayTeam": "$30:props:data:teams:13",
+"homeTeamScore": 95,
+"awayTeamScore": 101,
+"startDateTime": "2026-10-03T19:00:00Z",
+"matchStatus": "FINALIZED",
+"seasonStartYear": 2026
+},
+{
+"id": 105386,
+"homeTeam": "$30:props:data:teams:4",
+"awayTeam": "$30:props:data:teams:12",
+"homeTeamScore": 81,
+"awayTeamScore": 94,
+"startDateTime": "2026-10-04T10:00:00Z",
+"matchStatus": "FINALIZED",
+"seasonStartYear": 2026
+},
+{
+"id": 105387,
+"homeTeam": "$30:props:data:teams:8",
+"awayTeam": "$30:props:data:teams:14",
+"homeTeamScore": 104,
+"awayTeamScore": 101,
+"startDateTime": "2026-10-04T10:00:00Z",
+"matchStatus": "FINALIZED",
+"seasonStartYear": 2026
+},
+{
+"id": 105388,
+"homeTeam": "$30:props:data:teams:9",
+"awayTeam": "$30:props:data:teams:11",
+"homeTeamScore": 107,
+"awayTeamScore": 114,
+"startDateTime": "2026-10-04T10:30:00Z",
+"matchStatus": "FINALIZED",
+"seasonStartYear": 2026
+},
+{
+"id": 105389,
+"homeTeam": "$30:props:data:teams:2",
+"awayTeam": "$30:props:data:teams:17",
+"homeTeamScore": 82,
+"awayTeamScore": 97,
+"startDateTime": "2026-10-04T15:00:00Z",
+"matchStatus": "FINALIZED",
+"seasonStartYear": 2026
+},
+{
+"id": 105390,
+"homeTeam": "$30:props:data:teams:6",
+"awayTeam": "$30:props:data:teams:3",
+"homeTeamScore": 118,
+"awayTeamScore": 78,
+"startDateTime": "2026-10-04T17:00:00Z",
+"matchStatus": "FINALIZED",
+"seasonStartYear": 2026
+},
+{
+"id": 105391,
+"homeTeam": "$30:props:data:teams:15",
+"awayTeam": "$30:props:data:teams:1",
+"homeTeamScore": 100,
+"awayTeamScore": 94,
+"startDateTime": "2026-10-04T17:00:00Z",
+"matchStatus": "FINALIZED",
+"seasonStartYear": 2026
+},
+{
+"id": 105392,
+"homeTeam": "$30:props:data:teams:0",
+"awayTeam": "$30:props:data:teams:10",
+"homeTeamScore": 96,
+"awayTeamScore": 75,
+"startDateTime": "2026-10-14T18:00:00Z",
+"matchStatus": "FINALIZED",
+"seasonStartYear": 2026
+}
+]
+},
+{
+"roundNumber": 3,
+"matches": [
+{
+"id": 105393,
+"homeTeam": "$30:props:data:teams:8",
+"awayTeam": "$30:props:data:teams:2",
+"homeTeamScore": 71,
+"awayTeamScore": 92,
+"startDateTime": "2026-10-10T16:00:00Z",
+"matchStatus": "FINALIZED",
+"seasonStartYear": 2026
+},
+{
+"id": 105394,
+"homeTeam": "$30:props:data:teams:16",
+"awayTeam": "$30:props:data:teams:10",
+"homeTeamScore": 92,
+"awayTeamScore": 84,
+"startDateTime": "2026-10-10T17:30:00Z",
+"matchStatus": "FINALIZED",
+"seasonStartYear": 2026
+},
+{
+"id": 105395,
+"homeTeam": "$30:props:data:teams:13",
+"awayTeam": "$30:props:data:teams:3",
+"homeTeamScore": 115,
+"awayTeamScore": 92,
+"startDateTime": "2026-10-10T19:00:00Z",
+"matchStatus": "FINALIZED",
+"seasonStartYear": 2026
+},
+{
+"id": 105396,
+"homeTeam": "$30:props:data:teams:9",
+"awayTeam": "$30:props:data:teams:4",
+"homeTeamScore": 91,
+"awayTeamScore": 89,
+"startDateTime": "2026-10-11T10:00:00Z",
+"matchStatus": "FINALIZED",
+"seasonStartYear": 2026
+},
+{
+"id": 105397,
+"homeTeam": "$30:props:data:teams:11",
+"awayTeam": "$30:props:data:teams:5",
+"homeTeamScore": 120,
+"awayTeamScore": 83,
+"startDateTime": "2026-10-11T10:00:00Z",
+"matchStatus": "FINALIZED",
+"seasonStartYear": 2026
+},
+{
+"id": 105398,
+"homeTeam": "$30:props:data:teams:15",
+"awayTeam": "$30:props:data:teams:7",
+"homeTeamScore": 77,
+"awayTeamScore": 90,
+"startDateTime": "2026-10-11T10:30:00Z",
+"matchStatus": "FINALIZED",
+"seasonStartYear": 2026
+},
+{
+"id": 105399,
+"homeTeam": "$30:props:data:teams:6",
+"awayTeam": "$30:props:data:teams:0",
+"homeTeamScore": 93,
+"awayTeamScore": 73,
+"startDateTime": "2026-10-11T15:00:00Z",
+"matchStatus": "FINALIZED",
+"seasonStartYear": 2026
+},
+{
+"id": 105400,
+"homeTeam": "$30:props:data:teams:14",
+"awayTeam": "$30:props:data:teams:12",
+"homeTeamScore": 96,
+"awayTeamScore": 87,
+"startDateTime": "2026-10-11T16:00:00Z",
+"matchStatus": "FINALIZED",
+"seasonStartYear": 2026
+},
+{
+"id": 105401,
+"homeTeam": "$30:props:data:teams:1",
+"awayTeam": "$30:props:data:teams:17",
+"homeTeamScore": 89,
+"awayTeamScore": 86,
+"startDateTime": "2026-10-11T17:00:00Z",
+"matchStatus": "FINALIZED",
+"seasonStartYear": 2026
+}
+]
+},
+{
+"roundNumber": 14,
+"matches": [
+{
+"id": 105402,
+"homeTeam": "$30:props:data:teams:0",
+"awayTeam": "$30:props:data:teams:5",
+"homeTeamScore": 0,
+"awayTeamScore": 0,
+"startDateTime": "2026-12-27T11:00:00Z",
+"matchStatus": "NOT_STARTED",
+"seasonStartYear": 2026
+},
+{
+"id": 105403,
+"homeTeam": "$30:props:data:teams:6",
+"awayTeam": "$30:props:data:teams:13",
+"homeTeamScore": 0,
+"awayTeamScore": 0,
+"startDateTime": "2026-12-27T11:00:00Z",
+"matchStatus": "NOT_STARTED",
+"seasonStartYear": 2026
+},
+{
+"id": 105404,
+"homeTeam": "$30:props:data:teams:7",
+"awayTeam": "$30:props:data:teams:14",
+"homeTeamScore": 0,
+"awayTeamScore": 0,
+"startDateTime": "2026-12-27T12:00:00Z",
+"matchStatus": "NOT_STARTED",
+"seasonStartYear": 2026
+},
+{
+"id": 105405,
+"homeTeam": "$30:props:data:teams:12",
+"awayTeam": "$30:props:data:teams:2",
+"homeTeamScore": 0,
+"awayTeamScore": 0,
+"startDateTime": "2026-12-27T15:30:00Z",
+"matchStatus": "NOT_STARTED",
+"seasonStartYear": 2026
+},
+{
+"id": 105406,
+"homeTeam": "$30:props:data:teams:8",
+"awayTeam": "$30:props:data:teams:16",
+"homeTeamScore": 0,
+"awayTeamScore": 0,
+"startDateTime": "2026-12-27T15:30:00Z",
+"matchStatus": "NOT_STARTED",
+"seasonStartYear": 2026
+},
+{
+"id": 105407,
+"homeTeam": "$30:props:data:teams:10",
+"awayTeam": "$30:props:data:teams:4",
+"homeTeamScore": 0,
+"awayTeamScore": 0,
+"startDateTime": "2026-12-27T16:00:00Z",
+"matchStatus": "NOT_STARTED",
+"seasonStartYear": 2026
+},
+{
+"id": 105408,
+"homeTeam": "$30:props:data:teams:3",
+"awayTeam": "$30:props:data:teams:17",
+"homeTeamScore": 0,
+"awayTeamScore": 0,
+"startDateTime": "2026-12-27T18:00:00Z",
+"matchStatus": "NOT_STARTED",
+"seasonStartYear": 2026
+},
+{
+"id": 105409,
+"homeTeam": "$30:props:data:teams:9",
+"awayTeam": "$30:props:data:teams:15",
+"homeTeamScore": 0,
+"awayTeamScore": 0,
+"startDateTime": "2026-12-27T18:00:00Z",
+"matchStatus": "NOT_STARTED",
+"seasonStartYear": 2026
+},
+{
+"id": 105410,
+"homeTeam": "$30:props:data:teams:1",
+"awayTeam": "$30:props:data:teams:11",
+"homeTeamScore": 0,
+"awayTeamScore": 0,
+"startDateTime": "2026-12-27T20:00:00Z",
+"matchStatus": "NOT_STARTED",
+"seasonStartYear": 2026
+}
+]
+},
+{
+"roundNumber": 15,
+"matches": [
+{
+"id": 105411,
+"homeTeam": "$30:props:data:teams:14",
+"awayTeam": "$30:props:data:teams:4",
+"homeTeamScore": 0,
+"awayTeamScore": 0,
+"startDateTime": "2026-12-30T18:00:00Z",
+"matchStatus": "NOT_STARTED",
+"seasonStartYear": 2026
+},
+{
+"id": 105412,
+"homeTeam": "$30:props:data:teams:13",
+"awayTeam": "$30:props:data:teams:8",
+"homeTeamScore": 0,
+"awayTeamScore": 0,
+"startDateTime": "2026-12-30T18:00:00Z",
+"matchStatus": "NOT_STARTED",
+"seasonStartYear": 2026
+},
+{
+"id": 105413,
+"homeTeam": "$30:props:data:teams:3",
+"awayTeam": "$30:props:data:teams:10",
+"homeTeamScore": 0,
+"awayTeamScore": 0,
+"startDateTime": "2026-12-30T18:30:00Z",
+"matchStatus": "NOT_STARTED",
+"seasonStartYear": 2026
+},
+{
+"id": 105414,
+"homeTeam": "$30:props:data:teams:15",
+"awayTeam": "$30:props:data:teams:0",
+"homeTeamScore": 0,
+"awayTeamScore": 0,
+"startDateTime": "2026-12-30T19:00:00Z",
+"matchStatus": "NOT_STARTED",
+"seasonStartYear": 2026
+},
+{
+"id": 105415,
+"homeTeam": "$30:props:data:teams:16",
+"awayTeam": "$30:props:data:teams:9",
+"homeTeamScore": 0,
+"awayTeamScore": 0,
+"startDateTime": "2026-12-30T19:30:00Z",
+"matchStatus": "NOT_STARTED",
+"seasonStartYear": 2026
+},
+{
+"id": 105416,
+"homeTeam": "$30:props:data:teams:17",
+"awayTeam": "$30:props:data:teams:11",
+"homeTeamScore": 0,
+"awayTeamScore": 0,
+"startDateTime": "2027-01-04T19:00:00Z",
+"matchStatus": "NOT_STARTED",
+"seasonStartYear": 2026
+},
+{
+"id": 105417,
+"homeTeam": "$30:props:data:teams:2",
+"awayTeam": "$30:props:data:teams:6",
+"homeTeamScore": 0,
+"awayTeamScore": 0,
+"startDateTime": "2027-01-06T17:00:00Z",
+"matchStatus": "NOT_STARTED",
+"seasonStartYear": 2026
+},
+{
+"id": 105418,
+"homeTeam": "$30:props:data:teams:12",
+"awayTeam": "$30:props:data:teams:7",
+"homeTeamScore": 0,
+"awayTeamScore": 0,
+"startDateTime": "2027-01-08T18:00:00Z",
+"matchStatus": "NOT_STARTED",
+"seasonStartYear": 2026
+},
+{
+"id": 105419,
+"homeTeam": "$30:props:data:teams:5",
+"awayTeam": "$30:props:data:teams:1",
+"homeTeamScore": 0,
+"awayTeamScore": 0,
+"startDateTime": "2027-01-08T19:00:00Z",
+"matchStatus": "NOT_STARTED",
+"seasonStartYear": 2026
+}
+]
+}
+]
+}
