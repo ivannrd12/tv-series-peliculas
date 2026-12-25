@@ -51,7 +51,7 @@ def filtros_en_una_linea(nav, srv):
     for que, (w, h) in TAMANOS.items():
         a = preparado(nav, tele=que == "tele", escritorio=que == "pc"); a.pag.set_viewport_size({"width": w, "height": h})
         a.js(GUIA_FALSA); a.js(MUCHOS)
-        for ruta, sel, tope in (("#/s/TV", ".tarjeta", (106, 130)), ("#/s/Guía", "#g-previa, .guia-fila", (162, 134)), ("#/s/Películas", ".tarjeta", (150, 130)), ("#/s/Series", ".tarjeta", (150, 130)), ("#/s/Deportes", "", None), ("#/s/Favoritos", "", None)):
+        for ruta, sel, tope in (("#/s/TV", ".tarjeta", (106, 130)), ("#/s/Guía", "#g-previa, .guia-fila", (158, 134)), ("#/s/Películas", ".tarjeta", (150, 130)), ("#/s/Series", ".tarjeta", (150, 130)), ("#/s/Deportes", "", None), ("#/s/Favoritos", "", None)):
             a.ir(ruta, .6); u = a.js(UNA_LINEA)
             R.comprobar(f"{que} {ruta}: una línea, sin salirse ni pisarse", u["alto"] <= 3 and not u["fuera"] and not u["chips"] and not u["pisan"] and (u["n"] > 0 or "Favoritos" in ruta), u)
             if tope:

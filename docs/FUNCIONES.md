@@ -40,8 +40,8 @@ La interfaz es la misma en todos los aparatos. Lo que solo existe en algunos est
 - **Siguiente capítulo**: en los últimos segundos sale una tarjeta con el que viene (OK, un toque o un clic y empieza ya); si no
   la tocas, se pone solo al acabar. También hay un botón en los controles, para pasar cuando quieras.
 - **Idioma del audio y subtítulos** elegidos una vez (español, inglés u original) y cambiables durante el vídeo.
-- **Ordenar** los canales por favoritos, vistos, calidad, temática, con partido…, y filtrar pelis y series por género e
-  idioma (castellano o latino, si tu lista lo indica).
+- **Filtros en una sola línea**: qué canales (Deportes, arriba del todo), idioma (castellano o latino, si tu lista lo indica),
+  género y orden (favoritos, vistos, calidad, temática, con partido…). Cada botón enseña lo elegido y se quita con su ✕.
 - **Directo con pausa y retroceso** de hasta 30 minutos (configurable, o desactivado si un canal va mal).
 - **Zapping dentro del vídeo**: canal arriba/abajo, número de canal y «canal anterior», con el programa que echan y el siguiente.
 - **Datos técnicos en pantalla** (velocidad, reserva y reconexiones), si los quieres.
@@ -68,6 +68,7 @@ La interfaz es la misma en todos los aparatos. Lo que solo existe en algunos est
 ## Guía de programación
 
 - **En Directo → Guía**: por horas en la tele y el ordenador; en el móvil, una línea por canal con lo de ahora y lo siguiente.
+- **Buscar en la guía**: un programa, un equipo o un canal, sin salir de ella: cuándo lo echan y dónde (en la tele, con el teclado en pantalla).
 - **Qué echan ahora y después** en cada canal y **buscador de programas**.
 - **Avisos de programas**: marcas un programa, o escribes su nombre para que te avise siempre que salga (o solo en
   directo), a la hora o unos minutos antes; tocando el aviso se abre el canal. 📱 💻

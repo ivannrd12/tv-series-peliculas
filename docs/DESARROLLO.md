@@ -104,6 +104,11 @@ gratuita no permite una app publicada. Lo que no son partidos (motor, esquí…)
 sueltos y los programas de la guía (36 h), y `programar()` se los da al sistema (`Nativo.programarAvisos`) con los `logos` de los dos
 equipos; `Escudos.java` y `escritorio/nativo/escudos.js` los juntan en la imagen de la notificación. Al pulsarla: `alPulsarAviso`.
 
+**Filtros** (`pantallas/filtros.js`): `Filtros.poner(caja, lista)` pinta la línea de botones y `Filtros.abrir` el selector (hoja en el móvil, ventanita
+en el ordenador, panel en la tele). Cada pantalla dice los suyos (`filtrosDe` en secciones.js, `mostrarGuia`, `pintarBusqueda`) y solo los que dan a
+elegir. Van en `#filtros`, junto a las pestañas, o en un `.filtros` del contenido si no caben. Para uno nuevo, un objeto más en esa lista. Buscar en la
+guía es `#/s/Guía/buscar`: usa el campo, la voz y el teclado de Buscar (`pantallaDeBuscar`).
+
 **Menú de cada cosa** (`pantallas/menu.js`): `opcionesDe(botón)` dice qué se puede hacer; se abre con clic derecho, pulsación larga u
 OK mantenido. Una tarjeta nueva lo tiene con solo añadir su clase a `CON_MENU`.
 
