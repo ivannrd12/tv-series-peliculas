@@ -28,7 +28,7 @@ function fichaClub(c, id) {
     <header class="eq-cabecera"><div class="eq-fondo" style="background-image:url(&quot;${esc(logoEquipo(e))}&quot;)"></div>
       <img class="eq-escudo" src="${esc(logoEquipo(e))}" alt=""><div class="eq-nombre"><h2>${esc(e.n)}</h2><small>${esc(e.liga)}</small></div>
       <div class="eq-botones"><button class="boton" id="eq-fav" data-clave="eq-fav"></button>${ES_MOVIL ? `<button class="boton" id="eq-avisar">${icono("campana")} Avisos</button>` : ""}</div></header>
-    <div class="fp-guia"><div class="fila-titulo">Sus próximos partidos</div>${suyos.length ? lista(suyos) : `<p class="fp-nota">Salen aquí desde el día antes, con su hora y su canal, en cuanto los trae la guía.</p>`}
+    <div class="fp-guia"><div class="fila-titulo">Sus próximos partidos</div>${suyos.length ? lista(suyos) : `<p class="fp-nota">Salen aquí unos días antes, con su hora y su canal, en cuanto los trae la guía.</p>`}
       ${otros.length ? `<div class="fila-titulo">Más ${esc(NOMBRE_DEPORTE[deporte].toLowerCase())} en tus canales</div>${lista(otros)}` : ""}</div></div>`;
   const pintarFav = () => { const si = Deportes.esFavorito(id, "club"); $("#eq-fav").innerHTML = `<b class="dorado">${si ? "★" : "☆"}</b> ${si ? "Favorito" : "Hacer favorito"}`; };
   pintarFav();

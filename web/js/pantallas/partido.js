@@ -221,9 +221,8 @@ function caraACaraHTML(a, b, futbol) {
 // ---------------------------------------------------------------------------
 const terminado = f => ["post", "FT", "AET", "PEN"].includes(f.estado);
 function textoEstado(f) {
+  if (f.raro) return f.raro;                                         // aplazado, cancelado… (ESPN los da como acabados)
   if (terminado(f)) return "Terminado";
-  if (f.estado === "PST") return "Aplazado";
-  if (f.estado === "CANC" || f.estado === "ABD") return "Suspendido";
   const ahora = Date.now() / 1000;
   if (f.ini <= ahora) return "● En directo";
   const d = new Date(f.ini * 1000), hoy = new Date();

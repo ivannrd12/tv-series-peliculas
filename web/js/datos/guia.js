@@ -3,15 +3,16 @@
 
    Guia            descarga y lee la guía; se guarda en Catalogo.epg
    canalesGuia()   los canales con programación (para la pantalla Guía y los avisos)
-   partidosDeHoy() los partidos en directo de hoy (fila de Inicio) · otrosDirectos() lo demás: motor, esquí, tenis…
-   MARCA_DIRECTO / NO_PARTIDO   reconocer emisiones en directo y previas/resúmenes
+   enDirectoEntre() lo que va en directo entre dos horas · partidosDeHoy() los partidos de hoy (fila de Inicio) · otrosDirectos() lo demás: motor, esquí, tenis…
+   MARCA_DIRECTO / NO_PARTIDO   reconocer emisiones en directo y previas/resúmenes · repasarDirectos() arregla las marcas que la guía pone mal
    ============================================================================= */
 
 // ---------------------------------------------------------------------
 // Es una guía pública (XMLTV "dobleM"): 8 MB comprimida, 94 MB descomprimida.
 // Para no llenar la memoria del móvil o de la tele no se carga entera:
 // se descomprime y se lee a trozos (streaming) y de cada trozo solo se
-// guardan los programas de los canales de TU lista y de las próximas 36 h.
+// guardan los programas de los canales de TU lista y de las próximas 36 h. De los días
+// siguientes, solo el deporte en directo (epg.despues), para la agenda: son cuatro cosas.
 // Se actualiza como mucho cada 12 h y se guarda en el aparato.
 // Los nombres se emparejan igual que en el PC (core/epg.py):
 // "M+ LaLiga TV HD", "M+ LaLigaTVHD" y "m+ laliga tv" -> "m+laliga".
@@ -26,7 +27,9 @@ const Guia = {
   OTROS_NOMBRES: { vamos: "m+vamos", mlaliga: "m+laliga", mligadecampeones: "m+ligadecampeones", "m+deporte": "m+deportes",
     dazn1esp: "dazn1", dazn2esp: "dazn2", esport3cat: "esport3" },
   /** Si cambia la forma de leer la guía, este número sube y la guardada se vuelve a descargar. */
-  VERSION: 3,
+  VERSION: 4,
+  /** Hasta cuándo se guarda la guía entera, y hasta cuándo solo el deporte en directo. */
+  HORAS: 36 * 3600, DIRECTOS: 8 * 86400,
   /** Foto y sinopsis, solo de lo que empieza en las próximas 30 h (lo demás, solo el título): así ocupa poco. */
   EXTRAS: 30 * 3600,
 
@@ -66,6 +69,8 @@ const Guia = {
     if (/^(sin informaci[oó]n|no disponible|programa(ci[oó]n)? por determinar)/i.test(texto)) return [this.acortar(this.texto(foto)), "", ""];
     return [this.acortar(this.texto(foto)), this.cortar(texto, 220), [que?.replace(/\s*,\s*/g, ", "), /^\d{4}/.test(anio || "") ? anio.slice(0, 4) : ""].filter(Boolean).join(", ").slice(0, 60)];
   },
+  /** Solo qué es: "Deportes, Esquí alpino" (sin sacar la foto ni la sinopsis). */
+  que: x => Guia.texto((/<sub-title[^>]*>([^<]*)</.exec(x) || [])[1] || "").replace(/\[\/?COLOR[^\]]*\]/gi, "").split("|")[0].trim().replace(/\s*,\s*/g, ", ").slice(0, 60),
   /** Casi todas las fotos vienen del mismo sitio: se guarda solo el final, que son miles. */
   FOTOS: [["m:", "https://www.movistarplus.es/recorte/n/dispficha/"], ["o:", "https://orangetv.orange.es/pc/api/rtv"]],
   cortar: (t, n) => t.length <= n ? t : t.slice(0, t.lastIndexOf(" ", n)).replace(/[,;:.]$/, "") + "…",
@@ -101,7 +106,7 @@ const Guia = {
     const buscadas = new Set();
     for (const it of Catalogo.items) if (it.d) this.clavesDe(it).forEach(k => buscadas.add(k));
     const idAClave = new Map(), usadas = new Set(), programas = new Map(), logosDe = new Map(), extras = new Map();
-    const ahora = Date.now() / 1000, limite = ahora + 36 * 3600;
+    const ahora = Date.now() / 1000, limite = ahora + this.HORAS, lejos = new Map(), marcados = [];
 
     const procesar = trozo => {
       for (const m of trozo.matchAll(/<channel id="([^"]*)"[^>]*>([\s\S]*?)<\/channel>/g)) {
@@ -112,14 +117,17 @@ const Guia = {
         }
       }
       for (const m of trozo.matchAll(/<programme\b([^>]*)>([\s\S]*?)<\/programme>/g)) {
+        const titulo = this.texto((/<title[^>]*>([^<]*)<\/title>/.exec(m[2]) || [])[1] || ""), marcado = MARCA_DIRECTO.test(titulo);
         const canal = /channel="([^"]*)"/.exec(m[1]), k = canal && idAClave.get(this.texto(canal[1]));
-        if (!k) continue;
+        if (!k && !marcado) continue;
         const ini = this.hora((/start="([^"]*)"/.exec(m[1]) || [])[1] || "");
         const fin = this.hora((/stop="([^"]*)"/.exec(m[1]) || [])[1] || "");
-        if (fin <= ahora - 3600 || ini >= limite) continue;
-        const titulo = /<title[^>]*>([^<]*)<\/title>/.exec(m[2]);
+        if (marcado) marcados.push([ini, fin, titulo]);           // (también los de ayer y los de canales que no tienes: dicen qué es una repetición)
+        if (!k || fin <= ahora - 3600 || ini >= ahora + this.DIRECTOS) continue;
+        const que = this.que(m[2]), deporte = /^deportes/i.test(que);
+        if (ini >= limite) { if (marcado || deporte) { if (!lejos.has(k)) lejos.set(k, []); lejos.get(k).push([ini, fin, titulo, que]); } continue; }
         if (!programas.has(k)) programas.set(k, []);
-        programas.get(k).push([ini, fin, titulo ? this.texto(titulo[1]) : ""]);
+        programas.get(k).push([ini, fin, titulo, deporte ? que : ""]);
         if (ini < ahora + this.EXTRAS) { const x = this.extras(m[2]); if (x[0] || x[1]) { if (!extras.has(k)) extras.set(k, {}); extras.get(k)[ini] = x; } }
       }
     };
@@ -144,22 +152,28 @@ const Guia = {
       }
     } catch (e) { return false; }                // sin internet: se queda la guía que había
 
+    repasarDirectos([...programas, ...lejos], marcados);
+    // Qué deporte es lo que va en directo, también de lo que está más allá de los extras
+    for (const de of [programas, lejos]) for (const [k, l] of de) for (const [ini, , t, que] of l) if (que && MARCA_DIRECTO.test(t)) {
+      if (!extras.has(k)) extras.set(k, {}); const x = extras.get(k); if (!x[ini]) x[ini] = ["", "", que]; }
+
     // Mismo formato que el catálogo: minutos desde "base" (una hora antes de ahora)
-    const base = Math.floor(ahora / 3600) * 3600 - 3600, canales = {}, logos = {}, de = {};
-    const hechos = new Map();
+    const base = Math.floor(ahora / 3600) * 3600 - 3600, canales = {}, logos = {}, de = {}, despues = {};
+    const hechos = new Map(), enMinutos = l => l.sort((a, b) => a[0] - b[0]).map(([a, b, t]) => [Math.floor((a - base) / 60), Math.floor((b - base) / 60), t]);
+    for (const [k, l] of lejos) lejos.set(k, enMinutos(l.filter(([, , t]) => MARCA_DIRECTO.test(t) && !NO_PARTIDO.test(t))));
     for (const it of Catalogo.items) {
       if (!it.d) continue;
       const claves = this.clavesDe(it), k = claves.find(x => programas.has(x)), l = claves.map(x => logosDe.get(x)).find(Boolean);
       if (l) logos[it.c] = l;
       if (!k) continue;
-      if (!hechos.has(k)) hechos.set(k, programas.get(k).sort((a, b) => a[0] - b[0])
-        .map(([a, b, t]) => [Math.floor((a - base) / 60), Math.floor((b - base) / 60), t]));
+      if (!hechos.has(k)) hechos.set(k, enMinutos(programas.get(k)));
+      if (lejos.get(k)?.length) despues[it.c] = lejos.get(k);
       canales[it.c] = hechos.get(k);                 // los HD, SD y 4K del mismo canal comparten su programación (ocupa una vez)
       if (extras.has(k)) de[it.c] = extras.get(k);
     }
     if (!Object.keys(canales).length) return false;
-    Catalogo.epg = { base, canales, logos };
-    Catalogo.extra = de;
+    Catalogo.epg = { base, canales, logos, despues };
+    Catalogo.extra = de; deUnaVez.hecho.clear();
     await BD.guardar("guia", { epg: Catalogo.epg });
     await BD.guardar("guia-extra", { base, de }).catch(() => {});
     localStorage.setItem("guia-hora", Date.now());
@@ -170,23 +184,23 @@ const Guia = {
 };
 
 // ---------------------------------------------------------------------
-// Partidos de hoy (sale de la guía, sin PC)
+// Lo que va en directo (sale de la guía, sin PC)
 //
 // Para no liar con repeticiones, SOLO cuentan los programas que la guía marca
-// como emisión en directo ("DIRECTO …", "EN VIVO", "LIVE"), de más de una hora
-// (fuera previas y resúmenes) y que todavía no han terminado hoy. Si el mismo
-// partido sale en varios canales, aparece una vez con todos sus canales.
+// como emisión en directo ("DIRECTO …"), repasados al leerla (repasarDirectos),
+// que no sean una previa ni una tertulia. Si el mismo partido sale en varios
+// canales, aparece una vez con todos sus canales.
 // ---------------------------------------------------------------------
-const MARCA_DIRECTO = /^(?:\s*(?:directo|en directo|en vivo|live)\b[:\s-]*)/i;
+/** "DIRECTO …" (en mayúsculas), "En directo …", "En vivo …", "Live: …". «Directo al grano» y «Directo Kilómetro Cero» son nombres de programas. */
+const MARCA_DIRECTO = /^\s*(?:DIRECTO\b|(?:[Ee]n [Dd]irecto|EN DIRECTO|[Ee]n [Vv]ivo|EN VIVO)\b|(?:Directo|directo|[Ll]ive|LIVE)\s*[:–-])[\s:·–-]*/;
 
-const NO_PARTIDO = /\b(previa|postpartido|resumen|res[uú]menes|post ?partido|an[aá]lisis|mejores momentos|highlights)\b/i;
+const NO_PARTIDO = /\b(previa|postpartido|resumen|res[uú]menes|post ?partido|an[aá]lisis|mejores momentos|highlights|sorteos?|repetici[oó]n|redifusi[oó]n|en diferido)\b/i;
 
 // Tienen guion pero no son un partido: "Día 4 - 3ª ronda", "Etapa 5 - Montaña", "Zolder - Carrera F", "Eslalon - 2ª manga"
 const NO_SON_EQUIPOS = /^d[ií]a\s*\d|ronda|etapa|sesi[oó]n|clasificaci[oó]n|entrenamientos|carrera|manga\b|trampol[ií]n|eslalon|descenso|supergigante|sprint\b|relevos/i;
 
-/** "DIRECTO Dieciseisavos: Real Ávila - Real Madrid T26/27 · Copa del Rey Mapfre" → {equipos, competicion, fase}, o null. */
-function leerPartido(titulo) {
-  if (!MARCA_DIRECTO.test(titulo) || NO_PARTIDO.test(titulo)) return null;
+/** "DIRECTO Dieciseisavos: Real Ávila - Real Madrid T26/27 · Copa del Rey Mapfre" → {equipos, competicion, fase}, o null si no son dos equipos. */
+function partesDelTitulo(titulo) {
   const [parte1, competicion = ""] = titulo.replace(MARCA_DIRECTO, "").split(" · ");
   const fase = parte1.includes(":") ? parte1.split(":")[0].trim() : "";
   const equipos = (parte1.includes(":") ? parte1.slice(parte1.indexOf(":") + 1) : parte1)
@@ -194,7 +208,35 @@ function leerPartido(titulo) {
   if (!SEPARA_EQUIPOS.test(equipos) || NO_SON_EQUIPOS.test(equipos)) return null;       // tiene que ser "X - Y" (o "X @ Y", "X vs Y")
   return { equipos, competicion: competicion.trim(), fase };
 }
-const SEPARA_EQUIPOS = /\s[-–@]\s|\s-(?=\S)|\svs\.?\s|\sat\s/i;
+const leerPartido = titulo => MARCA_DIRECTO.test(titulo) && !NO_PARTIDO.test(titulo) ? partesDelTitulo(titulo) : null;
+const SEPARA_EQUIPOS = /\s[-–@]\s|\s-(?=\S)|-\s|\svs\.?\s|\sat\s/i;
+
+/**
+ * La guía marca lo que va en directo, pero no siempre bien. Se arregla al leerla, y así vale para toda la app:
+ *   · la Euroliga nunca lleva la marca; la lleva su previa, que va justo antes («DIRECTO Jornada 18: … · Previa Euroliga…»);
+ *   · un canal (Teledeporte) no la pone, y otro que da lo mismo a la misma hora, sí;
+ *   · una repetición del mismo partido, horas o días después, a veces la conserva;
+ *   · en las generalistas, lo que aún no saben qué será: «Retransmisión deportiva».
+ * listas: [[canal, [[ini, fin, título, qué es]…]]…] (se cambian los títulos ahí mismo) · marcados: todo lo que en la guía entera lleva la marca, [ini, fin, título].
+ */
+function repasarDirectos(listas, marcados) {
+  const llave = x => normalizar(x.equipos).replace(/[^a-z0-9]/g, ""), por = new Map();
+  for (const [ini, fin, t] of marcados) {
+    const previa = /\bprevia\b/i.test(t), x = previa || !NO_PARTIDO.test(t) ? partesDelTitulo(t) : null;
+    if (x) { const k = llave(x); por.set(k, [...(por.get(k) || []), { ini, fin, previa }]); }
+  }
+  for (const [canal, programas] of listas) for (const p of programas) {
+    const [ini, fin, t, que] = p, marcado = MARCA_DIRECTO.test(t);
+    if (!marcado && /^retransmisi[oó]n deportiva/i.test(t)) { const h = new Date(ini * 1000).getHours(); if (h >= 9 && h < 23 && fin - ini >= 3600 && !/deporte|esport/.test(canal)) p[2] = "DIRECTO " + t; continue; }
+    if (NO_PARTIDO.test(t) || (!marcado && (fin - ini < 45 * 60 || !/^deportes/i.test(que || "")))) continue;
+    const x = partesDelTitulo(t), l = x && por.get(llave(x));
+    if (!l) continue;
+    if (!marcado) { if (l.some(m => m.previa ? ini > m.fin - 12 * 60 && ini < m.fin + 25 * 60 : Math.abs(ini - m.ini) <= 20 * 60)) p[2] = "DIRECTO " + t; continue; }
+    // Los mismos equipos otra vez: en la misma jornada o a las pocas horas es una repetición (en unos playoffs, dos días después, es otro partido)
+    const tarde = ini - Math.min(...l.filter(m => !m.previa).map(m => m.ini));
+    if (tarde > 3 * 3600 && (tarde < 20 * 3600 || /^jornada/i.test(x.fase))) p[2] = t.replace(MARCA_DIRECTO, "");
+  }
+}
 
 /** Los títulos de la guía, para enseñarlos: sin la marca de directo ni la temporada ("En estado puro T2026 E32" → "En estado puro"). */
 function tituloPrograma(t) {
@@ -218,6 +260,7 @@ const finDeHoy = () => { const d = new Date(); d.setHours(24, 0, 0, 0); return d
 /** Al pintar una pantalla se preguntan muchas veces los mismos partidos: se calculan una y valen mientras se pinta. */
 const deUnaVez = { hecho: new Map(),
   de(k, hacer) { if (!this.hecho.size) setTimeout(() => this.hecho.clear()); if (!this.hecho.has(k)) this.hecho.set(k, hacer()); return this.hecho.get(k); } };
+const tramo = (desde, hasta) => Math.round(desde / 60) + "-" + Math.round(hasta / 60);
 function partidosDeHoy() {
   return [...deUnaVez.de("hoy", () => {
     const ahora = Date.now() / 1000, finDia = finDeHoy(), porPartido = juntarPartidos(ahora, finDia);
@@ -226,85 +269,110 @@ function partidosDeHoy() {
   })];
 }
 /** Los que la guía da en directo entre dos horas (segundos), sin mirar nada más. */
-const partidosDeLaGuia = (desde, hasta) => deUnaVez.de(Math.round(desde / 60) + "-" + Math.round(hasta / 60), () => [...juntarPartidos(desde, hasta).values()].sort((x, y) => x.ini - y.ini));
+const partidosDeLaGuia = (desde, hasta) => deUnaVez.de(tramo(desde, hasta), () => [...juntarPartidos(desde, hasta).values()].sort((x, y) => x.ini - y.ini));
 /** Qué clase de programa dice la guía que es ("Deportes, Baloncesto"). */
 const claseDe = (canal, ini) => Catalogo.extra?.[canal]?.[ini]?.[2] || "";
+/** Los programas de un canal y, detrás, el deporte en directo de los días siguientes (hasta donde llegue la guía). */
+const conDespues = c => { const { canales, despues } = Catalogo.epg; return despues?.[c] ? [...canales[c], ...despues[c]] : canales[c] || []; };
 
-function juntarPartidos(ahora, finDia) {
-  const { base, canales } = Catalogo.epg, porPartido = new Map();
-  for (const tipo of ["Deportes", "TV"]) {
-    for (const it of canalesGuia(tipo, "")) {
-      for (const [a, b, titulo] of canales[it.c]) {
-        const ini = base + a * 60, fin = base + b * 60;
-        if (fin <= ahora || ini >= finDia || fin - ini < 60 * 60) continue;
-        const x = leerPartido(titulo);
-        if (!x) continue;
-        const que = claseDe(it.c, ini), juego = deporteGuia(x.competicion, que);      // (un Barcelona – Real Madrid de fútbol y otro de baloncesto el mismo día son dos)
-        const k = normalizar(x.equipos).replace(/[^a-z0-9]/g, "") + "|" + juego;
-        if (/programa deportes/i.test(que)) continue;             // una previa que no lo dice en el título
-        const p = porPartido.get(k) || [...porPartido.values()].find(y => (y.juego === juego || y.juego === "otro" || juego === "otro") && mismoPartido(y, { ...x, ini })) || { ...x, juego, que, ini, fin, canales: [] };
-        if (!p.canales.some(c => c.c === it.c)) p.canales.push(it);
-        p.ini = Math.min(p.ini, ini); p.fin = Math.max(p.fin, fin);
-        if (![...porPartido.values()].includes(p)) porPartido.set(k, p);
-      }
-    }
+/** Todo lo que va en directo entre dos horas, sin previas ni tertulias: [{it, ini, fin, titulo, que}]. Primero, los canales de deportes. */
+const enDirectoEntre = (desde, hasta) => deUnaVez.de("d" + tramo(desde, hasta), () => {
+  const res = [], base = Catalogo.epg?.base;
+  if (Catalogo.epg?.canales) for (const tipo of ["Deportes", "TV"]) for (const it of canalesGuia(tipo, "")) for (const [a, b, titulo] of conDespues(it.c)) {
+    const ini = base + a * 60, fin = base + b * 60;
+    if (fin <= desde || ini >= hasta || !MARCA_DIRECTO.test(titulo) || NO_PARTIDO.test(titulo)) continue;
+    const que = claseDe(it.c, ini);
+    if (!/programa deport/i.test(que)) res.push({ it, ini, fin, titulo, que });      // (una tertulia o una previa que no lo dice en el título)
+  }
+  return res;
+});
+
+/** Lo que dura como mucho: hay guías que alargan un partido hasta el siguiente programa (12 horas). */
+const TOPE_PARTIDO = 3.5 * 3600, TOPE_LARGO = 4.5 * 3600;
+function juntarPartidos(desde, hasta) {
+  const porPartido = new Map();
+  for (const { it, ini, fin: acaba, titulo, que } of enDirectoEntre(desde, hasta)) {
+    const x = acaba - ini >= 45 * 60 && leerPartido(titulo);
+    if (!x) continue;
+    const fin = Math.min(acaba, ini + (/football|\bnfl\b|americano|tenis|\batp\b|\bwta\b/i.test(x.competicion + que) ? TOPE_LARGO : TOPE_PARTIDO));
+    if (fin <= desde) continue;
+    const juego = deporteGuia(x.competicion, que);                   // (un Barcelona – Real Madrid de fútbol y otro de baloncesto el mismo día son dos)
+    let k = normalizar(x.equipos).replace(/[^a-z0-9]/g, "") + "|" + juego;
+    if (porPartido.has(k) && Math.abs(porPartido.get(k).ini - ini) > 3 * 3600) k += "|" + Math.round(ini / 43200);      // (los mismos, otro día)
+    const p = porPartido.get(k) || [...porPartido.values()].find(y => (y.juego === juego || y.juego === "otro" || juego === "otro") && mismoPartido(y, { ...x, ini })) || { ...x, juego, que, ini, fin, canales: [] };
+    if (!p.canales.length) porPartido.set(k, p);
+    if (!p.canales.some(c => c.c === it.c)) p.canales.push(it);
+    p.ini = Math.min(p.ini, ini); p.fin = Math.max(p.fin, fin);
   }
   return porPartido;
 }
 
-/** Lo demás de deporte que hoy va en directo y no es un partido (una carrera, el esquí, el snooker): [{canal, ini, fin, t, sub, que}], uno por prueba. */
-function otrosDirectos() {
-  const { base, canales } = Catalogo.epg || {}, ahora = Date.now() / 1000, finDia = finDeHoy(), res = new Map();
-  if (!canales) return [];
-  for (const tipo of ["Deportes", "TV"]) for (const it of canalesGuia(tipo, "")) for (const [a, b, titulo] of canales[it.c]) {
-    const ini = base + a * 60, fin = base + b * 60;
-    if (fin <= ahora || ini >= finDia || b - a < 40 || !MARCA_DIRECTO.test(titulo) || NO_PARTIDO.test(titulo)) continue;
-    const que = claseDe(it.c, ini), [uno, dos = ""] = tituloLimpio(titulo).split(" · ");
-    if (leerPartido(titulo) || !/^deportes, (?!programa)/i.test(que)) continue;
-    // "Día 4 - 3ª ronda · Abierto de Escocia de snooker" → la prueba en grande y lo que toca, debajo
-    const t = dos || uno, sub = dos ? uno : "", k = normalizar(t + "|" + sub);
-    if (!res.has(k)) res.set(k, { canal: it, ini, fin, t, sub, que: que.replace(/^deportes, /i, "").split(",")[0] });
-  }
-  return [...res.values()].sort((x, y) => x.ini - y.ini);
+/** De qué va una prueba, en pocas familias (por lo que dice la guía que es y, si no lo dice, por el título). */
+const FAMILIAS_DEPORTE = [["Motor", /\bmotor\b|formula 1|formula e\b|motogp|moto[23e]\b|motociclismo|\bf1\b|rally|nascar|indycar|superbike|karting|dakar/], ["Ciclismo", /ciclis|ciclocross|\bcross\b|trofeo x|tour de|vuelta a/],
+  ["Nieve y hielo", /esqui|snowboard|nordica|biatlon|luge|bobsleigh|skeleton|patinaje|curling|invierno|hockey hielo/], ["Tenis y pádel", /\btenis\b|padel|\batp\b|\bwta\b/], ["Boxeo y lucha", /boxeo|lucha|artes marciales|\bufc\b|fighters league|\bmma\b|judo|karate/],
+  ["Golf", /\bgolf\b|\bpga\b/], ["Billar y dardos", /snooker|billar|dardos/], ["Hípica", /hipic|ecuestre|equitacion|hipodromo/], ["Atletismo", /atletismo|maraton/], ["Agua", /natacion|waterpolo|\bvela\b|surf|nautico|acuatico|piragu|\bremo\b/],
+  ["Baloncesto", /baloncesto|basket/], ["Balonmano", /balonmano/], ["Fútbol sala", /futbol sala|futsal/], ["Rugby", /rugby/], ["Hockey", /hockey/], ["Fútbol", /futbol|conference league|champions|laliga/]];
+function familiaDeporte(que, titulo) {
+  const de = t => FAMILIAS_DEPORTE.find(([, re]) => re.test(normalizar(t)))?.[0], suyo = que.split(", ")[1] || "";
+  return de(que) || (/^(|otros|otros deportes|deportes?|programa)$/i.test(suyo) ? de(titulo) || "" : suyo);            // ("Deportes, Tiro": su nombre)
 }
-const tituloLimpio = t => t.replace(MARCA_DIRECTO, "").replace(/\s+T(20\d\d|\d\d\/\d\d)(\s+E\d+)?(?=\s|$)/, "").trim();
+
+/** Lo demás de deporte que va en directo y no es un partido (una carrera, el esquí, el snooker), hoy o entre dos horas: [{canales, ini, fin, t, sub, que}], uno por prueba. */
+function otrosDirectos(desde = Date.now() / 1000, hasta = finDeHoy()) {
+  const res = new Map();
+  for (const { it, ini, fin: acaba, titulo, que } of enDirectoEntre(desde, hasta)) {
+    const familia = familiaDeporte(que, titulo), fin = Math.min(acaba, ini + 6 * 3600);
+    if (fin <= desde || fin - ini < 20 * 60 || leerPartido(titulo) || !(que ? /^deportes/i.test(que) : familia)) continue;
+    // "Día 4 - 3ª ronda · Abierto de Escocia de snooker" → la prueba en grande y lo que toca, debajo
+    const [uno, dos = ""] = /^retransmisi[oó]n deportiva/i.test(tituloLimpio(titulo)) ? ["Retransmisión deportiva"] : tituloLimpio(titulo).split(" · "), t = dos || uno, sub = dos ? uno : "", k = normalizar(t + "|" + sub);
+    // La misma en otro canal: una vez, con los dos. Otra vez más tarde (el snooker, por la mañana y por la noche) es otra sesión
+    const ya = (res.get(k) || []).find(x => Math.abs(x.ini - ini) < 60 * 60);
+    if (ya) { if (!ya.canales.some(c => c.c === it.c)) ya.canales.push(it); ya.ini = Math.min(ya.ini, ini); ya.fin = Math.max(ya.fin, fin); }
+    else res.set(k, [...(res.get(k) || []), { canales: [it], ini, fin, t, sub, que: familia || "Otros deportes" }]);
+  }
+  return [...res.values()].flat().sort((x, y) => x.ini - y.ini);
+}
+/** Sin la marca, la temporada ni la fecha, y «Carrera F» como «Carrera fem.» */
+const tituloLimpio = t => t.replace(MARCA_DIRECTO, "").replace(/\s+T(20\d\d|\d\d\/\d\d)(\s+E\d+)?(?=\s|$)/, "").replace(/\s+\d\d?\/\d\d?\/20\d\d/, "").replace(/ ([MF])(?= - | · |$)/g, (_, x) => x === "M" ? " masc." : " fem.").trim();
 
 /**
- * Lo contrario: partidos de las competiciones que se siguen (ESPN) que la guía echa con otro formato
- * ("NBA: Golden State Warriors-Phoenix Suns", sin "DIRECTO"…). Se busca en todos los canales (los de
- * deportes primero) un programa a esa hora que nombre a los dos equipos.
+ * Lo contrario: partidos que se conocen por los datos de deportes y la guía echa sin decir «DIRECTO» o con otro formato ("Fútbol: Manchester
+ * City-Newcastle"). Se busca en todos los canales un programa a esa hora que nombre a los dos equipos: [{f, ini, fin, canales}].
  */
-function sumarPartidosDeLaApi(porPartido, ahora, finDia) {
-  if (typeof Deportes === "undefined" || !Deportes.partidos.length) return;
-  const ya = [...porPartido.values()].map(p => Deportes.emparejar(p)?.id).filter(Boolean);
-  const faltan = Deportes.partidos.filter(f => !ya.includes(f.id) && f.estado !== "post" && f.ini < finDia && f.ini > ahora - 4 * 3600);
-  if (!faltan.length) return;
-  const { base, canales } = Catalogo.epg;
-  const candidatos = [];                                     // programas largos de hoy
-  for (const it of [...canalesGuia("Deportes", ""), ...canalesGuia("TV", "")]) {
-    for (const [a, b, titulo] of canales[it.c] || []) {
+function buscarEnGuia(partidos, desde, hasta) {
+  if (!partidos.length || !Catalogo.epg?.canales) return [];
+  const candidatos = deUnaVez.de("c" + tramo(desde, hasta), () => {          // programas largos que pueden ser un partido
+    const res = [], base = Catalogo.epg.base;
+    for (const it of [...canalesGuia("Deportes", ""), ...canalesGuia("TV", "")]) for (const [a, b, titulo] of conDespues(it.c)) {
       const ini = base + a * 60, fin = base + b * 60;
-      if (fin <= ahora || ini >= finDia || fin - ini < 45 * 60 || NO_PARTIDO.test(titulo)) continue;
-      candidatos.push({ it, ini, fin, texto: normalizar(titulo) });
+      if (fin <= desde || ini >= hasta || b - a < 45 || !/[-–@]|\bvs\b|\bat\b/i.test(titulo) || NO_PARTIDO.test(titulo)) continue;
+      res.push({ it, ini, fin, texto: normalizar(titulo) });
     }
-  }
-  for (const f of faltan) {
+    return res;
+  });
+  const res = [];
+  for (const f of partidos) {
     const de = candidatos.filter(c => Math.abs(c.ini - f.ini) <= 90 * 60 && equipoEn(f.local, c.texto) && equipoEn(f.visit, c.texto));
-    if (!de.length) continue;
-    const p = { equipos: `${f.local.n} - ${f.visit.n}`, competicion: f.comp, fase: "", ini: Math.min(...de.map(c => c.ini)),
-      fin: Math.max(...de.map(c => c.fin)), canales: [] };
-    for (const c of de) if (!p.canales.some(k => k.c === c.it.c)) p.canales.push(c.it);
-    porPartido.set("api" + f.id, p);
+    if (de.length) res.push({ f, ini: Math.min(...de.map(c => c.ini)), fin: Math.min(Math.max(...de.map(c => c.fin)), f.ini + TOPE_LARGO), canales: [...new Map(de.map(c => [c.it.c, c.it])).values()] });
   }
+  return res;
+}
+function sumarPartidosDeLaApi(porPartido, ahora, finDia) {
+  if (typeof Deportes === "undefined") return;
+  const todos = sinRepetir([...Deportes.partidos, ...Deportes._prestados]).filter(f => f.estado !== "post" && f.ini < finDia && f.ini > ahora - 4 * 3600);
+  if (!todos.length) return;
+  const ya = new Set([...porPartido.values()].map(p => Deportes.emparejar(p)?.id));
+  for (const { f, ini, fin, canales } of buscarEnGuia(todos.filter(x => !ya.has(x.id)), ahora, finDia)) porPartido.set("api" + f.id, { equipos: `${f.local.n} - ${f.visit.n}`, competicion: f.comp, fase: "", ini, fin, canales });
 }
 
-/** Qué canales echan un partido de deportes.js, de hoy o de mañana (hasta donde llega la guía): {canales, ini} (ini 0 = no sale). */
+/** Qué canales echan un partido de deportes.js, hasta donde llega la guía: {canales, ini} (ini 0 = no sale). */
 function canalesDelPartido(p) {
-  const res = [], { base, canales } = Catalogo.epg || {};
+  const res = [], ahora = Date.now() / 1000;
   let inicio = 0;
-  if (!canales || p.ini > Date.now() / 1000 + 36 * 3600) return { canales: res, ini: 0 };
+  if (!Catalogo.epg?.canales) return { canales: res, ini: 0 };
+  const base = Catalogo.epg.base;
   for (const it of [...canalesGuia("Deportes", ""), ...canalesGuia("TV", "")]) {
-    const x = (canales[it.c] || []).find(([a, b, t]) => Math.abs(base + a * 60 - p.ini) <= 90 * 60 && b - a >= 45 && base + b * 60 > Date.now() / 1000
+    const x = conDespues(it.c).find(([a, b, t]) => Math.abs(base + a * 60 - p.ini) <= 90 * 60 && b - a >= 45 && base + b * 60 > ahora
       && !NO_PARTIDO.test(t) && equipoEn(p.local, normalizar(t)) && equipoEn(p.visit, normalizar(t)));
     if (x) { res.push(it); inicio = inicio ? Math.min(inicio, base + x[0] * 60) : base + x[0] * 60; }
   }

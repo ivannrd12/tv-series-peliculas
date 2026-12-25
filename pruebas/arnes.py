@@ -143,6 +143,8 @@ window.Nativo = {
       stats: [['rank', rank], ['points', pts], ['gamesPlayed', 17], ['wins', 10], ['ties', 3], ['losses', 4], ['pointDifferential', 0]].map(([name, value]) => ({ name, value })) });
     const slug = (url.match(/sports\\/[a-z]+\\/([^/]+)\\//) || [])[1];
     const liga = { leagues: [{ logos: [{ href: 'https://a.espncdn.com/i/leaguelogos/soccer/500/' + slug + '.png' }] }] };
+    if (window.__espnFalla && new RegExp(window.__espnFalla).test(url)) return alRespuestaWeb(id, false, 'HTTP 500');      // (cada prueba: qué direcciones fallan)
+    if (window.__espnMal && new RegExp(window.__espnMal).test(url)) return alRespuestaWeb(id, true, '{"code":400,"message":"Failed to get events endpoint."}');
     if (slug === 'esp.w.1') return alRespuestaWeb(id, true, '{}');            // una que ESPN «no tiene»
     const ini = window.__iniPartido || Catalogo.epg.base + 200 * 60, d = new Date(ini * 1000);
     const dia = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
@@ -172,14 +174,20 @@ window.Nativo = {
         .map(([i, n]) => ({ team: { id: String(i), shortDisplayName: n, displayName: n, logos: [{ href: 'https://a.espncdn.com/i/teamlogos/nba/500/' + i + '.png' }] } })) }] }] } : {};
     } else if (url.includes('/scoreboard?dates=')) {
       const pide = url.match(/dates=(\d+)/)[1];
+      const delDia = t => diaDeESPN(t).replace(/-/g, '');                     // (como ESPN: por el día de Nueva York)
       r = { ...liga, events: pide !== dia ? [] : slug === 'esp.1' ? [ev(1001, ini, [529, 'Barcelona'], [541, 'Real Madrid'])]
           : slug === 'eng.1' ? [ev(1002, ini, [33, 'Manchester United'], [40, 'Liverpool'])]
           : slug === 'nba' ? [ev(2001, window.__iniNba || ini, [13, 'Lakers'], [2, 'Celtics'])] : [] };
       // El de los Warriors: ESPN lo pone en el día de EE. UU. (window.__nbaDiaUS), que puede ser el «ayer» de aquí
       if (slug === 'nba' && pide === (window.__nbaDiaUS || dia)) r.events.push(warriors(window.__iniNba2 || ini));
       // Los que ponga cada prueba: window.__espn = { nfl: [[id, ini, [idLocal, nombre], [idVisitante, nombre]], …] }, por su día
-      const delDia = t => { const x = new Date(t * 1000); return `${x.getFullYear()}${String(x.getMonth() + 1).padStart(2, '0')}${String(x.getDate()).padStart(2, '0')}`; };
       for (const e of (window.__espn || {})[slug] || []) if (delDia(e[1]) === pide) r.events.push(ev(...e));
+      // Todo el fútbol del día de una vez: sin la liga con su nombre, solo su número («otra:National League»: una que la app no conoce)
+      if (slug === 'all') {
+        const num = s => Object.keys(NUMERO_LIGA).find(n => NUMERO_LIGA[n] === s) || 99999, de = (s, e) => { const x = ev(...e); x.uid = 's:600~l:' + num(s) + '~e:' + e[0]; if (s.startsWith('otra:')) x.competitions[0].altGameNote = s.slice(5); return x; };
+        r = { leagues: [{ calendar: [] }], events: [...(pide === dia ? [de('esp.1', [1001, ini, [529, 'Barcelona'], [541, 'Real Madrid']]), de('eng.1', [1002, ini, [33, 'Manchester United'], [40, 'Liverpool']])] : []),
+          ...Object.entries(window.__espn || {}).filter(([s]) => s.startsWith('otra:') || num(s) !== 99999).flatMap(([s, l]) => l.filter(e => delDia(e[1]) === pide).map(e => de(s, e)))] };
+      }
     } else if (url.includes('/scoreboard')) {
       r = { ...liga, events: slug === 'esp.1' ? (window.__vivo || []).map(([id, l, v, gl, gv, min]) => ev(id, ini, l, v, 'in', gl, gv, min + "'")) : [] };
     } else if (url.includes('/statistics')) {

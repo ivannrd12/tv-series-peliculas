@@ -97,7 +97,7 @@ mezcla idiomas, por eso `zonaCorta` entiende los dos. Si cambia cómo se lee la 
 echa la guía: `ligaDeLaGuia` traduce su nombre al código de ESPN) y, si no está, `Clubes.partido(p)` (`datos/clubes.js`) monta uno con la guía:
 lleva `propio: true`, `deporte: "club"` y el escudo por su clave (`club:<id>` o `club:SIGLAS:color:color:deporte|nombre`). Para un club
 nuevo, una línea en `TABLA_CLUBES` (el id no se puede cambiar: va en los favoritos). Un partido solo casa con otro del mismo deporte, y la
-femenina o el sub-22 (`OTRO_EQUIPO`) no cuentan como el equipo que se sigue. Lo que no son partidos (motor, esquí…): `otrosDirectos()`. Otros días: `Deportes.delDia(dia)`.
+femenina o el sub-22 (`OTRO_EQUIPO`) no cuentan como el equipo que se sigue. Lo que no son partidos (motor, esquí…): `otrosDirectos()`.
 
 **Liga Endesa, Euroliga y EuroCup** (`datos/baloncesto.js`; códigos `acb`, `acb.copa`, `acb.supercopa`, `euroliga`, `eurocup`): ESPN no las tiene.
 La Liga Endesa sale de la página pública del calendario de acb.com, que lleva dentro la temporada entera (`leerAcb`: lo que Next.js deja en
@@ -109,6 +109,16 @@ plantillas ni avisos del resultado. No se usa la otra API de la ACB (pide una cl
 
 **Escudos** (`datos/escudos.js`): `Clubes.escudo(l)` da el de verdad (el que dice hoy su liga, el de las tablas o el que se encontró en Wikipedia, una búsqueda
 por club cada 30 días y muy estricta) y, si no hay o no carga, el dibujado (`Clubes.dibujo`). Mejor el dibujo que el escudo de otro.
+
+**Agenda** (`Agenda` en `pantallas/deportes.js`, datos en `Deportes.delDia(dia)`): junta todas las `COMPETICIONES` (se sigan o no), el resto del fútbol y la
+guía, y devuelve también qué ha faltado por cargar. Todo el fútbol de un día va en una petición (`futbolDia`, `soccer/all/scoreboard?dates=`): no trae el código de la
+liga, solo su número (`NUMERO_LIGA`; las que no están llevan liga `all`). ESPN ya no admite un rango de fechas (error 400) y apunta cada partido en el día de Nueva
+York (`diaDeESPN`), que coincide con el de aquí de 6:00 a 6:00. Una respuesta sin la lista de partidos es un error, no «no hay» (`deLaLista`). Lo que no sea de ESPN
+entra por `partidosDia(slug, dia)`.
+
+**Qué va en directo** (`repasarDirectos`, `datos/guia.js`): la guía lo marca con «DIRECTO», pero no en la Euroliga (solo en su previa) y a veces lo deja en las repeticiones.
+Se corrige al leerla, así que el resto de la app solo mira la marca. De las primeras 36 horas se guarda todo (`epg.canales`); de los 8 días siguientes, solo el deporte
+en directo (`epg.despues`, con `conDespues`).
 
 **Las diez de hoy** (`datos/diez.js`): se eligen una vez al día y se guardan con las de los siete anteriores para no repetir.
 

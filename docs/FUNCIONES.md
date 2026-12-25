@@ -85,8 +85,8 @@ La interfaz es la misma en todos los aparatos. Lo que solo existe en algunos est
 - **Liga Endesa, Euroliga y EuroCup**: todos sus partidos, la clasificación y la ficha de cada equipo, aunque no los eche ningún canal tuyo.
 - **Balonmano, fútbol sala, rugby, Primera Federación…**: los que echan tus canales, sacados de la guía, sin clasificación ni resultados.
 - **Escudos de verdad** también en esos clubes; si de alguno no se encuentra, un dibujo con sus colores. Se pueden marcar como favoritos.
-- **Más deporte en directo**: motor, esquí, tenis, ciclismo, golf… con su hora y su canal.
-- **Próximos días**: un botón junto a los partidos de hoy abre los de los siete días siguientes.
+- **Agenda**: un botón junto a los partidos de hoy abre los de hoy y los siete días siguientes: primero los de tus equipos y los que echan tus canales, y plegado, todo lo demás (Premier, NBA, NFL, otras ligas…).
+- En la agenda también está el resto del **deporte en directo** (motor, esquí, tenis, ciclismo, golf…), por deporte; lo que se está emitiendo se abre al pulsarlo.
 - **Carátulas de partido en los canales**: en la guía y en las secciones ves qué partido echan en cada canal.
 - **Ficha de cada equipo**: el próximo partido, los siguientes, la clasificación de cada competición que sigues, la temporada
   en cifras, goleadores del equipo y de la liga, plantilla y su estadio. Los resultados, solo si los pides.
