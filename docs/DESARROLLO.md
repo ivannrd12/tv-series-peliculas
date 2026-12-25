@@ -59,6 +59,16 @@ el color de un logo o un escudo (una vez, y lo guarda) y lo oscurece lo necesari
 GitHub y la parte nativa descarga (solo de este repositorio), comprueba el SHA-256 que publica GitHub (y en Android, la firma) e
 instala. Por eso los nombres de los archivos de cada versión no se pueden cambiar, y las notas salen de los puntos («- ») del
 primer apartado de `docs/NOVEDADES.md`: cortos.
+En Android se pulsa una vez y sigue sola: permiso → descarga → instalar. Qué se hace con cada respuesta del instalador está en `PasoInstalar.java`
+(con pruebas): cuando la para Play Protect, Android contesta lo mismo que si se cancela («abortada»), y se distingue por el código de dentro; se repite
+sola hasta 2 veces, pasados 30 s (antes, Android volvería a preguntar). La fase se guarda, porque Android puede cerrar la app a mitad; al volver
+sigue `Actualizador.alVolver`. No se instala con un vídeo puesto. Desde Android 12 una app que se actualiza a sí misma no pregunta (necesita
+`targetSdk` reciente: hay que subirlo con cada Android); los avisos de Play Protect no se pueden quitar.
+
+**Descargas y «Guardado»** (`pantallas/guardado.js`, `Descargas.java` + `DescargaServicio.java` / `nativo/descargas.js`): tocar una fila la reproduce
+(`verGuardado`) y lo demás está en su menú (`opcionesGuardada`). Lo descargado va como `gratis` y `libre`: ni pide internet ni ocupa la cuenta. El estado que
+ve la web es `lista`, `bajando`, `pausada` o `error`, con su `motivo`; la carátula se guarda con el vídeo (`/datos/caratulas/`). Los servicios en segundo
+plano son `specialUse`: los `dataSync` tienen 6 horas al día y, al pasarse, Android cierra la app.
 
 **Vigilancia de la cuenta** (`datos/vigilancia.js` + `VigilaCuenta.java`): opcional, en móviles y ordenadores (`nativo/vigilancia.js`).
 Cada 15 min compara las conexiones abiertas del proveedor con lo que se ve en casa (caja `/viendo`).

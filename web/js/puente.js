@@ -8,8 +8,9 @@
      pendiente()                                          lo que un móvil mandó a esta tele
      buscarTeles() teleDlnaPorIp(ip) enviarDlna(json)     teles de casa (→ alEncontrarTeles…)
      seguirViendo(json)                                   «Seguir viendo» de Google TV
-     descargar(json) descargas() descargada(c) borrarDescarga(c)   descargas (móvil)
+     descargar(json) descargas() descargada(c) borrarDescarga(c) pausarDescarga(c, si)   descargas (móvil y ordenador)
      programarAvisos(json)                                avisos (móvil)
+     actualizar(json) actualizando() seguirActualizando() cancelarActualizar()   actualizar la app (→ alActualizar)
      voz() diagnostico()
      mirarInicio(id, url, bytes)                          qué contesta un servidor, sin abrir el reproductor (→ alMirarInicio, datos/comprobar.js)
      compartirTexto(texto)                                el menú de compartir (móvil)
@@ -33,6 +34,7 @@ window.alVolverALaApp = () => {
   document.body.style.transform = "translateZ(0)";                 // obliga a redibujar la pantalla
   requestAnimationFrame(() => { document.body.style.transform = ""; });
   if (conTeclado() && !reproductorAbierto()) restaurarFoco();
+  if (!$(".dialogo-capa")) retomarActualizacion(true);                // una actualización a medias: por dónde va
 };
 
 /** Tele: otro aparato ha cambiado algo de los perfiles (lo avisa su caja): ponerse al día ya. */

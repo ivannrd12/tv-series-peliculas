@@ -209,7 +209,8 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
         // (la cuenta solo admite una conexión; la web ya avisó antes de abrir esto)
         // Ver algo de la cuenta en el móvil para la grabación (una sola conexión). Lo gratuito no.
         if (!enTele && !gratis && !urls.isEmpty() && urls.get(0).startsWith("http")) GrabacionServicio.parar(this, "video");
-        DescargaServicio.pausarPorVideo(this, true);
+        // (lo descargado se ve del propio móvil: no estorba a lo que se esté bajando)
+        if (!urls.isEmpty() && urls.get(0).startsWith("http")) DescargaServicio.pausarPorVideo(this, true);
         construirPantalla();
         crearReproductor();
         if (!enTele) prepararMovil();
@@ -1034,6 +1035,8 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
     private static final java.util.Map<String, String> PANELES = new java.util.HashMap<>();
     /** El reproductor abierto (para que la web le pase datos), o null. */
     private static ReproductorActivity actual;
+    /** ¿Hay un vídeo puesto? (también en la ventana flotante) */
+    static boolean abierto() { ReproductorActivity r = actual; return r != null && !r.isFinishing(); }
     private android.widget.ScrollView panelPartido;
     private TextView panelTexto, avisoGol;
     private String canalAvisadoWeb = "";

@@ -132,7 +132,10 @@ móvil como mando.
 **Desde la app** (a partir de la 3.20): cuando hay una versión nueva, la app avisa. Pulsa **Actualizar** y no pierdes nada. También
 en *Ajustes → Actualizar la app*. Solo descarga de esta página, y antes de instalar comprueba que el archivo es el publicado.
 
-- **Android (móvil y tele)**: la primera vez pide permiso para que la app se actualice; actívalo y vuelve. Android pregunta antes de instalar.
+- **Android (móvil y tele)**: la primera vez pide permiso para que la app se actualice; actívalo y vuelve: sigue sola. Desde Android 12 no pregunta
+  más. Google Play Protect sí puede avisar con cada versión, porque la app no está en su tienda: pulsa **Analizar app** o *Más detalles →
+  Instalar de todas formas*. Si corta la instalación, la app la repite sola. Al acabar, ábrela desde la notificación (en la tele, si tiene
+  «Mostrar sobre otras apps», se abre sola).
 - **Windows y AppImage**: se cierra, se actualiza y se abre sola.
 - **Linux .deb**: pide la contraseña del ordenador, como al instalar cualquier programa.
 

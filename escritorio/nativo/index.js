@@ -63,6 +63,8 @@ const FUNCIONES = {
   // Actualizar la app y tus vídeos
   tipoInstalacion: () => actualizar.tipo(),
   actualizar: json => { actualizar.empezar(json); },
+  actualizando: () => actualizar.estado(),
+  cancelarActualizar: () => actualizar.cancelar(),
   elegirCarpeta: () => { carpeta.elegir(); },
   videosDeCarpeta: id => { carpeta.videos(id).then(l => web.llamar("alVideosDeCarpeta", id, l)); },
   // Vídeo
@@ -97,6 +99,7 @@ const FUNCIONES = {
   descargas: () => descargas.descargas(),
   descargada: clave => descargas.descargada(clave),
   borrarDescarga: clave => descargas.borrarDescarga(clave),
+  pausarDescarga: (clave, si) => descargas.pausarDescarga(clave, si),
   // Avisos, goles y vigilancia de la cuenta
   programarAvisos: json => avisos.programar(json),
   avisosGol: json => goles.avisosGol(json),

@@ -8,7 +8,8 @@
           Windows    el instalador, sin preguntas, encima de la que hay; al acabar se abre sola
           .deb       con la contraseña del ordenador (la ventana del sistema, pkexec); se vuelve a abrir
           AppImage   se cambia el archivo por el nuevo y se vuelve a abrir
-   Contesta en window.alActualizar(estado, valor): bajando (0-100) · instalando · error (texto).
+   Si se corta la descarga, se repite sola; y al reintentar, lo ya descargado y comprobado no se baja otra vez.
+   Contesta en window.alActualizar(estado, valor): bajando (0-100) · instalando · cancelada · error (texto).
    ============================================================================= */
 const { app, net } = require("electron");
 const { spawn } = require("child_process");
@@ -21,8 +22,9 @@ const registro = require("./registro");
 const PRUEBA = process.env.TVSP_PRUEBA && process.env.TVSP_PRUEBA_ACTUALIZAR;       // solo en las pruebas automáticas: servidor local
 const ORIGEN = PRUEBA || "https://github.com/ivannrd12/tv-series-peliculas/releases/download/";
 const carpeta = () => path.join(app.getPath("temp"), "tvsp-actualizar");
-const decir = (estado, valor = "") => web.llamar("alActualizar", estado, String(valor));
-let trabajando = false;
+const decir = (estado, valor = "") => { dicho = { estado, valor: String(valor) }; web.llamar("alActualizar", estado, String(valor)); };
+const espera = ms => new Promise(ok => setTimeout(ok, ms));
+let trabajando = false, dicho = null, pedida = null, ctrl = null;
 const APPIMAGE = (process.env.TVSP_PRUEBA && process.env.TVSP_PRUEBA_APPIMAGE) || process.env.APPIMAGE;
 
 /** win · deb · appimage · "" (desde el código: no se actualiza sola) */
@@ -35,7 +37,7 @@ function tipo() {
 
 /** Descarga a disco y devuelve la huella de lo que ha llegado. */
 async function descargar(url, destino, tam) {
-  const r = await net.fetch(url, { redirect: "follow" });
+  const r = await net.fetch(url, { redirect: "follow", signal: ctrl.signal });
   if (!r.ok) throw new Error(`GitHub no da el archivo (${r.status})`);
   tam = tam || Number(r.headers.get("content-length")) || 0;
   const f = await fs.promises.open(destino, "w"), h = crypto.createHash("sha256");
@@ -52,21 +54,42 @@ async function descargar(url, destino, tam) {
 
 const buena = d => typeof d.url === "string" && d.url.startsWith(ORIGEN) && !d.url.includes("..") && /^TVSP-[\w.-]+\.(exe|deb|AppImage)$/.test(d.url.split("/").pop()) && /^[0-9a-f]{64}$/i.test(d.sha256 || "");
 
+const huella = archivo => new Promise((ok, mal) => { const h = crypto.createHash("sha256"); fs.createReadStream(archivo).on("error", mal).on("data", t => h.update(t)).on("end", () => ok(h.digest("hex"))); });
+const deRed = e => /net::|network|fetch|terminated|aborted/i.test(e.message);
+
+/** El archivo comprobado: el que ya había de un intento anterior, o descargado ahora (hasta 3 veces si se corta). */
+async function conseguir(d, archivo) {
+  const sha = d.sha256.toLowerCase();
+  if (fs.existsSync(archivo) && await huella(archivo) === sha) return;
+  for (let i = 1; ; i++) {
+    try {
+      if (await descargar(d.url, archivo, d.tam) === sha) return;
+      fs.unlinkSync(archivo);
+      if (i >= 2) throw new Error("El archivo ha llegado dañado. Vuelve a intentarlo");
+    } catch (e) { if (ctrl.signal.aborted || !deRed(e) || i >= 3) throw e; await espera(2000 * i); }
+  }
+}
+
+/** Por dónde va, si hay una en marcha (la web se puede haber vuelto a cargar): {estado, valor, version} o "". */
+const estado = () => (trabajando && dicho ? JSON.stringify({ ...dicho, version: pedida?.version || "" }) : "");
+function cancelar() { if (ctrl) ctrl.abort(); decir("cancelada"); }
+
 async function empezar(json) {
-  if (trabajando) return;
-  trabajando = true;
+  if (trabajando) return dicho && decir(dicho.estado, dicho.valor);
+  trabajando = true; ctrl = new AbortController(); dicho = { estado: "bajando", valor: "0" };
   try {
-    const d = JSON.parse(json);
+    const d = pedida = JSON.parse(json);
     if (!buena(d)) throw new Error("La descarga no es de la página oficial de la app");
     fs.mkdirSync(carpeta(), { recursive: true, mode: 0o700 });
     const archivo = path.join(carpeta(), d.url.split("/").pop());
-    if ((await descargar(d.url, archivo, d.tam)).toLowerCase() !== d.sha256.toLowerCase()) { fs.unlinkSync(archivo); throw new Error("El archivo ha llegado dañado. Vuelve a intentarlo"); }
+    await conseguir(d, archivo);
     registro.apuntar(`Actualización descargada y comprobada: ${path.basename(archivo)}`);
     decir("instalando");
     await instalar(archivo);
   } catch (e) {
+    if (ctrl.signal.aborted || e.cancelada) return decir("cancelada");
     registro.apuntar("No se ha podido actualizar: " + e.message);
-    decir("error", /net::|network|fetch/i.test(e.message) ? "Se ha cortado la descarga. ¿Hay internet?" : e.message);
+    decir("error", deRed(e) ? "Se ha cortado la descarga. ¿Hay internet?" : e.message);
   } finally { trabajando = false; }
 }
 
@@ -76,6 +99,9 @@ function reabrir(exe) { app.relaunch({ execPath: exe, args: [] }); app.quit(); }
 async function instalar(archivo) {
   const t = tipo();
   if (t === "win") {
+    // El instalador se lanza al cerrarse la app: antes, asegurarse de que el antivirus no lo ha quitado (si no, se cerraría para nada)
+    await espera(1500);
+    if (!fs.existsSync(archivo)) throw new Error("El antivirus ha quitado el instalador. Descárgalo a mano y, si Windows avisa, pulsa «Más información» y «Ejecutar de todas formas»");
     app.once("quit", () => { spawn(archivo, ["--updated", "/S", "--force-run"], { detached: true, stdio: "ignore" }).unref(); });
     return app.quit();
   }
@@ -87,8 +113,12 @@ async function instalar(archivo) {
     return PRUEBA ? decir("hecho") : reabrir(actual);
   }
   if (t === "deb") {
-    const codigo = await new Promise(ok => { const p = spawn("pkexec", ["dpkg", "-i", archivo], { stdio: "ignore" }); p.on("error", () => ok(-1)); p.on("exit", c => ok(c)); });
-    if (codigo === 126 || codigo === 127) throw new Error("No se ha instalado: hace falta la contraseña del ordenador");
+    let dice = "";
+    const codigo = await new Promise(ok => { const p = spawn("pkexec", ["dpkg", "-i", archivo], { stdio: ["ignore", "ignore", "pipe"] }); p.stderr.on("data", x => { dice = (dice + x).slice(-2000); }); p.on("error", () => ok(-1)); p.on("close", c => ok(c)); });
+    if (codigo === 126) throw Object.assign(new Error("se ha cerrado la ventana de la contraseña"), { cancelada: true });
+    if (codigo === 127) throw new Error("No se ha instalado: hace falta la contraseña del ordenador");
+    if (codigo !== 0) registro.apuntar(`dpkg (${codigo}): ${dice.trim().split("\n").pop()}`);
+    if (codigo !== 0 && /lock|bloque/i.test(dice)) throw new Error("Otro programa está instalando algo en el ordenador. Espera un minuto y pulsa «Reintentar»");
     if (codigo !== 0) throw new Error(`No se ha podido instalar. Puedes hacerlo a mano: sudo apt install ${archivo}`);
     return reabrir(process.execPath);
   }
@@ -98,4 +128,4 @@ async function instalar(archivo) {
 /** Al abrir la app: fuera lo descargado la otra vez. */
 function limpiar() { fs.rm(carpeta(), { recursive: true, force: true }, () => {}); }
 
-module.exports = { tipo, empezar, limpiar, buena };
+module.exports = { tipo, empezar, estado, cancelar, limpiar, buena };

@@ -68,9 +68,10 @@ public class ReceptorService extends Service {
         } else n = new Notification.Builder(this);
         Notification noti = n.setSmallIcon(R.drawable.ic_telon)
                 .setContentTitle("Lista para recibir desde el móvil").build();
-        if (Build.VERSION.SDK_INT >= 34)
-            startForeground(1, noti, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
-        else startForeground(1, noti);
+        try {
+            if (Build.VERSION.SDK_INT >= 34) startForeground(1, noti, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
+            else startForeground(1, noti);
+        } catch (Exception noDeja) { /* Android lo ha vuelto a arrancar solo y ahora no lo permite: sigue como servicio normal */ }
     }
 
     /** Nombre de la tele (el que se puso en los ajustes de Google TV). */

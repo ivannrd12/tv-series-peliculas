@@ -51,7 +51,7 @@ function sitioVentana() {
 }
 
 const TIPOS = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
-  ".png": "image/png", ".svg": "image/svg+xml", ".json": "application/json", ".m3u": "audio/x-mpegurl; charset=utf-8" };
+  ".png": "image/png", ".svg": "image/svg+xml", ".jpg": "image/jpeg", ".json": "application/json", ".m3u": "audio/x-mpegurl; charset=utf-8" };
 
 /** tvsp://app/web/… → archivos de la web; tvsp://app/datos/lista.m3u → la lista descargada. */
 function servir(peticion) {
@@ -61,6 +61,7 @@ function servir(peticion) {
     archivo = path.resolve(CARPETA_WEB, "." + ruta.slice(4));
     if (!archivo.startsWith(CARPETA_WEB + path.sep)) archivo = null;      // nada fuera de la carpeta de la web
   } else if (ruta === "/datos/lista.m3u") archivo = nativo.red.archivoLista();
+  else if (/^\/datos\/caratulas\/[\w-]+\.jpg$/.test(ruta)) archivo = path.join(require("./nativo/descargas").caratulas(), path.basename(ruta));      // las de lo descargado
   if (!archivo || !fs.existsSync(archivo)) return new Response("", { status: 404 });
   return new Response(fs.readFileSync(archivo), { headers: { "content-type": TIPOS[path.extname(archivo)] || "application/octet-stream", "cache-control": "no-store" } });
 }
@@ -183,6 +184,14 @@ async function pruebaReproductor() {
   const d1 = JSON.parse(des.descargas()).find(x => x.clave === "d1");
   r.descarga = d1?.estado === "lista" && !!des.descargada("d1") && !JSON.stringify(require("./nativo/almacen").leer("descargas")).includes("secreta");
   des.borrarDescarga("d1");
+  // Pausar, seguir, y volver a bajar una cuyo archivo se ha borrado a mano
+  const d2 = () => JSON.parse(des.descargas()).find(x => x.clave === "d2");
+  des.descargar(JSON.stringify({ clave: "d2", titulo: "Serie", sub: "S01 E02", url: b + "/ivan/secreta/largo.ts", ext: "ts" })); des.pausarDescarga("d2", true); await espera(1200);
+  const parada = d2(); des.pausarDescarga("d2", false); await espera(2500); const lista2 = d2();
+  fs.unlinkSync(des.descargada("d2")); const sin = d2(); des.pausarDescarga("d2", false); await espera(2500);
+  r.descarga_se_pausa = parada.estado === "pausada" && parada.motivo === "mano" && parada.sub === "S01 E02" && lista2.estado === "lista" && lista2.t > 0;
+  r.descarga_sin_archivo = sin.estado === "error" && !!sin.motivo && d2().estado === "lista" && !!des.descargada("d2");
+  des.borrarDescarga("d2");
   nativo.llamar("reproducir", [JSON.stringify({ clave: "c1", titulo: "Canal 1", directo: true, urls: [b + "/canal1.ts"], canales: [{ c: "c1", n: "Canal 1", u: [b + "/canal1.ts"] }, { c: "c2", n: "Canal 2", u: [b + "/canal2.ts"] }], ajustes: { pantallaCompleta: false } })]);
   await espera(2500); rep._pulsar("UP"); await espera(2500); rep._pulsar("BS"); await espera(2500);
   // Una tele DLNA de mentira: se lee su ficha, se le manda el vídeo y se queda reproduciendo
