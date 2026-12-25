@@ -47,6 +47,9 @@ La interfaz es la misma en todos los aparatos. Lo que solo existe en algunos est
 - **Datos técnicos en pantalla** (velocidad, reserva y reconexiones), si los quieres.
 - **Sonido Dolby/AC‑3** también en móviles que no lo traen. 📱
 - **Buscar** al instante en canales, películas, series y programas de la guía; con la **voz** en 📱 y 📺.
+- **Castellano o latino**: si tu lista trae una película en los dos idiomas, en su ficha se pasa de una a otra.
+- **Si una película no se abre**: se prueba en los demás servidores de tu cuenta, se le pregunta a tu proveedor si la ha cambiado de sitio (y se corrige tu lista) y, si no hay manera, te dice por qué.
+- **Comprobar por qué no se ve** (al fallar una, o en Ajustes → Tu contenido y tu cuenta): mira qué contesta el servidor en esa, en tres latinas y en tres en castellano, y lo resume en una frase. El informe se copia o se comparte sin tu usuario, tu contraseña ni direcciones.
 - **Ficha de cada peli y serie**: imagen de fondo, duración, reparto con fotos y dirección, tráiler, títulos parecidos y favorito.
 - **Si el canal se corta, se vuelve a pedir solo**, sin tocar nada.
 - 💻 Pantalla completa o ventana (F, F11 o doble clic) y teclas (**H** las enseña todas): ↑/↓ canal, números,

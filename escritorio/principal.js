@@ -219,8 +219,14 @@ async function pruebaReproductor() {
   const mudo = require("net").createServer(() => {}); await new Promise(ok => mudo.listen(0, "127.0.0.1", ok));
   peli("p5", [`http://127.0.0.1:${mudo.address().port}/movie/u/p/1.mp4`, b + "/peli.mp4"]);
   r.peli_servidor_mudo = await hasta(x => x.clave === "p5" && x.bien.has("p5") && x.va === 1, 20); mudo.close();
-  peli("p3", [b + "/no-existe.mp4", b + "/tampoco.mp4"]); await espera(2000);
-  e = rep.estadoActual(); r.peli_que_ya_no_esta = !!e && e.fallos.has("p3") && e.fallo.causa === "no_esta" && e.fallo.http === 404;
+  // …y si no hay manera se cierra, y la web recibe por qué (pantallas/nosve.js)
+  await web("__salidas = []; 1"); peli("p3", [b + "/no-existe.mp4", b + "/tampoco.mp4"]); await espera(3500);
+  const y = ((await web("__salidas")).find(x => x[0] === "p3") || [])[4] || {};
+  r.peli_que_ya_no_esta = !rep.abierto() && !!y.fallos?.includes("p3") && y.fallo?.causa === "no_esta" && y.fallo.http === 404 && /ya no tiene/.test(y.fallo.texto);
+  // «Comprobar por qué no se ve»: solo el principio, y a qué servidor redirige
+  const { mirar } = require("./nativo/mirainicio"), manda = require("http").createServer((q, x) => { x.writeHead(302, { Location: b + "/peli.mp4" }); x.end(); }); await new Promise(ok => manda.listen(0, "127.0.0.1", ok));
+  const m1 = await mirar(`http://127.0.0.1:${manda.address().port}/movie/u/p/1.mp4`, 2000), m2 = await mirar(b + "/no-existe.mp4", 2000), m3 = await mirar("http://127.0.0.1:9/1.mp4", 2000); manda.close();
+  r.mira_el_principio = m1.http === 206 && m1.saltos.length === 2 && m1.saltos[1].a === b && Buffer.from(m1.b64, "base64").length === 2000 && m1.largo > 2000 && m2.http === 404 && m3.error === "rechaza";
   peli("p4", ["http://no.existe.invalid/movie/u/p/1.mp4", b + "/no-existe.mp4"]);
   r.peli_sin_servidor = await hasta(x => x.clave === "p4" && x.fallo.causa === "red" && x.fallo.vueltas === 1, 12) && !e.fallos.size;
   r.sin_curl = !registro.texto().includes("[curl]") && registro.texto().includes("HTTP error 404");         // con FFmpeg, que sabe reconectar

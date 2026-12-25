@@ -51,7 +51,8 @@ Cada una guarda un paquete con el mismo formato que `Lista.procesar` y su id va 
 (`Fuentes.aparte(clave)`). Su usuario y contraseña van como `{U:id}` / `{P:id}`. Para una fuente nueva: un archivo que haga el
 paquete, `Fuentes.poner(...)` y una fila en `pantallas/fuentes.js`.
 
-**Imágenes** (`datos/imagenes.js`): `Img` pide cada imagen al tamaño justo de la pantalla y dice cuál poner si una falla; `Color` saca
+**Imágenes** (`datos/imagenes.js`): `Img` pide cada imagen al tamaño justo de la pantalla y dice cuál poner si una falla. Ninguna se enseña más grande de lo
+que es: lo que va a pantalla completa se baja antes (`Img.traer`) y, mientras o si no la hay de esa forma, está el cartel enmarcado (lo mide `pruebas_pelis.py`, fotograma a fotograma); `Color` saca
 el color de un logo o un escudo (una vez, y lo guarda) y lo oscurece lo necesario para que se lea el texto blanco.
 
 **Actualizar la app** (`datos/actualizar.js` + `Actualizador.java` / `nativo/actualizar.js`): la web mira la última versión en la API de
@@ -124,6 +125,17 @@ programa y los datos con `script-message`; si no contesta al abrir, se vuelve a 
 servidores de esa cuenta. El reproductor (`FalloPeli.java`, `nativo/fallopeli.js`: iguales) pasa a la siguiente en cuanto falla una; si fallan
 todas, da otra vuelta a los pocos segundos y, si no, dice por qué. Al salir devuelve `va` (el número de la que ha funcionado, que irá la
 primera durante un día) y en `fallos` solo lo que es culpa del título: un 404 o un formato que el aparato no puede.
+
+Si no hay manera, el reproductor se cierra y devuelve `fallo` (`{ causa, http, texto, archivo }`): `pantallas/nosve.js` dice por qué y le pregunta al
+proveedor (`Proveedor.otraCopia`: `get_vod_info` y, si ese número ya no es el suyo, `get_vod_streams` de su grupo). Si la tiene con otro número o
+extensión corrige la lista guardada (`Lista.corregir`, todo el grupo) y la abre. Una lista que se vuelve a leer con los números viejos se repasa sola.
+En Android, `FuentePaciente` espera cuando el proveedor aún cuenta la conexión anterior (los mp4 y mkv con el índice al final piden dos o tres veces).
+
+**«Comprobar por qué no se ve»** (`datos/comprobar.js`): `Nativo.mirarInicio` (`MiraInicio.java`, `nativo/mirainicio.js`: iguales) pide solo el principio de un vídeo
+y cuenta las redirecciones; entender lo que llega, la conclusión y el informe (sin cuenta ni direcciones: servidores A, B…) está todo en la web.
+
+**Castellano y latino**: `Catalogo.otroIdioma(i)` empareja por título y año o, si no, por el mismo cartel de TMDB. `sinRepetir` deja una de cada pareja en las
+portadas; en Películas y en Buscar están las dos, y la latina lleva su etiqueta.
 
 **Siguiente capítulo**: la web manda `sig` (nombre del que viene). En los últimos 25 s sale la tarjeta (`Siguiente.java` en Android,
 `tarjeta()` en `telon.lua`). Pedirlo cierra el vídeo con `resultado.siguiente = true`, y `alSalirDelReproductor` abre el otro.

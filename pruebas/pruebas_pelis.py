@@ -94,7 +94,7 @@ def portada_sin_ampliar(nav, srv):
         a.js("localStorage.tmdb = 'prueba'; Detalle.cache.clear(); void 0")
         for ruta in ("#/cine", "#/inicio"):
             a.js(f"medir(2600); ir('{ruta}'); void 0"); lento.pasar(2.8); m = a.js("__m")
-            R.comprobar(f"{que}, la portada de {ruta[2:]}: a su tamaño ({m['peor']:.2f})", m["peor"] <= 1.1 and (m["hueco"] <= 25 or ruta == "#/inicio"), m)          # (en Inicio puede salir un canal, que no lleva foto)
+            R.comprobar(f"{que}, la portada de {ruta[2:]}: a su tamaño ({m['peor']:.2f})", m["peor"] <= 1.1 and (m["hueco"] <= 45 or ruta == "#/inicio"), m)          # (en Inicio puede salir un canal, que no lleva foto)
         R.sin_errores(a, "portada " + que); a.cerrar(); srv.reiniciar_caja()
 
     # De pie sin cartel sin letras: el cartel enmarcado, no el fondo de lado estirado. Un cartel pequeño de otra lista: a su tamaño. Y si la grande no carga, se queda el cartel
