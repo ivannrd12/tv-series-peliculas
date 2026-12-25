@@ -105,7 +105,7 @@ Todo junto en **Lo mío → Guardado**. 📱 💻
   En 💻 la app tiene que estar abierta: puede quedarse junto al reloj y **abrirse sola al encender el ordenador**
   (*Ajustes → Este ordenador*). Mientras graba o descarga, el ordenador no se duerme.
 - **Descargas** 📱 💻 de películas y capítulos para verlos sin internet; se pausan mientras se graba o
-  se ve algo con la cuenta y continúan donde iban. En 💻 se guardan en *Vídeos/TV, series y películas*.
+  se ve algo con la cuenta y continúan donde iban. Se ven de un toque, por donde se dejaron; en ⋮, pausar, volver a bajar o borrar. En 💻 se guardan en *Vídeos/TV, series y películas*.
 
 ## Casa conectada
 
