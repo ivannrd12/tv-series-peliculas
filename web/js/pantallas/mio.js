@@ -7,7 +7,7 @@ function mostrarMio() {
   estado.seccion = "Mío";
   const c = marco("Lo mío"), P = Catalogo.porClave, seguir = aMedias(), f = Perfil.ficha || {}, n = (k, uno, varios) => `${k} ${k === 1 ? uno : varios}`;
   const fav = Perfil.fav.map(k => P.get(k)).filter(Boolean), rec = Perfil.rec.map(k => P.get(k)).filter(Boolean).slice(0, 30);
-  const avisos = ES_MOVIL ? Avisos.lista().length : 0, guardado = HAY_GUARDADO ? Grabaciones.lista().length + Object.keys(bajadas()).length : 0;
+  const avisos = ES_MOVIL ? Avisos.lista().length : 0, guardado = HAY_GUARDADO ? cuantosGuardados() : 0;
   const acceso = (id, ic, titulo, texto) => `<button class="acceso" data-ir="${id}">${icono(ic)}<span><b>${titulo}</b><small>${texto}</small></span></button>`;
   const filas = [{ titulo: "Seguir viendo", items: seguir }, { titulo: "Tus canales", items: fav.filter(i => i.d).map(i => vista(i)), ver: "#/s/Favoritos" },
     { titulo: "Tus películas y series", items: fav.filter(i => !i.d).map(i => vista(i)), ver: "#/s/Favoritos" },

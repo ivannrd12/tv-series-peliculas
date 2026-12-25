@@ -9,12 +9,13 @@
    Para añadir una opción: una línea en opcionesDe().
    ============================================================================= */
 
-const CON_MENU = ".tarjeta, .guia-canal, .partido, .chip-equipo, .episodio, .eq-partido, .fp-equipo";
+const CON_MENU = ".tarjeta, .guia-canal, .partido, .chip-equipo, .episodio, .eq-partido, .fp-equipo, .guardada";
 const PULSACION_LARGA = 550;                                      // ms
 
 /** Qué se puede hacer con lo que hay en un botón: { titulo, sub, opciones: [[icono, texto, hacer]] } o null. */
 function opcionesDe(b) {
   const enc = encodeURIComponent;
+  if (b.matches(".guardada, [data-serie]")) return opcionesGuardada(b);             // lo de «Guardado» (guardado.js)
   if (b.matches(".fp-equipo, .chip-equipo")) {
     let k = b.dataset.equipo;
     if (b.matches(".fp-equipo")) { const f = Deportes.partido(location.hash.split("/").at(-1)); if (!f) return null; k = Deportes.claveEquipo(+k, f.deporte).slice(2); }
@@ -55,7 +56,7 @@ function opcionesDe(b) {
     ["play", prog ? `Seguir en ${tiempo(prog.pos)}` : "Ver ahora", () => reproducir(clave, prog?.pos || 0)],
     prog && ["reiniciar", "Ver desde el principio", () => reproducir(clave, 0)], favorito,
     !location.hash.startsWith("#/ficha/") && [e ? "lista" : "peliculas", e ? "Todos los episodios" : "Ver la ficha", () => ir("#/ficha/" + enc(it.c))],
-    puedeBajar() && ["bajar", !d ? "Descargar" : d.estado === "lista" ? "Borrar la descarga" : d.estado === "error" ? "Volver a descargar" : "Cancelar la descarga",
+    puedeBajar() && ["bajar", verboBajada(d),
       () => { accionBajada({ clave, titulo: it.n, sub: e ? e.t : it.a || "", url, ext: extension(url) || "mp4", imagen: Catalogo.imagen(it.l, "w500") }, d); if (!d) nota("Descargando. Está en Guardado"); }],
     ...enOtro,
     prog && olvidar("Quitar de «Seguir viendo»", () => { Perfil.P[clave] = [0, 0, Date.now()]; }), reciente, caido].filter(Boolean) };

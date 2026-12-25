@@ -15,6 +15,7 @@ const rep = { datos: null, hls: null, canales: [], guardar: null, ocultar: null 
 async function reproducir(clave, inicio = 0, canales = null) {
   const it = Catalogo.porClave.get(clave);
   if (it?.web && !it.u) return abrirOficial(it);                   // solo se ve en YouTube o en la web de la cadena
+  if (!(ES_MOVIL && Teles.elegida()) && enElAparato(clave)) return reproducirNativo(clave, inicio);      // descargada: ni internet ni cuenta, nada que preguntar
   if (Fuentes.aparte(clave)) {                                    // de otra fuente: tu cuenta no se toca, no hay nada que preguntar
     if (ES_MOVIL && Teles.elegida()) return enviarATele(clave, inicio);
     return EN_APP ? reproducirNativo(clave, inicio, canales) : reproducirWeb(clave, inicio, canales);
@@ -61,10 +62,11 @@ function reproducirNativo(clave, inicio = 0, canales = null, ocupada = false) {
   }).filter(Boolean) : [];
   if (canales) rep.canales = canales;
   rep.enviados = lista;                                         // lo que se le ha pasado al reproductor (ver alCanalReproductor)
-  const bajada = puedeBajar() && Nativo.descargada(clave);
-  const { urls, gratis, libre } = bajada ? { urls: [bajada], gratis: false }
+  const bajada = enElAparato(clave);                            // del propio aparato: no gasta la cuenta (ni sale «en uso» en los demás)
+  const { urls, gratis, libre } = bajada ? { urls: [bajada], gratis: true, libre: true }
     : d.directo ? Abierto.urlsCanal(clave, d.url, ocupada) : { urls: urlsDe(d.url, false), gratis: Fuentes.aparte(clave), libre: Fuentes.aparte(clave) };
-  d.urls = urls;
+  d.urls = urls; d.bajada = !!bajada;
+  if (bajada && d.siguiente && !navigator.onLine && !enElAparato(d.siguiente)) d.siguiente = null, d.sig = "";      // sin internet, el siguiente solo si también está bajado
   // Lo gratuito no ocupa la cuenta: no se apunta como «viendo» (no cuenta para la conexión)
   if (!gratis) Conexion.avisarViendo(d.sub && !d.directo ? `${d.titulo} · ${d.sub.split(", ")[0]}` : d.titulo);
   Nativo.reproducir(JSON.stringify({
@@ -155,13 +157,13 @@ window.alSalirDelReproductor = (clave, pos, dur, terminado, resultado) => {
   // Apuntar qué ha funcionado y qué no (para ocultar o marcar lo caído)
   if (resultado) { (resultado.bien || []).forEach(c => Caidos.bien(c)); (resultado.fallos || []).forEach(c => Caidos.fallo(c)); }
   if (d && !d.directo && resultado?.bien?.length && resultado.va >= 0) Servidores.apuntar(d.urls?.[resultado.va]);       // de dónde ha venido
-  if (d && !d.directo && dur > 0) Perfil.guardarProgreso(clave, pos, dur);
+  if (!d?.directo && dur > 0) Perfil.guardarProgreso(clave, pos, dur);           // (sin d: la página se ha vuelto a cargar mientras se veía)
   if (Conexion.viendoAqui) Conexion.avisarViendo("");    // (lo gratuito no se apuntó: no hay nada que soltar)
   publicarSeguirViendo();
   if (Catalogo.porClave.get(clave)?.d) Perfil.visto(clave);          // el canal en el que se acabó, aunque se entrara por otro
-  if (d?.siguiente && (resultado?.siguiente || (terminado && Ajustes.valores.siguiente))) return reproducirNativo(d.siguiente, 0);
+  if (d?.siguiente && (resultado?.siguiente || (terminado && Ajustes.valores.siguiente))) return d.bajada ? reproducir(d.siguiente, 0) : reproducirNativo(d.siguiente, 0);      // (de uno descargado a otro que no: la cuenta puede estar ocupada)
   // En las secciones todo sigue igual (filtro, sitio, selección); solo cambia lo que va por lo último visto
-  if (location.hash.startsWith("#/s/")) { if (estado.filtros.orden === "vistos") refrescarLista(); return; }
+  if (location.hash.startsWith("#/s/") && estado.seccion !== "Guardado") { if (estado.filtros.orden === "vistos") refrescarLista(); return; }
   repintarSinMover();                                // repintar "Seguir viendo", etc., en el mismo sitio
 };
 

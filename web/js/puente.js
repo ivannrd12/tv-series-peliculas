@@ -8,7 +8,7 @@
      pendiente()                                          lo que un móvil mandó a esta tele
      buscarTeles() teleDlnaPorIp(ip) enviarDlna(json)     teles de casa (→ alEncontrarTeles…)
      seguirViendo(json)                                   «Seguir viendo» de Google TV
-     descargar(json) descargas() descargada(c) borrarDescarga(c)   descargas (móvil)
+     descargar(json) descargas() descargada(c) borrarDescarga(c) pausarDescarga(c, si)   descargas (móvil y ordenador)
      programarAvisos(json)                                avisos (móvil)
      voz() diagnostico()
      abrirAlEncender() ponerAbrirAlEncender(si)           arrancar con el sistema (solo ordenador)
