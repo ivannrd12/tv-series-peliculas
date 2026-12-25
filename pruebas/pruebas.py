@@ -7,7 +7,10 @@ pruebas.py — Pruebas automáticas de la app (web) en móvil y tele simulados.
 Cada prueba abre aparatos limpios (sin datos guardados). Al final dice cuántas
 comprobaciones han ido bien y cuáles no. Pasarlas antes de cada versión.
 """
+import glob
+import importlib
 import json
+import os
 import re
 import sys
 
@@ -1813,6 +1816,9 @@ def pelis_en_otro_servidor(nav, srv):
 
 # =====================================================================
 if __name__ == "__main__":
+    # Las demás están en pruebas_*.py, una por tema (usan lo de aquí: from pruebas import R, prueba, preparado)
+    sys.modules["pruebas"] = sys.modules["__main__"]
+    for f in sorted(glob.glob(os.path.join(os.path.dirname(os.path.abspath(__file__)), "pruebas_*.py"))): importlib.import_module(os.path.basename(f)[:-3])
     elegidas = sys.argv[1:] or list(PRUEBAS)
     with Servidores() as srv, sync_playwright() as p:
         nav = p.chromium.launch()
