@@ -323,15 +323,16 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
                 .setEnableDecoderFallback(true)
                 .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON);
 
+        FuentePaciente.Memoria memoria = new FuentePaciente.Memoria();
+        androidx.media3.datasource.DataSource.Factory red = directo ? http : () -> new FuentePaciente(http.createDataSource(), memoria);
         player = new ExoPlayer.Builder(this, decodificadores)
                 // DefaultDataSource: internet (http) y también archivos del móvil (descargas)
-                .setMediaSourceFactory(new DefaultMediaSourceFactory(new DefaultDataSource.Factory(this, http)).setLoadErrorHandlingPolicy(new DefaultLoadErrorHandlingPolicy() {
+                .setMediaSourceFactory(new DefaultMediaSourceFactory(new DefaultDataSource.Factory(this, red)).setLoadErrorHandlingPolicy(new DefaultLoadErrorHandlingPolicy() {
                     // Una peli que no llega a abrirse: que no insista ExoPlayer por su cuenta (4 veces la misma dirección); lo lleva alFallar
                     @Override public long getRetryDelayMsFor(LoadErrorInfo fallo) {
                         if (directo || listoAbierto) return super.getRetryDelayMsFor(fallo);
-                        // Muchos mp4 y mkv llevan el índice al final: se abre, se salta allí con otra petición y el proveedor, que aún cuenta
-                        // la de hace un instante, la rechaza. No es la dirección la que falla: esperar un poco y seguir desde ahí
-                        return fallo.loadEventInfo.dataSpec.position > 0 && fallo.errorCount <= 3 && respuestaDe(fallo.exception) >= 400 ? 2_000L * fallo.errorCount : C.TIME_UNSET;
+                        // (estaba llegando y se ha cortado: seguir por donde iba)
+                        return fallo.errorCount <= 3 && fallo.loadEventInfo.bytesLoaded > 0 && respuestaDe(fallo.exception) == 0 && !(fallo.exception instanceof androidx.media3.common.ParserException) ? 1_000L : C.TIME_UNSET;
                     }
                 }))
                 .setLoadControl(reserva)
@@ -568,7 +569,7 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
         if (esHls && !comoHls) { comoHls = true; abrirNormal(intento, pos); return; }
         comoHls = false;
         int http = respuestaDe(error);
-        falloPeli.apuntar(error.errorCode, http);
+        falloPeli.apuntar(error.errorCode, http, "certificado".equals(MiraInicio.error(error)));
         Diagnostico.apuntar("No se abre por la dirección " + (intento + 1) + " de " + urls.size() + (http > 0 ? ": el servidor contesta " + http : ""));
         if (intento + 1 < urls.size()) { abrirNormal(intento + 1, pos); avisar(titulo, "Probando en otro servidor…"); return; }
         boolean archivo = !urls.get(0).startsWith("http");

@@ -8,7 +8,7 @@ package es.ivan.tvsp;
  * ninguno puede, se dice lo que ha pasado de verdad en vez de un «no se puede reproducir».
  */
 final class FalloPeli {
-    enum Causa { NO_ESTA, RECHAZADA, SERVIDOR, RED, NO_ES_VIDEO, FORMATO, OTRA }
+    enum Causa { NO_ESTA, RECHAZADA, SERVIDOR, RED, CERTIFICADO, NO_ES_VIDEO, FORMATO, OTRA }
 
     /** Esperas antes de volver a empezar por la primera dirección (al proveedor le cuesta soltar la conexión anterior). */
     private static final long[] ESPERAS = { 3_000, 6_000, 10_000 };
@@ -38,8 +38,10 @@ final class FalloPeli {
     int http() { return http; }
 
     /** Ha fallado una dirección. Se queda con el fallo que mejor lo explica: el de la primera, salvo que solo diga «aquí no está». */
-    void apuntar(int codigo, int respuesta) {
-        Causa c = de(codigo, respuesta);
+    void apuntar(int codigo, int respuesta) { apuntar(codigo, respuesta, false); }
+    /** certificado: es una https con el certificado caducado o de otro, y Android no se conecta. */
+    void apuntar(int codigo, int respuesta, boolean certificado) {
+        Causa c = certificado ? Causa.CERTIFICADO : de(codigo, respuesta);
         if (causa == null || causa == Causa.NO_ESTA) { causa = c; http = respuesta; }
     }
 
@@ -64,6 +66,7 @@ final class FalloPeli {
             case RECHAZADA: return "El servidor no deja verlo" + error + "." + (tuya ? " Suele ser porque tu cuenta ya se está usando en otro aparato, o porque ha caducado." : "");
             case SERVIDOR: return "El servidor de las películas está fallando" + error + ". Es cosa " + (tuya ? "de tu proveedor" : "suya") + ": prueba dentro de un rato.";
             case RED: return "El servidor de las películas no contesta." + (tuya ? " Los canales suelen ir por otro distinto. Prueba dentro de un rato o con otra conexión a internet." : " Comprueba que está encendido y que hay conexión.");
+            case CERTIFICADO: return "El servidor de las películas tiene mal su certificado de seguridad, y Android no deja conectarse a él. Es cosa " + (tuya ? "de tu proveedor" : "suya") + ".";
             case NO_ES_VIDEO: return "Lo que ha mandado el servidor no es un vídeo." + (tuya ? " Puede ser un aviso de tu proveedor o un bloqueo de tu compañía de internet." : "");
             case FORMATO: return "Este aparato no puede con el formato de este vídeo" + (formato.isEmpty() ? "" : " (" + formato + ")") + ". Prueba en otro o con otra versión.";
             default: return "No se puede reproducir. Prueba dentro de un rato o con otro título.";

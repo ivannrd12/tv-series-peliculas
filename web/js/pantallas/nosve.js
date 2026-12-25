@@ -16,7 +16,7 @@ const NoSeVe = {
     if (!it) return nota(fallo.texto || "No se puede reproducir");
     const suya = !it.fu && !fallo.archivo, otra = ep ? this.otroCapitulo(ep) : Catalogo.otroIdioma(it), nombre = it.n + (ep ? `, ${capituloCorto(ep.ep.t)}` : ""), yaProbada = Date.now() - (this._abiertas.get(clave) || 0) < 10 * 60_000;
     if (suya) localStorage.setItem("no_se_ve", JSON.stringify([clave, Date.now()]));
-    const pregunta = suya && fallo.causa !== "red" && !yaProbada && EN_APP;
+    const pregunta = suya && !["red", "certificado"].includes(fallo.causa) && !yaProbada && EN_APP;
     const idioma = otra && Catalogo.idioma(ep ? Catalogo.episodios.get(otra).serie : otra), claveOtra = ep ? otra : otra?.c;
     abrirDialogo(`<h3>${esc(nombre)}</h3><p class="nv-porque">${esc(fallo.texto || "No se puede reproducir.")}</p>
       ${pregunta ? `<p class="nv-estado" role="status"><i class="girando"></i><span>Mirando si tu proveedor la tiene en otro sitio…</span></p>` : ""}

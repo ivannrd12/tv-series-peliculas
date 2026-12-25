@@ -36,6 +36,10 @@ public class FalloPeliTest {
         FalloPeli f = new FalloPeli(); f.apuntar(2005, 0);
         assertTrue(f.texto(true, true).contains("archivo"));
     }
+    @Test public void certificado() {
+        FalloPeli f = new FalloPeli(); f.apuntar(2001, 0, true);
+        assertEquals("certificado", f.nombre()); assertEquals("no se arregla esperando", -1, f.otraVuelta()); assertFalse(f.delTitulo()); assertTrue(f.texto(true, false).contains("certificado"));
+    }
     @Test public void loQueSeCuentaALaWeb() {
         FalloPeli f = new FalloPeli(); f.apuntar(2004, 404);
         assertEquals("no_esta", f.nombre()); assertEquals(404, f.http());
