@@ -45,6 +45,17 @@ def escribir(a, texto):
     a.pag.evaluate("t => { const q = document.querySelector('#q'); q.readOnly = false; q.value = t; q.dispatchEvent(new Event('input')); }", texto); a.esperar(0.8)
 
 
+def abrir_filtro(a, f):
+    """Pulsar un botón de filtro (cat, idioma, genero, orden, hora, tipo) y devolver lo que deja elegir."""
+    a.js(f"document.querySelector('[data-f={f}]').click()"); a.esperar(0.35)
+    return a.js("[...document.querySelectorAll('.selector [data-v]')].filter(b => !b.hidden).map(b => b.querySelector('.crece').textContent)")
+
+
+def filtrar(a, f, texto):
+    abrir_filtro(a, f)
+    a.pag.evaluate("t => [...document.querySelectorAll('.selector [data-v]')].find(b => b.querySelector('.crece').textContent === t).click()", texto); a.esperar(0.5)
+
+
 GUIA_FALSA = """(() => {
   const b = Math.floor(Date.now() / 1000 / 3600) * 3600 - 3600;
   Catalogo.epg = { base: b, canales: {} };
@@ -98,12 +109,14 @@ def navegacion(nav, srv):
 
     a.ir("#/buscar")
     escribir(a, "pelicula 1")
-    a.js("document.querySelector('.b-res [data-tipo=\"Películas\"]').click()"); a.esperar(0.5)
+    a.js("document.querySelector('.b-res .ver-todo[data-filtro=\"Películas\"]').click()"); a.esperar(0.6)
     filtradas = a.js("document.querySelectorAll('#rejilla .tarjeta').length")
     a.js("document.querySelector('#rejilla .tarjeta').click()"); a.esperar(0.8)
     ficha = a.js("location.hash"); a.js("history.back()"); a.esperar(0.8)
     R.comprobar("de una ficha se vuelve a los mismos resultados", ficha.startswith("#/ficha/") and a.js("estado.q") == "pelicula 1" and a.js("document.querySelectorAll('#rejilla .tarjeta').length") == filtradas > 0, [ficha, a.js("location.hash"), filtradas])
     R.comprobar("lo buscado queda en recientes", a.js("Buscadas.lista") == ["pelicula 1"])
+    a.js("history.back()"); a.esperar(0.8)
+    R.comprobar("atrás vuelve a todos los resultados", a.js("estado.q") == "pelicula 1" and a.js("estado.buscarTipo") == "" and a.js("!!document.querySelector('.b-res .fila')"))
     a.js("history.back()"); a.esperar(0.8)
     R.comprobar("atrás quita lo escrito y se queda en Buscar", a.js("estado.q") == "" and a.js("$('#q').value") == "" and a.js("location.hash").startswith("#/buscar"), a.js("location.hash"))
     a.js("history.back()"); a.esperar(0.8)
@@ -252,8 +265,8 @@ def pantallas(nav, srv):
             a.ir(ruta, 0.5)
             R.comprobar(f"{'tele' if tele else 'móvil'} {ruta}", a.js("document.querySelector('#contenido, .lista-config')?.innerText.length > 0"))
         a.ir("#/s/Guía")
-        chips = a.js("[...document.querySelectorAll('.chip[data-t]')].map(c => c.textContent)")
-        R.comprobar("guía: solo Todos/TV/Deportes", chips == ["Todos", "TV", "Deportes"], chips)
+        canales = abrir_filtro(a, "cat"); a.js("cerrarDialogo()"); a.esperar(0.3)
+        R.comprobar("guía: todos, deportes y TV", canales[:3] == ["Todos los canales", "Deportes", "TV, sin deportes"], canales)
         a.ir("#/ficha/" + a.js("encodeURIComponent(Catalogo.items.find(i => i.t === 'Series').c)"))
         R.comprobar("ficha de serie con episodios", a.js("document.querySelectorAll('.episodio').length") > 0)
         a.ir("#/ajustes")
@@ -1061,15 +1074,15 @@ def guia_y_guardado(nav, srv):
     print("Guía en una fila y sección «Guardado»")
     a = preparado(nav)
     a.js(GUIA_FALSA); a.ir("#/s/Guía", 0.8)
-    R.comprobar("una sola fila: canales, hora y avisos", a.js("document.querySelectorAll('#contenido .chips').length") == 1 and a.js("document.querySelectorAll('#contenido .chip').length") == 3
-                and a.js("!!document.querySelector('#guia-hora') && !!document.querySelector('.campana-avisos')"))
-    ys = a.js("[...document.querySelectorAll('.guia-barra > *')].filter(e => e.offsetWidth).map(e => { const r = e.getBoundingClientRect(); return Math.round(r.top + r.height / 2); })")
+    R.comprobar("una sola fila: canales y hora, junto a las pestañas", a.js("[...document.querySelectorAll('.linea-sub [data-f]')].map(b => b.dataset.f)") == ["cat", "hora"] and a.js("!!document.querySelector('.campana-avisos')"))
+    ys = a.js("[...document.querySelectorAll('.linea-sub .filtro, .linea-sub [data-sub]')].filter(e => e.offsetWidth).map(e => { const r = e.getBoundingClientRect(); return Math.round(r.top + r.height / 2); })")
     R.comprobar("y a la misma altura", max(ys) - min(ys) <= 4, ys)
     antes = a.js("document.querySelector('.guia-tarjeta b').textContent")
-    a.js("(() => { const s = document.querySelector('#guia-hora'); s.selectedIndex = 4; s.dispatchEvent(new Event('change')); })()"); a.esperar(0.5)
-    R.comprobar("el desplegable cambia la hora", a.js("document.querySelector('#guia-hora').selectedIndex") == 4 and a.js("document.querySelector('.guia-tarjeta b').textContent") != antes)
-    a.js("document.querySelector('.chip[data-t=Deportes]').click()"); a.esperar(0.4)
-    R.comprobar("al cambiar de canales se mantiene la hora", a.js("document.querySelector('#guia-hora').selectedIndex") == 4)
+    hora = abrir_filtro(a, "hora")[4]; a.js("document.querySelectorAll('.selector [data-v]')[4].click()"); a.esperar(0.5)
+    puesta = lambda: a.js("document.querySelector('[data-f=hora]').innerText.trim()")
+    R.comprobar("el desplegable cambia la hora", puesta() == hora and a.js("document.querySelector('.guia-tarjeta b').textContent") != antes, [puesta(), hora])
+    filtrar(a, "cat", "Deportes")
+    R.comprobar("al cambiar de canales se mantiene la hora", puesta() == hora)
     a.js("document.querySelector('.campana-avisos').click()"); a.esperar(0.5)
     R.comprobar("la campana lleva a los avisos", a.js("location.hash") == "#/avisos")
     a.js("""(() => { const p = Catalogo.items.find(i => i.t === 'Películas'); window.__bajadas = [{ clave: p.c, titulo: p.n, estado: 'lista', mb: 900 }, { clave: 'mov:x|Ya no está', titulo: 'Ya no está', estado: 'lista', mb: 1 },
@@ -1099,9 +1112,10 @@ def orden_e_idioma(nav, srv):
     a = preparado(nav); a.js(GUIA_FALSA)
     nombres = lambda: a.js("[...document.querySelectorAll('#rejilla .tarjeta .titulo')].map(x => x.textContent)")
     a.ir("#/s/TV", 0.6)
-    R.comprobar("TV se ordena de muchas maneras", a.js("document.querySelectorAll('#orden option').length") >= 8)
+    ordenes = abrir_filtro(a, "orden"); a.js("cerrarDialogo()"); a.esperar(0.3)
+    R.comprobar("TV se ordena de muchas maneras", len(ordenes) >= 8, ordenes)
     a.js("Perfil.alternarFav(Catalogo.items.find(i => i.n === 'Clan').c)")
-    elegir = lambda v: (a.js("(() => { const s = document.querySelector('#orden'); s.value = '%s'; s.dispatchEvent(new Event('change')); })()" % v), a.esperar(0.3))
+    elegir = lambda v: filtrar(a, "orden", a.js(f"ORDENES_DIRECTO.find(o => o[0] === '{v}')[1]"))
     elegir("favoritos"); R.comprobar("favoritos primero", nombres()[0] == "Clan", nombres())
     elegir("calidad"); R.comprobar("mejor calidad primero", nombres()[0] == "La 1 HD", nombres())
     elegir("az"); az = nombres(); elegir("za"); R.comprobar("Z–A es A–Z del revés", nombres() == az[::-1], nombres())
@@ -1115,12 +1129,11 @@ def orden_e_idioma(nav, srv):
     a.js("Catalogo.items.filter(i => i.t === 'Series').forEach((i, k) => { i.g = k ? 'SRS-ESP' : 'SRS-LAT'; i.cat = 'Series'; i.idi = undefined; })")
     a.ir("#/s/Series", 0.6)
     total = len(nombres())
-    a.js("document.querySelector('[data-idioma=Latino]').click()"); a.esperar(0.3)
+    filtrar(a, "idioma", "Latino")
     R.comprobar("en Series se filtra por latino", len(nombres()) == 1 and total > 1, nombres())
     a.js("Catalogo.items.filter(i => i.t === 'Series').forEach(i => { i.g = 'SRS-ESP'; i.idi = undefined; })")
     a.ir("#/inicio", 0.4); a.ir("#/s/Series", 0.6)
-    a.js("document.querySelector('[data-idioma=Latino]').click()"); a.esperar(0.2)
-    R.comprobar("si la lista no trae ninguna en latino, se dice", "no hay series marcadas como latino" in a.js("document.querySelector('.nota').textContent") and len(nombres()) == total)
+    R.comprobar("si todas son del mismo idioma, no se ofrece elegirlo", not a.js("!!document.querySelector('[data-f=idioma]')") and len(nombres()) == total, nombres())
     R.sin_errores(a, "orden e idioma"); a.cerrar()
 
 
@@ -1481,13 +1494,11 @@ def interfaz_nueva(nav, srv):
         a.js(f"document.querySelector('{zona} [data-s=Directo]').click()"); a.esperar(.6)
         a.js("document.querySelector('[data-sub=\"Guía\"]').click()"); a.esperar(.6)
         R.comprobar("la Guía está dentro de Directo", a.js(f"document.querySelector('{zona} .activo').dataset.s") == "Directo" and a.js("!!document.querySelector('.guia2 ." + ("guia-tarjeta" if que == "movil" else "g-pista") + "')"))
-        a.js(f"document.querySelector('{zona} [data-s=\"Inicio\"]').click()"); a.esperar(.6); a.js(f"document.querySelector('{zona} [data-s=Directo]').click()"); a.esperar(.6)
-        R.comprobar("y se recuerda la pestaña que usas", a.js("estado.seccion") == "Guía")
         if que != "movil":
             r = a.js("[...document.querySelectorAll('.guia-fila')].slice(0, 6).every(f => { const b = [...f.querySelectorAll('.g-pista > *')], p = f.querySelector('.g-pista').getBoundingClientRect(); return b.every((x, i) => { const r = x.getBoundingClientRect(); return r.right <= p.right + 2 && (!i || r.left >= b[i-1].getBoundingClientRect().right - 1); }); })")
             R.comprobar("los programas no se pisan ni se salen", r)
-            a.js("document.querySelector('[data-mover=\"1\"]').click()"); a.esperar(.5)
-            R.comprobar("se avanza de hora", a.js("+document.querySelector('#guia-hora').value > 0"))
+            a.js("document.querySelector('[data-paso=\"1\"]').click()"); a.esperar(.5)
+            R.comprobar("se avanza de hora", a.js("!!document.querySelector('.puesto [data-f=hora]')"))
         else:
             R.comprobar("caben 7 canales o más en la pantalla", (844 - 210) / (a.js("document.querySelector('.guia-fila').getBoundingClientRect().height") + 8) >= 7, a.js("document.querySelector('.guia-fila').getBoundingClientRect().height"))
         if que == "tele":
@@ -1569,7 +1580,7 @@ def buscar(nav, srv):
     t = a.js("document.querySelector('.b-res').innerText")
     R.comprobar("un equipo: su ficha, su partido y sus programas", a.js("!!document.querySelector('#b-equipos .chip-equipo')") and a.js("!!document.querySelector('.b-res .partido')") and "En la programación" in t, t)
     R.comprobar("sin la marca de «DIRECTO» en los títulos", "Barcelona – Real Madrid" in t and "DIRECTO" not in t, t)
-    a.js("document.querySelector('[data-tipo=Programas]').click()"); a.esperar(.4)
+    filtrar(a, "tipo", "Programas")
     R.comprobar("y avisarme siempre de eso", "Avisarme siempre de «barcelona»" in a.js("document.querySelector('.b-res').innerText") and a.js("document.querySelectorAll('.resultado').length") == 2)
     a.js("document.querySelector('.resultado').click()"); a.esperar(.4)
     R.comprobar("tocar un programa que no ha empezado pregunta qué hacer", a.js("!!document.querySelector('.dlg-programa')")); a.js("cerrarDialogo()"); a.esperar(.4)

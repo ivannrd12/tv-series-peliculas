@@ -1,6 +1,7 @@
 /* =============================================================================
-   pantallas/secciones.js — Canales, Películas, Series, Favoritos y Vistos: filtros
-   (categoría, género, orden) y una rejilla que se va cargando a trozos según se baja.
+   pantallas/secciones.js — Canales, Películas, Series, Favoritos y Vistos: sus filtros
+   (categoría, idioma, género, orden; el botón y el selector, en pantallas/filtros.js) y
+   una rejilla que se va cargando a trozos según se baja.
    La misma rejilla la usan Deportes (pantallas/deportes.js) y Buscar (pantallas/buscar.js).
    ============================================================================= */
 
@@ -31,51 +32,76 @@ function nadaEn(tipo) {
   return vacioHTML(tipo === "TV" || tipo === "Deportes" ? "tv" : "peliculas", `No tienes ${que}`, tipo === "TV" ? "Añade los canales que emiten en abierto, que son gratis, o la lista de tu proveedor." : `Tu lista no trae ${que}. Puedes añadir otra.`, "Añadir contenido", "#/fuentes");
 }
 
-/** Los filtros de una sección y la rejilla vacía (la llena cargarItems). */
+const IDIOMAS = ["Castellano", "Latino"];
+const enDirecto = nombre => nombre === "TV" || nombre === "Deportes";
+
+/** Lo elegido la última vez en una sección (al volver de un canal o de una ficha sigue puesto), si es que sigue existiendo. */
+function recuperarFiltros(nombre) {
+  const vod = ["Películas", "Series"].includes(nombre), previo = { ...FILTROS[nombre] };
+  if (vod && IDIOMAS.includes(previo.cat)) { previo.idioma = previo.cat; previo.cat = ""; }        // en muchas listas los grupos son los idiomas
+  if (!Catalogo.generos(nombre).includes(previo.genero)) previo.genero = "";
+  const vale = !previo.cat || (nombre === "TV" && [SOLO_TV, "Deportes"].includes(previo.cat)) || Catalogo.categorias(nombre).some(([n]) => n === previo.cat);
+  estado.filtros = { cat: vale ? previo.cat || "" : "", genero: previo.genero, idioma: vod ? previo.idioma || "" : "", orden: localStorage.getItem("orden:" + nombre) || "" };
+}
+
+/** Qué canales ver, igual en Canales y en la guía. Los de deportes están arriba, a la vista. cuantos(valor): cuántos hay de cada. */
+const SOLO_TV = "~TV", deDeportes = i => i.t === "Deportes" || (i.t === "TV" && i.cat === "Deportes");
+function filtroCanales(valor, cuantos, elegir) {
+  const cats = Catalogo.categorias("TV").filter(([n]) => n !== "Deportes"), deportes = Catalogo.items.some(deDeportes), tv = Catalogo.items.some(i => i.t === "TV");
+  const fijas = [["", "Todos los canales", "cuadricula"], ...(deportes && tv ? [["Deportes", "Deportes", "deportes"], [SOLO_TV, "TV, sin deportes", "tv"]] : [])];
+  if (fijas.length < 2 && cats.length < 2) return null;
+  return { id: "cat", titulo: "Qué canales ver", rotulo: "Todos los canales", corto: "Todos", valor, texto: valor === SOLO_TV ? "TV" : valor, elegir,
+    opciones: () => { const con = l => l.map(([v, t, ic]) => [v, t, cuantos(v), ic]).filter(([v, , n]) => n || v === valor), resto = cats.length > 1 ? porNombre(con(cats.map(([n]) => [n, n]))) : [];
+      return [...con(fijas), ...(resto.length ? [null, ...resto] : [])]; } };
+}
+/** Pocas, de la más llena a la menos; muchas (listas con decenas de grupos), por orden alfabético. */
+const porNombre = l => l.length > 15 ? [...l].sort((a, b) => a[0].localeCompare(b[0], "es", { numeric: true })) : l;
+
+/** Los canales de Directo: sin elegir nada, todos (los de deportes, detrás). */
+const canalesDe = (cat, q = "") => cat === "Deportes" ? Catalogo.filtrar("Canales", q).filter(deDeportes) : cat === SOLO_TV ? Catalogo.filtrar("TV", q) : cat ? Catalogo.filtrar("TV", q, cat) : [...Catalogo.filtrar("TV", q), ...Catalogo.filtrar("Deportes", q)];
+
+/** Los filtros de una sección: solo los que de verdad dan a elegir. */
+function filtrosDe(nombre) {
+  const f = estado.filtros, vod = ["Películas", "Series"].includes(nombre), res = [];
+  const elegir = campo => v => { f[campo] = v; recordarFiltros(nombre); trasFiltrar(nombre); };
+  // Cuántos quedarían con cada opción, contando los demás filtros puestos: las que no dejarían nada no salen
+  const contar = (campo, de) => { const x = { ...f, [campo]: "" }, l = Catalogo.filtrar(nombre, "", x.cat, x.genero, x.idioma), n = new Map(); for (const i of l) for (const k of de(i)) if (k) n.set(k, (n.get(k) || 0) + 1); return [n, l.length]; };
+  const poner = (campo, titulo, todos, nombres, de, rotulo = titulo) => res.push({ id: campo, titulo, rotulo, corto: rotulo === titulo ? "" : "Todos", valor: f[campo], texto: f[campo], elegir: elegir(campo),
+    opciones: () => { const [n, total] = contar(campo, de); return [["", todos, total], null, ...porNombre(nombres.map(k => [k, k, n.get(k) || 0]).filter(([k, , c]) => c || k === f[campo]))]; } });
+  if (nombre === "TV") { const canales = filtroCanales(f.cat, v => canalesDe(v).length, elegir("cat")); if (canales) res.push(canales); else f.cat = ""; }
+  else if (vod || nombre === "Deportes") {
+    const cats = Catalogo.categorias(nombre).map(([n]) => n).filter(n => !vod || !IDIOMAS.includes(n)), generos = vod ? Catalogo.generos(nombre) : [];
+    if (vod) {
+      const idi = Catalogo.idiomas(nombre), total = Catalogo.items.filter(i => i.t === nombre).length, hay = IDIOMAS.filter(k => idi[k] && idi[k] < total);
+      if (!hay.includes(f.idioma)) f.idioma = "";
+      if (hay.length) poner("idioma", "Idioma", "Todos los idiomas", hay, i => [Catalogo.idioma(i)]);
+    }
+    if (cats.length > 1) vod ? poner("cat", "Categoría", "Todas las categorías", cats, i => [i.cat]) : poner("cat", "Qué canales ver", "Todos los canales", cats, i => [i.cat], "Todos los canales");
+    if (generos.length > 1) poner("genero", "Género", "Todos los géneros", generos, i => i.gen);
+  }
+  const ordenes = vod ? ORDENES_VOD : nombre === "Deportes" ? ORDENES_DEPORTES : nombre === "TV" ? ORDENES_DIRECTO : [], nada = ordenes[0]?.[0];
+  if (ordenes.length && Catalogo.items.filter(i => i.t === nombre || (nombre === "TV" && i.d)).length > 1) res.push({ id: "orden", titulo: "Orden", rotulo: "Orden", icono: "ordenar", discreto: true, nada, valor: f.orden || nada, texto: ordenes.find(([v]) => v === f.orden)?.[1] || "",
+    opciones: () => ordenes, elegir: v => { f.orden = v; localStorage.setItem("orden:" + nombre, v); trasFiltrar(nombre); } });
+  return res;
+}
+/** La línea de los filtros: junto a las pestañas; si no cabe (o en Deportes, donde los canales van al final), al principio del contenido. */
+const cajaFiltros = () => $("#contenido .filtros") || $("#filtros");
+function trasFiltrar(nombre) { Filtros.poner(cajaFiltros(), filtrosDe(nombre)); return cargarItems(true); }
+
+/** El hueco de los filtros, si van en el contenido, y la rejilla vacía (la llena cargarItems). */
 function rejillaHTML(nombre) {
-  const vod = ["Películas", "Series"].includes(nombre), directo = ["TV", "Deportes"].includes(nombre);
-  let filtros = { categorias: [], generos: [] };
-  const conDeportes = nombre === "TV" ? Catalogo.items.filter(i => i.t === "Deportes").length : 0;       // en Directo están también los de deportes
-  if (vod || directo) filtros = { categorias: [...Catalogo.categorias(nombre)], generos: vod ? Catalogo.generos(nombre) : [] };
-  const guardado = localStorage.getItem("orden:" + nombre);
-  // El filtro elegido (chip y género) se recuerda: al volver de un canal o una ficha sigue puesto
-  const previo = FILTROS[nombre] || {};
-  if (conDeportes && !filtros.categorias.some(([n]) => n === "Deportes")) filtros.categorias.push(["Deportes", conDeportes]);
-  if (previo.cat && !filtros.categorias.some(([n]) => n === previo.cat)) previo.cat = "";
-  estado.filtros = { cat: previo.cat || "", genero: previo.genero || "", idioma: "", orden: guardado || "" };
-  const ordenes = vod ? ORDENES_VOD : nombre === "Deportes" ? ORDENES_DEPORTES : directo ? ORDENES_DIRECTO : [];
-  // Castellano / Latino: si la lista ya lo trae como categorías, son los filtros de siempre; si no, se enseña aparte
-  const idi = vod ? Catalogo.idiomas(nombre) : null;
-  const conIdioma = idi && (idi.Castellano || idi.Latino) && !filtros.categorias.slice(0, filtros.categorias.length > 1 ? 99 : 0).some(([n]) => n === "Latino");
-  if (conIdioma) estado.filtros.idioma = idi[previo.idioma] ? previo.idioma : "";
-  const chipsIdioma = !conIdioma ? "" : `<div class="chips">${[["", "Todas"], ["Castellano", "Castellano", idi.Castellano], ["Latino", "Latino", idi.Latino]]
-    .map(([v, t, k]) => `<button class="chip ${v === estado.filtros.idioma ? "activo" : ""}" data-idioma="${v}">${t}${v ? `<small>${k}</small>` : ""}</button>`).join("")}</div>`;
-  const desplegables = `${filtros.generos.length ? `<select id="genero" aria-label="Género"><option value="">Todos los géneros</option>${filtros.generos.map(g => `<option ${g === estado.filtros.genero ? "selected" : ""}>${esc(g)}</option>`).join("")}</select>` : ""}
-      ${ordenes.length ? `<select id="orden" aria-label="Orden">${ordenes.map(([v, t]) => `<option value="${v}" ${v === guardado ? "selected" : ""}>${t}</option>`).join("")}</select>` : ""}`;
-  return `<div class="filtros ${filtros.categorias.length > 1 && !filtros.generos.length && !conIdioma ? "solo-orden" : ""}">
-      ${filtros.categorias.length > 1 ? `<div class="chips">${[["", "Todos"]].concat(filtros.categorias.map(([n, k]) => [n, n, k]))
-        .map(([v, t, k]) => `<button class="chip ${v === estado.filtros.cat ? "activo" : ""}" data-cat="${esc(v)}">${esc(t)}${k ? `<small>${k}</small>` : ""}</button>`).join("")}</div>` : ""}${chipsIdioma}
-      ${desplegables.trim() ? `<div class="desplegables">${desplegables}</div>` : ""}</div>${rejillaVacia(directo ? "canales" : vod ? "carteles" : "")}`;
+  recuperarFiltros(nombre);
+  const conFiltros = enDirecto(nombre) || ["Películas", "Series"].includes(nombre);
+  return `${conFiltros && (nombre === "Deportes" || !Filtros.junto()) ? `<div class="filtros"></div>` : ""}${rejillaVacia(enDirecto(nombre) ? "canales" : conFiltros ? "carteles" : "")}`;
 }
 /** clase "": mezcla de canales y pelis (Favoritos, Vistos), cada cosa en su grupo. */
 const GRUPOS = `<section hidden><h2 class="fila-titulo">Canales</h2><div class="rejilla canales"></div></section><section hidden><h2 class="fila-titulo">Películas y series</h2><div class="rejilla carteles"></div></section>`;
 const rejillaVacia = clase => `<div class="aviso-resultados" id="aviso-busqueda" role="status"></div><div class="${clase ? "rejilla " + clase : "grupos"}" id="rejilla"></div><div class="cargando" id="mas"></div>`;
 
 async function activarRejilla(c, nombre) {
-  c.querySelectorAll("[data-idioma]").forEach(b => b.onclick = () => {
-    const v = b.dataset.idioma;
-    if (v && !Catalogo.idiomas(nombre)[v]) return nota(`En tu lista no hay ${nombre.toLowerCase()} marcadas como ${v === "Latino" ? "latino" : "castellano"}`);
-    c.querySelectorAll("[data-idioma]").forEach(x => x.classList.toggle("activo", x === b));
-    estado.filtros.idioma = v; recordarFiltros(nombre); cargarItems(true);
-  });
-  c.querySelectorAll("[data-cat]").forEach(b => b.onclick = () => {
-    c.querySelectorAll("[data-cat]").forEach(x => x.classList.toggle("activo", x === b));
-    estado.filtros.cat = b.dataset.cat; recordarFiltros(nombre); cargarItems(true);
-  });
-  const g = $("#genero"), o = $("#orden");
-  if (g) g.onchange = () => { estado.filtros.genero = g.value; recordarFiltros(nombre); cargarItems(true); };
-  const chip = c.querySelector(".chip.activo"); if (chip) chip.parentElement.scrollLeft = chip.offsetLeft - 120;
-  if (o) o.onchange = () => { estado.filtros.orden = o.value; localStorage.setItem("orden:" + nombre, o.value); cargarItems(true); };
+  const caja = cajaFiltros(), titulo = caja.previousElementSibling;
+  if (titulo?.matches(".fila-titulo")) titulo.append(caja);          // Deportes: en la misma línea que «Canales de deportes»
+  Filtros.poner(caja, filtrosDe(nombre));
   await llenarRejilla(c);
 }
 /** Primera tanda y, al acercarse al final, las siguientes (scroll infinito). */
@@ -119,8 +145,7 @@ async function cargarItems(reiniciar, quieta = false) {
       lista = [...new Set([...Perfil.seguirViendo().map(([c]) => suya(c)), ...Perfil.rec.map(suya)].filter(Boolean))].sort((a, b) => b.d - a.d);
       if (estado.q) { const ok = new Set(Catalogo.filtrar("Todo", estado.q).map(i => i.c)); lista = lista.filter(i => ok.has(i.c)); }
     } else {
-      const deportes = estado.tipo === "TV" && estado.filtros.cat === "Deportes";
-      lista = Catalogo.filtrar(deportes ? "Deportes" : estado.tipo, estado.q, deportes ? "" : estado.filtros.cat, estado.filtros.genero, estado.filtros.idioma);
+      lista = estado.tipo === "TV" ? canalesDe(estado.filtros.cat, estado.q) : Catalogo.filtrar(estado.tipo, estado.q, estado.filtros.cat, estado.filtros.genero, estado.filtros.idioma);
       lista = Catalogo.ordenar(lista, estado.filtros.orden || (["TV", "Deportes"].includes(estado.tipo) ? "lista" : "recientes"));
       // Al buscar, primero lo que se llama justo así o empieza así ("peli 1" antes que "peli 31")
       if (estado.q && !estado.filtros.orden) lista = Catalogo.porRelevancia(lista, estado.q);
@@ -147,7 +172,6 @@ async function cargarItems(reiniciar, quieta = false) {
     ? `No hay nada exacto con <b>«${esc(estado.q)}»</b>: estos son los más parecidos.` : "";
   const mas = $("#mas");
   if (r.total) mas.textContent = estado.items.length < r.total ? "Cargando más…" : ""; else mas.innerHTML = nadaEn(estado.tipo);
-  $("#contenido .filtros")?.classList.toggle("sin-nada", !r.total && !estado.q && !Object.values(estado.filtros || {}).some((v, i) => i < 3 && v));      // sin canales no hay nada que ordenar
   estado.cargandoMas = false;
   // Si el final sigue a la vista (pantalla grande o scroll rápido), volver a vigilarlo
   // para que salte otra vez y cargue el siguiente bloque (antes se quedaba "pensando").

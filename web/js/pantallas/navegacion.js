@@ -13,6 +13,7 @@
 /** [cómo empieza la ruta, qué pantalla la pinta (recibe lo que va detrás)] — la primera que encaje */
 const RUTAS = [
   ["ficha/", clave => mostrarFicha(clave)],
+  ["s/Guía/buscar", () => mostrarBuscarEnGuia()],
   ["s/Guía", () => mostrarGuia()],
   ["s/Guardado", () => mostrarGuardado()],
   ["cine", () => mostrarCine()],
@@ -30,11 +31,16 @@ const RUTAS = [
   ["s/", seccion => mostrarSeccion(seccion)],
 ];
 
+/** ¿Es la pantalla en la que ya se está? (el navegador guarda «Guía» como «Gu%C3%ADa»: comparar tal cual decía siempre que no) */
+const mismaRuta = ruta => { try { return decodeURIComponent(location.hash) === decodeURIComponent(ruta); } catch (e) { return location.hash === ruta; } };
+/** Las pantallas donde se escribe para buscar: en todo (#/buscar…) y en la guía. */
+const esDeBuscar = (ruta = location.hash) => /^#\/(buscar|s\/Gu(í|%C3%AD)a\/buscar)/.test(ruta || "");
+
 /** Ir a otra pantalla. reemplazar: sin dejar la actual en el historial. */
 function ir(ruta, { reemplazar = false } = {}) {
   ruta = ruta || "#/inicio";
   history.replaceState({ ...history.state, sitio: guardarSitio() }, "");     // para volver al mismo sitio
-  if (reemplazar || location.hash === ruta) history.replaceState({ app: 1 }, "", ruta);
+  if (reemplazar || mismaRuta(ruta)) history.replaceState({ app: 1 }, "", ruta);
   else history.pushState({ app: 1 }, "", ruta);
   return enrutar();
 }
@@ -83,7 +89,7 @@ async function pintarRuta() {
   if (!estado.perfil) return pantallaPerfiles();
   const h = decodeURIComponent(location.hash.slice(2));
   // Lo escrito en Buscar se olvida al ir a otro apartado; al abrir una ficha desde los resultados, no (al volver siguen ahí)
-  if (estado.q && !/^(buscar|ficha\/|partido\/|equipo\/|guia\/)/.test(h)) olvidarBusqueda();
+  if (estado.q && !/^(buscar|s\/Guía\/buscar|ficha\/|partido\/|equipo\/|guia\/)/.test(h)) olvidarBusqueda();
   for (const [inicio, pintar] of RUTAS) if (h.startsWith(inicio)) return pintar(h.slice(inicio.length));
   return mostrarInicio();
 }
@@ -100,10 +106,10 @@ function olvidarBusqueda() {
 addEventListener("popstate", async () => {
   if (cerrandoDialogo) { cerrandoDialogo = false; alCerrarDialogo?.(); alCerrarDialogo = null; return; }   // lo ha quitado cerrarDialogo()
   if (quitandoBusqueda) { quitandoBusqueda = false; return; }   // se borró a mano: ya está pintado
-  if (estado.q && !history.state?.busqueda && location.hash.startsWith("#/buscar") && estado.rutaPintada?.startsWith("#/buscar")) {
+  if ($(".dialogo-capa")) { cerrarDialogo(false, true); return; }                // lo de encima, lo primero
+  if (estado.q && !history.state?.busqueda && esDeBuscar() && esDeBuscar(estado.rutaPintada)) {
     olvidarBusqueda(); await enrutar(); return;                 // atrás con algo escrito: borrarlo
   }
-  if ($(".dialogo-capa")) { cerrarDialogo(false, true); return; }
   if (reproductorAbierto()) return cerrarReproductor();
   const s = history.state?.sitio;
   await enrutar();

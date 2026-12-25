@@ -13,7 +13,7 @@
    ============================================================================= */
 
 /** El menú: el mismo en el móvil (abajo), la tele y el ordenador (a la izquierda). [nombre, icono, sus pestañas]
- *  Cada pestaña: [sección (estado.seccion), texto, ruta]. La primera es la que se abre; después, la última usada.
+ *  Cada pestaña: [sección (estado.seccion), texto, ruta]. El botón abre la primera («Cine y series», la última que se usó).
  *  «Lo mío» no es un botón más: es el avatar (arriba en el móvil, al pie del menú en la tele y el ordenador). */
 const HAY_GUARDADO = ES_MOVIL && !!(Nativo.programarGrabacion || Nativo.descargar);
 const MENU = [
@@ -29,9 +29,10 @@ const MENU = [
 const MENU_BOTONES = MENU.filter(([n]) => n !== "Lo mío");
 /** El apartado del menú al que pertenece una sección ("Guía" → "Directo"). */
 const menuDe = seccion => MENU.find(([, , p]) => p.some(([s]) => s === seccion)) || null;
-/** A dónde lleva un botón del menú: la última pestaña que se usó en él («Lo mío», siempre a su portada). */
+/** A dónde lleva un botón del menú. «Directo» va siempre a los canales: recordar aquí la última pestaña hacía que, después de
+ *  haber mirado la guía una vez (también desde «Esta noche», en Inicio), el botón abriera la guía. */
 function rutaMenu(nombre) {
-  const m = MENU.find(([n]) => n === nombre), ultima = nombre === "Lo mío" ? "" : localStorage.getItem("pestana:" + nombre);
+  const m = MENU.find(([n]) => n === nombre), ultima = nombre === "Cine y series" ? localStorage.getItem("pestana:" + nombre) : "";
   return (m[2].find(([s]) => s === ultima) || m[2][0])[2];
 }
 
@@ -217,8 +218,9 @@ window.alPulsarAtras = () => {
 /** Crea la estructura (menú, cabecera) UNA sola vez y después solo cambia el título y el contenido.
  *  Así al pasar de una pestaña a otra no parpadea la pantalla.
  *  conAtras: pantalla de dentro (ficha, ajustes…), con el botón de volver.
- *  cartel: la imagen de arriba ocupa toda la pantalla y la cabecera va encima, transparente. */
-function marco(titulo, conAtras = false, { cartel = false } = {}) {
+ *  cartel: la imagen de arriba ocupa toda la pantalla y la cabecera va encima, transparente.
+ *  buscar: la cabecera es el campo de buscar, y esto es lo que pone cuando está vacío. */
+function marco(titulo, conAtras = false, { cartel = false, buscar = "" } = {}) {
   if (!$(".marco")) {
     const boton = ([n, ic]) => `<button class="nav" data-s="${n}">${icono(ic, "linea")}${icono(ic + "_lleno", "lleno")}<span>${n}</span></button>`;
     app.innerHTML = `<div class="marco">
@@ -230,7 +232,7 @@ function marco(titulo, conAtras = false, { cartel = false } = {}) {
           <button class="boton-icono oculto" id="atras" title="Volver" aria-label="Volver">${icono("volver")}</button>
           <button class="logo" id="abrir-menu" aria-label="Telón, menú">${MARCA}<span>Telón</span></button>
           <h1 id="titulo"></h1><span class="contador" id="contador"></span>
-          <label class="buscador oculto">${icono("buscar")}<input id="q" type="search" enterkeyhint="search" autocomplete="off" aria-label="Buscar" placeholder="${innerWidth < 600 ? "Canales, pelis, equipos, actores" : "Canales, programas, equipos, películas, series, actores"}">
+          <label class="buscador oculto">${icono("buscar")}<input id="q" type="search" enterkeyhint="search" autocomplete="off" aria-label="Buscar">
             ${HAY_VOZ ? `<button class="voz" id="voz" type="button" title="Buscar con la voz">${icono("voz")}</button>` : ""}</label>
           <span class="hueco"></span>
           <button class="boton-icono" id="abrir-buscar" title="Buscar aquí" aria-label="Buscar aquí">${icono("buscar")}</button>
@@ -238,21 +240,20 @@ function marco(titulo, conAtras = false, { cartel = false } = {}) {
           ${EN_APP ? (ES_TELE ? `<div class="estado-cuenta" id="estado-cuenta" role="status"></div>` : `<button class="estado-cuenta" id="estado-cuenta"></button>`) : ""}
           <button class="boton-icono" id="mio2" data-s="Lo mío" title="Lo mío" aria-label="Lo mío"></button>
         </header>
-        <div class="sub-pestanas" id="sub"></div></div>
+        <div class="linea-sub"><div class="sub-pestanas" id="sub"></div><div class="filtros" id="filtros"></div></div></div>
         <div class="contenido" id="contenido"></div>
       </main></div>
       <nav class="pestanas">${MENU_BOTONES.map(boton).join("")}</nav>`;
     app.querySelectorAll("[data-s]").forEach(b => b.onclick = () => {
-      const r = rutaMenu(b.dataset.s);
-      if (location.hash === r && !modoTele() && $("#contenido").scrollTop > 40) return $("#contenido").scrollTo({ top: 0, behavior: "smooth" });      // ya se está ahí: arriba
-      const misma = location.hash === r;
+      const r = rutaMenu(b.dataset.s), misma = mismaRuta(r);
+      if (misma && !modoTele() && $("#contenido").scrollTop > 40) return $("#contenido").scrollTo({ top: 0, behavior: "smooth" });      // ya se está ahí: arriba
       if (b.closest(".lateral")) Lateral.cerrar();
       olvidarBusqueda(); ir(r);
       if (misma && conTeclado()) restaurarFoco();
     });
     Lateral.preparar();
     if (EN_APP && !ES_TELE) $("#estado-cuenta").onclick = verConexion;
-    $("#abrir-buscar").onclick = () => ir("#/buscar/" + (["Películas", "Series"].includes(estado.seccion) ? estado.seccion : estado.seccion === "Guía" ? "Programas" : "Canales"));
+    $("#abrir-buscar").onclick = () => ir("#/buscar/" + (["Películas", "Series"].includes(estado.seccion) ? estado.seccion : "Canales"));
     $("#ir-ajustes").onclick = () => { const ya = location.hash === "#/ajustes"; Lateral.cerrar(); ir("#/ajustes"); if (ya && conTeclado()) restaurarFoco(); };
     if (!ES_TELE) { $("#destino").onclick = menuDestino; pintarDestino(); }
     $("#atras").onclick = atras;
@@ -266,7 +267,7 @@ function marco(titulo, conAtras = false, { cartel = false } = {}) {
   const menu = menuDe(estado.seccion), suyas = menu && !conAtras ? menu[2] : [];
   app.querySelectorAll("[data-s]").forEach(b => b.classList.toggle("activo", b.dataset.s === menu?.[0]));
   $("#ir-ajustes").classList.toggle("activo", location.hash === "#/ajustes");
-  if (suyas.length > 1) localStorage.setItem("pestana:" + menu[0], estado.seccion);
+  if (suyas.length > 1 && menu[0] === "Cine y series") localStorage.setItem("pestana:" + menu[0], estado.seccion);
   // Las pestañas del apartado (Directo: Canales y Guía…). Solo se tocan si cambian: así no se pierde lo seleccionado
   const sub = $("#sub"), firma = suyas.length > 1 ? menu[0] : "";
   if (sub.dataset.de !== firma) {
@@ -275,8 +276,9 @@ function marco(titulo, conAtras = false, { cartel = false } = {}) {
     sub.querySelectorAll("button").forEach(b => b.onclick = () => { olvidarBusqueda(); ir(b.dataset.r); });
   }
   sub.querySelectorAll("button").forEach(b => b.classList.toggle("activo", b.dataset.sub === estado.seccion));
+  if (nueva) $("#filtros").replaceChildren();                      // los pone cada pantalla (filtros.js); al repintar la misma se quedan, para no perder lo seleccionado
   if (!conAtras && menu) titulo = menu[0];
-  document.documentElement.dataset.pantalla = estado.seccion;
+  document.documentElement.dataset.pantalla = buscar ? "Buscar en " + estado.seccion : estado.seccion;
   zona.classList.toggle("con-cartel", cartel); zona.classList.toggle("dentro", conAtras); zona.classList.remove("bajado");
   requestAnimationFrame(() => moverRaya(sub));                     // (después de cambiar el contenido: medir antes obligaba a recolocar el viejo)
   $("#titulo").textContent = titulo;
@@ -284,8 +286,9 @@ function marco(titulo, conAtras = false, { cartel = false } = {}) {
   $("#atras").classList.toggle("oculto", !conAtras);
   // «Dónde ver» (este aparato o una tele) solo en Inicio, las secciones y los resultados de buscar: en Ajustes, una ficha… no pinta nada
   $("#destino")?.classList.toggle("oculto", conAtras);
-  $("#abrir-buscar").classList.toggle("oculto", conAtras || !["TV", "Guía", "Películas", "Series"].includes(estado.seccion));
-  const buscando = estado.seccion === "Buscar", q = $("#q");
+  $("#abrir-buscar").classList.toggle("oculto", conAtras || !["TV", "Películas", "Series"].includes(estado.seccion));      // (la guía tiene el suyo, junto a sus filtros)
+  const buscando = estado.seccion === "Buscar" || !!buscar, q = $("#q");
+  q.placeholder = buscar || (innerWidth < 600 ? "Canales, pelis, equipos, actores" : "Canales, programas, equipos, películas, series, actores");
   $(".buscador").classList.toggle("oculto", !buscando);
   if (document.activeElement !== q) q.value = estado.q;
   const viejo = $("#contenido"), nuevo = viejo.cloneNode(false);   // contenido nuevo, sin restos

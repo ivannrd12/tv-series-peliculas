@@ -3,9 +3,10 @@
 
    Sin escribir nada   lo último que buscaste, los temas (géneros y tipos de canal) y algo que ver ya
    Al escribir         a la vez, canales, partidos y equipos, programas de la guía,
-                       películas, series, «Con <actor>» y «Dónde ver»; arriba, un botón
-                       por tipo para ver solo eso (#/buscar/Películas…)
+                       películas, series, «Con <actor>» y «Dónde ver»; arriba, un filtro
+                       para ver solo un tipo (#/buscar/Películas…)
    En la tele hay un teclado en pantalla: se escribe sin salir de los resultados.
+   Con lo mismo (el campo, la voz, el teclado) se busca en la guía: #/s/Guía/buscar (guia.js).
    ============================================================================= */
 
 /** [tipo (el de la ruta), cómo se llama] */
@@ -20,7 +21,7 @@ function prepararBuscador() {
 }
 function alEscribir(texto) {
   const antes = estado.q;
-  if (texto === antes || estado.seccion !== "Buscar") return;
+  if (texto === antes || !esDeBuscar()) return;
   estado.q = texto;
   // Buscar es un «paso» más: Atrás quita lo escrito y deja la pantalla
   if (texto && !antes && !history.state?.busqueda) history.pushState({ ...history.state, busqueda: 1 }, "");
@@ -30,7 +31,7 @@ function alEscribir(texto) {
 }
 /** Busca un texto desde cualquier sitio (la voz, el móvil como mando, una búsqueda reciente). */
 function buscarTexto(texto) {
-  if (estado.seccion !== "Buscar" || location.hash.split("/")[1] !== "buscar") ir("#/buscar");
+  if (!esDeBuscar()) ir("#/buscar");
   const q = $("#q"); if (!q) return;
   q.value = texto; alEscribir(texto);
 }
@@ -44,7 +45,11 @@ function recordarBusqueda(t = estado.q) { if (t && t.length > 1) Buscadas.poner(
 
 function mostrarBuscar(tipo = "") {
   estado.seccion = "Buscar"; estado.buscarTipo = TIPOS_BUSCAR.some(([t]) => t === tipo) ? tipo : "";
-  const c = marco("Buscar"), tele = modoTele();
+  pantallaDeBuscar(marco("Buscar"));
+}
+/** El hueco de los resultados (y en la tele, el teclado a su lado): igual para buscar en todo y en la guía. */
+function pantallaDeBuscar(c) {
+  const tele = modoTele();
   c.innerHTML = `${tele ? `<div class="buscar-tele">${tecladoTele()}<div id="b-res" class="b-res"></div></div>` : `<div id="b-res" class="b-res"></div>`}`;
   if (tele) activarTecladoTele(c);
   c.addEventListener("click", e => { if (estado.q && e.target.closest(".b-res :is(.tarjeta, .partido, .chip-equipo, .resultado)")) recordarBusqueda(); }, true);
@@ -72,6 +77,13 @@ function temas() {
   return res;
 }
 let losTemas = [];
+/** Lo último que se buscó, para repetirlo de un toque. */
+const recientesHTML = l => !l.length ? "" : `<div class="fila-titulo">Lo último que buscaste<button class="ver-todo" data-olvidar>Borrar</button></div>
+      <div class="recientes">${l.map((t, i) => `<button class="reciente" data-rec="${i}">${icono("historial")}${esc(t)}</button>`).join("")}</div>`;
+function activarRecientes(caja, l, repintar) {
+  caja.querySelectorAll("[data-rec]").forEach(b => b.onclick = () => buscarTexto(l[+b.dataset.rec]));
+  caja.querySelector("[data-olvidar]")?.addEventListener("click", () => { Buscadas.poner([]); repintar(); if (conTeclado()) restaurarFoco(); });
+}
 /** Debajo de los temas, algo que ver ya: lo que echan ahora y las diez de hoy. */
 function ideas() {
   const diez = filasCine().find(f => f.clase === "diez");
@@ -82,47 +94,54 @@ function inicioBuscar(caja) {
   const recientes = Buscadas.lista;
   losTemas = temas();
   const filas = ideas();
-  caja.innerHTML = `${recientes.length ? `<div class="fila-titulo">Lo último que buscaste<button class="ver-todo" data-olvidar>Borrar</button></div>
-      <div class="recientes">${recientes.map((t, i) => `<button class="reciente" data-rec="${i}">${icono("historial")}${esc(t)}</button>`).join("")}</div>` : ""}
+  caja.innerHTML = `${recientesHTML(recientes)}
     ${losTemas.length ? `<div class="fila-titulo">Por temas</div><div class="temas">${losTemas.map((t, i) => `<button class="tema" data-tema="${i}" data-clave="tema:${esc(t.n)}" style="--c:${Color.RESERVA[i % Color.RESERVA.length]}"><b class="${t.n.split(/\s+/).some(p => p.length > 9) ? "largo" : ""}">${esc(t.n)}</b>${Img.html(t.img || t.logo, t.img ? "" : "es-logo", `loading="lazy"`)}</button>`).join("")}</div>` : ""}`;
   if (filas.length) { caja.insertAdjacentHTML("beforeend", filas.map((f, i) => filaHTML(f, i)).join("")); activarFilas(caja, filas); flechasEnFilas(caja); }
-  caja.querySelectorAll("[data-rec]").forEach(b => b.onclick = () => buscarTexto(recientes[+b.dataset.rec]));
+  activarRecientes(caja, recientes, () => inicioBuscar(caja));
   caja.querySelectorAll("[data-tema]").forEach(b => b.onclick = () => losTemas[+b.dataset.tema].ir());
-  caja.querySelector("[data-olvidar]")?.addEventListener("click", () => { Buscadas.poner([]); inicioBuscar(caja); if (conTeclado()) restaurarFoco(); });
 }
 
 // ---------------------------------------------------------------------
 // Resultados
 // ---------------------------------------------------------------------
+const botonAvisarme = q => `<button class="boton avisar-siempre" data-avisar-q>${icono("campana")}Avisarme siempre de «${esc(q)}»</button>`;
+/** Solo un tipo, o todo: cambia lo que se enseña sin dejar rastro en el historial. */
+function elegirTipo(tipo) {
+  estado.buscarTipo = tipo;
+  history.replaceState(history.state, "", "#/buscar" + (tipo ? "/" + encodeURIComponent(tipo) : "")); estado.rutaPintada = location.hash;
+  pintarBusqueda();
+  if (conTeclado()) seleccionar($('.b-res [data-f="tipo"]') || $(".b-res :is(.tarjeta, .partido, .resultado)"));
+}
 function pintarBusqueda() {
   const caja = $("#b-res"), q = estado.q, tipo = estado.buscarTipo;
   if (!caja) return;
   estado.vigia?.disconnect();
   $(".zona").classList.toggle("buscando", !!q);
+  if (estado.seccion === "Guía") return pintarBusquedaEnGuia(caja, q);
   if (!q) return inicioBuscar(caja);
   const todo = Catalogo.porRelevancia(Catalogo.filtrar("Todo", q), q), aprox = Catalogo.aproximada;
   const palabras = normalizar(q).split(/\s+/).filter(Boolean);
   const programas = programasCon(q), partidos = [...partidosConDatos()].filter(p => { const t = normalizar(p.equipos + " " + p.competicion); return palabras.every(x => t.includes(x)); });
   const hay = { Canales: todo.filter(i => i.d), Películas: todo.filter(i => i.t === "Películas"), Series: todo.filter(i => i.t === "Series"), Programas: programas, Deportes: partidos };
-  const boton = ([t, n]) => t && !hay[t].length && t !== tipo && t !== "Deportes" ? "" : `<button class="chip ${t === tipo ? "activo" : ""}" data-tipo="${t}">${n}${t && hay[t].length ? `<small>${hay[t].length > 999 ? "999+" : hay[t].length}</small>` : ""}</button>`;
+  const con = TIPOS_BUSCAR.filter(([t]) => !t || hay[t].length || t === tipo), nombre = t => TIPOS_BUSCAR.find(x => x[0] === t)[1];
+  const filtro = { id: "tipo", titulo: "Qué buscar", rotulo: "Todo", valor: tipo, texto: nombre(tipo), elegir: elegirTipo, opciones: () => con.map(([t, n]) => [t, n, t && hay[t].length]) };
   const aviso = aprox && todo.length ? `<div class="aviso-resultados">Nada exacto con <b>«${esc(q)}»</b>. Esto es lo más parecido.</div>` : "";
-  const cab = `<div class="filtros"><div class="chips">${TIPOS_BUSCAR.map(boton).join("")}</div></div>`;
-  const avisarme = ES_MOVIL ? `<button class="boton avisar-siempre" data-avisar-q>${icono("campana")}Avisarme siempre de «${esc(q)}»</button>` : "";
+  const avisarme = ES_MOVIL && tipo === "Programas" ? botonAvisarme(q) : "", cab = con.length > 2 || avisarme ? `<div class="filtros"><span class="f-sitio"></span>${avisarme}</div>` : "";
   if (["Canales", "Películas", "Series"].includes(tipo)) {
     estado.tipo = tipo; estado.filtros = { cat: "", genero: "", idioma: "", orden: "" };
     caja.innerHTML = cab + rejillaVacia(tipo === "Canales" ? "canales" : "carteles");
     llenarRejilla($("#contenido"));
   } else if (tipo === "Programas") {
-    caja.innerHTML = cab + avisarme + (programas.length ? listaProgramas(programas.slice(0, 150)) : vacioHTML("guia", `Nada con «${esc(q)}»`, "Ningún canal de tu guía lo echa en los próximos días."));
+    caja.innerHTML = cab + (programas.length ? listaProgramas(programas.slice(0, 150)) : vacioHTML("guia", `Nada con «${esc(q)}»`, "Ningún canal de tu guía lo echa en los próximos días."));
   } else {
-    const fila = (titulo, items, t) => ({ titulo, items: items.slice(0, 20).map(i => vista(i)), t });
+    const fila = (titulo, items, t) => ({ titulo, items: items.slice(0, 20).map(i => vista(i)), t, filtro: items.length > 3 ? t : "" });
     const suelta = todo[0] && normalizar(todo[0].n) === normalizar(q) ? todo[0].t : "";          // se ha escrito el nombre justo: eso, lo primero
     const filas = [fila("Canales", hay.Canales, "Canales"), fila("Películas", hay.Películas, "Películas"), fila("Series", hay.Series, "Series")].filter(f => f.items.length && !tipo)
       .sort((a, b) => (b.t === suelta) - (a.t === suelta));
     const nada = !filas.length && !partidos.length && !programas.length;
     caja.innerHTML = `${cab}${tipo ? "" : aviso}<div id="b-equipos"></div>${filaPartidos(partidos, "Partidos")}
       ${filas.slice(0, 1).map((f, i) => filaHTML(f, i)).join("")}
-      ${programas.length && !tipo ? `<div class="fila-titulo">En la programación</div>${listaProgramas(programas.slice(0, 5))}` : ""}
+      ${programas.length && !tipo ? `<div class="fila-titulo">En la programación${programas.length > 5 ? botonVer({ filtro: "Programas" }) : ""}</div>${listaProgramas(programas.slice(0, 5))}` : ""}
       ${filas.slice(1).map((f, i) => filaHTML(f, i + 1)).join("")}
       ${tipo ? "" : `<div id="persona"></div><div id="donde"></div>`}
       ${nada ? `<div id="b-nada">${vacioHTML("buscar", `Nada con «${esc(q)}»`, tipo === "Deportes" ? "No juega hoy en las competiciones que sigues." : "No está en tus listas ni en la programación. Prueba con menos palabras.")}</div>` : ""}`;
@@ -130,11 +149,8 @@ function pintarBusqueda() {
     pintarEquipos(q);
     if (!tipo) pintarDonde(q);
   }
-  caja.querySelectorAll("[data-tipo]").forEach(b => b.onclick = () => {
-    estado.buscarTipo = b.dataset.tipo;
-    history.replaceState(history.state, "", "#/buscar" + (b.dataset.tipo ? "/" + encodeURIComponent(b.dataset.tipo) : "")); estado.rutaPintada = location.hash;
-    pintarBusqueda(); if (conTeclado()) seleccionar($(`[data-tipo="${b.dataset.tipo}"]`));
-  });
+  if (con.length > 2) Filtros.poner(caja.querySelector(".f-sitio"), [filtro]);
+  caja.querySelectorAll("[data-filtro]").forEach(b => b.onclick = () => ir("#/buscar/" + b.dataset.filtro));      // «Ver todo»: solo ese tipo (y Atrás vuelve a todo)
   caja.querySelectorAll(".guia-resultados").forEach(l => l.onclick = e => abrirDesdeGuia(e, [...new Set(programas.slice(0, 150).map(r => r.it.c))]));
   caja.querySelector("[data-avisar-q]")?.addEventListener("click", () => elegirTipoAviso(q));
 }
