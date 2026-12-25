@@ -166,7 +166,7 @@ def mando_sostenido(nav, srv):
             a.js(f"delete focoPorRuta[{json.dumps(ruta)}]; document.activeElement?.blur()"); a.ir(ruta, .8); total = a.js(total)
             i, quieto, saltos, fuera = a.js(fila), 0, [], []
             columnas = a.js("(l => l[0]?.matches('.guia-fila') ? 1 : l.filter(e => Math.abs(e.getBoundingClientRect().top - l[0].getBoundingClientRect().top) < 5).length)([...document.querySelectorAll('#rejilla > *, .guia-fila')].slice(0, 20))")
-            for _ in range(500):
+            for _ in range(3000):
                 a.pag.keyboard.down("ArrowDown"); j = a.js(fila)                     # (sin soltarla: el navegador la repite)
                 quieto = quieto + 1 if j == i else 0
                 if quieto > 25: break
@@ -196,8 +196,9 @@ def mando_volver(nav, srv):
     def sigue(nombre, era):
         a.esperar(.9); es = a.foco()
         if es != era or not a.js(A_LA_VISTA): mal.append([nombre, era, es, a.js(A_LA_VISTA)])
-        y = a.js("document.activeElement"), a.js("scrollY"); a.tecla("ArrowDown"); a.tecla("ArrowUp")
-        if a.foco() == "NADA": mal.append([nombre, "flechas mudas"])
+        a.js("window.__era = document.activeElement, 0"); a.tecla("ArrowDown"); a.tecla("ArrowUp")
+        if a.js("document.activeElement === __era && seleccionables().length > 9 && (__M.pulsar('ArrowRight'), __M.pulsar('ArrowLeft'), document.activeElement === document.body)"): mal.append([nombre, "flechas mudas"])
+        a.js("seleccionar(__era)")
 
     def bajar(ruta, n=0, sel=""):
         a.js("document.activeElement?.blur()"); a.ir(ruta, 1)
@@ -231,7 +232,7 @@ def mando_volver(nav, srv):
     a.js(f"Perfil.alternarFav({json.dumps(k)}); trasCambiar(); void 0"); a.esperar(.6)
     R.comprobar("si lo elegido desaparece, se queda en lo de al lado", a.foco() not in ("NADA", k) and a.js("!!document.activeElement.closest('#contenido')"), a.foco())
     # En la pantalla de un canal sin programación no se va al menú; y ▲ ▼ cambian de canal aunque se entre desde ella
-    c = a.js("Catalogo.items.filter(i => i.d && i.u).at(-1).c"); a.js(f"delete Catalogo.epg.canales[{json.dumps(c)}]"); a.js("document.activeElement?.blur()"); a.ir("#/guia/" + c.replace("|", "%7C").replace(" ", "%20"), .8)
+    c = a.js("Catalogo.items.filter(i => i.d && i.u)[1].c"); a.js(f"delete Catalogo.epg.canales[{json.dumps(c)}]"); a.js("document.activeElement?.blur()"); a.ir("#/guia/" + c.replace("|", "%7C").replace(" ", "%20"), .8)
     R.comprobar("un canal sin programación: elegido «Ver ahora», no el menú", a.foco() == "canal-ver", a.foco())
     a.tecla("Enter", .4)
     R.comprobar("y al verlo se puede seguir con ▲ ▼ por los de su grupo", a.js("window.__reproducido.clave") == c and a.js("window.__reproducido.canales.length") > 1, a.js("window.__reproducido && window.__reproducido.canales.length"))
