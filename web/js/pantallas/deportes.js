@@ -7,7 +7,7 @@
 
 /** De qué deporte es un partido de hoy ("Fútbol", "Baloncesto"…). */
 function deporteDePartido(p) {
-  const m = p.m, k = m ? (m.propio ? m.juego : { soccer: "futbol", basketball: "baloncesto", wnba: "baloncesto", ncaa: "baloncesto", football: "futbol americano", ncaaf: "futbol americano", hockey: "hockey" }[m.deporte]) : deporteGuia(p.competicion, p.que);
+  const m = p.m, k = m ? (m.juego || { soccer: "futbol", basketball: "baloncesto", wnba: "baloncesto", ncaa: "baloncesto", football: "futbol americano", ncaaf: "futbol americano", hockey: "hockey" }[m.deporte]) : deporteGuia(p.competicion, p.que);
   return NOMBRE_DEPORTE[k] || "Otros";
 }
 /** Los de hoy en filas: si son muchos y de varios deportes, una por deporte (los que tienen solo uno o dos, juntos). */
