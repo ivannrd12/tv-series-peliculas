@@ -5,8 +5,8 @@
      una entrada del historial: el botón Atrás (mando de la tele o del móvil) vuelve
      exactamente a la anterior. Abrir un vídeo, una ventanita o buscar también es
      un "paso" del historial, así Atrás los cierra sin cambiar de pantalla.
-   · Al irse de una pantalla se apunta por dónde iba (altura, filas, temporada) y al
-     volver se deja igual: guardarSitio() / volverAlSitio().
+   · Al irse de una pantalla se apunta por dónde iba (altura, filas, temporada y, con el
+     mando, lo elegido) y al volver se deja igual: guardarSitio() / volverAlSitio().
    · Para añadir una pantalla nueva: una línea en RUTAS.
    ============================================================================= */
 
@@ -100,13 +100,10 @@ addEventListener("popstate", async () => {
   }
   if ($(".dialogo-capa")) { cerrarDialogo(false, true); return; }
   if (reproductorAbierto()) return cerrarReproductor();
+  const s = history.state?.sitio;
   await enrutar();
-  await volverAlSitio(history.state?.sitio);
-  if (conTeclado()) {                             // volver a la tarjeta de la que se salió
-    for (let i = 0; i < 20 && focoPorRuta[location.hash] && !elegidoEnRuta() && estado.items.length < estado.total && $("#rejilla"); i++)
-      await cargarItems(false);
-    restaurarFoco(true);
-  }
+  await volverAlSitio(s);
+  if (conTeclado()) volverALoElegido(s);          // la tarjeta de la que se salió
 });
 
 // ---------------------------------------------------------------------
@@ -118,8 +115,11 @@ function guardarSitio() {
   const c = $("#contenido");
   return { ruta: location.hash, y: scrollY, c: c ? c.scrollTop : 0,
     filas: [...document.querySelectorAll("#contenido .fila")].map(f => f.scrollLeft),
-    temp: $("#temp")?.value || "" };
+    temp: $("#temp")?.value || "", foco: conTeclado() ? senasDe() : null, cuantos: cuantosHay() };
 }
+
+/** Cuántos hay pintados en una lista que va a trozos (los canales, las películas, la guía). */
+const cuantosHay = () => document.querySelectorAll("#rejilla .tarjeta, .guia-fila").length;
 
 /** Vuelve al mismo sitio; si la pantalla se va pintando a trozos (secciones, guía), pinta
  *  lo que haga falta hasta llegar. */
@@ -132,21 +132,32 @@ async function volverAlSitio(s) {
   }
   const c = $("#contenido");
   const cabe = () => (c && s.c <= c.scrollHeight - c.clientHeight + 1) && s.y <= document.documentElement.scrollHeight - innerHeight + 1;
-  for (let i = 0; i < 25 && !cabe(); i++) {
-    if ($("#rejilla") && estado.items.length < estado.total) await cargarItems(false);
-    else if ($("#mas")?.textContent || $("#mas")?.childElementCount === 0) {      // guía: se pinta al asomar "#mas"
-      if (c) c.scrollTop = c.scrollHeight; scrollTo(0, document.documentElement.scrollHeight);
-      await new Promise(ok => requestAnimationFrame(() => requestAnimationFrame(ok)));
-    } else break;
-  }
+  while (!cabe() && traerMas());
   if (c) c.scrollTop = s.c;
   scrollTo(0, s.y);
   document.querySelectorAll("#contenido .fila").forEach((f, i) => { if (s.filas?.[i]) f.scrollLeft = s.filas[i]; });
 }
 
-/** Repinta la pantalla actual (datos nuevos, al volver del vídeo…) sin perder el sitio. */
+/** Con el mando: lo que estaba elegido allí; si ya no está, lo que ha quedado en su sitio; y si no se sabe, lo último que se eligió en esa pantalla. */
+function volverALoElegido(s) {
+  if ($(".dialogo-capa") || reproductorAbierto()) return;
+  const h = s && (!s.ruta || s.ruta === location.hash) ? s.foco : null;
+  if (!h) return restaurarFoco(true);
+  while (!porSenas(h) && cuantosHay() < s.cuantos && traerMas());
+  const e = porSenas(h) || enSuSitio(h);
+  if (e) seleccionar(e); else restaurarFoco(true);
+}
+
+/** Repinta la pantalla actual (datos nuevos, al volver del vídeo…) sin perder el sitio ni lo elegido. */
+let repintando = null;
 async function repintarSinMover(pintar = enrutar) {
-  const s = guardarSitio();
-  await pintar();
-  await volverAlSitio(s);
+  // Si llega otro repintado con uno a medias, vale el sitio del primero (el de ahora sería «arriba del todo»)
+  const s = repintando?.ruta === location.hash ? repintando : { ...guardarSitio(), veces: 0, desde: performance.now() };
+  repintando = s; s.veces++;
+  try {
+    await pintar();
+    if (conTeclado() && ultimaFlecha > s.desde) return;                    // mientras tanto alguien se ha movido: donde haya ido
+    await volverAlSitio(s);
+    if (conTeclado() && s.foco) volverALoElegido(s);
+  } finally { if (!--s.veces && repintando === s) repintando = null; }
 }
