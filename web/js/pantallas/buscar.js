@@ -26,6 +26,7 @@ function alEscribir(texto) {
   if (texto && !antes && !history.state?.busqueda) history.pushState({ ...history.state, busqueda: 1 }, "");
   if (!texto && antes && history.state?.busqueda) { quitandoBusqueda = true; history.back(); }
   pintarBusqueda();
+  if (conTeclado()) restaurarFoco();                     // (escrito con la voz o desde el móvil: lo elegido era de lo que había antes)
 }
 /** Busca un texto desde cualquier sitio (la voz, el móvil como mando, una búsqueda reciente). */
 function buscarTexto(texto) {

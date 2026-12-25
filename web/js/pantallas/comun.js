@@ -140,7 +140,7 @@ function activarTarjetas(contenedor, items) {
     const it = items.find(x => x.c === b.dataset.clave);
     if (!it) return;
     if (it.prog) return dialogoPrograma(it.de, it.prog[0], it.n, () => reproducir(it.de.c, 0, [it.de.c]));
-    if (it.d) reproducir(it.c, 0, items.filter(x => x.d).map(x => x.c));
+    if (it.d) reproducir(it.c, 0, (b.closest("#rejilla") && estado.lista || items).filter(x => x.d).map(x => x.c));      // (▲ ▼ siguen por toda la lista, también por lo que aún no se ha pintado)
     else if (it.ep) reproducir(it.c, -1);                 // episodio de "Seguir viendo": reanudar
     else volar(b.querySelector(".caja > img.ok"), () => ir("#/ficha/" + encodeURIComponent(it.c)));
   }));

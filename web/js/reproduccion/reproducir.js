@@ -43,6 +43,18 @@ const urlsDe = (url, directo) => !directo ? Servidores.para(url)      // (pelis 
   : EN_ESCRITORIO ? [url, ...Catalogo.candidatosHLS(url).filter(u => u !== url)] : [...Catalogo.candidatosHLS(url), url];
 
 /**
+ * Los canales por los que se va con ▲ ▼: los que se dicen o, si solo se sabe el que se abre (desde su programación, un partido que da
+ * un solo canal…), los de su grupo. En listas enormes, los 300 de alrededor: Android no deja pasarle más al reproductor.
+ */
+function canalesPara(clave, canales) {
+  const it = Catalogo.porClave.get(clave);
+  let l = canales?.length > 1 && canales.includes(clave) ? canales : Catalogo.items.filter(i => i.d && i.u && i.g === it?.g).map(i => i.c);
+  if (!l.includes(clave)) l = [clave];
+  const de = Math.max(0, Math.min(l.indexOf(clave) - 150, l.length - 300));
+  return l.slice(de, de + 300);
+}
+
+/**
  * ocupada: la cuenta está en uso en otro sitio. Entonces solo se ven (y se pasan para ▲ ▼)
  * los canales con emisión gratuita: cambiar a otro le quitaría la conexión a quien la usa.
  */
@@ -52,7 +64,8 @@ function reproducirNativo(clave, inicio = 0, canales = null, ocupada = false) {
   if (inicio === -1) inicio = d.pos || 0;
   rep.datos = Object.assign(d, { clave });
   // Directos: se pasa también la lista de canales de la sección para cambiar con ▲ ▼
-  const lista = d.directo ? (canales || rep.canales || [clave]).map(c => {
+  if (d.directo) canales = canalesPara(clave, canales || rep.canales);
+  const lista = d.directo ? canales.map(c => {
     const it = Catalogo.porClave.get(c);
     if (!it || !it.u) return null;
     const { urls, gratis, libre } = Abierto.urlsCanal(c, it.u, ocupada);

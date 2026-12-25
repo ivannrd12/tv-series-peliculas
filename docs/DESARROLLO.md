@@ -153,14 +153,20 @@ que se pulsa una flecha hasta que se mueve el ratón: marco blanco en lo selecci
 de la pantalla; `conTeclado()` para lo que depende del foco. `escritorio` marca la app de Windows y Linux.
 
 **Mando y flechas** (`pantallas/teclado.js`): la pantalla se parte en zonas (`ZONA`: menú, cabecera, cartelera y cuerpo). Las flechas buscan
-primero dentro de su zona; solo si no queda nada en esa dirección se pasa a la de encima o la de debajo, y ◀ abre el menú. Así no se comparan
+primero dentro de su zona; solo si no queda nada en esa dirección se pasa a la de encima o la de debajo, y ◀ abre el menú. ▲ ▼ van a la línea
+siguiente (`otraLinea`), sin saltarse ninguna aunque sea corta, y siguen la vertical de la que se partió (`rumbo`); dos columnas no se mezclan (`alLado`). Así no se comparan
 las posiciones de lo que está fijo (cabecera, cartelera) con las de las filas, que se mueven. Lo que es solo para ratón y dedo va en `SOLO_RATON`.
 Lo que quede debajo de algo fijo al subir se arregla con `scroll-margin-top` en `estilo.css`.
 
 **Menú que se esconde** (`Lateral`, `comun.js`): clase `menu-oculto` en `<html>`; se mueve solo con `transform` y `opacity` y nunca se oculta del
 todo (sin `visibility`), para que las flechas puedan entrar. Con las flechas, `Lateral.mirar()` pone `abierto` mientras el foco esté dentro.
 
-**Lo elegido al volver** (`elegidoEnRuta`, `restaurarFoco`): se busca por `data-clave`, pero solo entre lo que se puede elegir. La portada de la tele
+**Listas a trozos** (canales, pelis, guía): se alargan solas al acercarse al final (`estado.vigia`) y, si con ▼ sostenido se llega antes, en ese momento
+(`traerMas`). Del `IntersectionObserver` hay que mirar el último aviso (`e.at(-1)`): en una tele lenta llegan varios juntos. En las muy largas solo se
+mide lo que queda cerca (`LARGAS`), y con la tecla sostenida se da un paso por imagen pintada.
+
+**Lo elegido al volver** (`senasDe` / `porSenas`, en `guardarSitio`): se guardan sus señas (`data-clave`, id o sus datos, y cuál es si hay varios) y se
+busca al volver atrás o al repintarse sola la pantalla. Al llegar de nuevas, `elegidoEnRuta` y `restaurarFoco`: por `data-clave`, pero solo entre lo que se puede elegir. La portada de la tele
 también lleva la clave de lo que enseña: si se elige por error, `focus()` no hace nada y las flechas se quedan mudas.
 
 **¿Va en directo?** (`EnDirecto.java` y lo mismo en `telon.lua`): manda lo que hace la persona (parar más de 6 s, retroceder, pulsar «Volver al
@@ -187,6 +193,8 @@ python3 pruebas.py sincronizar avisos         # solo algunas
 ```
 
 Antes, `herramientas/revisar-nombres.sh` mira en unos segundos que no se use ningún nombre que no exista (también lo hace GitHub).
+
+`pruebas_mando.py` recorre con las cuatro flechas todas las pantallas y ventanitas de la tele: al añadir una, apuntarla ahí.
 
 Simulan un móvil, una tele y un navegador con una lista de ejemplo, una caja falsa
 (sincronización y mando) y TMDB falso. **Pasarlas antes de cada versión.**
