@@ -13,7 +13,7 @@ function causaDe(texto) {
   if (http === 404 || http === 410) return { causa: "no_esta", http };
   if (http >= 500 || /Server returned 5XX/i.test(texto)) return { causa: "servidor", http };
   if (http >= 400 || /Server returned 4XX/i.test(texto)) return { causa: "rechazada", http };
-  if (/Failed to resolve|Connection (refused|timed out|reset)|Network is unreachable|No route to host|timed out|I\/O error|Input\/output error/i.test(texto)) return { causa: "red", http: 0 };
+  if (/Failed to resolve|Could not (resolve|connect)|Timeout was reached|Connection to \S+ failed|Connection (refused|timed out|reset)|Network is unreachable|No route to host|timed out|I\/O error|Input\/output error/i.test(texto)) return { causa: "red", http: 0 };
   if (/Failed to recognize file format|Invalid data found|unrecognized file format/i.test(texto)) return { causa: "no_es_video", http: 0 };
   return { causa: "otra", http: 0 };
 }

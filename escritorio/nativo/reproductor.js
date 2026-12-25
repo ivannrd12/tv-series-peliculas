@@ -168,6 +168,9 @@ function conectar(p, tuberia, intento) {
     tubo = s; buffer = "";
     if (cerrandose) { mpv("quit"); return; }                // se cerró antes de llegar a abrirse
     for (const [i, n] of OBSERVAR.entries()) mpv("observe_property", i + 1, n);
+    // Desde la 0.42 (la de Windows) mpv pide los vídeos con curl, que no hace caso de los «reconnect» de arriba: con FFmpeg, como
+    // siempre. Se dice por aquí y no al arrancar porque las versiones que no conocen la opción no se abrirían.
+    mpv("set_property", "curl-enabled", false);
     preguntarTelon(p, 0);
     cargar();
   });

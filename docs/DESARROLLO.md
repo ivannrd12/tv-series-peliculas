@@ -118,7 +118,7 @@ hora de programa del HLS → `alRetrasoMedido` → `Vivo.margen()`.
 directo cortado (`end-file` con `eof` o `error`) se vuelve a pedir con esperas crecientes (`ESPERAS`); los avisos de un
 vídeo anterior se descartan por su `playlist_entry_id`. Si se pide abrir algo mientras mpv se cierra, se guarda en
 `porAbrir`. Los controles son de la app: `mpv-config/scripts/telon.lua` (barra, rótulo del canal y avisos), que recibe el
-programa y los datos con `script-message`; si no contesta al abrir, se vuelve a los de mpv. Lo que va mal lo escribe mpv por la salida de errores hasta la 0.40 y por la normal desde la 0.41: se leen las dos. El panel de la derecha (partido, ayuda, diagnóstico) son rótulos ASS línea a línea (`lineasAss`).
+programa y los datos con `script-message`; si no contesta al abrir, se vuelve a los de mpv. Lo que va mal lo escribe mpv por la salida de errores hasta la 0.40 y por la normal desde la 0.41: se leen las dos. Desde la 0.42 pide los vídeos con curl, que no reconecta: se le dice que use FFmpeg (`curl-enabled`). El panel de la derecha (partido, ayuda, diagnóstico) son rótulos ASS línea a línea (`lineasAss`).
 
 **Películas y capítulos** (`datos/servidores.js`): `urls` lleva la dirección de la lista y la misma ruta (`/movie/…`, `/series/…`) en los demás
 servidores de esa cuenta. El reproductor (`FalloPeli.java`, `nativo/fallopeli.js`: iguales) pasa a la siguiente en cuanto falla una; si fallan

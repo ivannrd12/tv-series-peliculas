@@ -220,6 +220,7 @@ async function pruebaReproductor() {
   // (Windows tarda unos 2 s en dar por cerrado un puerto: se mira hasta que haya dado las dos vueltas)
   for (let i = 0; i < 70 && !((e = rep.estadoActual()) && e.fallo.vueltas === 1 && e.fallo.causa === "red" && i > 25); i++) await espera(200);
   r.peli_sin_servidor = !!e && !e.fallos.size && e.fallo.causa === "red" && e.fallo.vueltas === 1;
+  r.sin_curl = !registro.texto().includes("[curl]") && registro.texto().includes("HTTP error 404");         // con FFmpeg, que sabe reconectar
   rep._pulsar("q"); await espera(1500);
   const f1 = new FalloPeli(); f1.apuntar("[ffmpeg] http: HTTP error 403 Forbidden"); f1.apuntar("[ffmpeg] http: HTTP error 404 Not Found");
   r.peli_ocupada = f1.http === 403 && f1.otraVuelta() === 3000 && !f1.delTitulo && f1.texto(true).includes("403");
