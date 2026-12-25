@@ -527,10 +527,10 @@ const Deportes = {
   /** Los datos de un partido de la guía ({equipos, ini, competicion}): los de ESPN o, si no lo tiene, los que se montan con la guía (clubes.js). null: es un deporte individual. */
   emparejar(p) {
     if (!this.activo()) return null;
-    if (this._emparejados.has(p.equipos + p.ini)) return this._emparejados.get(p.equipos + p.ini);
+    if (this._emparejados.has(p.equipos + p.ini + p.competicion)) return this._emparejados.get(p.equipos + p.ini + p.competicion);
     let f = elDeLaGuia([...this.partidos, ...this._prestados], p) || null;
     if (!f && (f = Clubes.partido(p))) this._propios.set(f.id, f);
-    this._emparejados.set(p.equipos + p.ini, f);
+    this._emparejados.set(p.equipos + p.ini + p.competicion, f);
     return f;
   },
 
@@ -746,9 +746,11 @@ const ALIAS_API_EQUIPOS = { "atletico madrid": ["atleti"], "athletic club": ["at
   "real sociedad": ["la real"], "tottenham hotspur": ["spurs"], "man city": ["manchester city"], "man utd": ["manchester united"],
   "celta vigo": ["rc celta", "celta de vigo"], "turquia": ["turkiye"], "paises bajos": ["holanda"], "chequia": ["republica checa"], "manchester united": ["man united", "man utd"], "manchester city": ["man city"] };
 /** De una lista de partidos de ESPN, el que echa la guía: por los dos equipos y la hora (de haber varios —la liga masculina y la femenina a la vez—, el de
- *  hora más parecida) o, si un nombre lo escriben de otra forma («Al Nasser» y «Al Nassr»), por el otro, la misma competición y la hora justa. */
+ *  hora más parecida) o, si un nombre lo escriben de otra forma («Al Nasser» y «Al Nassr»), por el otro, la misma competición y la hora justa. Y el mismo
+ *  deporte: el Real Madrid – Valencia de fútbol y el de baloncesto pueden ser la misma tarde. */
 function elDeLaGuia(lista, p) {
-  const texto = normalizar(p.equipos), dif = x => Math.abs(x.ini - p.ini), cerca = lista.filter(x => dif(x) <= 90 * 60).map(x => [x, equipoEn(x.local, texto), equipoEn(x.visit, texto)]), slug = ligaDeLaGuia(p.competicion, p.que);
+  const juego = deporteGuia(p.competicion, p.que), deEse = x => !juego || juego === "otro" || juego === ({ soccer: "futbol", basketball: "baloncesto", football: "futbol americano", hockey: "hockey" }[deporteDe(x.liga)] || juego);
+  const texto = normalizar(p.equipos), dif = x => Math.abs(x.ini - p.ini), cerca = lista.filter(x => dif(x) <= 90 * 60 && deEse(x)).map(x => [x, equipoEn(x.local, texto), equipoEn(x.visit, texto)]), slug = ligaDeLaGuia(p.competicion, p.que);
   return cerca.filter(([, l, v]) => l && v).sort(([x], [y]) => dif(x) - dif(y))[0]?.[0] || (slug && cerca.find(([x, l, v]) => (l || v) && x.liga === slug && dif(x) <= 25 * 60)?.[0]);
 }
 /** ¿Sale este equipo (de un partido de ESPN) en el texto? Por su nombre o, si los tiene, por los otros. */

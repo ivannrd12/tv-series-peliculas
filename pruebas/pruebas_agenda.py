@@ -135,6 +135,10 @@ def agenda(nav, srv):
     R.comprobar("(también después de cerrar la app)", "Gateshead" in a.js("document.querySelector('.ficha-partido')?.innerText || ''"), a.js("document.querySelector('#contenido')?.innerText.slice(0, 80)"))
     r = a.js("[Date.UTC(2027, 0, 1, 4) / 1000, Date.UTC(2026, 11, 31, 8) / 1000, Date.UTC(2026, 6, 1, 3, 59) / 1000].map(diaDeESPN)")
     R.comprobar("el día de ESPN es el de Nueva York", r == ["2026-12-31", "2026-12-31", "2026-06-30"], r)
+    r = a.js("""(() => { const m = (id, liga, l, v, mas = 0) => ({ id, liga, ini: 1000 + mas, local: { n: l }, visit: { n: v } }), g = (equipos, competicion) => ({ equipos, competicion, que: '', ini: 1000 });
+      const l = [m(1, 'esp.1', 'Real Madrid', 'Valencia'), m(2, 'nba', 'Lakers', 'Celtics'), m(3, 'ksa.1', 'Al Nassr', 'Al Kholood', 600), m(4, 'ksa.1', 'Al Hilal', 'Al Riyadh', 600)];
+      return [elDeLaGuia(l, g('Real Madrid - Valencia', 'LALIGA EA SPORTS')), elDeLaGuia(l, g('Real Madrid - Valencia Basket', 'Euroliga de baloncesto')), elDeLaGuia(l, g('Al Nasser - Al Kholood', 'Liga Saudí')), elDeLaGuia(l, g('Al Nasser - Al Kholood', 'Copa'))].map(x => x?.id || 0); })()""")
+    R.comprobar("el de la guía con el de ESPN: del mismo deporte, y aunque un nombre lo escriban distinto", r == [1, 0, 3, 0], r)
     # Aplazados y sin hora
     r = a.js("""(() => { const e = (name, mas = {}) => espnPartido({ id: '5', date: '2026-12-27T15:00Z', status: { type: { name, state: name === 'STATUS_SCHEDULED' ? 'pre' : 'post' } }, competitions: [{ competitors: [], ...mas }] }, 'esp.1');
       const x = e('STATUS_POSTPONED'), y = e('STATUS_SCHEDULED', { timeValid: false }); return [x.raro, textoEstado(x), tarjetaProximo({ m: x, ini: x.ini, canales: [] }).includes('Aplazado'), tarjetaProximo({ m: y, ini: y.ini, canales: [] }).includes('Sin hora')]; })()""")
