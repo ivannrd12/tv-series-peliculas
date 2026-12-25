@@ -216,8 +216,10 @@ async function pruebaReproductor() {
   e = rep.estadoActual(); r.peli_en_otro_servidor = !!e && e.intento === 2 && e.bien.has("p2") && e.va === 2;
   peli("p3", [b + "/no-existe.mp4", b + "/tampoco.mp4"]); await espera(2000);
   e = rep.estadoActual(); r.peli_que_ya_no_esta = !!e && e.fallos.has("p3") && e.fallo.causa === "no_esta" && e.fallo.http === 404;
-  peli("p4", ["http://127.0.0.1:9/movie/u/p/1.mp4", b + "/no-existe.mp4"]); await espera(7000);
-  e = rep.estadoActual(); r.peli_sin_servidor = !!e && !e.fallos.size && e.fallo.causa === "red" && e.fallo.vueltas === 1;
+  peli("p4", ["http://127.0.0.1:9/movie/u/p/1.mp4", b + "/no-existe.mp4"]);
+  // (Windows tarda unos 2 s en dar por cerrado un puerto: se mira hasta que haya dado las dos vueltas)
+  for (let i = 0; i < 70 && !((e = rep.estadoActual()) && e.fallo.vueltas === 1 && e.fallo.causa === "red" && i > 25); i++) await espera(200);
+  r.peli_sin_servidor = !!e && !e.fallos.size && e.fallo.causa === "red" && e.fallo.vueltas === 1;
   rep._pulsar("q"); await espera(1500);
   const f1 = new FalloPeli(); f1.apuntar("[ffmpeg] http: HTTP error 403 Forbidden"); f1.apuntar("[ffmpeg] http: HTTP error 404 Not Found");
   r.peli_ocupada = f1.http === 403 && f1.otraVuelta() === 3000 && !f1.delTitulo && f1.texto(true).includes("403");
@@ -235,7 +237,7 @@ function pruebaDeHumo() {
     try { r = await ventana.webContents.executeJavaScript(process.env.TVSP_PRUEBA_JS || "({ nativo: typeof Nativo, escritorio: EN_ESCRITORIO, titulo: document.title })"); }
     catch (e) { errores.push(String(e)); }
     if (process.env.TVSP_PRUEBA_REPRODUCTOR) try { r = await pruebaReproductor(); } catch (e) { errores.push(String(e && e.stack || e)); }
-    console.log("PRUEBA " + JSON.stringify({ resultado: r, errores }));
+    console.log("PRUEBA " + JSON.stringify({ resultado: r, errores, registro: registro.texto().split("\n").slice(-30).join("\n") }));
     saliendo = true; app.exit(errores.length ? 1 : 0);
   }, Number(process.env.TVSP_PRUEBA_ESPERA || 4000)));
 }

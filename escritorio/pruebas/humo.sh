@@ -94,11 +94,12 @@ TVSP_PRUEBA_ESPERA=1500 TVSP_PRUEBA_REPRODUCTOR=http://127.0.0.1:9556 TVSP_MPV_E
 [ -n "$TVSP_VERBOSO" ] && cat "$LOG"
 OUT=$(grep "^PRUEBA " "$LOG" | sed 's/^PRUEBA //' | tr -d '\r')
 [ -n "$OUT" ] || { echo "✗ reproductor: la app no contestó. Lo que dijo:"; cat "$LOG"; exit 1; }
-echo "$OUT"
+echo "$OUT" | cut -c1-3000
 OUT="$OUT" $PY - <<'PY'
 import json, os, sys
 d = json.loads(os.environ["OUT"]); r = d["resultado"] or {}
 mal = [k for k, v in r.items() if not v] + (["errores: " + "; ".join(d["errores"])] if d["errores"] else [])
 print("✓ reproductor: todo bien" if not mal and r else "✗ reproductor: " + ", ".join(mal or ["sin resultado"]))
+if mal and d.get("registro"): print("Lo que fue pasando:\n" + d["registro"])
 sys.exit(1 if mal or not r else 0)
 PY

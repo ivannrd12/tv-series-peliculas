@@ -117,10 +117,11 @@ function abrir(datosJson) {
   if (a.pantallaCompleta !== false) args.push("--fs");
   if (process.env.TVSP_MPV_EXTRA) args.push(...process.env.TVSP_MPV_EXTRA.split(" "));     // pruebas: sin imagen ni sonido
   registro.apuntar(`Abriendo mpv: ${estado.titulo}`);
-  const p = proceso = spawn(exe, args, { stdio: ["ignore", "ignore", "pipe"], windowsHide: false });
+  const p = proceso = spawn(exe, args, { stdio: ["ignore", "pipe", "pipe"], windowsHide: false });
   const nacio = Date.now();
   cerrandose = false;
-  p.stderr.on("data", t => { const l = cuenta.ocultar(String(t).trim()); if (l) registro.apuntar("mpv: " + l.slice(0, 300)); if (estado) estado.dicho = (estado.dicho + l + "\n").slice(-3000); });
+  // Lo que va mal: hasta mpv 0.40 lo escribe por la salida de errores; desde la 0.41 (la que lleva Windows), por la normal
+  for (const s of [p.stdout, p.stderr]) s.on("data", t => { const l = cuenta.ocultar(String(t).trim()); if (l) registro.apuntar("mpv: " + l.slice(0, 300)); if (estado) estado.dicho = (estado.dicho + l + "\n").slice(-3000); });
   p.on("error", e => { if (p !== proceso) return; registro.apuntar("No se pudo abrir mpv: " + e.message); alFaltarMpv(); terminar(); });
   p.on("exit", codigo => {
     if (p !== proceso) return;
