@@ -172,6 +172,8 @@ const Catalogo = {
 // se borra. Con 2 fallos se considera "caído" (se oculta o se marca, según
 // Ajustes). A los 7 días se olvida solo, por si ha vuelto a funcionar.
 // Para las series cuenta cualquier episodio: si fallan varios, la serie entera.
+// Pelis y series: solo cuenta si el servidor dice que ya no está o el aparato no puede con
+// ella. Si es el servidor el que no contesta, no es culpa del título (y no se esconde).
 // ---------------------------------------------------------------------
 const Caidos = {
   DIAS: 7, VECES: 2,
@@ -201,6 +203,11 @@ const Caidos = {
   cuantos() { this.limpiar(); return Object.keys(this.lista).filter(k => this.es(k)).length; },
   olvidar() { this.lista = {}; this.guardar(); },
 };
+// Hasta la 3.22, un fallo del servidor de las películas también escondía títulos que están bien: se olvidan (una vez)
+if (!localStorage.getItem("caidos_323")) {
+  for (const k of Object.keys(Caidos.lista)) if (!k.startsWith("live:")) delete Caidos.lista[k];
+  Caidos.guardar(); localStorage.setItem("caidos_323", "1");
+}
 
 /** Al abrir la app: lo guardado en el aparato, al instante. Devuelve false si aún no hay lista. */
 async function iniciarDatos() {

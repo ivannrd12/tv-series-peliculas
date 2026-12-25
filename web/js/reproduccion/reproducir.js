@@ -39,7 +39,7 @@ async function reproducir(clave, inicio = 0, canales = null) {
  * Ordenador (mpv): primero la original (.ts): es una sola conexión que se cierra al momento al salir,
  * mientras que con HLS el proveedor sigue contando la conexión un buen rato después de cerrar.
  */
-const urlsDe = (url, directo) => !directo ? [url]
+const urlsDe = (url, directo) => !directo ? Servidores.para(url)      // (pelis y capítulos: también en los otros servidores de la cuenta)
   : EN_ESCRITORIO ? [url, ...Catalogo.candidatosHLS(url).filter(u => u !== url)] : [...Catalogo.candidatosHLS(url), url];
 
 /**
@@ -64,6 +64,7 @@ function reproducirNativo(clave, inicio = 0, canales = null, ocupada = false) {
   const bajada = puedeBajar() && Nativo.descargada(clave);
   const { urls, gratis, libre } = bajada ? { urls: [bajada], gratis: false }
     : d.directo ? Abierto.urlsCanal(clave, d.url, ocupada) : { urls: urlsDe(d.url, false), gratis: Fuentes.aparte(clave), libre: Fuentes.aparte(clave) };
+  d.urls = urls;
   // Lo gratuito no ocupa la cuenta: no se apunta como «viendo» (no cuenta para la conexión)
   if (!gratis) Conexion.avisarViendo(d.sub && !d.directo ? `${d.titulo} · ${d.sub.split(", ")[0]}` : d.titulo);
   Nativo.reproducir(JSON.stringify({
@@ -153,6 +154,7 @@ window.alSalirDelReproductor = (clave, pos, dur, terminado, resultado) => {
   const d = rep.datos;
   // Apuntar qué ha funcionado y qué no (para ocultar o marcar lo caído)
   if (resultado) { (resultado.bien || []).forEach(c => Caidos.bien(c)); (resultado.fallos || []).forEach(c => Caidos.fallo(c)); }
+  if (d && !d.directo && resultado?.bien?.length && resultado.va >= 0) Servidores.apuntar(d.urls?.[resultado.va]);       // de dónde ha venido
   if (d && !d.directo && dur > 0) Perfil.guardarProgreso(clave, pos, dur);
   if (Conexion.viendoAqui) Conexion.avisarViendo("");    // (lo gratuito no se apuntó: no hay nada que soltar)
   publicarSeguirViendo();

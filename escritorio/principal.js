@@ -209,6 +209,18 @@ async function pruebaReproductor() {
   await espera(3000); rep._pulsar("n"); await espera(2000);
   const z = (await web("__salidas"))[0] || [];
   r.capitulo_siguiente = !rep.abierto() && z[0] === "e1" && z[3] === false && z[4]?.siguiente === true;
+  // Pelis: si su servidor no contesta, la misma en otro de la cuenta; si no está en ninguno, se dice y solo entonces cuenta como caída
+  const { FalloPeli } = require("./nativo/fallopeli"), peli = (clave, urls) => nativo.llamar("reproducir", [JSON.stringify({ clave, titulo: "Peli", directo: false, urls, canales: [], ajustes: { pantallaCompleta: false } })]);
+  await web("__salidas = []; 1");
+  peli("p2", ["http://127.0.0.1:9/movie/u/p/1.mp4", b + "/no-existe.mp4", b + "/peli.mp4"]); await espera(3500);
+  e = rep.estadoActual(); r.peli_en_otro_servidor = !!e && e.intento === 2 && e.bien.has("p2") && e.va === 2;
+  peli("p3", [b + "/no-existe.mp4", b + "/tampoco.mp4"]); await espera(2000);
+  e = rep.estadoActual(); r.peli_que_ya_no_esta = !!e && e.fallos.has("p3") && e.fallo.causa === "no_esta" && e.fallo.http === 404;
+  peli("p4", ["http://127.0.0.1:9/movie/u/p/1.mp4", b + "/no-existe.mp4"]); await espera(7000);
+  e = rep.estadoActual(); r.peli_sin_servidor = !!e && !e.fallos.size && e.fallo.causa === "red" && e.fallo.vueltas === 1;
+  rep._pulsar("q"); await espera(1500);
+  const f1 = new FalloPeli(); f1.apuntar("[ffmpeg] http: HTTP error 403 Forbidden"); f1.apuntar("[ffmpeg] http: HTTP error 404 Not Found");
+  r.peli_ocupada = f1.http === 403 && f1.otraVuelta() === 3000 && !f1.delTitulo && f1.texto(true).includes("403");
   const ass = rep.lineasAss('<b>a</b><br><font color="#ff0000">b</font>&nbsp;{c');
   r.ass = ass.length === 2 && ass[0].includes("\\b1") && ass[0].endsWith("}a") && ass[1].includes("&H0000ff&") && ass[1].endsWith("\\h\\{c");
   r.ass_parte_lineas = rep.lineasAss("palabra ".repeat(20)).length >= 4;

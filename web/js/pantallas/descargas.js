@@ -23,6 +23,8 @@ function textoBajada(d) {
 
 /** Tocar el botón: descargar, cancelar o borrar. */
 function accionBajada(datos, d) {
+  const [url, ...otras] = urlsDe(datos.url, false);
+  datos = { ...datos, url, otras };
   if (!d) return Nativo.descargar(JSON.stringify(datos));
   if (d.estado === "error") { Nativo.borrarDescarga(datos.clave); return Nativo.descargar(JSON.stringify(datos)); }
   const lista = d.estado === "lista";

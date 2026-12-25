@@ -78,7 +78,7 @@ public class Descargas {
                     d.put("progreso", total > 0 ? (double) hecho / total : 0);
                     d.put("mb", Math.round((total > 0 ? total : hecho) / 1048576.0));
                 }
-                d.remove("url");
+                d.remove("url"); d.remove("otras");
                 salida.put(d);
             } catch (Exception ignorado) { }
         }

@@ -13,7 +13,7 @@ const DIRECCIONES = { ArrowUp: "arriba", ArrowDown: "abajo", ArrowLeft: "izq", A
 const ENFOCABLES = "button, a[href], input, select, pre.diag, section[tabindex]";
 
 /** Con las flechas no hacen falta: a la cartelera se le da la vuelta con ◀ ▶ y «Ver todo» está al final de cada fila. */
-const SOLO_RATON = "#abrir-menu, .d-puntos button, .d-flecha, .ver-todo[data-ver], .ver-todo[data-filtro]";
+const SOLO_RATON = "#abrir-menu, .d-puntos button, .d-flecha, .ver-todo[data-ver], .ver-todo[data-filtro], .ver-todo[data-dias]";
 
 const reproductorAbierto = () => !!$(".reproductor:not(.oculto)");
 
@@ -72,6 +72,7 @@ function otraZona(zona, abajo, desde, lista) {
 function seleccionar(e) {
   if (!e) return;
   e.focus({ preventScroll: true });
+  Lateral.mirar();
   if (e.closest(".lateral")) return;               // (puede estar aún entrando desde fuera: mover la página lo descolocaría todo)
   e.scrollIntoView({ block: "nearest", inline: "nearest" });
   // En la tele la página entera se desplaza: al llegar al primer o al último elemento,
@@ -86,7 +87,7 @@ function seleccionar(e) {
 
 /** Lo último que se eligió en la pantalla actual (si sigue en ella). */
 function elegidoEnRuta() {
-  const c = focoPorRuta[location.hash], buscar = () => [...app.querySelectorAll("[data-clave],[data-c]")].find(e => (e.dataset.clave || e.dataset.c) === c);
+  const c = focoPorRuta[location.hash], buscar = () => [...app.querySelectorAll("[data-clave],[data-c]")].find(e => (e.dataset.clave || e.dataset.c) === c && e.matches(ENFOCABLES));       // (la portada también lleva la clave de lo que enseña, y no se puede elegir)
   if (!c) return null;
   return buscar() || (Resto.la(c) ? buscar() : null);
 }
@@ -96,7 +97,8 @@ const focoPorRuta = {};
 
 document.addEventListener("focusin", e => {
   const c = e.target.dataset?.clave || e.target.dataset?.c;
-  if (c) focoPorRuta[location.hash] = c;
+  if (c && !e.target.closest(".dialogo-capa")) focoPorRuta[location.hash] = c;
+  Lateral.mirar();
 });
 
 /** forzar: al volver atrás, ir a lo que se eligió en esa pantalla aunque haya algo seleccionado arriba. */
@@ -104,9 +106,13 @@ function restaurarFoco(forzar = false) {
   const ya = document.activeElement;
   const valido = ya && ya !== document.body && document.contains(ya) && seVe(ya);
   if (reproductorAbierto() || $(".dialogo-capa") || (valido && !forzar)) return;
-  seleccionar(elegidoEnRuta() || $("#play") || $("#destacado .principal") || $(".t-teclas button") || $("#guia-filas .guia-tarjeta") || $("#contenido :is(.tarjeta, .partido, .fp-botones .boton, .resultado, .acceso, .aj-fila)") || $("#contenido .vacio .boton") || $(".perfil") || $("#contenido .chip.activo") || $("#sub .activo")
-    || seleccionables().find(e => e.matches("[data-s].activo"))
-    || seleccionables().find(e => e.closest("#contenido") && !e.matches("input")) || seleccionables()[0]);        // (pantallas sin nada de eso: que las flechas no se queden mudas)
+  // El primero que se deje: si uno no se puede elegir (está escondido, lo tapa algo…) y no se mirara, las flechas se quedarían mudas
+  const probar = e => { if (e) seleccionar(e); return !!e && document.activeElement === e; };
+  if (probar(elegidoEnRuta())) return;
+  for (const s of ["#play", "#destacado .principal", ".t-teclas button", "#guia-filas .guia-tarjeta", "#contenido :is(.tarjeta, .partido, .fp-botones .boton, .resultado, .acceso, .aj-fila)",
+    "#contenido .vacio .boton", ".perfil", "#contenido .chip.activo", "#sub .activo"]) if (probar($(s))) return;
+  const l = seleccionables();
+  probar(l.find(e => e.matches("[data-s].activo"))) || probar(l.find(e => e.closest("#contenido") && !e.matches("input"))) || l.some(probar);
 }
 
 document.addEventListener("keydown", e => {
@@ -122,7 +128,7 @@ document.addEventListener("keydown", e => {
     const suya = (dir === "izq" || dir === "der") && ya?.closest(".fila, .guia-fila");
     if (suya && !$(".dialogo-capa") && seVe(ya)) { const d = vecino(ya, dir, seleccionables(suya)); if (d) return seleccionar(d); }
     const lista = seleccionables();
-    if (!ya || ya === document.body || !lista.includes(ya)) return restaurarFoco();
+    if (!ya || ya === document.body || !lista.includes(ya)) return dir === "izq" && !$(".dialogo-capa") && $(".lateral") ? Lateral.entrar() : restaurarFoco();
     if (escribiendo) ya.readOnly = true;
     if (dir === "izq" && ya.closest(".lateral")) return;        // el menú ya está a la izquierda del todo
     // Diagnóstico y clasificaciones largas: ▲ ▼ las desplazan; al llegar al principio o al final, se sale
@@ -155,9 +161,9 @@ document.addEventListener("keydown", e => {
     if (dir === "der" && !destino && ya.closest(".teclado-tele")) destino = lista.find(e => e.matches(".b-res :is(.tarjeta, .partido, .resultado, .chip-equipo, .tema, .reciente)") && e.getBoundingClientRect().bottom > 60);
     if (dir === "izq" && ya.closest(".b-res") && (!destino || destino.closest(".teclado-tele"))) destino = $(".t-teclas .ultima") || $(".t-teclas button:nth-child(6)") || destino;
     if (!destino && !enDialogo) {
-      // La cartelera: ▶ en el último botón pasa a la siguiente, y ◀ en el primero, a la anterior
-      if (horizontal && zona === ZONA.cartel && Destacado.conFlechas(dir === "der" ? 1 : -1)) return;
-      if (dir === "izq") destino = $(".lateral .nav.activo") || $(".lateral .nav");           // al menú, siempre a la sección activa
+      // La cartelera: ▶ en su último botón pasa a la siguiente. ◀, cuando ya no hay nada a la izquierda, lleva SIEMPRE al menú
+      if (dir === "der" && zona === ZONA.cartel) return Destacado.conFlechas();
+      if (dir === "izq") return Lateral.entrar();
       else if (!horizontal && zona !== ZONA.menu) destino = otraZona(zona, dir === "abajo", ya, lista);
     }
     if (destino) seleccionar(destino);

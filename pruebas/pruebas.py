@@ -1637,15 +1637,49 @@ def mando_de_la_tele(nav, srv):
     a.ir("#/inicio", 1)
     a.js("seleccionar(document.querySelectorAll('#contenido .fila .tarjeta')[1])"); primera = a.js("document.querySelectorAll('#contenido .fila .tarjeta')[0].dataset.clave"); tecla("ArrowLeft")
     R.comprobar("◀ va a la tarjeta de al lado, no al menú", foco() == primera, foco())
-    R.comprobar("el menú está escondido", a.js("document.querySelector('.lateral').getBoundingClientRect().right") <= 1)
+    ESCONDIDO = "(l => getComputedStyle(l).opacity === '0' && getComputedStyle(l).pointerEvents === 'none')(document.querySelector('.lateral'))"
+    a.esperar(.3); R.comprobar("el menú está escondido", a.js(ESCONDIDO))
     tecla("ArrowLeft"); a.esperar(.4)
     R.comprobar("y desde la primera, ◀ lo abre", zona() == "menu" and a.js("document.querySelector('.lateral').getBoundingClientRect().left") >= 0, zona())
     tecla("ArrowRight"); a.esperar(.4)
-    R.comprobar("▶ vuelve a donde estabas y se esconde otra vez", foco() == primera and a.js("document.querySelector('.lateral').getBoundingClientRect().right") <= 1, foco())
+    R.comprobar("▶ vuelve a donde estabas y se esconde otra vez", foco() == primera and a.js(ESCONDIDO), foco())
     a.js("window.scrollTo(0, 0); Destacado.mostrar(Destacado.lista[0], 0)"); a.esperar(.5); a.js("seleccionar([...document.querySelectorAll('#destacado [data-boton]')].at(-1))"); antes = a.js("document.querySelector('#destacado').dataset.clave"); tecla("ArrowRight"); a.esperar(.5)
     R.comprobar("la cartelera se pasa con ▶ desde su último botón", a.js("document.querySelector('#destacado').dataset.clave") != antes and zona() == "cartel")
-    tecla("ArrowLeft"); a.esperar(.5)
-    R.comprobar("y con ◀ se vuelve a la anterior", a.js("document.querySelector('#destacado').dataset.clave") == antes)
+    for _ in range(a.js("Destacado.lista.length") - 1): a.js("seleccionar([...document.querySelectorAll('#destacado [data-boton]')].at(-1))"); tecla("ArrowRight"); a.esperar(.3)
+    R.comprobar("y de la última se vuelve a la primera", a.js("document.querySelector('#destacado').dataset.clave") == antes)
+    # El menú, a la primera desde cualquier portada (también si se enseña otra cosa: lo elegido abajo)
+    MENU = "(l => l.contains(document.activeElement) && l.classList.contains('abierto') && getComputedStyle(l).opacity === '1' && l.getBoundingClientRect().left >= 0)(document.querySelector('.lateral'))"
+    fallos = []
+    for prepara in ("Destacado.mostrar(Destacado.lista[0], 0)", "Destacado.pasar(1)", "document.querySelector('#destacado').dataset.clave = 'otra-cosa'"):
+        a.js(f"{prepara}; void 0"); a.esperar(.3); a.js("seleccionar(document.querySelector('#destacado [data-boton]'))"); tecla("ArrowLeft"); a.esperar(.4)
+        if not a.js(MENU): fallos.append(prepara)
+        tecla("ArrowRight"); a.esperar(.3)
+    R.comprobar("◀ desde la portada saca el menú a la primera, sea la que sea", not fallos, fallos)
+    a.js("document.activeElement.blur()"); tecla("ArrowLeft"); a.esperar(.4)
+    R.comprobar("y también si no había nada elegido", a.js(MENU))
+    for seccion in ("Directo", "Deportes", "Cine y series", "Buscar", "Inicio", "Inicio"):
+        if not a.js("document.querySelector('.lateral').contains(document.activeElement)"): a.js("Lateral.entrar()")
+        a.js(f"seleccionar([...document.querySelectorAll('.lateral .nav')].find(b => b.innerText.trim() === '{seccion}'))"); tecla("Enter"); a.esperar(1)
+        if a.js("(l => l.contains(document.activeElement) || l.classList.contains('abierto') || getComputedStyle(l).opacity !== '0')(document.querySelector('.lateral'))") or zona() == "nada": fallos.append(seccion)
+        a.js("Lateral.entrar()"); a.esperar(.3)
+        if not a.js(MENU): fallos.append(seccion + " (volver a sacarlo)")
+    R.comprobar("al elegir una sección se esconde y se pasa a ella; y vuelve a salir", not fallos, fallos)
+    R.comprobar("Atrás con el menú abierto solo lo cierra", a.js("alPulsarAtras()") is True and a.js("!document.querySelector('.lateral').contains(document.activeElement)") and a.js("alPulsarAtras()") is False)
+    # Al volver a una pantalla (de una ficha o de ver algo) las flechas siguen respondiendo, también si la portada enseña lo mismo que está elegido
+    mudas = []
+    for ruta in ("#/inicio", "#/s/Deportes", "#/s/TV", "#/cine", "#/s/Películas", "#/mio"):
+        a.ir(ruta, .9); a.js("(l => l.length && seleccionar(l[Math.min(1, l.length - 1)]))([...document.querySelectorAll('#contenido :is(.tarjeta, .partido)')])"); a.esperar(.9); era = foco()
+        for como in ("a.ficha", "a.vídeo"):
+            if como == "a.ficha": a.js("ir('#/ajustes')"); a.esperar(.5); a.js("history.back()"); a.esperar(.9)
+            else: a.js("document.activeElement.blur(); alVolverALaApp && alVolverALaApp(); repintarSinMover(); void 0"); a.esperar(.9)
+            if zona() == "nada": tecla("ArrowDown")
+            if zona() == "nada" or (foco() != era and era): mudas.append([ruta, como, era, foco()])
+        for _ in range(8):
+            if zona() == "menu": break
+            tecla("ArrowLeft"); a.esperar(.2)
+        if not a.js(MENU): mudas.append([ruta, "sin menú", foco()])
+        tecla("ArrowRight"); a.esperar(.3)
+    R.comprobar("al volver a una pantalla, las flechas siguen vivas y en su sitio", not mudas, mudas)
     a.js("Ajustes.poner('menuOculto', false); Lateral.aplicar()"); a.esperar(.2)
     R.comprobar("en Ajustes se puede dejar fijo", a.js("document.querySelector('.lateral').getBoundingClientRect().right") > 60)
     R.sin_errores(a, "mando"); a.cerrar(); srv.reiniciar_caja()
@@ -1692,15 +1726,19 @@ def mas_deportes(nav, srv):
     R.comprobar("siglas de un club que no está en ninguna parte", r == ["LEE", "AVI", "NAS", "UES", "TER", "AC"], r)
     r = a.js("['NFL', 'NBA', 'Premier League', 'LALIGA HYPERMOTION', 'LALIGA EA SPORTS', 'Liga Saudí', 'UEFA Conference League', 'Serie A Calcio', 'Liga Endesa', 'Copa del Rey de baloncesto', 'Liga francesa (F)'].map(t => ligaDeLaGuia(t))")
     R.comprobar("y qué competición de ESPN es", r == ["nfl", "nba", "eng.1", "esp.2", "esp.1", "ksa.1", "uefa.europa.conf", "ita.1", "", "", ""], r)
-    # Próximos días
+    # Próximos días: un botón pequeño que abre una ventana (nada de otra fila en la pantalla)
     a.esperar(1.2)
+    R.comprobar("en Deportes no hay fila de próximos partidos, solo un botón", a.js("!document.querySelector('.px-dias, [data-px]')") and a.js("document.querySelectorAll('.ver-todo[data-dias]').length") == 1)
+    alto = a.js("document.querySelector('.ver-todo[data-dias]').getBoundingClientRect().height"); R.comprobar("pequeño, junto al título", 0 < alto < 36, alto)
+    a.js("document.querySelector('.ver-todo[data-dias]').click()"); a.esperar(1.2)
     R.comprobar("la pantalla se abre por arriba (elegir el día no la mueve)", a.js("document.querySelector('#contenido').scrollTop") == 0, a.js("document.querySelector('#contenido').scrollTop"))
     R.comprobar("próximos partidos: siete días, y se abre en el primero en que juega alguien", a.js("document.querySelectorAll('.px-dias .chip').length") == 7 and a.js("document.querySelectorAll('.px-dias .activo').length") == 1 and a.js("document.querySelectorAll('[data-px]').length") > 0)
     a.js("document.querySelectorAll('.px-dias .chip')[1].click()"); a.esperar(.8)
     t = a.js("[...document.querySelectorAll('[data-px]')].map(b => b.innerText.replace(/\\s+/g, ' '))")
     R.comprobar("cada día, los suyos", len(t) == 2 and "Barcelona" in t[0] and "Villarreal" in t[1], t)
     a.js("document.querySelector('[data-px]').click()"); a.esperar(.8)
-    R.comprobar("y su ficha se abre", a.js("location.hash") == "#/partido/8811" and "Osasuna" in a.js("document.querySelector('.ficha-partido')?.innerText || ''"))
+    R.comprobar("y su ficha se abre", a.js("location.hash") == "#/partido/8811" and not a.js("!!document.querySelector('.dialogo')") and "Osasuna" in a.js("document.querySelector('.ficha-partido')?.innerText || ''"))
+    a.js("history.back()"); a.esperar(1); R.comprobar("y Atrás vuelve a Deportes", a.js("decodeURI(location.hash)") == "#/s/Deportes")
     # Tus equipos
     a.js("Deportes.alternarFavorito({ id: 529, n: 'Barcelona', dep: 'soccer' }); Deportes.alternarFavorito(Clubes.lista().find(c => c.n === 'Unicaja'))"); a.ir("#/inicio", 1.2)
     t = a.js("[...document.querySelectorAll('.tj-equipo')].map(e => e.innerText.replace(/\\s+/g, ' '))")
@@ -1744,6 +1782,33 @@ def las_diez(nav, srv):
       const uno = await Diez.preparar(), n = veces, otra = await Diez.preparar(); return [uno, Diez.items().length, otra, veces === n]; })()""")
     R.comprobar("sin TMDB a mano salen las de la lista, y no se insiste a cada momento (ni se repinta sin fin)", r == [True, 10, False, True], r)
     R.sin_errores(a, "las diez"); a.cerrar()
+
+
+@prueba
+def pelis_en_otro_servidor(nav, srv):
+    print("Películas: la misma en los otros servidores de la cuenta, y no se esconden por un fallo del servidor")
+    a = preparado(nav)
+    a.js("""(() => { const p = Catalogo.items.find(i => i.t === 'Películas'), d = Catalogo.items.filter(i => i.d && i.u);
+      d.forEach((i, k) => { i.u = (k % 5 ? 'http://uno.tv:8080' : 'http://dos.tv:8080') + '/{U}/{P}/' + (100 + k); });
+      Catalogo.items.filter(i => !i.d && i.u).forEach((i, k) => { i.u = 'http://pelis.tv:8080/movie/{U}/{P}/' + k + '.mkv'; }); p.u = 'http://pelis.tv:8080/movie/{U}/{P}/77.mkv'; window.__p = p.c;
+      Servidores.olvidar(); Servidores.buenos = {}; localStorage.removeItem('servidores_vod'); })()""")
+    r = a.js("Servidores.para('http://pelis.tv:8080/movie/{U}/{P}/77.mkv')")
+    R.comprobar("primero la suya; detrás, los demás servidores, del más usado al menos", r[:3] == [f"http://{h}.tv:8080/movie/{{U}}/{{P}}/77.mkv" for h in ("pelis", "uno", "dos")], r)
+    R.comprobar("lo que no es de una cuenta (Jellyfin, un enlace suelto, otra lista), tal cual", a.js("['http://casa:8096/Videos/1/stream', 'http://x.tv/peli.mp4', 'http://x.tv/movie/{U:l1}/{P:l1}/3.mp4'].every(u => Servidores.para(u).join() === u)"))
+    a.js("reproducirNativo(__p)"); a.esperar(.3)
+    R.comprobar("al reproductor le llegan todas", a.js("window.__reproducido.urls.length") >= 3, a.js("window.__reproducido && window.__reproducido.urls"))
+    a.js("alSalirDelReproductor(__p, 60, 6000, false, { bien: [__p], fallos: [], va: 1 })"); a.esperar(.3)
+    R.comprobar("la que ha funcionado va la primera la próxima vez", a.js("Servidores.para(Catalogo.porClave.get(__p).u)[0]").startswith("http://uno.tv") and a.js("Servidores.para(Catalogo.porClave.get(__p).u)[1]").startswith("http://pelis.tv"))
+    a.js("reproducirNativo(__p); for (let i = 0; i < 3; i++) alSalirDelReproductor(__p, 0, 0, false, { bien: [], fallos: [], va: -1 })")
+    R.comprobar("si el servidor no contesta, el título no se da por caído", not a.js("Caidos.es(__p)"))
+    a.js("for (let i = 0; i < 2; i++) alSalirDelReproductor(__p, 0, 0, false, { bien: [], fallos: [__p], va: -1 })")
+    R.comprobar("y si ya no está, sí", a.js("Caidos.es(__p)"))
+    a.js("window.__b = null; Nativo.descargar = j => { __b = JSON.parse(j); }; accionBajada({ clave: __p, titulo: 'x', url: Catalogo.porClave.get(__p).u })")
+    r = a.js("__b"); R.comprobar("la descarga también lleva las otras", r["url"].startswith("http://uno.tv") and len(r["otras"]) >= 2, r)
+    # Lo escondido por la versión anterior por culpa del servidor vuelve a salir; los canales caídos, no
+    a.js("localStorage.setItem('caidos', JSON.stringify({ [__p]: [3, Date.now() / 1000], 'live:x|y': [3, Date.now() / 1000] })); localStorage.removeItem('caidos_323')"); a.pag.reload(); a.esperar(1.5)
+    R.comprobar("las películas escondidas por error vuelven a salir", a.js("Object.keys(Caidos.lista).join()") == "live:x|y", a.js("Object.keys(Caidos.lista).join()"))
+    R.sin_errores(a, "pelis en otro servidor"); a.cerrar()
 
 
 # =====================================================================

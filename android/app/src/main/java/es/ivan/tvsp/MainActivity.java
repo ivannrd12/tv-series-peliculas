@@ -646,6 +646,13 @@ public class MainActivity extends Activity {
     public boolean onKeyDown(int tecla, KeyEvent evento) {
         // Botón de búsqueda del mando (si lo manda a la app): buscar con la voz
         if (tecla == KeyEvent.KEYCODE_SEARCH) { escucharVoz(); return true; }
+        if (tecla == KeyEvent.KEYCODE_BACK && esTele(this)) {        // en la tele, con el menú abierto Atrás solo lo cierra
+            if (evento.getRepeatCount() == 0) web.evaluateJavascript("!!(window.alPulsarAtras && window.alPulsarAtras())", hecho -> {
+                if ("true".equals(hecho)) return;
+                if (web.canGoBack()) web.goBack(); else onBackPressed();
+            });
+            return true;
+        }
         if (tecla == KeyEvent.KEYCODE_BACK && web.canGoBack()) {
             web.goBack();
             return true;

@@ -25,6 +25,7 @@ const cuenta = require("./cuenta");
 const almacen = require("./almacen");
 const diagnostico = require("./diagnostico");
 const { AGENTE } = require("./red");
+const { FalloPeli } = require("./fallopeli");
 
 const WIN = process.platform === "win32";
 
@@ -90,6 +91,7 @@ function abrir(datosJson) {
     gratis: !!d.gratis, libre: !!d.libre, directo: !!d.directo, canales, actual: Math.max(0, canales.findIndex(c => c.c === d.clave)),
     previo: -1, pos: 0, dur: 0, terminado: false, bien: new Set(), fallos: new Set(), inicio: d.inicio || 0,
     entrada: null, cortes: 0, seguidos: 0, vistoDesde: 0, recibe: [], necesita: 0,
+    fallo: new FalloPeli(), dicho: "", va: -1,        // pelis: por qué no se abre, lo que dice mpv y la dirección por la que se ha visto
   };
   quitarPanel();
   if (!estado.urls.length) return;
@@ -118,7 +120,7 @@ function abrir(datosJson) {
   const p = proceso = spawn(exe, args, { stdio: ["ignore", "ignore", "pipe"], windowsHide: false });
   const nacio = Date.now();
   cerrandose = false;
-  p.stderr.on("data", t => { const l = cuenta.ocultar(String(t).trim()); if (l) registro.apuntar("mpv: " + l.slice(0, 300)); });
+  p.stderr.on("data", t => { const l = cuenta.ocultar(String(t).trim()); if (l) registro.apuntar("mpv: " + l.slice(0, 300)); if (estado) estado.dicho = (estado.dicho + l + "\n").slice(-3000); });
   p.on("error", e => { if (p !== proceso) return; registro.apuntar("No se pudo abrir mpv: " + e.message); alFaltarMpv(); terminar(); });
   p.on("exit", codigo => {
     if (p !== proceso) return;
@@ -203,6 +205,7 @@ function cargar() {
   const e = estado;
   if (!e || !tubo) return;
   clearTimeout(e.reintento);
+  e.dicho = "";
   e.entrada = null;                                         // hasta que empiece esta, lo que llegue es de la anterior
   mpv("set_property", "demuxer-max-back-bytes", bytesParaRetroceder());
   mpv("set_property", "start", e.inicio > 0 && !e.directo ? `+${Math.floor(e.inicio)}` : "none");
@@ -231,7 +234,7 @@ function evento(m) {
     e.entrada = m.playlist_entry_id ?? 0;
   } else if (m.event === "file-loaded") {
     e.bien.add(e.clave); e.fallos.delete(e.clave);
-    e.inicio = 0; e.vistoDesde = Date.now();
+    e.inicio = 0; e.vistoDesde = Date.now(); e.va = e.intento; e.fallo.olvidar(true);
     texto("", 1);
     if (e.directo && !e.reconectando) infoCanal(); else if (!e.reconectando) telon("controles");
     e.reconectando = false;
@@ -271,11 +274,12 @@ function guardarSitio() {
  *   · si ya se estaba viendo, se vuelve a pedir lo mismo (el directo, tal cual; una peli, por donde iba);
  *   · si no llegó a abrirse, la siguiente dirección y, en directo, otra vuelta (al cambiar de canal el
  *     proveedor puede tardar unos segundos en soltar la conexión anterior y rechazar la nueva);
- *   · si no hay manera, se dice y se mira por qué.
+ *   · si no hay manera, se dice y se mira por qué. (Pelis y capítulos: noSeAbre.)
  */
 function seCorto(razon) {
   const e = estado;
   const seVeia = e.vistoDesde > 0;
+  if (!e.directo && !seVeia && !e.cortes) { e.reintento = setTimeout(() => { if (estado === e && !cerrandose) noSeAbre(e); }, 150); return; }    // (lo que dice mpv llega un poco después)
   if (seVeia) {
     if (Date.now() - e.vistoDesde > 30_000) e.seguidos = 0;
     e.cortes++;
@@ -300,6 +304,26 @@ function seCorto(razon) {
   texto(`No se puede reproducir «${e.titulo}».` + (e.directo && e.canales.length > 1 ? "\nPrueba otro canal con ▲ ▼" : ""), 8000);
   if (e.directo) porQueSeCorta(true);
   else setTimeout(() => { if (estado === e) salir(); }, 4000);
+}
+
+/** Un texto largo en varias líneas (los avisos de encima del vídeo no se parten solos). */
+const enLineas = (t, ancho = 64) => t.split("\n").map(l => l.split(" ").reduce((r, p) => { const u = r.length - 1; if ((r[u] + " " + p).trim().length > ancho) r.push(p); else r[u] = (r[u] + " " + p).trim(); return r; }, [""]).join("\n")).join("\n");
+
+/** Una peli o un capítulo que no ha llegado a abrirse: la misma en otro servidor de la cuenta; si no puede ninguno, otra vuelta al rato. */
+function noSeAbre(e) {
+  const { causa, http } = e.fallo.apuntar(e.dicho), archivo = !/^https?:/.test(e.urls[0] || "");
+  registro.apuntar(`«${e.titulo}» no se abre por la dirección ${e.intento + 1} de ${e.urls.length} (${causa}${http ? " " + http : ""})`);
+  if (e.intento + 1 < e.urls.length) { e.intento++; cargar(); texto("Probando en otro servidor…", 8000); return; }
+  const porque = e.fallo.texto(!e.libre, archivo), espera = archivo ? 0 : e.fallo.otraVuelta();
+  if (espera) {
+    texto(enLineas(`${porque}\nSe vuelve a intentar…`), espera + 4000);
+    e.reintento = setTimeout(() => { if (estado !== e || cerrandose) return; e.fallo.olvidar(); e.intento = 0; cargar(); texto("Volviendo a intentarlo…", 8000); }, espera);
+    return;
+  }
+  if (e.fallo.delTitulo && !archivo) e.fallos.add(e.clave);
+  registro.apuntar(porque);
+  texto(enLineas(porque), 12_000);
+  e.reintento = setTimeout(() => { if (estado === e) salir(); }, 9000);
 }
 
 // ---------------------------------------------------------------- canales
@@ -490,7 +514,7 @@ function terminar() {
   if (otra) return abrir(otra);                             // se pidió otra cosa mientras se cerraba
   alCerrarse();
   let hecho = Promise.resolve();
-  if (e) hecho = web.llamar("alSalirDelReproductor", e.clave, e.pos || 0, e.dur || 0, e.terminado, { bien: [...e.bien], fallos: [...e.fallos], siguiente: !!e.siguiente });
+  if (e) hecho = web.llamar("alSalirDelReproductor", e.clave, e.pos || 0, e.dur || 0, e.terminado, { bien: [...e.bien], fallos: [...e.fallos], va: e.directo ? -1 : e.va, siguiente: !!e.siguiente });
   if (!saliendoDeLaApp) {
     web.llamar("alVolverALaApp");
     const v = web.ventana();

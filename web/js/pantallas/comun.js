@@ -194,7 +194,23 @@ const Lateral = {
     l.onmouseleave = () => abrir(false);
     $(".zona").addEventListener("mousedown", e => { if (!e.target.closest("#abrir-menu")) abrir(false); });
   },
-  cerrar() { $(".lateral")?.classList.remove("abierto"); if (!conTeclado()) document.activeElement?.blur(); },
+  /** Con las flechas: entrar en él, siempre por la sección en la que se está. */
+  entrar() { seleccionar($(".lateral .nav.activo") || $(".lateral .nav")); },
+  /** Abierto mientras lo elegido esté dentro. Se apunta en una clase, sin fiarlo a :focus-within: en la tele, si Android le
+   *  quita un momento el foco a la página, :focus-within deja de valer y el menú no salía aunque las flechas ya estuvieran en él. */
+  mirar() { const l = $(".lateral"); if (l && conTeclado()) l.classList.toggle("abierto", l.contains(document.activeElement)); },
+  /** Al elegir una sección: fuera, y lo elegido pasa a la pantalla nueva (enrutar → restaurarFoco). */
+  cerrar() {
+    $(".lateral")?.classList.remove("abierto");
+    if (!conTeclado() || document.documentElement.classList.contains("menu-oculto")) document.activeElement?.blur();
+  },
+};
+/** Atrás en la tele (lo pregunta Android antes de volver): con el menú abierto, solo se cierra. true: ya está hecho. */
+window.alPulsarAtras = () => {
+  const l = $(".lateral");
+  if (!l || !l.contains(document.activeElement) || !document.documentElement.classList.contains("menu-oculto")) return false;
+  document.activeElement.blur(); l.classList.remove("abierto"); restaurarFoco();
+  return true;
 };
 
 /** Crea la estructura (menú, cabecera) UNA sola vez y después solo cambia el título y el contenido.
@@ -228,13 +244,15 @@ function marco(titulo, conAtras = false, { cartel = false } = {}) {
     app.querySelectorAll("[data-s]").forEach(b => b.onclick = () => {
       const r = rutaMenu(b.dataset.s);
       if (location.hash === r && !modoTele() && $("#contenido").scrollTop > 40) return $("#contenido").scrollTo({ top: 0, behavior: "smooth" });      // ya se está ahí: arriba
+      const misma = location.hash === r;
       if (b.closest(".lateral")) Lateral.cerrar();
       olvidarBusqueda(); ir(r);
+      if (misma && conTeclado()) restaurarFoco();
     });
     Lateral.preparar();
     if (EN_APP && !ES_TELE) $("#estado-cuenta").onclick = verConexion;
     $("#abrir-buscar").onclick = () => ir("#/buscar/" + (["Películas", "Series"].includes(estado.seccion) ? estado.seccion : estado.seccion === "Guía" ? "Programas" : "Canales"));
-    $("#ir-ajustes").onclick = () => { Lateral.cerrar(); ir("#/ajustes"); };
+    $("#ir-ajustes").onclick = () => { const ya = location.hash === "#/ajustes"; Lateral.cerrar(); ir("#/ajustes"); if (ya && conTeclado()) restaurarFoco(); };
     if (!ES_TELE) { $("#destino").onclick = menuDestino; pintarDestino(); }
     $("#atras").onclick = atras;
     if (HAY_VOZ) $("#voz").onclick = escucharVoz;

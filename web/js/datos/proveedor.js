@@ -10,6 +10,7 @@
    ============================================================================= */
 
 const Proveedor = {
+  servidor: "",                    // el principal, según él mismo (ver servidores.js)
   disponible: null,                // null: no se sabe aún · true / false
   _estado: null, _hora: 0, _fallos: 0, _reintentar: 0,
 
@@ -39,8 +40,10 @@ const Proveedor = {
     if (this.disponible === false && Date.now() < this._reintentar) return null;
     if (this._estado && Date.now() - this._hora < frescos * 1000) return this._estado;
     try {
-      const u = (await this.pedir()).user_info;
+      const { user_info: u, server_info: s } = await this.pedir();
       if (!u) throw new Error("sin datos");
+      try { this.servidor = s?.url ? new URL(`${s.server_protocol === "https" ? "https" : "http"}://${s.url}:${(s.server_protocol === "https" ? s.https_port : s.port) || ""}`).origin : ""; } catch (e) { this.servidor = ""; }
+      Servidores.olvidar();
       this._estado = {
         activa: u.status === "Active" || u.auth === 1,
         caduca: +u.exp_date ? new Date(+u.exp_date * 1000) : null,
@@ -61,7 +64,7 @@ const Proveedor = {
 
   /** Lista nueva: puede ser otro proveedor. */
   olvidar() {
-    Object.assign(this, { disponible: null, _estado: null, _hora: 0, _fallos: 0, _reintentar: 0, _categorias: null, _porCategoria: null });
+    Object.assign(this, { servidor: "", disponible: null, _estado: null, _hora: 0, _fallos: 0, _reintentar: 0, _categorias: null, _porCategoria: null });
     this._capitulos.clear(); this._pidiendo.clear();
   },
 

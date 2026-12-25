@@ -120,6 +120,11 @@ vídeo anterior se descartan por su `playlist_entry_id`. Si se pide abrir algo m
 `porAbrir`. Los controles son de la app: `mpv-config/scripts/telon.lua` (barra, rótulo del canal y avisos), que recibe el
 programa y los datos con `script-message`; si no contesta al abrir, se vuelve a los de mpv. El panel de la derecha (partido, ayuda, diagnóstico) son rótulos ASS línea a línea (`lineasAss`).
 
+**Películas y capítulos** (`datos/servidores.js`): `urls` lleva la dirección de la lista y la misma ruta (`/movie/…`, `/series/…`) en los demás
+servidores de esa cuenta. El reproductor (`FalloPeli.java`, `nativo/fallopeli.js`: iguales) pasa a la siguiente en cuanto falla una; si fallan
+todas, da otra vuelta a los pocos segundos y, si no, dice por qué. Al salir devuelve `va` (el número de la que ha funcionado, que irá la
+primera durante un día) y en `fallos` solo lo que es culpa del título: un 404 o un formato que el aparato no puede.
+
 **Siguiente capítulo**: la web manda `sig` (nombre del que viene). En los últimos 25 s sale la tarjeta (`Siguiente.java` en Android,
 `tarjeta()` en `telon.lua`). Pedirlo cierra el vídeo con `resultado.siguiente = true`, y `alSalirDelReproductor` abre el otro.
 
@@ -152,8 +157,11 @@ primero dentro de su zona; solo si no queda nada en esa dirección se pasa a la 
 las posiciones de lo que está fijo (cabecera, cartelera) con las de las filas, que se mueven. Lo que es solo para ratón y dedo va en `SOLO_RATON`.
 Lo que quede debajo de algo fijo al subir se arregla con `scroll-margin-top` en `estilo.css`.
 
-**Menú que se esconde** (`Lateral`, `comun.js`): clase `menu-oculto` en `<html>`; se mueve solo con `transform` y nunca se oculta del todo
-(sin `visibility`), para que las flechas puedan entrar.
+**Menú que se esconde** (`Lateral`, `comun.js`): clase `menu-oculto` en `<html>`; se mueve solo con `transform` y `opacity` y nunca se oculta del
+todo (sin `visibility`), para que las flechas puedan entrar. Con las flechas, `Lateral.mirar()` pone `abierto` mientras el foco esté dentro.
+
+**Lo elegido al volver** (`elegidoEnRuta`, `restaurarFoco`): se busca por `data-clave`, pero solo entre lo que se puede elegir. La portada de la tele
+también lleva la clave de lo que enseña: si se elige por error, `focus()` no hace nada y las flechas se quedan mudas.
 
 **¿Va en directo?** (`EnDirecto.java` y lo mismo en `telon.lua`): manda lo que hace la persona (parar más de 6 s, retroceder, pulsar «Volver al
 directo»), no el retraso exacto, que sube y baja solo según llegan los trozos.
@@ -210,9 +218,9 @@ cd escritorio && ./construir.sh --win         # Windows: instalador .exe (necesi
 ## Publicar una versión
 
 1. Pasar las pruebas y apuntar los cambios en `docs/NOVEDADES.md` (es el texto de la versión).
-2. En GitHub: **Actions → Probar y compilar → Run workflow**, escribir la versión (`3.22`) y pulsar *Run*.
-   (O con una etiqueta: `git tag v3.22 && git push origin v3.22`.) GitHub pasa las pruebas, compila Android,
-   Windows y Linux y lo publica en Releases (Android: versión 3.22, código 3220).
+2. En GitHub: **Actions → Probar y compilar → Run workflow**, escribir la versión (`3.23`) y pulsar *Run*.
+   (O con una etiqueta: `git tag v3.23 && git push origin v3.23`.) GitHub pasa las pruebas, compila Android,
+   Windows y Linux y lo publica en Releases (Android: versión 3.23, código 3230).
 
 Secretos de GitHub (*Settings → Secrets and variables → Actions*), una sola vez:
 

@@ -38,12 +38,14 @@ import androidx.media3.common.Tracks;
 import androidx.media3.common.util.UnstableApi;
 import androidx.media3.datasource.DefaultDataSource;
 import androidx.media3.datasource.DefaultHttpDataSource;
+import androidx.media3.datasource.HttpDataSource;
 import androidx.media3.exoplayer.DecoderCounters;
 import androidx.media3.exoplayer.DefaultLoadControl;
 import androidx.media3.exoplayer.DefaultRenderersFactory;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
 import androidx.media3.exoplayer.source.ProgressiveMediaSource;
+import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy;
 import androidx.media3.ui.AspectRatioFrameLayout;
 import androidx.media3.ui.PlayerView;
 
@@ -100,7 +102,9 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
     private TextView estado, marcador, stats;
     private boolean verStats, conRetroceso = true, parado;
     private long inicioFallos;
-    private boolean listoAbierto;                 // el directo normal llegó a verse desde que se abrió
+    private volatile boolean listoAbierto;        // llegó a verse desde que se abrió (también lo mira el hilo de la descarga)
+    private final FalloPeli falloPeli = new FalloPeli();       // películas y capítulos: por qué no se abre, y otras vueltas
+    private int vaPor = -1;                       // la dirección por la que se ha visto (la app la prueba la primera la próxima vez)
     private int fallosSeguidos;
     // Diagnóstico de cortes: cuántos cortes ha habido en esta sesión y cuándo
     private int cortes;
@@ -304,7 +308,7 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
     private void crearReproductor() {
         DefaultHttpDataSource.Factory http = new DefaultHttpDataSource.Factory()
                 .setUserAgent(AGENTE).setAllowCrossProtocolRedirects(true)
-                .setConnectTimeoutMs(15000).setReadTimeoutMs(60000);
+                .setConnectTimeoutMs(directo ? 15000 : 8000).setReadTimeoutMs(directo ? 60000 : 30000);
 
         DefaultLoadControl reserva = directo
                 ? new DefaultLoadControl.Builder().setBufferDurationsMs(5_000, 30_000, 1_000, 5_000).build()      // empieza a verse con 1 s guardado; tras un parón, espera a tener 5 s
@@ -318,7 +322,12 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
 
         player = new ExoPlayer.Builder(this, decodificadores)
                 // DefaultDataSource: internet (http) y también archivos del móvil (descargas)
-                .setMediaSourceFactory(new DefaultMediaSourceFactory(new DefaultDataSource.Factory(this, http)))
+                .setMediaSourceFactory(new DefaultMediaSourceFactory(new DefaultDataSource.Factory(this, http)).setLoadErrorHandlingPolicy(new DefaultLoadErrorHandlingPolicy() {
+                    // Una peli que no llega a abrirse: que no insista ExoPlayer por su cuenta (4 veces la misma dirección); lo lleva alFallar
+                    @Override public long getRetryDelayMsFor(LoadErrorInfo fallo) {
+                        return directo || listoAbierto ? super.getRetryDelayMsFor(fallo) : C.TIME_UNSET;
+                    }
+                }))
                 .setLoadControl(reserva)
                 .setHandleAudioBecomingNoisy(true)                 // al quitar los auriculares, pausa (no sigue por el altavoz)
                 .build();
@@ -350,7 +359,10 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
                     Diagnostico.apuntar("El servidor cerró el canal: volviendo a abrirlo");
                     reloj.postDelayed(() -> { if (player != null && !modoGrabado) abrirNormal(intento, 0); }, 1500);
                 }
-                if (s == Player.STATE_READY) { fallosGrabado = 0; listoAbierto = true; bien.add(claveActual()); fallos.remove(claveActual()); }
+                if (s == Player.STATE_READY) {
+                    fallosGrabado = 0; listoAbierto = true; bien.add(claveActual()); fallos.remove(claveActual());
+                    if (!directo) { falloPeli.olvidar(true); vaPor = intento; }
+                }
             }
             @Override public void onIsPlayingChanged(boolean si) {
                 if (panel != null) panel.ponerReproduciendo(si);
@@ -460,6 +472,14 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
         intento = i;
         apuntarViendo(true);
         if (gratis && !libre && i == 0) Diagnostico.apuntar("Abriendo " + titulo + " (emisión gratuita oficial: no gasta la cuenta)");
+        player.setMediaItem(pieza(i), posMs);
+        player.prepare();
+        player.play();
+        avisar(titulo, null);
+    }
+
+    /** Lo que hay que abrir en esa dirección, con sus subtítulos aparte. */
+    private MediaItem pieza(int i) {
         String url = urls.get(i);
         MediaItem.Builder item = new MediaItem.Builder().setUri(url);
         if (url.contains(".m3u8")) item.setMimeType(MimeTypes.APPLICATION_M3U8);
@@ -474,10 +494,7 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
             }
             item.setSubtitleConfigurations(l);
         }
-        player.setMediaItem(item.build(), posMs);
-        player.prepare();
-        player.play();
-        avisar(titulo, null);
+        return item.build();
     }
 
     private void alFallar(PlaybackException error) {
@@ -506,22 +523,47 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
         if (directo && error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW) {
             player.seekToDefaultPosition(); player.prepare(); return;
         }
-        // Corte de red con una peli/serie: reintentar el mismo enlace donde iba (2 veces)
-        boolean red = error.errorCode >= 2000 && error.errorCode < 3000;
-        if (!directo && red && fallosSeguidos <= 2) {
-            final long pos = player.getCurrentPosition();
-            avisar(titulo, "Reconectando…");
-            reloj.postDelayed(() -> { if (player != null) abrirNormal(intento, pos); }, 2000);
-            return;
-        }
+        if (!directo) { alFallarPeli(error); return; }
         if (intento + 1 < urls.size()) {
-            abrirNormal(intento + 1, directo ? 0 : player.getCurrentPosition());
+            abrirNormal(intento + 1, 0);
         } else {
             reloj.removeCallbacks(ocultarTodo);
             if (!bien.contains(claveActual())) fallos.add(claveActual());
-            decirFallo("No se puede reproducir." + (directo ? " Comprobando por qué…" : " Prueba más tarde o con otro título."));
-            if (directo) DiagnosticoCortes.analizar(this, datosCanal(), r -> runOnUiThread(() -> decirFallo(r.conclusion)));
+            decirFallo("No se puede reproducir. Comprobando por qué…");
+            DiagnosticoCortes.analizar(this, datosCanal(), r -> runOnUiThread(() -> decirFallo(r.conclusion)));
         }
+    }
+
+    /**
+     * Una película o un capítulo. Si ya se estaba viendo, se ha cortado: se vuelve a pedir por donde iba. Si no ha
+     * llegado a abrirse, la misma en otro servidor de la cuenta, enseguida; si fallan todos, otra vuelta al cabo de unos segundos.
+     */
+    private void alFallarPeli(PlaybackException error) {
+        final long pos = player.getCurrentPosition();
+        boolean red = error.errorCode >= 2000 && error.errorCode < 3000;
+        if (listoAbierto && red && fallosSeguidos <= 4) {
+            avisar(titulo, "Reconectando…");
+            reloj.postDelayed(() -> { if (player != null && !parado) abrirNormal(intento, pos); }, 2000L * fallosSeguidos);      // (parado: se ha salido a otra app; al volver lo abre onStart)
+            return;
+        }
+        int http = 0;
+        for (Throwable t = error; t != null; t = t.getCause())
+            if (t instanceof HttpDataSource.InvalidResponseCodeException) http = ((HttpDataSource.InvalidResponseCodeException) t).responseCode;
+        falloPeli.apuntar(error.errorCode, http);
+        Diagnostico.apuntar("No se abre por la dirección " + (intento + 1) + " de " + urls.size() + (http > 0 ? ": el servidor contesta " + http : ""));
+        if (intento + 1 < urls.size()) { abrirNormal(intento + 1, pos); avisar(titulo, "Probando en otro servidor…"); return; }
+        boolean archivo = !urls.get(0).startsWith("http");
+        String porque = falloPeli.texto(!libre, archivo);
+        long espera = archivo ? -1 : falloPeli.otraVuelta();
+        if (espera > 0) {
+            decirFallo(porque + "\nSe vuelve a intentar…");
+            reloj.postDelayed(() -> { if (player != null && !parado) { falloPeli.olvidar(false); abrirNormal(0, pos); avisar(titulo, "Volviendo a intentarlo…"); } }, espera);
+            return;
+        }
+        if (falloPeli.delTitulo() && !archivo) fallos.add(claveActual());
+        Diagnostico.apuntar(porque);
+        intento = 0; falloPeli.olvidar(true); player.setMediaItem(pieza(0), pos);          // si se le da a reproducir, todo desde el principio
+        decirFallo(porque);
     }
 
     // ------------------------------------------------------------------
@@ -1342,7 +1384,7 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
             r.putExtra("terminado", terminado);
             try {
                 r.putExtra("estado", new JSONObject()
-                        .put("bien", new org.json.JSONArray(bien)).put("fallos", new org.json.JSONArray(fallos)).put("siguiente", irAlSiguiente).toString());
+                        .put("bien", new org.json.JSONArray(bien)).put("fallos", new org.json.JSONArray(fallos)).put("va", vaPor).put("siguiente", irAlSiguiente).toString());
             } catch (Exception ignorado) { }
             setResult(RESULT_OK, r);
         }

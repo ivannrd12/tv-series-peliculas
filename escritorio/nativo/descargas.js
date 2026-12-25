@@ -100,6 +100,7 @@ async function siguiente() {
       d.estado = "cola";                                                         // en pausa o cortada: sigue luego por donde iba
       if (!motivos.size) {
         d.intentos = (d.intentos || 0) + 1;
+        if (!d.hecho && d.otras?.length) { d.otras.push(d.url); d.url = d.otras.shift(); }        // aún no ha bajado nada: en otro servidor de la cuenta
         d.esperar = Date.now() + Math.min(60_000, 3000 * d.intentos);
         registro.apuntar(`Descarga cortada (${d.titulo}): ${e.name === "AbortError" ? "sin datos" : cuenta.ocultar(e.message)}`);
         if (e.definitivo || d.intentos > 12) {

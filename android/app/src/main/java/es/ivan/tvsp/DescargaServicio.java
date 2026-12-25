@@ -206,6 +206,7 @@ public class DescargaServicio extends Service {
                 if (parar) return;
                 if (leer(clave) == null) return;
                 fallos++;
+                if (f.length() == 0) otroServidor(clave);
                 poner(clave, "esperando");
                 long espera = Math.min(60_000, 3_000L * fallos);
                 aviso(titulo, "Se cortó, sigue en " + espera / 1000 + " s… (" + mb(f.length()) + ")", -1);
@@ -215,6 +216,20 @@ public class DescargaServicio extends Service {
                 conexion = null;
             }
         }
+    }
+
+    /** Aún no ha bajado nada: la próxima vez, en otro servidor de la misma cuenta (los da datos/servidores.js). */
+    private void otroServidor(String clave) {
+        JSONObject d = leer(clave);
+        org.json.JSONArray otras = d == null ? null : d.optJSONArray("otras");
+        if (otras == null || otras.length() == 0) return;
+        try {
+            org.json.JSONArray l = new org.json.JSONArray();
+            for (int i = 1; i < otras.length(); i++) l.put(otras.getString(i));
+            l.put(d.getString("url"));
+            d.put("url", otras.getString(0)); d.put("otras", l);
+            guardar(clave, d);
+        } catch (Exception ignorado) { }
     }
 
     /** Abre la descarga desde el byte "desde", como VLC y siguiendo redirecciones. */

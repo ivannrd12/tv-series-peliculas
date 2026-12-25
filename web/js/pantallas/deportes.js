@@ -1,7 +1,7 @@
 /* =============================================================================
    pantallas/deportes.js — Deportes, de arriba abajo: el partido grande, lo que se está
-   jugando, tus equipos, lo de hoy por deportes, las demás pruebas en directo (motor, esquí…),
-   los próximos días (en pequeño y por días) y los canales.
+   jugando, tus equipos, lo de hoy por deportes, las demás pruebas en directo (motor, esquí…)
+   y los canales. Los próximos días, en una ventana: el botoncito junto a «Partidos de hoy».
    La ficha de un partido: pantallas/partido.js · la de un equipo: pantallas/equipo.js · tus equipos: pantallas/equipos.js
    ============================================================================= */
 
@@ -29,42 +29,48 @@ const masDeporte = () => otrosDirectos().slice(0, 24).map(x => ({ c: `prog:${x.c
 const tarjetaProximo = (x, conDia = false) => { const m = x.m, eq = e => `<span class="px-eq">${Img.html(logoEquipo(e), "", `loading="lazy"`)}<b>${esc(e.n)}</b></span>`;
   return `<button class="prox ${x.fav ? "suyo" : ""}" data-px="${m.id}" data-clave="prox:${m.id}" aria-label="${esc(`${m.local.n} – ${m.visit.n}, ${hora(x.ini)}`)}"><span class="px-equipos">${eq(m.local)}${eq(m.visit)}</span>
     <span class="px-cuando"><b>${hora(x.ini)}</b><small class="${x.canales.length ? "en-canal" : ""}">${conDia && diaCorto(x.ini) !== "Hoy" ? diaCorto(x.ini) + ", " : ""}${esc(x.canales[0]?.n || m.comp)}</small></span></button>`; };
+/** «Próximos días»: un botoncito junto a «Partidos de hoy» (con el mando, al final de la fila) que abre una ventana con los siete días siguientes. */
 const Proximos = {
   dia: "", hechos: new Map(),                     // día → lista (mientras la app está abierta; los datos se guardan 12 h)
-  html() {
-    if (!Deportes.activo()) return "";
+  boton: (alFinal = false) => !Deportes.activo() ? "" : alFinal ? `<button class="ver-mas" data-dias data-clave="proximos-dias">${icono("calendario")}<b>Próximos días</b></button>`
+    : `<button class="ver-todo" data-dias>${icono("calendario")}Próximos días</button>`,
+  abrir() {
     const dias = Deportes.dias(), nombre = (d, i) => { const x = new Date(d + "T12:00:00"); return i ? x.toLocaleDateString("es-ES", { weekday: "short", day: "numeric" }).replace(/[.,]/g, "").replace(/^./, l => l.toUpperCase()) : "Mañana"; };
     if (!dias.includes(this.dia)) this.dia = "";
-    return `<section class="proximos"><div class="fila-titulo">Próximos partidos</div>
-      <nav class="chips px-dias" aria-label="Día">${dias.map((d, i) => `<button class="chip ${d === this.dia ? "activo" : ""}" data-dia="${d}" data-clave="dia:${d}">${nombre(d, i)}</button>`).join("")}</nav>
-      <div class="px-caja">${this.dia && this.hechos.has(this.dia) ? this.lista(this.hechos.get(this.dia)) : `<div class="px-lista">${`<i class="prox hueco"></i>`.repeat(4)}</div>`}</div></section>`;
+    abrirDialogo(`<h3>Próximos partidos</h3>
+      <nav class="chips px-dias" aria-label="Día">${dias.map((d, i) => `<button class="chip ${d === this.dia ? "activo" : ""}" data-dia="${d}">${nombre(d, i)}</button>`).join("")}</nav>
+      <div class="px-caja">${this.hueco}</div>`, s => {
+      s.querySelectorAll("[data-dia]").forEach(b => b.onclick = () => this.poner(s, b.dataset.dia));
+      if (this.dia) this.poner(s, this.dia); else this.primero(s);
+    }, this.dia ? `[data-dia="${this.dia}"]` : "[data-dia]", "grande proximos");
   },
-  lista: l => l.length ? `<div class="carril"><div class="fila px-lista ${l.length > 5 ? "dos" : ""}">${l.map(x => tarjetaProximo(x)).join("")}</div></div>` : `<p class="fp-nota">Ese día no juega nadie de lo que sigues.</p>`,
-  activar(c) {
-    const s = c.querySelector(".proximos"); if (!s) return;
-    s.querySelectorAll("[data-dia]").forEach(b => b.onclick = () => this.poner(s, b.dataset.dia));
-    this.alPintar(s);
-    if (!this.dia || !this.hechos.has(this.dia)) this.primero(s);
-  },
-  alPintar(s) { s.querySelectorAll("[data-px]").forEach(b => { b.onclick = () => ir("#/partido/" + b.dataset.px); }); flechasEnFilas(s); },
+  hueco: `<div class="px-rejilla">${`<i class="prox hueco"></i>`.repeat(6)}</div>`,
+  lista: l => l.length ? `<div class="px-rejilla">${l.map(x => tarjetaProximo(x)).join("")}</div>` : `<p class="fp-nota">Ese día no juega nadie de lo que sigues.</p>`,
   async traer(dia) { const l = await Deportes.delDia(dia); this.hechos.set(dia, l); return l; },
-  /** Al entrar: el primer día en que juega alguien (en Navidad, mañana no hay nada). */
+  /** Al abrirla: el primer día en que juega alguien (en Navidad, mañana no hay nada). */
   async primero(s) {
-    for (const d of this.dia ? [this.dia] : Deportes.dias()) {
-      const l = await this.traer(d).catch(() => null);
-      if (!s.isConnected || (this.dia && this.dia !== d)) return;
-      if (l?.length || this.dia) return this.poner(s, d);
+    for (const d of Deportes.dias()) {
+      const l = this.hechos.get(d) || await this.traer(d).catch(() => null);
+      if (!s.isConnected || this.dia) return;
+      if (l?.length) {
+        await this.poner(s, d);
+        if (conTeclado() && document.activeElement?.closest(".px-dias")) seleccionar(s.querySelector(`[data-dia="${d}"]`));
+        return;
+      }
       if (!l) break;
-      s.querySelector(`[data-dia="${d}"]`)?.classList.add("vacio");
+      s.querySelector(`[data-dia="${d}"]`)?.classList.add("sin-nada");
     }
-    if (s.isConnected && !this.dia) s.querySelector(".px-caja").innerHTML = `<p class="fp-nota">No hay partidos en los próximos días, o no se han podido cargar.</p>`;
+    s.querySelector(".px-caja").innerHTML = `<p class="fp-nota">No hay partidos en los próximos días, o no se han podido cargar.</p>`;
   },
   async poner(s, dia) {
     this.dia = dia;
     s.querySelectorAll("[data-dia]").forEach(b => b.classList.toggle("activo", b.dataset.dia === dia));
-    const b = s.querySelector(`[data-dia="${dia}"]`), tira = b.parentElement;             // (solo la tira de días: scrollIntoView movería la página entera)
+    const b = s.querySelector(`[data-dia="${dia}"]`), tira = b.parentElement, caja = s.querySelector(".px-caja");
     if (b.offsetLeft + b.offsetWidth > tira.scrollLeft + tira.clientWidth || b.offsetLeft < tira.scrollLeft) tira.scrollLeft = b.offsetLeft - 40;
-    const caja = s.querySelector(".px-caja"), pintar = l => { caja.innerHTML = l ? this.lista(l) : `<p class="fp-nota">No se han podido cargar. Comprueba tu conexión.</p>`; this.alPintar(s); };
+    const pintar = l => {
+      caja.innerHTML = l ? this.lista(l) : `<p class="fp-nota">No se han podido cargar. Comprueba tu conexión.</p>`; caja.scrollTop = 0;
+      caja.querySelectorAll("[data-px]").forEach(x => { x.onclick = async () => { await cerrarDialogo(); ir("#/partido/" + x.dataset.px); }; });
+    };
     if (this.hechos.has(dia)) return pintar(this.hechos.get(dia));
     caja.classList.add("cargando-dia");
     const l = await this.traer(dia).catch(() => null);
@@ -84,14 +90,14 @@ async function mostrarDeportes() {
   const peso = p => p.m.fav ? 0 : Deportes.sigue(p.m.liga) ? 1 : 2, destacados = [...vivos, ...luego].filter(p => p.m).sort((a, b) => peso(a) - peso(b)).slice(0, 5).map(p => Destacado.dePartido(p));
   const c = marco("Deportes", false, { cartel: destacados.length > 0 });
   let n = 0;
-  const [primera, ...otras] = filas.map(([titulo, l], i) => { const h = filaPartidos(l, titulo, "partidos" + (i || ""), "", n); n += l.length; return h; });
+  const [primera, ...otras] = filas.map(([titulo, l], i) => { const h = filaPartidos(l, titulo, "partidos" + (i || ""), "", n, !i); n += l.length; return h; });
   c.innerHTML = `${Destacado.html(destacados)}<div class="debajo">
-    ${primera || ""}${filaEquipos() || (Deportes.activo() ? `<button class="invita" data-anadir-equipo>${icono("estrella")}<span><b>Elige tus equipos</b><small>Sus partidos saldrán los primeros, con su ficha y sus avisos</small></span></button>` : "")}
-    ${otras.join("")}${mas.length ? filaHTML({ titulo: "Más deporte en directo", items: mas }, 0) : ""}${Proximos.html()}
+    ${primera || (Deportes.activo() ? `<div class="hoy-nada"><span>Hoy no hay más partidos en tus canales</span><button class="boton" data-dias data-clave="proximos-dias">${icono("calendario")}Próximos días</button></div>` : "")}${filaEquipos() || (Deportes.activo() ? `<button class="invita" data-anadir-equipo>${icono("estrella")}<span><b>Elige tus equipos</b><small>Sus partidos saldrán los primeros, con su ficha y sus avisos</small></span></button>` : "")}
+    ${otras.join("")}${mas.length ? filaHTML({ titulo: "Más deporte en directo", items: mas }, 0) : ""}
     <div class="fila-titulo">Canales de deportes</div>${rejillaHTML("Deportes")}</div>`;
   if (mas.length) activarFilas(c, [{ items: mas }]);
   activarPartidos(c, todos);
-  Proximos.activar(c);
+  c.querySelectorAll("[data-dias]").forEach(b => { b.onclick = () => Proximos.abrir(); });
   Destacado.activar(c, destacados);
   flechasEnFilas(c);
   await activarRejilla(c, "Deportes");

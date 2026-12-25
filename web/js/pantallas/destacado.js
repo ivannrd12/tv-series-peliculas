@@ -111,13 +111,12 @@ const Destacado = {
   },
   botones(datos, d) { datos.querySelectorAll("[data-boton]").forEach(b => b.onclick = () => d.botones[+b.dataset.boton][2]()); },
   pasar(n) { const l = this.lista, k = (this.i + n + l.length) % l.length; this.mostrar(l[k], k); this.empezarReloj(); },
-  /** Con las flechas, desde sus botones: pasa a la siguiente o a la anterior y el foco sigue en ella. false: no hay más hacia ese lado. */
-  conFlechas(n) {
+  /** ▶ desde su último botón: la siguiente (de la última se vuelve a la primera) y el foco sigue en ella. ◀ no la pasa: siempre lleva al menú. */
+  conFlechas() {
     const s = $("#destacado"), fuera = this.lista[this.i]?.clave !== s?.dataset.clave;      // (en la tele puede estar enseñando otra cosa: lo elegido abajo)
-    if (!s || (n < 0 && !this.i && !fuera) || (n > 0 && this.i === this.lista.length - 1 && !fuera)) return n > 0;
-    if (fuera) { this.i = n > 0 ? 0 : this.lista.length - 1; this.mostrar(this.lista[this.i], this.i); } else this.pasar(n);
+    if (!s || (this.lista.length < 2 && !fuera)) return;
+    if (fuera) { this.i = 0; this.mostrar(this.lista[0], 0); } else this.pasar(1);
     s.querySelector("[data-boton]")?.focus({ preventScroll: true });
-    return true;
   },
   /** Pasa solo, si se está mirando: arriba del todo, sin nada encima y sin el ratón en él. */
   empezarReloj() {

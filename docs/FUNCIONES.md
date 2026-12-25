@@ -82,7 +82,7 @@ La interfaz es la misma en todos los aparatos. Lo que solo existe en algunos est
 - **Baloncesto español y europeo, balonmano, fútbol sala, rugby…**: los que echan tus canales, sacados de la guía. Sin clasificación ni
   resultados; los escudos son dibujos con los colores de cada club. Los clubes se pueden marcar como favoritos.
 - **Más deporte en directo**: motor, esquí, tenis, ciclismo, golf… con su hora y su canal.
-- **Próximos partidos** de los siete días siguientes, por días.
+- **Próximos días**: un botón junto a los partidos de hoy abre los de los siete días siguientes.
 - **Carátulas de partido en los canales**: en la guía y en las secciones ves qué partido echan en cada canal.
 - **Ficha de cada equipo**: el próximo partido, los siguientes, la clasificación de cada competición que sigues, la temporada
   en cifras, goleadores del equipo y de la liga, plantilla y su estadio. Los resultados, solo si los pides.
@@ -127,7 +127,9 @@ Todo junto en **Lo mío → Guardado**. 📱 💻
   guarda un historial.
 - **¿Por qué se corta?**: diagnóstico claro de cortes (Wi‑Fi, internet, servidor del proveedor o el propio
   canal), automático cuando el canal no va o desde el reproductor (en 💻, tecla D).
-- **Lo que no funciona**: canales, pelis y series que han fallado varias veces se ocultan o se marcan.
+- **Películas y series, por otro camino**: si su servidor no contesta, se prueba la misma en los otros de tu cuenta. Si no puede
+  ninguno, te dice por qué.
+- **Lo que no funciona**: los canales que fallan varias veces y las pelis y series que tu proveedor ha quitado se ocultan o se marcan.
 
 ## Diferencias entre aparatos
 

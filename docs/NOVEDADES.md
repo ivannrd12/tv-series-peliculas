@@ -1,5 +1,22 @@
 # Novedades
 
+## 3.23 — Películas que buscan otro camino y un menú que siempre sale
+
+- **Películas y series**: si su servidor no contesta, la app prueba al momento la misma en los otros servidores de tu cuenta.
+- **Si la cuenta aún está ocupada**, vuelve a intentarlo sola unos segundos después.
+- **Te dice por qué no se ve**: el servidor no contesta, la cuenta está en uso, el proveedor la ha quitado…
+- **Ya no se esconden títulos** por un fallo del servidor. Los que se escondieron por eso vuelven a salir.
+- **Menú de la tele**: ◀ lo saca siempre, también desde la portada, y se cierra al elegir una sección.
+- **Mando de la tele**: al volver a Inicio o a Cine las flechas ya no se quedan sin responder.
+- **Próximos partidos**: ahora son un botón pequeño en Deportes, que abre una ventana con los siete días siguientes.
+
+**Detalles**
+
+Muchos proveedores tienen los canales en unos servidores y las películas en otro: por eso pueden ir los canales y no las películas. Las
+descargas y lo que se manda a una tele por DLNA también prueban los demás servidores.
+
+En la tele, la portada se pasa con ▶ desde su último botón; de la última se vuelve a la primera. Con el menú abierto, Atrás solo lo cierra.
+
 ## 3.22 — Deportes a fondo, un mando que no se pierde y más pantalla
 
 - **Mando de la tele**: subes por el mismo camino por el que bajaste, y a la izquierda va al botón de al lado, no al menú.

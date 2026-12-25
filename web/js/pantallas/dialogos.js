@@ -38,6 +38,7 @@ function cerrarDialogo(repintar = false, sinHistoria = false) {
   const k = focoAntesDialogo?.dataset?.elegir || focoAntesDialogo?.dataset?.accion;
   const vuelta = k && $(`[data-elegir="${k}"],[data-accion="${k}"]`);
   seleccionar(vuelta || (document.contains(focoAntesDialogo) ? focoAntesDialogo : null));
+  if (conTeclado() && document.activeElement === document.body) restaurarFoco();        // (lo de antes se ha repintado mientras tanto)
   return hecho;
 }
 

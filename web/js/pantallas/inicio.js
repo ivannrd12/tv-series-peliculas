@@ -41,8 +41,8 @@ function abrirPartido(p) {
     return dialogoPrograma(p.canales[0], p.ini, p.equipos, () => reproducir(p.canales[0].c, 0, p.canales.map(x => x.c)));
   reproducir(p.canales[0].c, 0, p.canales.map(x => x.c));
 }
-const filaPartidos = (partidos, titulo = "Partidos de hoy", id = "partidos", ver = "", desde = 0) => partidos.length ? `<div class="fila-titulo">${titulo}${botonVer({ ver })}</div>
-    <div class="carril"><div class="fila partidos" id="${id}">${partidos.map((p, i) => tarjetaPartido(p, i + desde)).join("")}${botonVer({ ver }, true)}</div></div>` : "";
+const filaPartidos = (partidos, titulo = "Partidos de hoy", id = "partidos", ver = "", desde = 0, dias = false) => partidos.length ? `<div class="fila-titulo">${titulo}${dias ? Proximos.boton() : botonVer({ ver })}</div>
+    <div class="carril"><div class="fila partidos" id="${id}">${partidos.map((p, i) => tarjetaPartido(p, i + desde)).join("")}${dias ? Proximos.boton(true) : botonVer({ ver }, true)}</div></div>` : "";
 function activarPartidos(c, partidos) {
   activarEquipos(c);
   c.querySelectorAll(".partido").forEach(b => { b.partido = partidos[+b.dataset.p]; b.onclick = () => abrirPartido(b.partido); });
