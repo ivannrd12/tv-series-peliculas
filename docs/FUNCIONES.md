@@ -81,8 +81,8 @@ La interfaz es la misma en todos los aparatos. Lo que solo existe en algunos est
 - **Partidos de hoy** con escudos y el canal que los emite, también los de competiciones que no sigues.
 - **Baloncesto español y europeo, balonmano, fútbol sala, rugby…**: los que echan tus canales, sacados de la guía. Sin clasificación ni
   resultados; los escudos son dibujos con los colores de cada club. Los clubes se pueden marcar como favoritos.
-- **Más deporte en directo**: motor, esquí, tenis, ciclismo, golf… con su hora y su canal.
-- **Próximos días**: un botón junto a los partidos de hoy abre los de los siete días siguientes.
+- **Agenda**: un botón junto a los partidos de hoy abre los de hoy y los siete días siguientes: primero los de tus equipos y los que echan tus canales, y plegado, todo lo demás (Premier, NBA, NFL, otras ligas…).
+- En la agenda también está el resto del **deporte en directo** (motor, esquí, tenis, ciclismo, golf…), por deporte; lo que se está emitiendo se abre al pulsarlo.
 - **Carátulas de partido en los canales**: en la guía y en las secciones ves qué partido echan en cada canal.
 - **Ficha de cada equipo**: el próximo partido, los siguientes, la clasificación de cada competición que sigues, la temporada
   en cifras, goleadores del equipo y de la liga, plantilla y su estadio. Los resultados, solo si los pides.

@@ -96,7 +96,17 @@ mezcla idiomas, por eso `zonaCorta` entiende los dos. Si cambia cómo se lee la 
 echa la guía: `ligaDeLaGuia` traduce su nombre al código de ESPN) y, si no está, `Clubes.partido(p)` (`datos/clubes.js`) monta uno con la guía:
 lleva `propio: true`, `deporte: "club"` y escudos dibujados (`club:<id>` o `club:SIGLAS:color:color`, que `logoEquipo` convierte en SVG). Para un club
 nuevo, una línea en `TABLA_CLUBES` (el id no se puede cambiar: va en los favoritos). Se miró usar TheSportsDB para la ACB, pero su clave
-gratuita no permite una app publicada. Lo que no son partidos (motor, esquí…): `otrosDirectos()`. Otros días: `Deportes.delDia(dia)`.
+gratuita no permite una app publicada. Lo que no son partidos (motor, esquí…): `otrosDirectos()`.
+
+**Agenda** (`Agenda` en `pantallas/deportes.js`, datos en `Deportes.delDia(dia)`): junta todas las `COMPETICIONES` (se sigan o no), el resto del fútbol y la
+guía, y devuelve también qué ha faltado por cargar. Todo el fútbol de un día va en una petición (`futbolDia`, `soccer/all/scoreboard?dates=`): no trae el código de la
+liga, solo su número (`NUMERO_LIGA`; las que no están llevan liga `all`). ESPN ya no admite un rango de fechas (error 400) y apunta cada partido en el día de Nueva
+York (`diaDeESPN`), que coincide con el de aquí de 6:00 a 6:00. Una respuesta sin la lista de partidos es un error, no «no hay» (`deLaLista`). Lo que no sea de ESPN
+entra por `partidosDia(slug, dia)`.
+
+**Qué va en directo** (`repasarDirectos`, `datos/guia.js`): la guía lo marca con «DIRECTO», pero no en la Euroliga (solo en su previa) y a veces lo deja en las repeticiones.
+Se corrige al leerla, así que el resto de la app solo mira la marca. De las primeras 36 horas se guarda todo (`epg.canales`); de los 8 días siguientes, solo el deporte
+en directo (`epg.despues`, con `conDespues`).
 
 **Las diez de hoy** (`datos/diez.js`): se eligen una vez al día y se guardan con las de los siete anteriores para no repetir.
 

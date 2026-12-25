@@ -238,12 +238,15 @@ const Deportes = {
     return de(this.partidos) || de(this._prestados) || this._propios.get(+id) || this._otrosDias.get(+id)
       || (+id >= 1_600_000_000 && Catalogo.epg?.canales ? this.propios().find(p => p.id === +id) : this.deLoGuardado(+id)) || null;
   },
-  /** El de un día que se miró en la agenda antes de cerrar la app. */
+  /** El de un día que se miró en la agenda antes de cerrar la app. (Los que no están se recuerdan: se pregunta mucho por los mismos.) */
+  _sinRastro: new Set(),
   deLoGuardado(id) {
+    if (this._sinRastro.has(id)) return null;
+    this._sinRastro.add(id);
     try {
       for (const k of Object.keys(localStorage)) if (/^dep:(todo|dia):/.test(k)) {
         const texto = localStorage.getItem(k), p = texto.includes(`"id":${id},`) && JSON.parse(texto).datos.find(x => x.id === id);
-        if (p) { this._otrosDias.set(id, p); return p; }
+        if (p) { this._sinRastro.delete(id); this._otrosDias.set(id, p); return p; }
       }
     } catch (e) { /* sin almacén */ }
     return null;
@@ -484,6 +487,7 @@ const Deportes = {
     const suyo = m => this.esFavorito(m.local.id, m.deporte) || this.esFavorito(m.visit.id, m.deporte);
     const suyos = sinRepetir(listas.flat()).filter(f => f.ini >= desde && f.ini < hasta && (f.raro ? sigo[f.liga] || suyo(f) : (f.estado !== "post" && (!esHoy || f.estado === "in" || f.ini > ahora - (f.deporte === "soccer" ? 2.1 : 3) * 3600))));
     for (const f of suyos) this._otrosDias.set(f.id, f);
+    this._sinRastro.clear();
     // Lo que echan tus canales: los de ESPN, con su canal; los que ESPN no tiene (Liga Endesa, ASOBAL…), montados con la guía
     const res = new Map(suyos.map(f => [f.id, { m: f, ini: f.ini, liga: f.liga, canales: [] }])), otros = [];
     if (Catalogo.epg?.canales) {

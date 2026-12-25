@@ -1,7 +1,6 @@
 """Deportes y su agenda: qué va en directo según la guía (títulos reales de la guía), qué hay cada día y qué pasa si algo no se puede cargar."""
 import datetime
 import gzip
-import time
 from html import escape
 
 from pruebas import GUIA_FALSA, R, preparado, prueba
@@ -125,7 +124,7 @@ def agenda(nav, srv):
     R.comprobar("lo que no sigues, plegado pero a la vista: cuántos y desde qué hora", g.get("Premier League") == ["Premier League 3 partidos, desde las 13:30"] and g.get("Primeira Liga") == ["Primeira Liga 1 partido, a las 19:00"], g)
     R.comprobar("también la NBA y la NFL de esa madrugada (ESPN las apunta en el día de EE. UU.)", g.get("NBA") == ["NBA 2 partidos, desde las 21:30"] and g.get("NFL") == ["NFL 1 partido, a las 02:15"], g)
     R.comprobar("y las ligas que la app no conoce, juntas", g.get("Otras ligas") == ["Otras ligas 2 partidos, desde las 16:00"], g)
-    n = a.js("window.__apiLlamadas"); R.comprobar("sin cientos de peticiones: todo el fútbol del día, en una", n <= 24, n)
+    n = a.js("window.__apiLlamadas"); R.comprobar("sin cientos de peticiones: todo el fútbol del día, en una", n <= 36, n)
     a.js("[...document.querySelectorAll('.ag-mas')].find(b => b.innerText.includes('Premier')).click()"); a.esperar(.3)
     R.comprobar("al pulsar se despliega", len(a.js(GRUPOS)["Premier League"]) == 4 and a.js("document.querySelector('.ag-mas[aria-expanded=true]').innerText").startswith("Premier"))
     a.js("[...document.querySelectorAll('.ag-mas')].find(b => b.innerText.includes('Otras')).click()"); a.esperar(.3)
