@@ -138,7 +138,7 @@ window.mostrarAvisoDentro = a => {
   d.innerHTML = `${a.logos ? `<span class="av-img">${a.logos.map(l => `<img src="${esc(l)}" alt="" onerror="this.remove()">`).join("")}</span>` : ""}<b>${esc(a.titulo)}</b><small>${esc(a.texto)}</small>
     <div class="botones"><button class="boton" data-cerrar>Cerrar</button>${a.clave || a.partido ? `<button class="boton primario" data-ver>${a.clave ? icono("play") + "Ver ahora" : "Ver la ficha"}</button>` : ""}</div>`;
   document.body.appendChild(d);
-  const quitar = () => { d.remove(); restaurarFoco(); };
+  const quitar = () => { d.remove(); if (conTeclado()) restaurarFoco(); };
   d.querySelector("[data-cerrar]").onclick = quitar;
   const v = d.querySelector("[data-ver]");
   if (v) v.onclick = () => { d.remove(); if (a.clave) reproducir(a.clave, 0); else ir("#/partido/" + a.partido); };

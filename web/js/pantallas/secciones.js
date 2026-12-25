@@ -81,7 +81,7 @@ async function activarRejilla(c, nombre) {
 /** Primera tanda y, al acercarse al final, las siguientes (scroll infinito). */
 async function llenarRejilla(c) {
   estado.vigia?.disconnect();
-  estado.vigia = new IntersectionObserver(e => { if (e[0].isIntersecting) cargarItems(false); },
+  estado.vigia = new IntersectionObserver(e => { if (e.at(-1).isIntersecting) cargarItems(false); },      // (el último aviso: en una tele lenta llegan varios juntos, y con el primero no se cargaba nunca más)
     { root: modoTele() ? null : c, rootMargin: "800px" });   // en la tele se desplaza la página entera
   estado.vigia.observe($("#mas"));
   await cargarItems(true, true);
@@ -100,7 +100,7 @@ async function refrescarLista() {
   await cargarItems(true);
   while (estado.items.length < Math.min(cuantos, estado.total)) { const n = estado.items.length; await cargarItems(false); if (estado.items.length === n) break; }
   await volverAlSitio(s);
-  if (conTeclado()) restaurarFoco(true);
+  if (conTeclado()) volverALoElegido(s);
 }
 
 /** reiniciar: desde el principio (filtro u orden nuevos). quieta: sin subir arriba (la pantalla se acaba de pintar). */

@@ -98,10 +98,13 @@ async function mostrarGuia() {
     if (canal) return ir("#/guia/" + encodeURIComponent(canal.dataset.canal));
     abrirDesdeGuia(e, claves);
   };
-  if (!$("#mas")) return;                                    // ya están todos los canales
-  estado.vigia = new IntersectionObserver(e => { if (e[0].isIntersecting && hechas < lista.length) pintar(); },
+  estado.vigia?.disconnect();
+  estado.pintarMas = () => hechas < lista.length && filas.isConnected && (pintar(), true);      // (teclado.js y al volver al mismo sitio)
+  const mas = $("#mas");
+  if (!mas) return;                                    // ya están todos los canales
+  estado.vigia = new IntersectionObserver((e, v) => { if (e.at(-1).isIntersecting && estado.pintarMas()) { v.unobserve(mas); v.observe(mas); } },      // volver a mirarlo: si sigue a la vista, más
     { root: modoTele() ? null : c, rootMargin: "600px" });
-  estado.vigia.observe($("#mas"));
+  estado.vigia.observe(mas);
 }
 
 /** Tele y ordenador: arriba, qué es lo seleccionado (o lo que hay bajo el ratón), con su foto y de qué va. */
