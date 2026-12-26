@@ -26,6 +26,17 @@ const EN_ESCRITORIO = EN_APP && !!Nativo.escritorio;   // app de Windows / Linux
 // En la app los huecos de las barras del sistema ya los deja Android: la web no reserva otros
 if (EN_APP) document.documentElement.classList.add("en-app");
 
+// El almacén de la app tiene un tope (unos 5 MB). Si se llena, los partidos guardados («dep:…», que se vuelven a bajar solos) dejan
+// sitio: si no, dejarían de guardarse los ajustes, el orden elegido, lo que no funciona…
+const guardarEnAlmacen = Storage.prototype.setItem;
+Storage.prototype.setItem = function (k, v) {
+  try { guardarEnAlmacen.call(this, k, v); } catch (e) {
+    if (this !== localStorage || String(k).startsWith("dep:")) throw e;             // (deportes.js ya se arregla solo)
+    for (const x of Object.keys(localStorage)) if (/^dep:(?!temp:)/.test(x)) localStorage.removeItem(x);
+    guardarEnAlmacen.call(this, k, v);
+  }
+};
+
 // Para probar en un navegador como si fuera la tele: ?tele=1 (y ?tele=0 para quitarlo)
 if (/[?&]tele=1/.test(location.search)) localStorage.setItem("tele", "1");
 if (/[?&]tele=0/.test(location.search)) localStorage.removeItem("tele");

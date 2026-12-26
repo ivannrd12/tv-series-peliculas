@@ -26,7 +26,7 @@ function mostrarAvisos() {
         : `<p class="nota-menu">${programas.length || (Avisos.algoDeEquipos() && equipos.length) ? "Nada en los próximos días." : "Elige abajo de qué quieres que te avise. Suena aunque la app esté cerrada."}</p>`}</section>
     ${Deportes.activo() ? `<section><div class="fila-titulo">${icono("deportes")} Tus equipos</div>
       <div class="av-equipos">${equipos.map((e, i) => { const si = !Avisos.callado(e);
-        return `<button class="av-equipo ${si ? "si" : ""}" data-eq="${i}" aria-pressed="${si}" title="${si ? "Dejar de avisar" : "Avisar"} de ${esc(e.n)}">${escudo(e)}<span>${esc(e.n)}</span>${icono(si ? "campana" : "campana_no")}</button>`; }).join("")}
+        return `<button class="av-equipo ${si ? "si" : ""}" data-eq="${i}" aria-pressed="${si}" title="${si ? "Dejar de avisar" : "Avisar"} de ${esc(e.n)}">${escudo(e)}<span>${esc(e.n)}${suDeporte(e, equipos)}</span>${icono(si ? "campana" : "campana_no")}</button>`; }).join("")}
         <button class="av-equipo" data-anadir>${icono("mas")}<span>${equipos.length ? "Otro equipo" : "Elegir equipos"}</span></button></div>
       <div class="aj-lista">${Avisos.QUE.filter(([k]) => conGoles || k === "avisoPartido").map(([k, t, s]) => inter(k, t, s, V[k])).join("")}
         <button class="aj-fila" data-antes><span class="txt"><b>Con cuánta antelación</b><small>Para partidos y programas</small></span><span class="valor">${OPCIONES_AJUSTES.avisoAntes.find(x => x[0] === (V.avisoAntes ?? 10))?.[1] || ""}</span><span class="flecha-der">›</span></button></div>

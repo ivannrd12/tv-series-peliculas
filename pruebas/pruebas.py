@@ -1004,7 +1004,7 @@ def otros_deportes(nav, srv):
     a.js("""(() => { const dep = Catalogo.items.filter(i => i.d && i.t === 'Deportes');
       Catalogo.epg.canales[dep[1].c] = [[0, 230, 'Otro'], [230, 380, 'NBA: Golden State-Phoenix Suns']];
       window.__iniNba2 = Catalogo.epg.base + 240 * 60;
-      const ayer = new Date(Date.now() - 864e5); window.__nbaDiaUS = `${ayer.getFullYear()}${String(ayer.getMonth() + 1).padStart(2, '0')}${String(ayer.getDate()).padStart(2, '0')}`;
+      window.__nbaDiaUS = diaDeESPN(window.__iniNba2).replace(/-/g, '');
       Object.keys(localStorage).filter(k => k.startsWith('dep:dia:nba:')).forEach(k => localStorage.removeItem(k)); Deportes._mem = {}; })()""")
     a.js("renovarDeportes()"); a.esperar(1.2)
     canal2 = a.js("Catalogo.items.filter(i => i.d && i.t === 'Deportes')[1].c")

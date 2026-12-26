@@ -60,9 +60,9 @@ async function mostrarEquipo(clave) {
   const liga = d.comps.find(k => k.fila && !/^(uefa|conmebol|fifa)\./.test(k.slug)) || d.comps.find(k => k.fila) || d.comps[0];
   $("#titulo").textContent = e.n;
   const lado = x => `<img src="${esc(logoEquipo(x))}" alt="" onerror="this.remove()"><span>${esc(x.n)}</span>`;
-  const fecha = (ini, conHora = true) => { const x = new Date(ini * 1000), dia = x.toDateString();
+  const fecha = ({ ini, sinHora }, conHora = true) => { const x = new Date(ini * 1000), dia = x.toDateString();
     return (dia === new Date().toDateString() ? "Hoy" : dia === new Date(Date.now() + 864e5).toDateString() ? "Mañana"
-      : x.toLocaleDateString("es-ES", { weekday: "short", day: "numeric", month: "short" })) + (conHora ? ", " + hora(ini) : ""); };
+      : x.toLocaleDateString("es-ES", { weekday: "short", day: "numeric", month: "short" })) + (conHora ? ", " + horaDe({ ini, sinHora }) : ""); };
   const clasificacion = k => {
     const contexto = !k.fila ? "" : futbol ? contextoEquipo(k.tabla, k.fila).map(t => `<span>${esc(t)}</span>`).join("")
       : `<span>${k.fila.pos}.º${k.fila.grupo ? " " + esc(k.fila.grupo) : ""}, ${k.fila.g}-${k.fila.p}</span>`;
@@ -70,15 +70,15 @@ async function mostrarEquipo(clave) {
   };
   const conTabla = [liga, ...d.comps.filter(k => k !== liga)].filter(k => k.fila);
   const proximo = p => { const canales = Deportes.partido(p.id) ? Deportes.canalesDe(p.id) : [];
-    return `<button class="eq-partido" data-p="${p.id}" ${Deportes.partido(p.id) ? "" : "disabled"}><small>${fecha(p.ini)}, ${esc(p.comp)}${canales.length ? ` en <b>${esc(canales[0].n)}</b>` : ""}</small>
+    return `<button class="eq-partido" data-p="${p.id}" ${Deportes.partido(p.id) ? "" : "disabled"}><small>${fecha(p)}, ${esc(p.comp)}${canales.length ? ` en <b>${esc(canales[0].n)}</b>` : ""}</small>
       <span class="eq-lados">${lado(p.local)}<i>–</i>${lado(p.visit)}</span></button>`; };
   const [primero, ...resto] = d.proximos;
   const cartel = p => {
     const f = Deportes.partido(p.id), canales = f ? Deportes.canalesDe(p.id) : [], falta = p.ini - Date.now() / 1000;
     const puesto = x => { const r = p.liga === liga.slug && liga.tabla?.find(y => y.id === x.id); return r ? (futbol ? `${r.pos}.º, ${r.pts} pts` : `${r.pos}.º, ${r.g}-${r.p}`) : ""; };
     const eq = x => `<div class="eq-px"><img src="${esc(logoEquipo(x))}" alt="" onerror="this.style.visibility='hidden'"><b>${esc(x.n)}</b><small>${puesto(x)}</small></div>`;
-    return `<div class="eq-cartel">${eq(p.local)}<div class="eq-cuando"><small>${esc(p.comp)}</small><b>${falta > 0 ? fecha(p.ini).replace(/, (?=\d+:)/, "<br>") : "● En directo"}</b>
-        ${falta > 0 && falta < 7 * 864e2 ? `<small>Empieza en ${duracionTexto(falta)}</small>` : ""}</div>${eq(p.visit)}</div>
+    return `<div class="eq-cartel">${eq(p.local)}<div class="eq-cuando"><small>${esc(p.comp)}</small><b>${falta > 0 ? fecha(p).replace(/, (?=\d+:|sin hora)/, "<br>") : "● En directo"}</b>
+        ${!p.sinHora && falta > 0 && falta < 7 * 864e2 ? `<small>Empieza en ${duracionTexto(falta)}</small>` : ""}</div>${eq(p.visit)}</div>
       <div class="eq-acciones">${canales.slice(0, 2).map(k => `<button class="boton" data-ver="${esc(k.c)}">${icono("play")} ${falta > 0 ? "" : "Ver en "}${esc(k.n)}</button>`).join("")}
         ${f ? `<button class="boton" data-p="${p.id}">${icono("deportes")} Ficha del partido</button>` : ""}</div>
       <div id="eq-antes"></div>`;
@@ -155,7 +155,7 @@ async function mostrarEquipo(clave) {
       if (s) $("#eq-ver-res").onclick = () => {
         poner("#eq-resultados", `<ul class="fp-h2h">${jugados.map(p => { const [a, b] = p.goles, mio = p.local.id === id ? a - b : b - a;
           const eq = (x, gana) => `<span class="fp-h2h-eq ${gana ? "gana" : ""}"><img src="${esc(logoEquipo(x))}" alt="" onerror="this.remove()">${esc(x.n)}</span>`;
-          return `<li><small><i class="eq-res r-${mio > 0 ? "W" : mio < 0 ? "L" : "D"}"></i>${fecha(p.ini, false)}, ${esc(p.comp)}</small>
+          return `<li><small><i class="eq-res r-${mio > 0 ? "W" : mio < 0 ? "L" : "D"}"></i>${fecha(p, false)}, ${esc(p.comp)}</small>
             <div>${eq(p.local, a > b)}<b class="fp-marcador">${a} – ${b}</b>${eq(p.visit, b > a)}</div></li>`; }).join("")}</ul>`);
         const r = $("#eq-resultados"); r.tabIndex = 0; if (conTeclado()) seleccionar(r);
       };

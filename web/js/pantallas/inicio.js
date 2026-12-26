@@ -19,20 +19,20 @@ Eventos.escuchar("guia", () => { if (enPortada()) repintarSinMover(() => mostrar
 
 /** La tarjeta de un partido: el duelo si hay datos (colores y escudos); si no, los nombres en un bloque de color. */
 function tarjetaPartido(p, i) {
-  const enJuego = p.ini <= Date.now() / 1000, m = p.m, mas = p.canales.length > 1 ? ` y ${p.canales.length - 1} más` : "", canal = p.canales[0]?.n || "";
-  if (m) return `<button class="partido ${enJuego ? "en-juego" : ""} ${m.fav ? "favorito" : ""}" data-p="${i}" data-clave="partido:${m.id}" aria-label="${esc(`${m.local.n} – ${m.visit.n}, ${enJuego ? "en directo" : hora(p.ini)}${canal ? ", " + canal : ""}`)}">${duelo({ ...m, ini: p.ini, enJuego }, { canal, mas })}</button>`;
+  const m = p.m, enJuego = p.ini <= Date.now() / 1000 && !m?.raro, mas = p.canales.length > 1 ? ` y ${p.canales.length - 1} más` : "", canal = p.canales[0]?.n || "";
+  if (m) return `<button class="partido ${enJuego ? "en-juego" : ""} ${m.fav ? "favorito" : ""}" data-p="${i}" data-clave="partido:${m.id}" aria-label="${esc(`${m.local.n} – ${m.visit.n}, ${m.raro || (enJuego ? "en directo" : hora(p.ini))}${canal ? ", " + canal : ""}`)}">${duelo({ ...m, ini: p.ini, enJuego }, { canal, mas })}</button>`;
   const [a, b] = p.equipos.split(SEPARA_EQUIPOS), color = Color.deNombre(p.competicion || p.equipos);
   return `<button class="partido ${enJuego ? "en-juego" : ""}" data-p="${i}" data-clave="partido:${esc(p.equipos)}"><div class="caja duelo sin-datos" style="--c1:${color};--c2:${Color.deNombre(b || a)}">
     <span class="lado izq"><b>${esc(a)}</b></span><span class="vs">${enJuego ? `<i class="directo">En directo</i>` : hora(p.ini)}</span><span class="lado der"><b>${esc(b || "")}</b></span>
     <span class="d-pie"><small class="d-donde">${esc([diaSiNoHoy(p.ini), canal].filter(Boolean).join(", "))}${mas}</small></span></div></button>`;
 }
 
-/** Partidos de hoy: con datos de deportes, sus escudos; los de tus equipos, primero. */
+/** Partidos de hoy: con datos de deportes, sus escudos; los de tus equipos, primero. (Los que ya han acabado, no, aunque al canal le quede un rato.) */
 function partidosConDatos() {
   return partidosDeHoy().map(p => {
     const f = Deportes.emparejar(p);
-    return f ? { ...p, m: { ...f, fav: Deportes.esFavorito(f.local.id, f.deporte) || Deportes.esFavorito(f.visit.id, f.deporte) } } : p;
-  }).sort((a, b) => (b.m?.fav ? 1 : 0) - (a.m?.fav ? 1 : 0) || a.ini - b.ini);
+    return f && f.estado === "post" && !f.raro ? null : f ? { ...p, m: { ...f, fav: Deportes.esFavorito(f.local.id, f.deporte) || Deportes.esFavorito(f.visit.id, f.deporte) } } : p;
+  }).filter(Boolean).sort((a, b) => (b.m?.fav ? 1 : 0) - (a.m?.fav ? 1 : 0) || a.ini - b.ini);
 }
 /** Partido: con datos de fútbol, su ficha; si no, si ya ha empezado se abre (con sus canales para cambiar con ▲ ▼) y si no, se dice la hora. */
 function abrirPartido(p) {

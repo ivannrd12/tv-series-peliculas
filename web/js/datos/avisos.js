@@ -85,7 +85,7 @@ const Avisos = {
   /** Los partidos de los que hay que avisar en los próximos días: [{...partido, motivo}] (deEquipos: descargados antes). */
   deEquipos: [],
   partidos() {
-    const res = new Map(), ahora = Date.now() / 1000, meter = (p, motivo) => { if (p.ini > ahora - 2 * 3600 && p.estado !== "post" && !res.has(p.id) && ![...res.values()].some(x => mismoDuelo(x, p))) res.set(p.id, { ...p, motivo }); };
+    const res = new Map(), ahora = Date.now() / 1000, meter = (p, motivo) => { if (!p.sinHora && !p.raro && p.ini > ahora - 2 * 3600 && p.estado !== "post" && !res.has(p.id) && ![...res.values()].some(x => mismoDuelo(x, p))) res.set(p.id, { ...p, motivo }); };
     const hoy = id => Deportes.partidos.find(p => p.id === id);           // (los de hoy y mañana llevan la hora más al día)
     if (Ajustes.valores.avisoPartido && Deportes.activo()) {
       const suyos = this.equipos(), de = p => suyos.find(e => e.dep === (p.deporte || "soccer") && (e.id === p.local.id || e.id === p.visit.id));

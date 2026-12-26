@@ -57,7 +57,11 @@ const Filtros = {
       dlg.querySelectorAll("[data-v]").forEach(b => { b.onclick = async () => { await cerrarDialogo(); const v = reales[+b.dataset.v][0]; if (v !== f.valor) f.elegir(v); }; });
       dlg.addEventListener("keydown", e => { if (e.key === "Enter" && e.repeat) e.preventDefault(); });      // el OK con el que se ha abierto, aún sin soltar
       if (largo && !modoTele()) this.conBusqueda(dlg);
-      if (junto) this.colocar(dlg, boton);
+      if (junto) {
+        this.colocar(dlg, boton);
+        const mover = () => { if (!boton.isConnected || this.hoja()) cerrarDialogo(); else this.colocar(dlg, boton); };       // al cambiar el tamaño de la ventana, sigue a su botón
+        addEventListener("resize", mover); dlg.parentElement.alCerrar = () => removeEventListener("resize", mover);
+      }
       dlg.querySelector(".activa")?.scrollIntoView({ block: "center" });
     }, ".dlg-opcion.activa", `selector ${junto ? "menu-ctx" : ""} ${reales.length > 24 ? "cols3" : reales.length > 9 ? "cols2" : ""}`);
   },
@@ -79,6 +83,7 @@ const Filtros = {
 
   /** Ordenador: debajo del botón (o encima, si abajo no hay sitio), sin salirse de la ventana. */
   colocar(dlg, boton) {
+    dlg.style.top = dlg.style.bottom = "";
     dlg.parentElement.classList.add("junto");
     const r = (boton.closest(".filtro") || boton).getBoundingClientRect(), abajo = innerHeight - r.bottom - 18, arriba = r.top - 18, encima = abajo < 320 && arriba > abajo;
     dlg.style.maxHeight = Math.min(560, encima ? arriba : abajo) + "px";

@@ -59,8 +59,6 @@ const deporteDe = slug => COMPETICIONES[slug]?.[3] || "soccer";
  *  el 83 en LaLiga y en Champions), pero en baloncesto NBA, WNBA y NCAA repiten números para equipos distintos. */
 /** Las de baloncesto.js van con los clubes de clubes.js ("club"). */
 const familiaDe = slug => Baloncesto.tiene(slug) ? "club" : ({ wnba: "wnba", "mens-college-basketball": "ncaa", "college-football": "ncaaf" })[slug] || deporteDe(slug);
-/** Los que se juegan de madrugada en España: ESPN los apunta en el día de EE. UU., que es el de antes. */
-const deMadrugada = slug => (!esFutbol(slug) && !Baloncesto.tiene(slug)) || /^(usa|mex|arg|bra|conmebol)\./.test(slug);
 const esFutbol = slug => deporteDe(slug) === "soccer";
 const POR_DEFECTO = ["esp.1", "esp.2", "esp.copa_del_rey", "esp.super_cup", "uefa.champions", "uefa.europa", "uefa.europa.conf", "acb"];
 /** Qué deporte es, como lo dice la guía (deporteGuia); "" si no hay con qué comparar. */
@@ -457,9 +455,9 @@ const Deportes = {
   _otrosDias: new Map(),                         // los de los días que se han mirado en la agenda
   async actualizar() {
     if (!this.activo()) { this._todos = []; this._prestados = []; return this.repartir(); }
-    const [ayer, hoy, manana] = [-1, 0, 1].map(n => hoyTexto(new Date(Date.now() + n * 864e5)));
-    const listas = await Promise.all(Object.keys(this.competiciones()).flatMap(slug =>
-      (deMadrugada(slug) ? [ayer, hoy, manana] : [hoy, manana]).map(d => this.partidosDia(slug, d).catch(() => []))));
+    // Desde lo que aún puede estar jugándose (a las 00:20, el partido de anoche) hasta la madrugada de pasado mañana, en días de ESPN
+    const dias = diasDeESPN(Date.now() / 1000 - 4 * 3600, finDeHoy() + 24 * 3600);
+    const listas = await Promise.all(Object.keys(this.competiciones()).flatMap(slug => dias.map(d => this.partidosDia(slug, d).catch(() => []))));
     this._todos = sinRepetir(listas.flat());
     this.repartir();
     await this.pedirPrestados();
@@ -476,8 +474,7 @@ const Deportes = {
       const slug = ligaDeLaGuia(p.competicion, p.que);
       if (deporteGuia(p.competicion, p.que) === "futbol") { if (!sigo[slug]) futbol.add(diaDeESPN(p.ini)); continue; }
       if (!slug || sigo[slug] || this.noExiste(slug)) continue;
-      pedir.add(slug + "|" + hoyTexto(new Date(p.ini * 1000)));
-      if (deMadrugada(slug)) pedir.add(slug + "|" + hoyTexto(new Date((p.ini - 12 * 3600) * 1000)));
+      pedir.add(slug + "|" + diaDeESPN(p.ini));
     }
     const listas = await Promise.all([...[...futbol].map(d => this.futbolDia(d, 3 * 3600e3)), ...[...pedir].slice(0, 24).map(k => this.partidosDia(...k.split("|")))].map(l => l.catch(() => [])));
     const antes = this._prestados.length;
@@ -500,7 +497,7 @@ const Deportes = {
    */
   async delDia(dia) {
     const d0 = new Date(dia + "T06:00:00"), d1 = new Date(d0), ahora = Date.now() / 1000, esHoy = dia === hoyTexto(); d1.setDate(d1.getDate() + 1);
-    const desde = esHoy ? Math.min(d0 / 1000, ahora - 4 * 3600) : d0 / 1000, hasta = d1 / 1000, dias = [...new Set([diaDeESPN(desde), diaDeESPN(hasta - 1)])];
+    const desde = esHoy ? Math.min(d0 / 1000, ahora - 4 * 3600) : d0 / 1000, hasta = d1 / 1000, dias = diasDeESPN(desde, hasta);
     const sigo = this.competiciones(), faltan = new Set();
     let bien = 0;
     const de = slug => dias.map(d => this.partidosDia(slug, d).then(l => { bien++; return l; }, () => { faltan.add(COMPETICIONES[slug]?.[0] || slug); return []; }));
@@ -508,14 +505,16 @@ const Deportes = {
     const futbol = Promise.all(dias.map(d => this.futbolDia(d))).then(l => { bien++; return l; }, () => { faltan.add("otras ligas de fútbol"); return Promise.all(Object.keys(sigo).filter(esFutbol).flatMap(de)); });
     const listas = !this.activo() ? [] : (await Promise.all([futbol, Promise.all(Object.keys(COMPETICIONES).filter(s => !esFutbol(s) && !this.noExiste(s)).flatMap(de))])).flat();
     const suyo = m => this.esFavorito(m.local.id, m.deporte) || this.esFavorito(m.visit.id, m.deporte);
-    const suyos = sinRepetir(listas.flat()).filter(f => f.ini >= desde && f.ini < hasta && (f.raro ? sigo[f.liga] || suyo(f) : (f.estado !== "post" && (!esHoy || f.estado === "in" || f.ini > ahora - (f.deporte === "soccer" ? 2.1 : 3) * 3600))));
+    const suyos = sinRepetir(listas.flat()).filter(f => f.ini >= desde && f.ini < hasta && (f.raro ? sigo[f.liga] || suyo(f) : (f.estado !== "post" && (!esHoy || f.ini > ahora - (f.deporte === "soccer" ? 2.1 : 3) * 3600 * (f.estado === "in" ? 1.7 : 1)))));      // («en juego» en unos datos de hace horas, sin internet, ya no lo está)
     for (const f of suyos) this._otrosDias.set(f.id, f);
     this._sinRastro.clear();
     // Lo que echan tus canales: los de ESPN, con su canal; los que ESPN no tiene (Liga Endesa, ASOBAL…), montados con la guía
     const res = new Map(suyos.map(f => [f.id, { m: f, ini: f.ini, liga: f.liga, canales: [] }])), otros = [];
     if (Catalogo.epg?.canales) {
       for (const p of esHoy ? partidosDeHoy() : partidosDeLaGuia(desde, hasta).filter(x => x.ini >= desde)) {
-        const f = this.activo() && (elDeLaGuia(suyos, p) || this.emparejar(p));
+        let f = this.activo() && (elDeLaGuia(suyos, p) || this.emparejar(p));
+        if (f?.estado === "post" && !f.raro) continue;                // ha acabado, aunque al canal le quede un rato
+        if (f?.sinHora) { f = { ...f, ini: p.ini }; delete f.sinHora; this._otrosDias.set(f.id, f); }      // la hora la sabe la guía
         if (f) res.set(f.id, { m: f, ini: f.ini, liga: f.propio ? ligaDeLaGuia(p.competicion, p.que) || f.liga : f.liga, canales: p.canales });
         else otros.push({ canales: p.canales, ini: p.ini, fin: p.fin, t: p.equipos.replace(SEPARA_EQUIPOS, " – "), sub: p.competicion || p.fase, que: familiaDeporte(p.que, p.competicion) || "Otros deportes" });
       }
@@ -573,7 +572,7 @@ const Deportes = {
     if (this.activo() && Catalogo.epg?.canales) for (const p of partidosDeHoy()) {
       if (p.ini > ahora + 3 * 3600) continue;
       const f = this.emparejar(p);
-      if (!f) continue;
+      if (!f || f.raro) continue;                                     // (aplazado: el canal echará otra cosa)
       const x = { ...f, enJuego: p.ini <= ahora, fav: this.esFavorito(f.local.id, f.deporte) || this.esFavorito(f.visit.id, f.deporte) };
       for (const c of p.canales) if (!m.has(c.c)) m.set(c.c, x);
     }
@@ -634,10 +633,22 @@ const RAROS = { STATUS_POSTPONED: "Aplazado", STATUS_CANCELED: "Cancelado", STAT
 /** Los partidos de una respuesta. Sin la lista (un error que llega como si estuviera bien) no es «no hay partidos»: que no se guarde. */
 function deLaLista(j) { if (!Array.isArray(j?.events)) throw new Error("los datos de deportes han llegado mal"); return j.events; }
 /** El día en que ESPN apunta un partido: el de Nueva York. De 6:00 a 6:00 de España casi siempre es uno solo (no, en las semanas en que cambia la hora allí y aquí aún no). */
+let RELOJ_ESPN = null;
 function diaDeESPN(t) {
-  try { const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date(t * 1000)).map(x => [x.type, x.value])); return `${p.year}-${p.month}-${p.day}`; }
+  try { const p = Object.fromEntries((RELOJ_ESPN ||= new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" })).formatToParts(new Date(t * 1000)).map(x => [x.type, x.value])); return `${p.year}-${p.month}-${p.day}`; }
   catch (e) { return hoyTexto(new Date((t - 6 * 3600) * 1000)); }
 }
+
+/** Los días de ESPN que hay que mirar para ver lo que se juega entre dos horas (segundos), esté donde esté el aparato. */
+function diasDeESPN(desde, hasta) {
+  const l = new Set();
+  for (let t = desde; t < hasta; t += 12 * 3600) l.add(diaDeESPN(t));
+  return [...l.add(diaDeESPN(hasta - 1))];
+}
+/** Los que aún no tienen hora vienen a medianoche de Nueva York, que aquí puede ser el día de antes: se dejan al final de su día. */
+const alFinalDelDia = t => new Date(diaDeESPN(t) + "T23:59:00") / 1000;
+/** "21:00", o «sin hora». */
+const horaDe = f => f.sinHora ? "sin hora" : hora(f.ini);
 
 /** Un partido de ESPN → { id, ini, estado ("pre" | "in" | "post"), liga, comp, ronda, local, visit, goles, min } */
 function espnPartido(e, slug) {
@@ -651,7 +662,8 @@ function espnPartido(e, slug) {
     return { id: +t.id || 0, n, a, l: t.logo || t.logos?.[0]?.href || "", g: +(x.score?.value ?? x.score) || 0, co: t.color || "", co2: t.alternateColor || "" }; };
   const l = eq("home"), v = eq("away");
   const raro = RAROS[e.status?.type?.name];                                    // (aplazado: ESPN lo da como acabado)
-  return { id: +e.id, ini: Math.round(new Date(e.date) / 1000), estado: e.status?.type?.state || "pre", ...(raro ? { raro } : {}), ...(c.timeValid === false ? { sinHora: 1 } : {}),
+  const ini = Math.round(new Date(e.date) / 1000), sinHora = c.timeValid === false && !raro && (e.status?.type?.state || "pre") === "pre";
+  return { id: +e.id, ini: sinHora ? alFinalDelDia(ini) : ini, estado: e.status?.type?.state || "pre", ...(raro ? { raro } : {}), ...(sinHora ? { sinHora: 1 } : {}),
     liga: slug, deporte: familiaDe(slug), comp: COMPETICIONES[slug]?.[0] || c.altGameNote?.split(",")[0] || e.season?.name || "Otras ligas", ronda: e.season?.slug || "",
     local: { id: l.id, n: l.n, a: l.a, l: l.l, co: l.co, co2: l.co2 }, visit: { id: v.id, n: v.n, a: v.a, l: v.l, co: v.co, co2: v.co2 }, goles: [l.g, v.g], min: e.status?.displayClock || "" };
 }
@@ -777,7 +789,7 @@ const ALIAS_API_EQUIPOS = { "atletico madrid": ["atleti"], "athletic club": ["at
  *  hora más parecida) o, si un nombre lo escriben de otra forma («Al Nasser» y «Al Nassr»), por el otro, la misma competición y la hora justa. Y el mismo
  *  deporte: el Real Madrid – Valencia de fútbol y el de baloncesto pueden ser la misma tarde. */
 function elDeLaGuia(lista, p) {
-  const texto = normalizar(p.equipos), juego = deporteGuia(p.competicion, p.que), dif = x => Math.abs(x.ini - p.ini), slug = ligaDeLaGuia(p.competicion, p.que);
+  const texto = normalizar(p.equipos), juego = deporteGuia(p.competicion, p.que), dif = x => x.sinHora ? (diaDeESPN(x.ini) === diaDeESPN(p.ini) ? 80 * 60 : 1e9) : Math.abs(x.ini - p.ini), slug = ligaDeLaGuia(p.competicion, p.que);
   // (los de baloncesto.js, con los nombres enteros —«Barcelona Atlètic» es otro equipo— y no los de la femenina)
   const nombres = p.equipos.split(SEPARA_EQUIPOS).map(x => x.trim()).filter(Boolean), otro = OTRO_EQUIPO.test(normalizar(p.competicion));
   const esta = (x, eq) => x.deporte === "club" ? !otro && nombres.some(n => Clubes.esEste(eq, n)) : equipoEn(eq, texto);

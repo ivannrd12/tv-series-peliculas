@@ -76,8 +76,8 @@ const coloresDuelo = m => { const a = colorEquipo(m.local.co, m.local.co2), b = 
  */
 function duelo(m, { canal = "", logo = "", fav = false, caido = false, mas = "" } = {}) {
   const lado = (e, c) => `<span class="lado ${c}">${Img.html(logoEquipo(e), "escudo", `loading="lazy"`)}<b>${esc(e.n)}</b></span>`;
-  return `<div class="caja duelo ${m.enJuego ? "en-juego" : ""}" style="${coloresDuelo(m)}">
-      ${lado(m.local, "izq")}<span class="vs">${m.enJuego ? `<i class="directo">En directo</i>` : hora(m.ini)}</span>${lado(m.visit, "der")}
+  return `<div class="caja duelo ${m.enJuego && !m.raro ? "en-juego" : ""}" style="${coloresDuelo(m)}">
+      ${lado(m.local, "izq")}<span class="vs">${m.raro ? `<b class="px-raro">${esc(m.raro)}</b>` : m.enJuego ? `<i class="directo">En directo</i>` : hora(m.ini)}</span>${lado(m.visit, "der")}
       <span class="d-pie">${logoLiga(m.liga) ? `<img class="comp" loading="lazy" src="${esc(logoLiga(m.liga))}" alt="" onerror="this.remove()">` : ""}<small class="d-donde">${esc([diaSiNoHoy(m.ini), canal].filter(Boolean).join(", "))}${mas}</small>
         ${logo ? Img.html(logo, "logo-canal", `loading="lazy"`) : ""}</span>
       ${m.fav || fav ? `<span class="fav">${icono("estrella_llena")}</span>` : ""}${caido ? `<span class="caido">No funciona</span>` : ""}

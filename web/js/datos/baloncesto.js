@@ -79,7 +79,8 @@ const Baloncesto = {
     const [id, ini, estado, jornada, l, v, gl, gv, fase] = p, eq = i => { const e = t.eq[i], c = Clubes.porId.get(e.id); return { id: e.id, n: c?.n || e.n, a: e.a, l: "club:" + e.id, co: c?.co || e.co, co2: c?.co2 || e.co2, juego: "baloncesto" }; };
     return { id, ini, estado, liga: slug, deporte: "club", juego: "baloncesto", comp: COMPETICIONES[slug][0], ronda: jornada ? `regular-season ${jornada}` : fase || "", local: eq(l), visit: eq(v), goles: [gl, gv], min: "" };
   },
-  async partidosDia(slug, dia) { const t = await this.temporada(slug); return t.p.filter(p => hoyTexto(new Date(p[1] * 1000)) === dia).map(p => this.partido(slug, t, p)); },
+  /** Los de un día, contado como los de ESPN (el de Nueva York): así vale igual desde cualquier sitio. */
+  async partidosDia(slug, dia) { const t = await this.temporada(slug), mitad = Date.parse(dia + "T17:00:00Z") / 1000; return t.p.filter(p => Math.abs(p[1] - mitad) < 86400 && diaDeESPN(p[1]) === dia).map(p => this.partido(slug, t, p)); },
   async clasificacion(slug) { return tablaBaloncesto(await this.temporada(slug), slug); },
   /** Los equipos: los de la temporada o, sin red, los que dice la tabla de clubes. */
   async equiposLiga(slug) {

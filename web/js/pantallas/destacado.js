@@ -39,14 +39,14 @@ const Destacado = {
       botones: [v.p || !serie ? ["play", v.p ? "Seguir" : "Ver", () => reproducir(v.c, -1)] : ["play", "Ver episodios", ficha], v.p || !serie ? ["ficha", "Ficha", ficha] : null].filter(Boolean) };
   },
   elegir({ partidos = [], seguir = [], ahora = [], nuevo = [] }) {
-    const suyo = partidos.find(p => p.m?.fav);
+    const suyo = partidos.find(p => p.m?.fav && !p.m.raro);
     const manana = !suyo && Deportes.activo() ? this.deManana() : null;
     return [suyo && this.dePartido(suyo), manana && this.dePartido(manana), ...seguir.slice(0, 2).map(v => this.deVista(v)), ...ahora.slice(0, seguir.length ? 1 : 2).map(v => this.deVista(v)), ...nuevo.slice(0, 2).map(v => this.deVista(v))].filter(Boolean).slice(0, 5);
   },
   /** El siguiente partido de tus equipos, si es hoy o mañana. */
   deManana() {
     const limite = new Date(); limite.setHours(47, 59, 0, 0);
-    const f = Deportes.partidos.filter(m => m.ini > Date.now() / 1000 && m.ini < limite / 1000 && (Deportes.esFavorito(m.local.id, m.deporte) || Deportes.esFavorito(m.visit.id, m.deporte))).sort((a, b) => a.ini - b.ini)[0];
+    const f = Deportes.partidos.filter(m => !m.raro && !m.sinHora && m.ini > Date.now() / 1000 && m.ini < limite / 1000 && (Deportes.esFavorito(m.local.id, m.deporte) || Deportes.esFavorito(m.visit.id, m.deporte))).sort((a, b) => a.ini - b.ini)[0];
     return f ? { ini: f.ini, m: { ...f, fav: true }, competicion: f.comp || "", canales: Deportes.canalesDe(f.id) } : null;
   },
 

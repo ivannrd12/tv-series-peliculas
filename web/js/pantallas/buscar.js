@@ -169,7 +169,7 @@ async function pintarEquipos(q) {
   const res = l.filter(e => (normalizar(e.n).startsWith(t) || normalizar(e.n).split(/\s+/).some(p => p.startsWith(t))) && !ya.has(e.dep + e.id) && ya.add(e.dep + e.id)).slice(0, 10);
   if (!res.length || estado.q !== q || !document.contains(caja)) return;
   caja.innerHTML = `<div class="fila-titulo">Equipos</div><div class="mis-equipos">${res.map(e => { const k = Deportes.claveEquipo(e.id, e.dep).slice(2);
-    return `<button class="chip-equipo" data-equipo="${esc(k)}" data-clave="equipo:${esc(k)}">${Img.html(logoEquipo(e))}<span>${esc(e.n)}</span></button>`; }).join("")}</div>`;
+    return `<button class="chip-equipo" data-equipo="${esc(k)}" data-clave="equipo:${esc(k)}">${Img.html(logoEquipo(e))}<span><b>${esc(e.n)}</b>${suDeporte(e, res)}</span></button>`; }).join("")}</div>`;
   caja.querySelectorAll(".chip-equipo").forEach(b => b.onclick = () => ir("#/equipo/" + b.dataset.equipo));
   $("#b-nada")?.remove();
 }
