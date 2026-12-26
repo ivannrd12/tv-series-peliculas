@@ -93,9 +93,9 @@ enum Prueba {
         _ = await js("reproducir(__clave('Peli buena'))")
         mira("una peli .mkv se ve", await seVeVideo(), Registro.texto.suffix(500)); await espera(2)
         mira("se sabe lo que dura", abs((rep?.e.dur ?? 0) - 400) < 5, rep?.e.dur)
-        rep?.irA(200); await espera(3); mira("salta a la mitad", abs((rep?.e.pos ?? 0) - 203) < 12, rep?.e.pos); controles("mostrar"); await foto("31-peli")
-        rep?.llena = true; await foto("32-peli-llena"); await cerrar()
-        mira("se guarda por dónde ibas", await bien("Math.abs(Perfil.progreso(__clave('Peli buena')).pos - 203) < 15"), await js("return JSON.stringify(Perfil.progreso(__clave('Peli buena')))"))
+        rep?.irA(200); mira("salta a la mitad", await hasta(12) { (201.5...220).contains(rep?.e.pos ?? 0) }, rep?.e.pos); controles("mostrar"); await foto("31-peli")
+        rep?.llena = true; await foto("32-peli-llena"); let iba = rep?.e.pos ?? 0; await cerrar()
+        mira("se guarda por dónde ibas", await bien("Math.abs(Perfil.progreso(__clave('Peli buena')).pos - \(iba)) < 5"), await js("return JSON.stringify(Perfil.progreso(__clave('Peli buena')))"))
         _ = await js("reproducir(__clave('Peli buena'), -1)"); _ = await seVeVideo(); mira("sigue por ahí", await hasta(5) { (rep?.e.pos ?? 0) > 190 }, rep?.e.pos); await cerrar()
         _ = await js("reproducir(__clave('Peli con índice al final'))"); mira("un .mp4 con el índice al final se ve", await seVeVideo(), Registro.texto.suffix(500)); await cerrar()
         _ = await js("reproducir(__clave('Peli que ya no está'))"); mira("la que ya no está: lo dice", await hasta(30) { await bien("/ya no tiene este título/.test(document.querySelector('.dialogo')?.innerText || '')") }, await js("return document.querySelector('.dialogo')?.innerText")); await foto("33-no-esta")
@@ -104,7 +104,8 @@ enum Prueba {
         _ = await js("cerrarDialogo()"); await espera(1)
 
         _ = await js("reproducir(__clave('Peli de cuenta estricta'))"); mira("con una cuenta que rechaza la segunda conexión, se ve", await seVeVideo(20), Registro.texto.suffix(500))
-        rep?.irA(300); await espera(4); mira("y deja saltar", (rep?.e.pos ?? 0) > 299 && rep?.e.cortes == 0, rep?.e.pos); await cerrar()
+        rep?.irA(300); mira("y deja saltar", await hasta(12) { (rep?.e.pos ?? 0) > 301.5 } && rep?.e.cortes == 0, rep?.e.pos); await cerrar()
+        _ = await js("reproducir(__clave('Peli buena'), 0)"); _ = await hasta(10) { rep != nil }; rep?.irA(100); _ = await seVeVideo(20); mira("un salto pedido antes de que empiece no se pierde", await hasta(12) { (101.5...130).contains(rep?.e.pos ?? 0) }, rep?.e.pos); await cerrar()
         _ = await js("reproducir(__clave('Peli que se corta'))"); mira("una que el servidor corta cada poco", await seVeVideo(20)); await espera(9); mira("se sigue viendo sin enterarse", (rep?.e.pos ?? 0) > 8 && rep?.e.cortes == 0, [rep?.e.pos ?? 0, Double(rep?.e.cortes ?? -1)]); await cerrar()
 
         // --- Capítulos

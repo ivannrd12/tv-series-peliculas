@@ -22,9 +22,7 @@ sleep 20                                    # (los avisos de bienvenida de iOS, 
 LOG=$(mktemp)
 ( SIMCTL_CHILD_TVSP_PRUEBA=http://127.0.0.1:9566 SIMCTL_CHILD_TVSP_FOTOS="$V" xcrun simctl launch --console-pty "$ID" es.ivan.tvsp 2>&1 | tee "$LOG" | while IFS= read -r l; do
     l=${l%$'\r'}
-    case "$l" in "FOTO "*) xcrun simctl io "$ID" screenshot --type=jpeg "fotos/${l#FOTO }.jpg" >/dev/null 2>&1; touch "$V/${l#FOTO }.hecha" ;; "PRUEBA "*|"   js:"*) echo "$l" ;;
-      # A VLC le cuesta cerrar un vídeo: qué está haciendo (la primera vez)
-      "· "*"Tarda en cerrarse"*) echo "$l"; [ -e "$V/tarda.txt" ] || { touch "$V/tarda.txt"; sample "$(pgrep -f 'Telon.app/Telon' | head -1)" 1 -file "$V/tarda.txt" >/dev/null 2>&1 & } ;;
+    case "$l" in "FOTO "*) xcrun simctl io "$ID" screenshot --type=jpeg "fotos/${l#FOTO }.jpg" >/dev/null 2>&1; touch "$V/${l#FOTO }.hecha" ;; "PRUEBA "*|"   js:"*|"· "*"Tarda en cerrarse"*) echo "$l" ;;
     esac
   done ) & P=$!
 for i in $(seq 600); do
@@ -37,7 +35,6 @@ for i in $(seq 600); do
 done
 xcrun simctl terminate "$ID" es.ivan.tvsp 2>/dev/null || true
 cp "$LOG" fotos/registro.txt
-[ -s "$V/tarda.txt" ] && { echo "--- a VLC le costó cerrar:"; sed -n '/Call graph/,/Total number/p' "$V/tarda.txt" | cut -c1-150 | head -350; }
 # Las fotos, también en el registro (en pequeño), para verlas sin descargar nada
 [ -n "$FOTOS_EN_REGISTRO" ] && for f in fotos/*.jpg; do ffmpeg -loglevel error -y -i "$f" -vf "scale='if(gt(iw,ih),900,430)':-2" -q:v 6 "$V/mini.jpg" && echo "FOTO64 $(basename "$f" .jpg) $(base64 < "$V/mini.jpg" | tr -d '\n')"; done
 F=$(grep -o "PRUEBA FIN [0-9]*" "$LOG" | grep -o "[0-9]*$" || true)
