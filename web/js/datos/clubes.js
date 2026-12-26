@@ -83,11 +83,11 @@ const Clubes = {
   nombresDe(eq) { return this.porId.get(eq.id)?.nombres || [eq.n, ...(eq.a || [])].map(x => Clubes_llave(x)); },
   /** Un partido de la guía ({equipos, competicion, que, fase, ini}) con la forma de los de ESPN; null si es un deporte individual. */
   partido(p) {
-    const deporte = deporteGuia(p.competicion, p.que), [a, b] = p.equipos.split(SEPARA_EQUIPOS);
+    const deporte = deporteGuia(p.competicion, p.que), otro = OTRO_EQUIPO.test(normalizar(p.competicion)) ? "|f" : "", [a, b] = p.equipos.split(SEPARA_EQUIPOS);
     if (!deporte || !b) return null;
     const visitaPrimero = /\s@\s|\sat\s/i.test(p.equipos), eq = x => { const c = this.de(x.trim(), deporte, p.competicion); return { id: c.id, n: c.n, l: c.l, co: c.co, co2: c.co2 }; };
     const [local, visit] = visitaPrimero ? [eq(b), eq(a)] : [eq(a), eq(b)], dia = hoyTexto(new Date((p.ini - 6 * 3600) * 1000));
-    return { id: 1_600_000_000 + numeroDe(Clubes_llave(local.n) + "|" + Clubes_llave(visit.n) + "|" + dia) % 500_000_000, propio: true, juego: deporte,
+    return { id: 1_600_000_000 + numeroDe(Clubes_llave(local.n) + "|" + Clubes_llave(visit.n) + "|" + dia + "|" + deporte + otro) % 500_000_000, propio: true, juego: deporte,
       ini: p.ini, estado: "pre", liga: "guia:" + deporte, deporte: "club", comp: p.competicion || NOMBRE_DEPORTE[deporte], ronda: "", fase: p.fase || "", local, visit, goles: [0, 0], min: "" };
   },
   /** Para elegirlos como favoritos, junto a los de ESPN. */

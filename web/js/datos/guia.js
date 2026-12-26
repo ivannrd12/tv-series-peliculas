@@ -297,7 +297,7 @@ function juntarPartidos(desde, hasta) {
     const fin = Math.min(acaba, ini + (/football|\bnfl\b|americano|tenis|\batp\b|\bwta\b/i.test(x.competicion + que) ? TOPE_LARGO : TOPE_PARTIDO));
     if (fin <= desde) continue;
     const juego = deporteGuia(x.competicion, que);                   // (un Barcelona – Real Madrid de fútbol y otro de baloncesto el mismo día son dos)
-    let k = normalizar(x.equipos).replace(/[^a-z0-9]/g, "") + "|" + juego;
+    let k = normalizar(x.equipos).replace(/[^a-z0-9]/g, "") + "|" + juego + (OTRO_EQUIPO.test(normalizar(x.competicion)) ? "|f" : "");      // (y el de la femenina, otro)
     if (porPartido.has(k) && Math.abs(porPartido.get(k).ini - ini) > 3 * 3600) k += "|" + Math.round(ini / 43200);      // (los mismos, otro día)
     const p = porPartido.get(k) || [...porPartido.values()].find(y => (y.juego === juego || y.juego === "otro" || juego === "otro") && mismoPartido(y, { ...x, ini })) || { ...x, juego, que, ini, fin, canales: [] };
     if (!p.canales.length) porPartido.set(k, p);

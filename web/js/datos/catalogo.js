@@ -137,7 +137,12 @@ const Catalogo = {
     this.pares ||= this.emparejar();
     return this.pares.get(i.c) || null;
   },
-  llaveTitulo: i => i.t[0] + normalizar(i.n.replace(/\[.*?\]|\b(castellano|latino|4k|uhd|hdr|fhd|hd|1080p?|720p?|2160p?)\b/gi, " ")).replace(/[^\p{L}\p{N}]/gu, "") + "|" + (i.a || ""),
+  /** Con qué se compara un título: sin la calidad ni lo que va entre corchetes, salvo que no quede nada («[REC]»). "" si no tiene letras. */
+  llaveTitulo(i) {
+    const limpio = t => normalizar(t.replace(/\b(castellano|latino|4k|uhd|hdr|fhd|hd|1080p?|720p?|2160p?)\b/gi, " ")).replace(/[^\p{L}\p{N}]/gu, "");
+    const t = limpio(i.n.replace(/\[.*?\]/g, " ")) || limpio(i.n);
+    return t && i.t[0] + t + "|" + (i.a || "");
+  },
   emparejar() {
     const pares = new Map(), una = l => { const m = new Map(); for (const i of this.items) if (!i.d) { const k = l(i), idi = k && this.idioma(i); if (idi) { const x = m.get(k) || m.set(k, {}).get(k); (x[idi] ||= []).push(i); } } return m; };
     // (el cartel: solo los de TMDB, y solo si no hay duda de cuál es cuál)

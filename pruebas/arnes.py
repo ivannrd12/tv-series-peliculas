@@ -250,9 +250,12 @@ window.Nativo = {
 class Aparato:
     """Un móvil o una tele con la app. Recoge los errores de JavaScript de la página."""
 
-    def __init__(self, navegador, tele=False, nombre="Móvil", sin_app=False, clave_aviso=False, bienvenida=False, escritorio=False):
+    def __init__(self, navegador, tele=False, nombre="Móvil", sin_app=False, clave_aviso=False, bienvenida=False, escritorio=False, zona=None, hora=None):
+        """zona: la del aparato ("Asia/Tokyo") · hora: la que marca su reloj al abrir la app (segundos); luego corre como siempre."""
         tam = {"width": 1280, "height": 720} if tele else {"width": 390, "height": 844}
-        self.ctx = navegador.new_context(viewport=tam)
+        self.ctx = navegador.new_context(viewport=tam, **({"timezone_id": zona} if zona else {}))
+        if hora:
+            self.ctx.add_init_script("(() => { const D = Date, dif = %d; window.Date = class extends D { constructor(...x) { x.length ? super(...x) : super(D.now() + dif); } static now() { return D.now() + dif; } }; })()" % ((hora - time.time()) * 1000))
         self.ctx.route("https://api.themoviedb.org/**", tmdb_simulado)
         self.ctx.route("https://image.tmdb.org/**", lambda r: r.fulfill(status=404))
         self.ctx.route("https://raw.githubusercontent.com/**", lambda r: r.fulfill(status=404))

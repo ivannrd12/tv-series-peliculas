@@ -97,7 +97,7 @@ async function mostrarPartido(id, pedido = false) {
   const cuenta = () => {
     if (!sigue()) return clearInterval(reloj);
     const falta = f.ini - Date.now() / 1000, s = $(".fp-cuenta");
-    if (s) s.textContent = falta > 0 && falta < 36 * 3600 ? "Empieza en " + duracionTexto(falta) : "";
+    if (s) s.textContent = !f.sinHora && falta > 0 && falta < 36 * 3600 ? "Empieza en " + duracionTexto(falta) : "";
   };
   const reloj = setInterval(cuenta, 30_000); cuenta();
   if (f.propio) return void c.querySelectorAll("[data-px]").forEach(b => { b.onclick = () => ir("#/partido/" + b.dataset.px); });
@@ -228,12 +228,12 @@ function textoEstado(f) {
   const d = new Date(f.ini * 1000), hoy = new Date();
   const dia = d.toDateString() === hoy.toDateString() ? "Hoy" : d.toDateString() === new Date(Date.now() + 864e5).toDateString() ? "Mañana"
     : d.toLocaleDateString("es-ES", { weekday: "long", day: "numeric" });
-  return `${dia}, ${hora(f.ini)}`;
+  return `${dia}, ${horaDe(f)}`;
 }
 
 /** El de la cabecera: la hora en grande con el día encima, o la marca de directo. */
 function estadoGrande(f) {
-  const [dia, h] = textoEstado(f).split(/, (?=\d+:)/);
+  const [dia, h] = textoEstado(f).split(/, (?=\d+:|sin hora)/);
   return h ? `<small>${dia}</small>${h}` : /directo/i.test(dia) ? `<span class="directo">En directo</span>` : esc(dia);
 }
 

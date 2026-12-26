@@ -25,7 +25,7 @@ function diaCorto(ini) {
 function cuandoJuega(e, p) {
   if (!p) return `<small class="te-nada">Sin partidos a la vista</small>`;
   const ya = p.ini <= Date.now() / 1000, rival = p.local.id === e.id ? p.visit : p.local, canal = Deportes.canalesDe(p.id)[0]?.n;
-  return `<small class="te-cuando">${ya ? `<i class="directo">En directo</i>` : `${diaCorto(p.ini)}, ${hora(p.ini)}`}</small><small class="te-rival">contra ${esc(rival.n)}${canal ? `<span>, ${esc(canal)}</span>` : ""}</small>`;
+  return `<small class="te-cuando">${ya ? `<i class="directo">En directo</i>` : `${diaCorto(p.ini)}, ${horaDe(p)}`}</small><small class="te-rival">contra ${esc(rival.n)}${canal ? `<span>, ${esc(canal)}</span>` : ""}</small>`;
 }
 const avisaDe = e => Deportes.esFavorito(e.id, e.dep) && Avisos.algoDeEquipos() && !Avisos.callado(e);
 function tarjetaEquipo(e) {

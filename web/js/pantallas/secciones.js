@@ -80,6 +80,7 @@ function filtrosDe(nombre) {
     if (generos.length > 1) poner("genero", "Género", "Todos los géneros", generos, i => i.gen);
   }
   const ordenes = vod ? ORDENES_VOD : nombre === "Deportes" ? ORDENES_DEPORTES : nombre === "TV" ? ORDENES_DIRECTO : [], nada = ordenes[0]?.[0];
+  if (!ordenes.some(([v]) => v === f.orden)) f.orden = "";                         // (uno de una versión anterior que ya no está)
   if (ordenes.length && Catalogo.items.filter(i => i.t === nombre || (nombre === "TV" && i.d)).length > 1) res.push({ id: "orden", titulo: "Orden", rotulo: "Orden", icono: "ordenar", discreto: true, nada, valor: f.orden || nada, texto: ordenes.find(([v]) => v === f.orden)?.[1] || "",
     opciones: () => ordenes, elegir: v => { f.orden = v; localStorage.setItem("orden:" + nombre, v); trasFiltrar(nombre); } });
   return res;

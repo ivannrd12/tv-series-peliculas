@@ -12,8 +12,8 @@
 const cuandoYDonde = (x, donde, vivo = false) => `<span class="px-cuando">${x.m?.raro ? `<b class="px-raro">${esc(x.m.raro)}</b>` : vivo ? `<i class="directo">En directo</i>` : x.m?.sinHora ? `<b class="px-raro">Sin hora</b>` : `<b>${hora(x.ini)}</b>`}${donde ? `<small class="${x.canales.length ? "en-canal" : ""}">${esc(donde)}</small>` : ""}</span>`;
 /** Un partido en pequeño: los dos equipos, la hora y el canal (o, si no se sabe, la competición). conDia: si no es hoy, con el día · vivo: se está jugando · sinComp: ya lo dice el título de encima. */
 const tarjetaProximo = (x, conDia = false, { vivo = false, sinComp = false } = {}) => { const m = x.m, eq = e => `<span class="px-eq">${Img.html(logoEquipo(e), "", `loading="lazy"`)}<b>${esc(e.n)}</b></span>`;
-  const donde = (conDia && diaCorto(x.ini) !== "Hoy" ? diaCorto(x.ini) + ", " : "") + (x.canales[0]?.n || (!m.raro && x.ini <= Date.now() / 1000 ? "Jugándose" : sinComp ? "" : m.comp));
-  return `<button class="prox ${x.fav ? "suyo" : ""}" data-px="${m.id}" data-clave="prox:${m.id}" aria-label="${esc(`${m.local.n} – ${m.visit.n}, ${m.raro || (vivo ? "en directo" : hora(x.ini))}`)}"><span class="px-equipos">${eq(m.local)}${eq(m.visit)}</span>${cuandoYDonde(x, donde, vivo)}</button>`; };
+  const donde = (conDia && diaCorto(x.ini) !== "Hoy" ? diaCorto(x.ini) + ", " : "") + (x.canales[0]?.n || (!m.raro && !m.sinHora && x.ini <= Date.now() / 1000 ? "Jugándose" : sinComp ? "" : m.comp));
+  return `<button class="prox ${x.fav ? "suyo" : ""}" data-px="${m.id}" data-clave="prox:${m.id}" aria-label="${esc(`${m.local.n} – ${m.visit.n}, ${m.raro || (vivo ? "en directo" : m.sinHora ? "sin hora" : hora(x.ini))}`)}"><span class="px-equipos">${eq(m.local)}${eq(m.visit)}</span>${cuandoYDonde(x, donde, vivo)}</button>`; };
 /** Una prueba que no es un partido (una carrera, el esquí): qué es, la hora y el canal. */
 const tarjetaPrueba = (x, i, vivo) => `<button class="prox prueba" data-prueba="${i}"><span class="px-equipos"><b class="px-que">${esc(x.t)}</b>${x.sub ? `<small>${esc(x.sub)}</small>` : ""}</span>${cuandoYDonde(x, x.canales[0]?.n, vivo)}</button>`;
 
@@ -87,8 +87,8 @@ const Agenda = {
     const esHoy = dia === hoyTexto(), grupos = this.grupos(d, esHoy), hay = d.partidos.length + d.otros.length;
     const unaTarjeta = (x, g) => x.m ? tarjetaProximo(x, false, { vivo: !!g.vivo, sinComp: !["ahora", "tuyos", "all"].includes(g.id) }) : tarjetaPrueba(x, d.otros.indexOf(x), !!g.vivo), rejilla = (l, g) => `<div class="px-rejilla">${l.map(x => unaTarjeta(x, g)).join("")}</div>`;
     this.pintarMas = id => { const g = grupos.find(x => x.id === id); return rejilla(g.mas, g); };
-    const cuantos = l => `${l.length} ${l.length === 1 ? "partido" : "partidos"}`, logo = g => g.logo ? `<img src="${esc(g.logo)}" alt="" loading="lazy" onerror="this.remove()">` : "";
-    const plegado = (g, texto) => { const si = this.abiertos.has(g.id); return `<button class="ag-mas ${g.lista.length ? "de-mas" : ""}" data-mas="${esc(g.id)}" aria-expanded="${si}">${g.lista.length ? "" : logo(g)}<span><b>${esc(texto)}</b>${g.lista.length ? "" : `<small>${cuantos(g.mas)}${g.mas.length > 1 ? `, desde las ${hora(Math.min(...g.mas.map(x => x.ini)))}` : `, a las ${hora(g.mas[0].ini)}`}</small>`}</span>${icono("flecha_abajo")}</button><div class="ag-dentro" ${si ? "" : "hidden"}>${si ? rejilla(g.mas, g) : ""}</div>`; };
+    const desdeCuando = (horas, n) => !horas.length ? "" : n > 1 ? `, desde las ${hora(Math.min(...horas))}` : `, a las ${hora(horas[0])}`, cuantos = l => `${l.length} ${l.length === 1 ? "partido" : "partidos"}`, logo = g => g.logo ? `<img src="${esc(g.logo)}" alt="" loading="lazy" onerror="this.remove()">` : "";
+    const plegado = (g, texto) => { const si = this.abiertos.has(g.id); return `<button class="ag-mas ${g.lista.length ? "de-mas" : ""}" data-mas="${esc(g.id)}" aria-expanded="${si}">${g.lista.length ? "" : logo(g)}<span><b>${esc(texto)}</b>${g.lista.length ? "" : `<small>${cuantos(g.mas)}${desdeCuando(g.mas.filter(x => !x.m.sinHora && !x.m.raro).map(x => x.ini), g.mas.length)}</small>`}</span>${icono("flecha_abajo")}</button><div class="ag-dentro" ${si ? "" : "hidden"}>${si ? rejilla(g.mas, g) : ""}</div>`; };
     const falta = d.fallo ? (hay ? "Solo se ve lo que da la guía de la tele: no se han podido cargar los demás partidos." : "No se han podido cargar los partidos. Comprueba tu conexión.")
       : d.faltan.length ? `No se ha podido cargar todo: ${d.faltan.length > 3 ? "faltan partidos de varias competiciones" : `falta ${d.faltan.join(", ")}`}.` : "";
     const nada = !hay && !falta ? (esHoy ? "Hoy ya no queda nada" : "Ese día no hay nada") + `: se ha mirado en ${Object.keys(COMPETICIONES).length} competiciones, en el resto del fútbol y en la guía de tus canales.` : "";
@@ -123,7 +123,7 @@ async function mostrarDeportes() {
   // Una sola fila: primero lo que se está jugando y luego lo de hoy, por hora. Si no caben, se quedan los que más te tocan (los demás, en la agenda)
   const caben = new Set([...hoy].sort((a, b) => peso(a) - peso(b)).slice(0, 24)), vivos = hoy.filter(p => p.ini <= ya && caben.has(p)).sort((a, b) => peso(a) - peso(b)), luego = hoy.filter(p => p.ini > ya && caben.has(p)), todos = [...vivos, ...luego];
   // Arriba: el de tu equipo; luego los de lo que sigues (primero lo que se está jugando) y, si faltan, los demás
-  const destacados = todos.filter(p => p.m).sort((a, b) => peso(a) - peso(b)).slice(0, 5).map(p => Destacado.dePartido(p));
+  const destacados = todos.filter(p => p.m && !p.m.raro).sort((a, b) => peso(a) - peso(b)).slice(0, 5).map(p => Destacado.dePartido(p));
   const c = marco("Deportes", false, { cartel: destacados.length > 0 });
   c.innerHTML = `${Destacado.html(destacados)}<div class="debajo">
     ${filaPartidos(todos, "Partidos de hoy", "partidos", "", true) || `<div class="hoy-nada"><span>Hoy no hay más partidos en tus canales</span><button class="boton" data-agenda data-clave="agenda">${icono("calendario")}Agenda</button></div>`}
