@@ -136,26 +136,36 @@ final class Reproductor: UIViewController, VLCMediaPlayerDelegate, UIGestureReco
     // MARK: VLC
 
     /// Cierra lo que haya abierto (de verdad: la conexión también) y, cuando TODO lo que se estaba cerrando esté cerrado, sigue.
-    /// (Aunque aquí ya no haya nada puesto, puede que lo de antes aún se esté cerrando: abrir encima congelaba la app al pasar canales deprisa.)
+    /// (Aunque aquí ya no haya nada puesto, puede que lo de antes aún se esté cerrando.)
     private func soltar(_ luego: (() -> Void)? = nil) {
-        if let paso = medio { medio = nil; Self.cerrando.enter(); paso.cerrar { Self.cerrando.leave() } }        // (primero la conexión: así VLC no se queda esperando a que lleguen datos)
-        if let viejo = vlc {
-            let tela = lienzo
-            vlc = nil; lienzo = nil; viejo.delegate = nil
-            Self.cerrando.enter()
-            Self.cierres.async {
-                viejo.stop()
-                DispatchQueue.main.async {
-                    viejo.drawable = nil; tela?.removeFromSuperview()
-                    Self.cierres.async { _ = viejo; Self.cerrando.leave() }          // (que se libere fuera del hilo principal: también puede tardar)
-                }
-            }
-        }
-        guard let luego else { return }
+        if let paso = medio { medio = nil; paso.cerrar(Self.esperarA("la conexión")) }        // (primero la conexión: así VLC no se queda esperando a que lleguen datos)
+        if let viejo = vlc { let tela = lienzo; vlc = nil; lienzo = nil; viejo.delegate = nil; Self.parar(viejo, tela) }
+        if let luego { Self.cerrando.notify(queue: .main, execute: luego) }
+    }
+
+    /// Una cosa más que esperar antes de abrir otro vídeo. Devuelve a qué llamar cuando acabe (si en 5 segundos no ha acabado, se sigue sin ella)
+    private static func esperarA(_ que: String) -> () -> Void {
+        cerrando.enter()
         var hecho = false
-        let seguir = { if !hecho { hecho = true; luego() } }
-        Self.cerrando.notify(queue: .main) { seguir() }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 5) { if !hecho { Registro.apuntar("El vídeo anterior tarda en cerrarse"); seguir() } }       // (si el servidor no suelta, no se espera eternamente)
+        let fin = { if !hecho { hecho = true; cerrando.leave() } }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 5) { if !hecho { Registro.apuntar("Tarda en cerrarse: \(que)"); fin() } }
+        return { DispatchQueue.main.async(execute: fin) }
+    }
+
+    /// En VLC, `stop()` vuelve al momento y para por detrás; avisa cuando ha parado de verdad (y ha soltado la conexión).
+    /// Hasta ese aviso hay que conservarlo: si se libera antes, el hilo principal se queda esperando a VLC, VLC al hilo principal, y la app se congela.
+    private static func parar(_ viejo: VLCMediaPlayer, _ tela: UIView?) {
+        let fin = esperarA("el vídeo anterior")
+        final class Caja { var aviso: NSObjectProtocol? }
+        let caja = Caja()
+        caja.aviso = NotificationCenter.default.addObserver(forName: NSNotification.Name(rawValue: VLCMediaPlayerStateChanged), object: viejo, queue: nil) { _ in
+            guard viejo.state == .stopped, let a = caja.aviso else { return }          // (este bloque es quien lo conserva)
+            caja.aviso = nil; NotificationCenter.default.removeObserver(a)
+            viejo.drawable = nil; tela?.removeFromSuperview()
+            cierres.asyncAfter(deadline: .now() + 1) { withExtendedLifetime(viejo) {} }
+            fin()
+        }
+        cierres.async { viejo.stop() }
     }
 
     /// Pide lo que toca (con la posición de inicio, si es una peli o un capítulo).
