@@ -9,7 +9,7 @@ cd "$(dirname "$0")"
 ./librerias.sh
 xcodegen generate --quiet
 OPC=(-project Telon.xcodeproj -scheme Telon -derivedDataPath construido -quiet)
-[ -n "$TVSP_VERSION" ] && OPC+=("MARKETING_VERSION=$TVSP_VERSION")
+[ -n "$TVSP_VERSION" ] && OPC+=("MARKETING_VERSION=$TVSP_VERSION" "CURRENT_PROJECT_VERSION=$TVSP_VERSION")
 if [ "$1" = simulador ]; then
   xcodebuild "${OPC[@]}" -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' ARCHS=arm64 ONLY_ACTIVE_ARCH=NO CODE_SIGN_IDENTITY=- build
   echo "$PWD/construido/Build/Products/Debug-iphonesimulator/Telon.app"; exit 0

@@ -7,6 +7,7 @@
    Android: por dentro usan prompt(), lo único de WebKit que espera la respuesta.
    ============================================================================= */
 import UIKit
+import UniformTypeIdentifiers
 import WebKit
 
 /// Llamar a la web: Web.llamar("alListaBajada", true, "") → window.alListaBajada(true, "")
@@ -25,8 +26,9 @@ enum Web {
     }
 }
 
-final class PantallaWeb: UIViewController, WKNavigationDelegate, WKUIDelegate, UIGestureRecognizerDelegate {
+final class PantallaWeb: UIViewController, WKNavigationDelegate, WKUIDelegate, UIGestureRecognizerDelegate, UIDocumentPickerDelegate {
     static let shared = PantallaWeb()
+    private var elegido: (([URL]?) -> Void)?
     private(set) var web: WKWebView!
     private let INICIO = URL(string: "tvsp://app/web/index.html")!
     private var caidas = 0
@@ -127,6 +129,18 @@ final class PantallaWeb: UIViewController, WKNavigationDelegate, WKUIDelegate, U
         a.addAction(UIAlertAction(title: "Vale", style: .default) { _ in ok(true) })
         encima.present(a, animated: true)
     }
+    /// «Elegir archivo» (tu lista): directamente la app Archivos, sin pasar por las fotos ni la cámara.
+    @available(iOS 18.4, *)
+    func webView(_ w: WKWebView, runOpenPanelWith p: WKOpenPanelParameters, initiatedByFrame f: WKFrameInfo, completionHandler ok: @escaping ([URL]?) -> Void) {
+        let v = UIDocumentPickerViewController(forOpeningContentTypes: [.item], asCopy: true)
+        v.allowsMultipleSelection = p.allowsMultipleSelection
+        v.delegate = self
+        elegido?(nil); elegido = ok
+        encima.present(v, animated: true)
+    }
+    func documentPicker(_ v: UIDocumentPickerViewController, didPickDocumentsAt l: [URL]) { elegido?(l); elegido = nil }
+    func documentPickerWasCancelled(_ v: UIDocumentPickerViewController) { elegido?(nil); elegido = nil }
+
     /// La pantalla que está delante ahora mismo.
     var encima: UIViewController { var v: UIViewController = self; while let p = v.presentedViewController, !p.isBeingDismissed { v = p }; return v }
 }

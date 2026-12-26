@@ -1,5 +1,5 @@
 # Prueba y compila la app en cada cambio. Para publicar una versión: en GitHub, Actions → «Probar y
-# compilar» → Run workflow → escribir la versión (3.24); o con una etiqueta (git tag v3.24 && git push --tags). Entonces
+# compilar» → Run workflow → escribir la versión (3.25); o con una etiqueta (git tag v3.25 && git push --tags). Entonces
 # además publica en "Releases": el APK (móviles y teles), el instalador de Windows y Linux (.deb y AppImage).
 #
 # Las versiones públicas NO llevan clave de TMDB: cada persona pone la suya en la app (es gratis).
@@ -15,11 +15,11 @@ on:
     branches: [main]
     tags: ["v*"]
   pull_request:
-  # Publicar desde la web: Actions → «Probar y compilar» → Run workflow → escribir la versión (3.24)
+  # Publicar desde la web: Actions → «Probar y compilar» → Run workflow → escribir la versión (3.25)
   workflow_dispatch:
     inputs:
       version:
-        description: "Versión a publicar (por ejemplo 3.24). Vacío: solo probar y compilar"
+        description: "Versión a publicar (por ejemplo 3.25). Vacío: solo probar y compilar"
         required: false
         default: ""
 
@@ -215,7 +215,10 @@ jobs:
 
   publicar:
     name: Publicar versión
-    if: startsWith(github.ref, 'refs/tags/v') || inputs.version != ''
+    # El iPhone no hace esperar a los demás: si GitHub no tiene un Mac libre, la versión sale sin él (y con «Re-run failed jobs» se añade luego)
+    if: >-
+      !cancelled() && (startsWith(github.ref, 'refs/tags/v') || inputs.version != '')
+      && needs.web.result == 'success' && needs.android.result == 'success' && needs.linux.result == 'success' && needs.windows.result == 'success'
     needs: [web, android, linux, windows, iphone]
     runs-on: ubuntu-latest
     permissions: { contents: write }
@@ -228,6 +231,8 @@ jobs:
         run: |
           # Copia con nombre fijo: así .../releases/latest/download/TVSP-android.apk siempre baja la última
           cp salida/TVSP-*-android.apk salida/TVSP-android.apk
+          # Sin versión nueva de iPhone, AltStore tiene que seguir encontrando la de antes
+          [ -f salida/altstore.json ] || gh release download --pattern altstore.json --dir salida || echo "::warning::Esta versión sale sin la app de iPhone"
           ls -l salida
           # Si la versión ya existe (por ejemplo, creada desde la web), se le suben los archivos
           if gh release view "$PUBLICAR" >/dev/null 2>&1; then
