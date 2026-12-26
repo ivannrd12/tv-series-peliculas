@@ -190,3 +190,13 @@ def arrepentirse_de_cambiar_de_perfil(nav, srv):
         R.comprobar(f"con {como}", antes and a.js("location.hash") == "#/mio" and a.js("!!document.querySelector('.marco') && !document.querySelector('.perfiles') && !!estado.perfil"), a.js("location.hash"))
         if a.js("!estado.perfil"): a.js("document.querySelector('.perfil[data-id]').click()"); a.esperar(1)
     a.ir("#/inicio", 1); raton(); a.esperar(.6); R.comprobar("(y en Inicio no hace nada)", a.js("location.hash") == "#/inicio" and a.js("!!document.querySelector('.marco')")); R.sin_errores(a, "perfiles"); a.cerrar()
+
+
+@prueba
+def ficha_en_ventana_estrecha(nav, srv):
+    print("La ficha en la ventana más pequeña del ordenador: el título y «Ver», a la vista sin bajar; en el móvil, como estaba")
+    a = preparado(nav, escritorio=True); a.js("ir('#/ficha/' + encodeURIComponent(Catalogo.items.find(i => i.t === 'Películas').c))"); a.esperar(1.2)
+    for w, h in ((820, 560), (804, 560), (700, 600)):
+        a.pag.set_viewport_size({"width": w, "height": h}); a.esperar(.5)
+        r = a.js("['.f-titulo', '.f-datos .boton'].map(s => Math.round(document.querySelector(s).getBoundingClientRect().bottom))"); R.comprobar(f"{w} × {h}", all(0 < y < h - 56 for y in r), r)
+    a.pag.set_viewport_size({"width": 390, "height": 844}); a.esperar(.5); y = a.js("Math.round(document.querySelector('.f-escena').offsetHeight)"); R.comprobar("móvil: la imagen, igual de alta que antes", y == 499, y); a.cerrar()
