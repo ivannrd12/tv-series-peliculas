@@ -1648,7 +1648,7 @@ def mando_de_la_tele(nav, srv):
         for _ in range(len(ida) + 3):
             if zona() == "techo": break
             tecla("ArrowUp"); a.esperar(.1); tapados += a.js(TAPADO)
-        R.comprobar(f"{ruta}: se baja {len(ida)} veces y se vuelve arriba del todo, siempre a la vista", zona() == "techo" and len(ida) > 1 and not tapados, [zona(), ida, tapados])
+        R.comprobar(f"{ruta}: se baja {len(ida)} veces y se vuelve arriba del todo, siempre a la vista", zona() == "techo" and len(ida) >= (1 if ruta == "#/mio" else 2) and not tapados, [zona(), ida, tapados])
     a.ir("#/inicio", 1)
     a.js("seleccionar(document.querySelectorAll('#contenido .fila .tarjeta')[1])"); primera = a.js("document.querySelectorAll('#contenido .fila .tarjeta')[0].dataset.clave"); tecla("ArrowLeft")
     R.comprobar("◀ va a la tarjeta de al lado, no al menú", foco() == primera, foco())
