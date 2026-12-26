@@ -83,17 +83,24 @@ const BD = (() => {
     return new Promise((ok, mal) => {
       const tx = db.transaction("kv", modo), req = fn(tx.objectStore("kv"));
       tx.oncomplete = () => ok(req && req.result);
-      tx.onerror = tx.onabort = () => mal(tx.error || req.error || new Error("No se ha podido usar el almacén"));
+      tx.onerror = tx.onabort = () => mal(tx.error || req?.error || new Error("No se ha podido usar el almacén"));
     });
   }
-  /** iOS corta el almacén cuando la app pasa a segundo plano, y no vuelve hasta abrirlo otra vez. */
+  /** iOS corta el almacén cuando la app pasa a segundo plano, y tarda un poco en volver: se abre otra vez y se reintenta. */
   async function op(modo, fn) {
-    try { return await una(modo, fn); }
-    catch (e) { if (e?.name === "QuotaExceededError" || e?.name === "DataCloneError") throw e; abierta = null; return una(modo, fn); }
+    for (const espera of EN_IPHONE ? [0, 250, 1500, 4000, -1] : [0, -1]) {
+      try { return await una(modo, fn); }
+      catch (e) {
+        if (espera < 0 || e?.name === "QuotaExceededError" || e?.name === "DataCloneError") throw e;
+        abierta = null;
+        await new Promise(ok => setTimeout(ok, espera));
+      }
+    }
   }
+  const ultima = {};          // (si al reintentar ya se ha guardado algo más nuevo con ese nombre, no se pisa)
   return {
     leer: clave => op("readonly", s => s.get(clave)),
-    guardar: (clave, valor) => op("readwrite", s => s.put(valor, clave)),
+    guardar: (clave, valor) => { const n = ultima[clave] = (ultima[clave] || 0) + 1; return op("readwrite", s => n === ultima[clave] ? s.put(valor, clave) : null); },
   };
 })();
 
