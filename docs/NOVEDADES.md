@@ -17,6 +17,9 @@ Pulsar «Directo» lleva siempre a los canales. En Deportes, encima de los canal
 
 La imagen de una película ya no se amplía al entrar en su ficha.
 
+En el móvil, dos toques seguidos ya no abren dos cosas y los botones pequeños se aciertan mejor. Atrás devuelve siempre a donde estabas: a la
+agenda, a la ficha o al perfil. La agenda acierta también con los partidos que pasan de medianoche, los aplazados y los que aún no tienen hora.
+
 En Android, se ven más vídeos: los que llevan el índice al final, las listas HLS con nombre de vídeo y los que se cortan a medias.
 
 Al actualizar, si Google se para a comprobar la app, Telón espera y sigue sola. Desde Android 12, la app se actualiza sin preguntar. El aviso
