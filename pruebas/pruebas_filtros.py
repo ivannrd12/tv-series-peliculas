@@ -56,7 +56,7 @@ def filtros_en_una_linea(nav, srv):
             R.comprobar(f"{que} {ruta}: una línea, sin salirse ni pisarse", u["alto"] <= 3 and not u["fuera"] and not u["chips"] and not u["pisan"] and (u["n"] > 0 or "Favoritos" in ruta), u)
             if tope:
                 y = a.js(f"document.querySelector('#contenido :is({sel})').getBoundingClientRect().top")
-                R.comprobar(f"y el contenido empieza arriba ({round(y)} px)", y <= tope[w > 820 and h > 520], y)
+                R.comprobar(f"y el contenido empieza arriba ({round(y)} px)", y <= tope[w > 820 and h > 520] + (16 if que == "tele" else 0), y)      # (en la tele, hueco para el marco de lo elegido)
         # Con todo elegido y nombres largos sigue siendo una línea
         a.ir("#/s/TV"); filtrar(a, "cat", "Un grupo con un nombre larguísimo que no cabe"); filtrar(a, "orden", "Mejor calidad primero")
         u = a.js(UNA_LINEA); R.comprobar(f"{que}: con un nombre larguísimo elegido, también", u["alto"] <= 3 and not u["fuera"] and not u["pisan"], u)

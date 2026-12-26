@@ -136,3 +136,16 @@ def tele_ficha_a_fondo(nav, srv):
     a.js("document.querySelector('.t-teclas [data-t=a]').click()"); a.esperar(.6); a.js("history.back()"); a.esperar(.7); uno = a.js("[location.hash, estado.q]"); a.js("history.back()"); a.esperar(1)
     R.comprobar("lo que se escribe después se quita con un Atrás, y con otro se vuelve a la ficha", uno == ["#/buscar", ""] and a.js("location.hash").startswith("#/ficha"), [uno, a.js("location.hash")])
     R.sin_errores(a, "fichas a fondo"); a.cerrar()
+
+
+@prueba
+def tele_temporadas(nav, srv):
+    print("Tele: elegir temporada con el mando")
+    a = tele(nav); ficha = a.js("'#/ficha/' + encodeURIComponent(Catalogo.items.find(i => i.t === 'Series' && new Set(i.eps.map(e => e.temp)).size > 1).c)"); a.ir(ficha, 1.2)
+    a.js("seleccionar(document.querySelector('#temp'))"); a.tecla("Enter", .5)
+    R.comprobar("OK abre un panel como el de los filtros, con la de ahora elegida", a.js("document.querySelector('.dialogo h3')?.textContent + '|' + document.activeElement.innerText.trim()") == "Temporada|Temporada 1", a.js("document.querySelector('.dialogo')?.innerText"))
+    a.tecla("ArrowDown"); a.tecla("Enter", .8)
+    R.comprobar("al elegir otra salen sus capítulos y se sigue en el botón", a.js("[document.querySelector('#temp').value, document.activeElement.id].join()") == "2,temp" and "|2|" in a.js("document.querySelector('.episodio').dataset.c"), a.foco())
+    a.tecla("Enter", .4); a.js("history.back()"); a.esperar(.5); a.tecla("ArrowLeft", .3)
+    R.comprobar("Atrás lo cierra sin salir de la ficha, y ◀ sigue llevando al menú", a.js("location.hash.startsWith('#/ficha') && !document.querySelector('.dialogo-capa') && !!document.activeElement.closest('.lateral')"), a.foco())
+    R.sin_errores(a, "temporadas"); a.cerrar()

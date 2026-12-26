@@ -164,6 +164,8 @@ function nota(texto, ms = 2500) {
 /** Los desplegables (orden, género, temporada) con OK: se abre la lista;
  *  si el navegador no deja abrirla, cada OK pasa a la siguiente opción. */
 function abrirDesplegable(s) {
+  // En la tele, el panel de los filtros: el del sistema es blanco, pequeño y se queda con las flechas
+  if (modoTele()) return Filtros.abrir({ titulo: s.getAttribute("aria-label") || s.closest("label")?.firstChild.textContent.trim() || "", valor: s.value, opciones: () => [...s.options].map(o => [o.value, o.textContent]), elegir: v => { s.value = v; s.dispatchEvent(new Event("change")); } }, s);
   try { if (s.showPicker) { s.showPicker(); return; } } catch (e) {}
   s.selectedIndex = (s.selectedIndex + 1) % s.options.length;
   s.dispatchEvent(new Event("change"));
