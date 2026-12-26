@@ -94,6 +94,7 @@ async function pintarRuta() {
   return mostrarInicio();
 }
 
+history.scrollRestoration = "manual";                // el sitio lo pone volverAlSitio(): el navegador lo cambiaba después, y lo elegido se quedaba fuera de la pantalla
 let quitandoBusqueda = false;
 /** Quitar la búsqueda escrita (al volver atrás o al cambiar de pantalla). */
 function olvidarBusqueda() {

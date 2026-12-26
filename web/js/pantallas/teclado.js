@@ -174,13 +174,13 @@ function senasDe(e = document.activeElement) {
   if (!c || !e || e === c || !c.contains(e)) return null;
   const d = Object.entries(e.dataset), una = ([k, v]) => `[data-${k.replace(/[A-Z]/g, m => "-" + m.toLowerCase())}="${CSS.escape(v)}"]`, r = e.getBoundingClientRect();
   const s = e.dataset.clave ? una(["clave", e.dataset.clave]) : e.id ? "#" + CSS.escape(e.id) : d.length ? d.map(una).join("") : e.tagName.toLowerCase() + [...e.classList].map(k => "." + CSS.escape(k)).join("");
-  return { s, n: [...c.querySelectorAll(s)].indexOf(e), x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  return { s, n: [...c.querySelectorAll(s)].filter(elegible).indexOf(e), x: r.left + r.width / 2, y: r.top + r.height / 2 };
 }
 function porSenas(h) {
-  const buscar = () => { const l = [...$("#contenido").querySelectorAll(h.s)].filter(elegible); return l[h.n] || l.at(-1); };
-  let e = buscar();
-  if (!e && Resto.cola.length) { Resto.ya(); e = buscar(); }
-  return e || null;
+  const buscar = () => [...$("#contenido").querySelectorAll(h.s)].filter(elegible);
+  let l = buscar();
+  if (Resto.cola.length && (h.n || !l[0])) { Resto.ya(); l = buscar(); }        // (si está en varias filas, con todas pintadas: si no, se confunde de fila)
+  return l[h.n] || l.at(-1) || null;
 }
 /** Ya no está (ha acabado el partido, se ha quitado de la lista…): lo que ha quedado en su sitio. */
 function enSuSitio(h) {

@@ -10,7 +10,7 @@ import json
 
 from arnes import Aparato
 from pruebas import R, prueba
-from pruebas_mando import con_cosas, tele
+from pruebas_mando import A_LA_VISTA, con_cosas, muchos_canales, tele
 
 DISTINTAS = """async ([a, b]) => { const de = async x => { const i = await createImageBitmap(await (await fetch("data:image/png;base64," + x)).blob()), c = new OffscreenCanvas(i.width, i.height).getContext("2d"); c.drawImage(i, 0, 0); return c.getImageData(0, 0, i.width, i.height).data; };
   const p = await de(a), q = await de(b); let s = 0; for (let i = 0; i < p.length; i++) s += Math.abs(p[i] - q[i]); return s / p.length * 4 / 3; }"""
@@ -149,3 +149,22 @@ def tele_temporadas(nav, srv):
     a.tecla("Enter", .4); a.js("history.back()"); a.esperar(.5); a.tecla("ArrowLeft", .3)
     R.comprobar("Atrás lo cierra sin salir de la ficha, y ◀ sigue llevando al menú", a.js("location.hash.startsWith('#/ficha') && !document.querySelector('.dialogo-capa') && !!document.activeElement.closest('.lateral')"), a.foco())
     R.sin_errores(a, "temporadas"); a.cerrar()
+
+
+@prueba
+def tele_volver_a_su_fila(nav, srv):
+    print("Tele: al volver, lo elegido es lo mismo, en su misma fila y a la vista")
+    a = tele(nav); muchos_canales(a, 60)
+    a.js("""(() => { let t = Date.now(); for (const i of Catalogo.items.filter(i => i.t === 'Películas').slice(0, 30)) { Perfil.R[i.c] = [1, t--]; Perfil.F[i.c] = [1, t]; } for (const i of Catalogo.items.filter(i => i.d).slice(0, 14)) Perfil.F[i.c] = [1, t--]; Perfil.guardar(); })()""")
+    donde = "(e => { const f = e.closest('.fila'); return [[...document.querySelectorAll('.fila')].indexOf(f), f && [...f.children].indexOf(e), scrollY]; })(document.activeElement)"
+    for ruta in ("#/mio", "#/cine"):
+        mal = []; a.ir(ruta, 1.2); filas = a.js("Resto.ya(), document.querySelectorAll('#contenido .fila').length")
+        for n in range(filas):
+            for cual in ("0", "-1"):
+                a.ir("#/ajustes", .3); a.ir(ruta, .6); a.js(f"Resto.ya(); seleccionar([...document.querySelectorAll('#contenido .fila')[{n}].children].filter(e => e.matches('button') && seVe(e)).at({cual}))"); a.esperar(.15)
+                era = a.js(donde); que = a.foco(); a.tecla("Enter", .5)
+                if a.js("location.hash") == ruta: continue                               # (un canal: se ve, no lleva a otra pantalla)
+                a.js("history.back()"); a.esperar(.9)
+                if a.js(donde) != era or not a.js(A_LA_VISTA): mal.append([que, era, a.js(donde), a.js(A_LA_VISTA)])
+        R.comprobar(f"{ruta}: de la primera y la última de sus {filas} filas se vuelve al mismo sitio", filas > 1 and not mal, mal[:4])
+    R.sin_errores(a, "volver a su fila"); a.cerrar()
