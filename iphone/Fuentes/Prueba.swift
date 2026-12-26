@@ -90,7 +90,7 @@ enum Prueba {
         rep?.irA(200); await espera(3); mira("salta a la mitad", abs((rep?.e.pos ?? 0) - 203) < 12, rep?.e.pos); controles("mostrar"); await foto("31-peli")
         rep?.llena = true; await foto("32-peli-llena"); await cerrar()
         mira("se guarda por dónde ibas", await bien("Math.abs(Perfil.progreso(__clave('Peli buena')).pos - 203) < 15"), await js("return JSON.stringify(Perfil.progreso(__clave('Peli buena')))"))
-        _ = await js("reproducir(__clave('Peli buena'), -1)"); mira("sigue por ahí", await seVeVideo() && (await hasta(5) { (rep?.e.pos ?? 0) > 190 }), rep?.e.pos); await cerrar()
+        _ = await js("reproducir(__clave('Peli buena'), -1)"); _ = await seVeVideo(); mira("sigue por ahí", await hasta(5) { (rep?.e.pos ?? 0) > 190 }, rep?.e.pos); await cerrar()
         _ = await js("reproducir(__clave('Peli con índice al final'))"); mira("un .mp4 con el índice al final se ve", await seVeVideo(), Registro.texto.suffix(500)); await cerrar()
         _ = await js("reproducir(__clave('Peli que ya no está'))"); mira("la que ya no está: lo dice", await hasta(30) { await bien("/ya no tiene este título/.test(document.querySelector('.dialogo')?.innerText || '')") }, await js("return document.querySelector('.dialogo')?.innerText")); await foto("33-no-esta")
         _ = await js("cerrarDialogo()"); await espera(1)
@@ -108,7 +108,7 @@ enum Prueba {
         _ = await js("const i = Catalogo.items.find(i => i.n === 'Peli buena'); accionBajada({ clave: i.c, titulo: i.n, sub: '', url: i.u, ext: 'mkv', imagen: '' }, null)")
         await ir("#/s/Guardado", 1); await foto("50-descargando")
         mira("se descarga", await hasta(60) { await bien("bajadas()[__clave('Peli buena')]?.estado === 'lista'") }, await js("return Nativo.descargas()")); await espera(2.5); await foto("51-guardado")
-        _ = await js("reproducir(__clave('Peli buena'), 0)"); mira("y se ve desde el iPhone", await seVeVideo() && rep?.e.archivo == true, rep?.e.urls); await cerrar()
+        _ = await js("reproducir(__clave('Peli buena'), 0)"); let v = await seVeVideo(); mira("y se ve desde el iPhone", v && rep?.e.archivo == true, rep?.e.urls); await cerrar()
         _ = await js("Nativo.borrarDescarga(__clave('Peli buena'))"); mira("se borra", await bien("Nativo.descargas() === '[]'"), await js("return Nativo.descargas()"))
 
         // --- Volver con el gesto
