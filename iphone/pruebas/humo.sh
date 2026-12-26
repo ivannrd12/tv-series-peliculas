@@ -35,7 +35,6 @@ for i in $(seq 600); do
 done
 xcrun simctl terminate "$ID" es.ivan.tvsp 2>/dev/null || true
 cp "$LOG" fotos/registro.txt
-[ -s "$V/tarda.txt" ] && { echo "--- a VLC le costó cerrar:"; sed -n '/Call graph/,/Total number/p' "$V/tarda.txt" | cut -c1-150 | head -350; }
 # Las fotos, también en el registro (en pequeño), para verlas sin descargar nada
 [ -n "$FOTOS_EN_REGISTRO" ] && for f in fotos/*.jpg; do ffmpeg -loglevel error -y -i "$f" -vf "scale='if(gt(iw,ih),900,430)':-2" -q:v 6 "$V/mini.jpg" && echo "FOTO64 $(basename "$f" .jpg) $(base64 < "$V/mini.jpg" | tr -d '\n')"; done
 F=$(grep -o "PRUEBA FIN [0-9]*" "$LOG" | grep -o "[0-9]*$" || true)
