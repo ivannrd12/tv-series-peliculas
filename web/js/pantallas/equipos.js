@@ -93,7 +93,7 @@ function avisosDeEquipo(e, alCerrar) {
 }
 
 /** Por qué deportes se pueden ver los equipos al elegirlos. */
-const deporteDeEquipo = e => e.dep === "club" ? NOMBRE_DEPORTE[Clubes.porId.get(e.id)?.deporte] : { soccer: "Fútbol", basketball: "Baloncesto", wnba: "Baloncesto", ncaa: "Baloncesto", football: "Fútbol americano", ncaaf: "Fútbol americano", hockey: "Hockey", baseball: "Béisbol" }[e.dep] || "Otros";
+const deporteDeEquipo = e => e.dep === "club" ? NOMBRE_DEPORTE[Clubes.porId.get(e.id)?.deporte] || "Otros" : { soccer: "Fútbol", basketball: "Baloncesto", wnba: "Baloncesto", ncaa: "Baloncesto", football: "Fútbol americano", ncaaf: "Fútbol americano", hockey: "Hockey", baseball: "Béisbol" }[e.dep] || "Otros";
 
 /** Añadir o quitar equipos favoritos: la lista de los de tus competiciones (y los clubes de baloncesto, balonmano y fútbol sala), con buscador. */
 async function elegirEquiposFavoritos() {
@@ -101,7 +101,7 @@ async function elegirEquiposFavoritos() {
     <div class="dlg-botones"><button class="boton" data-no>Listo</button></div>`, dlg => {
     dlg.querySelector("[data-no]").onclick = () => cerrarDialogo();
     dlg.parentElement.alCerrar = () => setTimeout(() => { if (location.hash === "#/ajustes") mostrarAjustes(); Eventos.lanzar("deportes"); if (location.hash === "#/avisos") mostrarAvisos(); }, 60);
-  }, "[data-no]");
+  }, "[data-no]", "quieta");
   let equipos, error = "";
   try { equipos = await Deportes.equipos(); }
   catch (e) { equipos = Clubes.lista(); error = "No se han podido cargar todos: comprueba tu conexión."; }

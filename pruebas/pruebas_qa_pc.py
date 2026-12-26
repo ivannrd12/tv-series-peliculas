@@ -154,3 +154,16 @@ def ventanitas_del_raton(nav, srv):
     R.comprobar("clic derecho en uno de tus equipos: su ficha y quitarlo", "Ficha del equipo" in t and "Quitar de favoritos" in t and t.startswith("Barcelona"), t[:120])
     a.js("[...document.querySelectorAll('.menu-ctx button')].find(b => b.innerText.includes('Quitar')).click()"); a.esperar(1)
     R.comprobar("y al quitarlo desaparece de la fila", a.js("location.hash.includes('Deportes')") and not a.js("!!document.querySelector('.te-ficha')")); R.sin_errores(a, "ventanitas"); a.cerrar()
+
+
+@prueba
+def ventanas_que_no_saltan(nav, srv):
+    print("La agenda y «Tus equipos» no se mueven de sitio al cambiar de día o al buscar")
+    a = en(nav, srv, "2026-12-26 12:00", escritorio=True, espn={"esp.1": [[100 + i, madrid("2026-12-27 12:00") + i * 600, [900 + i, f"Local {i}"], [950 + i, f"Visita {i}"]] for i in range(40)]})
+    a.pag.set_viewport_size({"width": 1440, "height": 860}); a.ir("#/s/Deportes", 1); a.js("Agenda.abrir()"); a.esperar(1); r = []
+    for d in range(4): a.js("d => document.querySelectorAll('[data-dia]')[d].click()", d); a.esperar(.6); r.append(a.js(CAJA, "[data-dia]")[1])
+    R.comprobar("los días, siempre a la misma altura", len(set(r)) == 1, r); a.js("cerrarDialogo()"); a.esperar(.3)
+    a.js("Perfil.D['e:club:99999'] = [1, { n: 'De otra versión', l: '' }, 1]; elegirEquiposFavoritos()"); a.esperar(1); r = []
+    for t in ("", "real", "zzz"): a.js("t => { const q = document.querySelector('.buscar-equipo'); q.value = t; q.dispatchEvent(new Event('input')); }", t); a.esperar(.3); r.append(a.js(CAJA, ".buscar-equipo")[1])
+    R.comprobar("y el buscador de equipos", len(set(r)) == 1, r)
+    R.comprobar("sin botones en blanco, aunque haya un equipo de otra versión", a.js("[...document.querySelectorAll('[data-deporte]')].every(b => b.innerText.trim())"), a.js("[...document.querySelectorAll('[data-deporte]')].map(b => b.innerText)")); a.cerrar()
