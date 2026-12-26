@@ -1,0 +1,22 @@
+# A veces GitHub no tiene un Mac libre y anula la parte del iPhone a los 15 minutos. Aquí se vuelve a pedir solo esa parte
+# (y, si se estaba publicando una versión, se le añade el iPhone al acabar). Si ha fallado por otra cosa, no se toca nada.
+name: Sin Mac libre, otra vez
+on:
+  workflow_run:
+    workflows: ["Probar y compilar"]
+    types: [completed]
+permissions: { actions: write, checks: read }
+jobs:
+  otra-vez:
+    if: github.event.workflow_run.conclusion != 'success' && github.event.workflow_run.run_attempt < 8
+    runs-on: ubuntu-latest
+    steps:
+      - env: { GH_TOKEN: "${{ github.token }}", R: "repos/${{ github.repository }}", ID: "${{ github.event.workflow_run.id }}" }
+        run: |
+          mal=$(gh api "$R/actions/runs/$ID/jobs" --paginate --jq '.jobs[] | select(.conclusion != "success" and .conclusion != "skipped") | "\(.id) \(.name)"')
+          echo "$mal"
+          [ "$(echo "$mal" | wc -l)" = 1 ] && [[ "$mal" == *iPhone* ]] || { echo "No es eso"; exit 0; }
+          gh api "$R/check-runs/${mal%% *}/annotations" --jq '.[].message' | grep -q "not acquired by Runner" || { echo "Ha fallado de verdad"; exit 0; }
+          sleep 300          # (los que esperan un Mac se van repartiendo)
+          gh api -X POST "$R/actions/runs/$ID/rerun-failed-jobs"
+          echo "Pedido otra vez"
