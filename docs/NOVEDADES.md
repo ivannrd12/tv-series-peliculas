@@ -1,5 +1,20 @@
 # Novedades
 
+## 3.25 — Telón en el iPhone
+
+- **App para iPhone** (iOS 16.4 o superior): la misma interfaz, con el motor de vídeo de VLC. Se instala con AltStore, gratis.
+- **Canales, películas y series** de tu lista, cambio de canal deslizando, audio, subtítulos, velocidad y llenar la pantalla.
+- **Descargas** que siguen aunque cierres la app, y se ven sin internet.
+- **Avisos** de partidos y programas, y el iPhone como **mando** de la tele y del ordenador.
+- **Una sola conexión, siempre**: las películas se ven también con cuentas que no dejan abrir dos a la vez.
+
+**Detalles**
+
+En el iPhone no hay grabaciones, avisos de gol ni vigilancia de la cuenta: iOS no deja trabajar a una app que está cerrada. Tampoco se buscan
+teles sin la app (DLNA) ni se puede retroceder en directo.
+
+Con la «fuente» de Telón añadida en AltStore, las versiones nuevas salen allí solas. Cómo se instala, paso a paso, en la guía de instalación.
+
 ## 3.24 — Filtros en una línea, agenda de partidos y Liga Endesa
 
 - **Filtros**: una sola línea de botones desplegables, sin filas de etiquetas. En la guía, además, se puede buscar.

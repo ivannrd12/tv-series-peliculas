@@ -291,8 +291,20 @@ final class Reproductor: UIViewController, VLCMediaPlayerDelegate, UIGestureReco
         controles.esperando(nil)
         if !e.directo { controles.fallo("No se puede reproducir «\(e.titulo)»."); return despues(4) { [weak self] in self?.salir() } }
         controles.fallo("No se puede reproducir «\(e.titulo)»." + (e.canales.count > 1 ? "\nPrueba otro canal." : ""))
-        let mio = pedido
-        porQueSeCorta { [weak self] c, _ in if let self, self.pedido == mio { self.controles.fallo("No se puede reproducir «\(self.e.titulo)».\n\(c)") } }
+        let mio = pedido, nunca = e.cortes == 0, dir = e.urls[0]
+        let decir = { [weak self] (c: String) in if let self, self.pedido == mio { self.controles.fallo("No se puede reproducir «\(self.e.titulo)».\n\(c)") } }
+        // Si no ha llegado a verse, lo primero es lo que conteste el servidor; si no dice nada claro, se mira toda la red
+        MiraInicio.mirar(dir, 4096) { r in
+            DispatchQueue.main.async { [weak self] in
+                guard let self, self.pedido == mio else { return }
+                let (causa, http) = FalloPeli.causa(r)
+                switch nunca ? causa : "" {
+                case "no_esta": decir("Tu proveedor no tiene ahora este canal (error \(http)). Actualiza la lista en Ajustes o prueba con otro.")
+                case "rechazada": decir("El servidor no deja verlo\(http > 0 ? " (error \(http))" : ""). Suele ser porque tu cuenta ya se está usando en otro aparato, o porque ha caducado.")
+                default: self.porQueSeCorta { c, _ in decir(c) }
+                }
+            }
+        }
     }
 
     /// Una peli que no ha llegado a abrirse: la misma en otro servidor de la cuenta; si no puede ninguno, otra vuelta al rato.

@@ -73,17 +73,23 @@ const BD = (() => {
     if (!abierta) abierta = new Promise((ok, mal) => {
       const r = indexedDB.open("tvsp", 1);
       r.onupgradeneeded = () => r.result.createObjectStore("kv");
-      r.onsuccess = () => ok(r.result);
-      r.onerror = () => mal(r.error);
+      r.onsuccess = () => { r.result.onclose = () => { abierta = null; }; ok(r.result); };
+      r.onerror = () => { abierta = null; mal(r.error); };
     });
     return abierta;
   }
-  async function op(modo, fn) {
+  async function una(modo, fn) {
     const db = await abrir();
     return new Promise((ok, mal) => {
       const tx = db.transaction("kv", modo), req = fn(tx.objectStore("kv"));
-      tx.oncomplete = () => ok(req && req.result); tx.onerror = () => mal(tx.error);
+      tx.oncomplete = () => ok(req && req.result);
+      tx.onerror = tx.onabort = () => mal(tx.error || req.error || new Error("No se ha podido usar el almacén"));
     });
+  }
+  /** iOS corta el almacén cuando la app pasa a segundo plano, y no vuelve hasta abrirlo otra vez. */
+  async function op(modo, fn) {
+    try { return await una(modo, fn); }
+    catch (e) { if (e?.name === "QuotaExceededError" || e?.name === "DataCloneError") throw e; abierta = null; return una(modo, fn); }
   }
   return {
     leer: clave => op("readonly", s => s.get(clave)),

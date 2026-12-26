@@ -498,7 +498,7 @@ html:not(.tele, .teclado) :is(.tarjeta, .partido, .tema, .acceso, .resultado, .c
   .cabecera { gap: 6px; padding-top: calc(8px + var(--sa-t)); padding-right: 10px; min-height: 56px; } .cabecera .boton-icono { margin: 0 -1px; } .cabecera .contador { display: none; }
   .estado-cuenta { font-size: 12.5px; flex: none; } .estado-cuenta .texto { display: none; } .estado-cuenta:not(:empty)::after { content: attr(data-corto); }
   /* donde no cabe el texto (dentro de algo o buscando), solo el punto, en el mismo sitio */
-  :is(.dentro, [data-pantalla^="Buscar"]) .estado-cuenta { padding: 0; width: 34px; height: 34px; justify-content: center; flex: none; } :is(.dentro, [data-pantalla^="Buscar"]) .estado-cuenta::after { display: none; } :is(.dentro, [data-pantalla^="Buscar"]) .estado-cuenta .punto { width: 10px; height: 10px; }
+  :is(.dentro, [data-pantalla^="Buscar"], [data-pantalla="Películas"], [data-pantalla="Series"]) .estado-cuenta { padding: 0; width: 34px; height: 34px; justify-content: center; flex: none; } :is(.dentro, [data-pantalla^="Buscar"], [data-pantalla="Películas"], [data-pantalla="Series"]) .estado-cuenta::after { display: none; } :is(.dentro, [data-pantalla^="Buscar"], [data-pantalla="Películas"], [data-pantalla="Series"]) .estado-cuenta .punto { width: 10px; height: 10px; }
   .dentro .cabecera h1 { font-size: 34px; }
   .destino.activo #destino-nombre { display: none; } .destino.activo { width: 42px; padding: 0; }
   .contenido { padding-bottom: 28px; }

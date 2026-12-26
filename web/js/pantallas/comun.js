@@ -315,6 +315,8 @@ function moverRaya(sub) {
   if (b && r) { r.style.transform = `translateX(${b.offsetLeft}px) scaleX(${b.offsetWidth / 100})`; aLaVista(b); }
 }
 
+addEventListener("resize", () => requestAnimationFrame(() => { const s = $("#sub"); if (s) moverRaya(s); }));      // (al girar el móvil las pestañas cambian de sitio)
+
 /** Ordenador: flechas a los lados de cada fila para moverla con el ratón (en el móvil se desliza y en la tele se va con el mando). */
 function flechasEnFilas(c) {
   if (!EN_ESCRITORIO) return;

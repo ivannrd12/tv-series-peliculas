@@ -4,6 +4,7 @@ Todo se descarga de **Releases** (en la página del proyecto en GitHub, a la der
 Es gratis y no pide cuenta. Después de instalar, mira [Primeros pasos](#primeros-pasos).
 
 - [Móvil Android](#móvil-android)
+- [iPhone](#iphone)
 - [Tele (Google TV / Android TV)](#tele-google-tv--android-tv)
 - [Windows](#windows)
 - [Linux Mint, Ubuntu, Debian](#linux-mint-ubuntu-debian)
@@ -23,6 +24,31 @@ Necesitas Android 7 o superior.
 4. Si sale un aviso de **Play Protect** («aplicación no reconocida»), pulsa *Más detalles → Instalar de todas
    formas*. Sale porque la app no está en Google Play, no porque tenga nada malo.
 5. Abre **Telón** y acepta las notificaciones si quieres avisos de programas o de gol.
+
+## iPhone
+
+Necesitas iOS 16.4 o superior y un ordenador con Windows (o un Mac). Apple no deja instalar apps de fuera de su tienda sin más: se hace con
+**[AltStore](https://altstore.io)**, que es gratis y firma la app con tu cuenta de Apple. Puedes usar una cuenta de Apple nueva solo para esto;
+la de los Ajustes del iPhone no se toca.
+
+**1. AltStore, una sola vez** ([guía oficial](https://faq.altstore.io/altstore-classic/how-to-install-altstore-windows)):
+
+1. En el ordenador, instala iTunes y **AltServer**. Abre AltServer como administrador y permite el acceso en redes privadas.
+2. Conecta el iPhone por cable y pulsa **Confiar**. En iTunes, entra con tu cuenta y activa la **sincronización por Wi‑Fi** del iPhone.
+3. En el icono de AltServer, junto al reloj: **Install AltStore** → tu iPhone → tu cuenta de Apple.
+4. En el iPhone: *Ajustes → General → VPN y gestión de dispositivos* → confía en tu cuenta.
+5. *Ajustes → Privacidad y seguridad → Modo de desarrollador*: actívalo. El iPhone se reinicia.
+
+**2. Telón:**
+
+1. En AltStore, pestaña **Sources** → **+**, y pega esta dirección:
+   `https://github.com/ivannrd12/tv-series-peliculas/releases/latest/download/altstore.json`
+2. Abre la fuente de Telón y pulsa **Free** para instalarla.
+3. La primera vez, la app pregunta si puede buscar aparatos en tu red: di que sí para manejar la tele y el ordenador.
+
+**Para que no caduque:** con una cuenta gratuita, Apple hace caducar las apps a los 7 días. AltStore las renueva sola cuando el iPhone y el
+ordenador están en la misma Wi‑Fi con AltServer abierto (deja que se abra al encender el ordenador). Con que coincidan una vez a la semana
+basta. Si caduca, no se pierde nada: abre AltStore en casa y pulsa **Refresh All**.
 
 ## Tele (Google TV / Android TV)
 
@@ -136,6 +162,7 @@ en *Ajustes → Actualizar la app*. Solo descarga de esta página, y antes de in
   más. Google Play Protect sí puede avisar con cada versión, porque la app no está en su tienda: pulsa **Analizar app** o *Más detalles →
   Instalar de todas formas*. Si corta la instalación, la app la repite sola. Al acabar, ábrela desde la notificación (en la tele, si tiene
   «Mostrar sobre otras apps», se abre sola).
+- **iPhone**: la instala AltStore (en la misma Wi‑Fi que el ordenador con AltServer, o por cable). También sale en *AltStore → My Apps*.
 - **Windows y AppImage**: se cierra, se actualiza y se abre sola.
 - **Linux .deb**: pide la contraseña del ordenador, como al instalar cualquier programa.
 
@@ -144,6 +171,7 @@ en *Ajustes → Actualizar la app*. Solo descarga de esta página, y antes de in
 ## Desinstalar
 
 - **Android**: mantén pulsado el icono → *Desinstalar* (en la tele: *Ajustes → Aplicaciones*).
+- **iPhone**: mantén pulsado el icono → *Eliminar app*. Lo descargado se borra con ella.
 - **Windows**: *Configuración → Aplicaciones → TV, series y películas → Desinstalar*.
 - **Linux .deb**: desde el gestor de software o con `sudo apt remove tvsp-escritorio`.
 - **AppImage**: borra el archivo.
@@ -152,6 +180,9 @@ Las grabaciones y descargas no se borran al desinstalar: están en tu carpeta de
 
 ## Problemas frecuentes
 
+- **En el iPhone, Telón no se abre** («ya no está disponible»): ha pasado una semana sin renovarse. Abre AltStore en casa, con AltServer abierto en
+  el ordenador, y pulsa *Refresh All*.
+- **El iPhone no encuentra la tele**: *Ajustes de iOS → Telón → Red local*, activado.
 - **«Falta el reproductor mpv»** (Linux AppImage): instálalo → `sudo apt install mpv`.
 - **El móvil no encuentra la tele o el ordenador**: tienen que estar en la misma Wi‑Fi, y en Windows hay
   que permitir la app en el Firewall (redes privadas).

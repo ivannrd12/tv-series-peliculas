@@ -172,3 +172,16 @@ def atras_a_donde_se_estaba(nav, srv):
     a.ir("#/buscar"); a.pag.locator("#q").fill("película"); a.esperar(0.8); a.js("history.back()"); a.esperar(0.7)
     R.comprobar("lo que se escribe a mano se sigue quitando antes", a.js(RUTA) == "#/buscar" and a.js("document.querySelector('#q').value") == "", a.js(RUTA))
     R.sin_errores(a, "atrás a donde se estaba"); a.cerrar()
+
+
+@prueba
+def movil_al_girar(nav, srv):
+    print("Móvil: al girarlo, la raya sigue bajo su pestaña; el título de Cine entero con la conexión a la vista")
+    a = preparado(nav); a.pag.set_viewport_size({"width": 393, "height": 852})
+    RAYA = "(() => { const b = document.querySelector('#sub .activo').getBoundingClientRect(), r = document.querySelector('#sub .raya').getBoundingClientRect(); return [Math.round(b.left - r.left), Math.round(b.width - r.width)]; })()"
+    a.ir("#/mio", .8); R.comprobar("de pie", max(map(abs, a.js(RAYA))) < 3, a.js(RAYA))
+    a.pag.set_viewport_size({"width": 852, "height": 393}); a.esperar(.7); R.comprobar("tumbado", max(map(abs, a.js(RAYA))) < 3, a.js(RAYA))
+    a.pag.set_viewport_size({"width": 393, "height": 852}); a.esperar(.7); R.comprobar("y otra vez de pie", max(map(abs, a.js(RAYA))) < 3, a.js(RAYA))
+    a.ir("#/s/Películas", .8); a.js("Proveedor.disponible = true; pintarEstadoCuenta({ libre: true, maximo: 1, enUso: 0 })"); a.esperar(.2)
+    R.comprobar("«Cine y series» se lee entero", a.js("(h => h.scrollWidth <= h.clientWidth + 1)(document.querySelector('#titulo'))"), a.js("(h => [h.scrollWidth, h.clientWidth])(document.querySelector('#titulo'))"))
+    R.sin_errores(a, "al girar"); a.cerrar()

@@ -8,6 +8,7 @@ web/            la interfaz (HTML + CSS + JavaScript sin frameworks)
 android/        app Android (móviles y teles), en Java: MainActivity.Puente es window.Nativo
 escritorio/     app de Windows y Linux (Electron): puente.js es window.Nativo, nativo/ lo implementa
                 y el vídeo lo reproduce mpv, controlado por su conexión JSON (nativo/reproductor.js)
+iphone/         app de iPhone, en Swift: Puente.swift es window.Nativo y el vídeo lo reproduce el motor de VLC (MobileVLCKit)
 pruebas/        pruebas automáticas (móvil, tele y navegador simulados)
 herramientas/   preparar-web.sh: crea web/js/nucleo/claves.js con la clave de TMDB
                 revisar-nombres.sh: busca nombres que no existen en todo el código
@@ -20,6 +21,17 @@ cada persona pone la suya (`pantallas/clavetmdb.js`) y se comparte con los apara
 (entrada `CASA` de `datos/sync.js`). Para una compilación propia se puede meter una con la variable
 `TMDB_CLAVE` (la escribe `herramientas/preparar-web.sh` en `web/js/nucleo/claves.js`, que no se sube).
 La firma de Android tampoco está aquí (ver «Publicar una versión»).
+
+## El iPhone (`iphone/`)
+
+El `.ipa` sale **sin firmar**: lo firma AltStore con la cuenta de cada uno. `Info.plist` y el proyecto de Xcode los crea XcodeGen (`project.yml`).
+
+- `window.Nativo` contesta al momento usando `prompt()`, lo único de WebKit que espera la respuesta (`PantallaWeb.swift`).
+- Lo que iOS no permite (grabar, goles, vigilar la cuenta, DLNA) **no está en `Puente.FUNCIONES`**: la web lo nota y no lo ofrece. Los textos que
+  cambian, con `EN_IPHONE`.
+- VLC abre una conexión nueva antes de cerrar la anterior al saltar por un vídeo. Las películas pasan por `Intermediario.swift` (un servidor
+  dentro de la app), que nunca tiene más de una abierta y sigue por donde iba si se corta. Los canales van directos.
+- Al añadir un permiso nuevo a `project.yml` (`NS…UsageDescription`), `fuente-altstore.py` lo declara solo: AltStore no instala si no coincide.
 
 ## La web (`web/js/`)
 
@@ -260,6 +272,14 @@ App de escritorio (abre la app sin pantalla, comprueba `window.Nativo` y reprodu
 cd escritorio && npm ci && pruebas/humo.sh
 ```
 
+App de iPhone (en un Mac con Xcode; en GitHub se hace sola): la usa en un iPhone simulado como una persona, contra un proveedor de mentira que
+cuenta las conexiones, y deja fotos de cada pantalla (`iphone/Fuentes/Prueba.swift`, `iphone/pruebas/servidor.py`):
+
+```
+brew install xcodegen ffmpeg && iphone/construir.sh simulador
+iphone/pruebas/humo.sh "$PWD/iphone/construido/Build/Products/Debug-iphonesimulator/Telon.app"
+```
+
 GitHub pasa todas estas pruebas en cada cambio (también en Windows) antes de compilar.
 
 ## Compilar
@@ -269,14 +289,15 @@ cd android && ./construir.sh                  # APK en app/build/outputs/apk/rel
 cd escritorio && npm ci && npm run empezar   # probar la app de escritorio sin compilar
 cd escritorio && ./construir.sh               # Linux: .deb y AppImage en dist/
 cd escritorio && ./construir.sh --win         # Windows: instalador .exe (necesita mpv/mpv.exe)
+iphone/construir.sh                           # iPhone: .ipa sin firmar en iphone/salida/ (en un Mac con Xcode y XcodeGen)
 ```
 
 ## Publicar una versión
 
 1. Pasar las pruebas y apuntar los cambios en `docs/NOVEDADES.md` (es el texto de la versión).
-2. En GitHub: **Actions → Probar y compilar → Run workflow**, escribir la versión (`3.24`) y pulsar *Run*.
-   (O con una etiqueta: `git tag v3.24 && git push origin v3.24`.) GitHub pasa las pruebas, compila Android,
-   Windows y Linux y lo publica en Releases (Android: versión 3.24, código 3240).
+2. En GitHub: **Actions → Probar y compilar → Run workflow**, escribir la versión (`3.25`) y pulsar *Run*.
+   (O con una etiqueta: `git tag v3.25 && git push origin v3.25`.) GitHub pasa las pruebas, compila Android,
+   Windows, Linux y iPhone y lo publica en Releases (Android: versión 3.25, código 3250), con la «fuente» de AltStore (`altstore.json`).
 
 Secretos de GitHub (*Settings → Secrets and variables → Actions*), una sola vez:
 

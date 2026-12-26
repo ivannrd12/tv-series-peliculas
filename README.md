@@ -8,6 +8,7 @@ grabaciones y datos de fútbol en directo. Funciona sin servidor ni PC encendido
 | Aparato | Descarga | Cómo se instala |
 |---|---|---|
 | 📱 Móvil Android (7 o superior) | `TVSP-x.y-android.apk` | [Instalar en el móvil](docs/INSTALAR.md#móvil-android) |
+| 📱 iPhone (iOS 16.4 o superior) | con AltStore | [Instalar en el iPhone](docs/INSTALAR.md#iphone) |
 | 📺 Tele con Google TV / Android TV | el mismo `.apk` | [Instalar en la tele](docs/INSTALAR.md#tele-google-tv--android-tv) |
 | 🪟 Windows 10 y 11 (64 bits) | `TVSP-x.y.0-win-x64.exe` | [Instalar en Windows](docs/INSTALAR.md#windows) |
 | 🐧 Linux Mint, Ubuntu, Debian | `TVSP-x.y.0-linux-amd64.deb` | [Instalar en Linux](docs/INSTALAR.md#linux-mint-ubuntu-debian) |
@@ -47,6 +48,7 @@ Todo se descarga de la página **[Releases](../../releases/latest)** (última ve
 web/          la interfaz (HTML + CSS + JavaScript sin frameworks), la misma en todos los aparatos
 android/      app de Android (móviles y teles): mete la web dentro y añade reproductor, avisos, grabación…
 escritorio/   app de Windows y Linux (Electron + mpv): la misma web y las mismas funciones nativas
+iphone/       app de iPhone (Swift + motor de VLC): la misma web
 pruebas/      pruebas automáticas de la interfaz (móvil, tele y navegador simulados)
 herramientas/ scripts comunes (preparar la web con la clave de TMDB)
 ```
@@ -60,7 +62,7 @@ mantengas el aviso de autoría. Se ofrece tal cual, sin garantías.
 
 Usa código y programas de otros, cada uno con su licencia: [mpv](https://mpv.io) (GPL, va incluido en el
 instalador de Windows; su código está en github.com/mpv-player/mpv), [Electron](https://www.electronjs.org)
-(MIT), [ExoPlayer/Media3](https://developer.android.com/media/media3) (Apache 2.0), el decodificador
+(MIT), [MobileVLCKit](https://code.videolan.org/videolan/VLCKit) de VideoLAN en el iPhone (LGPL 2.1), [ExoPlayer/Media3](https://developer.android.com/media/media3) (Apache 2.0), el decodificador
 FFmpeg de [Jellyfin](https://github.com/jellyfin/jellyfin-androidx-media) (FFmpeg, LGPL/GPL), qrcode.js (MIT) y
 hls.js (Apache 2.0). Datos de [TMDB](https://www.themoviedb.org) (esta app usa su API pero no está
 respaldada ni certificada por TMDB), de JustWatch (a través de TMDB), de ESPN, de acb.com y de

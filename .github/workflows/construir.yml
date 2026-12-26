@@ -143,6 +143,34 @@ jobs:
             escritorio/dist/*.deb
             escritorio/dist/*.AppImage
 
+  iphone:
+    name: iPhone (.ipa)
+    # (en los Mac de GitHub a veces hay cola)
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - name: Versión
+        run: echo "TVSP_VERSION=${PUBLICAR#v}" >> "$GITHUB_ENV"
+        if: env.PUBLICAR != ''
+      - uses: actions/cache@v4
+        with: { path: iphone/Librerias, key: "vlc-${{ hashFiles('iphone/librerias.sh') }}" }
+      - name: Preparar
+        run: brew install xcodegen ffmpeg
+      - name: Compilar para el simulador
+        run: iphone/construir.sh simulador
+      - name: Usarla en un iPhone simulado
+        run: iphone/pruebas/humo.sh "$PWD/iphone/construido/Build/Products/Debug-iphonesimulator/Telon.app"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: fotos-iphone, path: iphone/pruebas/fotos }
+      - name: Compilar para instalar (sin firmar, la firma AltStore)
+        run: |
+          iphone/construir.sh
+          [ -z "$TVSP_VERSION" ] || python3 iphone/fuente-altstore.py "$TVSP_VERSION" iphone/salida/*.ipa > iphone/salida/altstore.json
+      - uses: actions/upload-artifact@v4
+        with: { name: iphone, path: iphone/salida/* }
+
   windows:
     name: Windows (instalador)
     runs-on: windows-latest
@@ -188,13 +216,13 @@ jobs:
   publicar:
     name: Publicar versión
     if: startsWith(github.ref, 'refs/tags/v') || inputs.version != ''
-    needs: [web, android, linux, windows]
+    needs: [web, android, linux, windows, iphone]
     runs-on: ubuntu-latest
     permissions: { contents: write }
     steps:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v4
-        with: { path: salida, merge-multiple: true }
+        with: { path: salida, merge-multiple: true, pattern: "[!f]*" }          # (las fotos de la prueba, no)
       - name: Crear la versión en Releases
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
