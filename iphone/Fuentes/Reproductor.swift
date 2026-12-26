@@ -59,7 +59,7 @@ final class Reproductor: UIViewController, VLCMediaPlayerDelegate, UIGestureReco
     /// algunos proveedores bloqueen la cuenta). Si aguanta 30 s viéndose, se empieza de cero.
     private static let ESPERAS: [TimeInterval] = [0.5, 1, 2, 3, 5, 5, 8, 8]
     /// Cerrar una conexión puede tardar si el servidor no contesta: de una en una y fuera del hilo principal.
-    private static let cierres = DispatchQueue(label: "vlc.cierres", qos: .userInitiated), cerrando = DispatchGroup()
+    private static let cierres = DispatchQueue(label: "vlc.cierres", qos: .userInitiated, attributes: .concurrent), cerrando = DispatchGroup()
 
     private(set) var e: Estado
     private var vlc: VLCMediaPlayer?, lienzo: UIView?, medio: Intermediario?
@@ -68,6 +68,7 @@ final class Reproductor: UIViewController, VLCMediaPlayerDelegate, UIGestureReco
     private var pedido = 0                      // cada vez que se pide algo a VLC (lo que llegue de lo anterior no cuenta)
     private var pedidoDesde = Date(), avanzo = Date(), acabado = false
     private var llenar = false, cambio = Date.distantPast, saliendo = false, enSegundoPlano = false, tumbado = true
+    private var aPelo = false                   // los canales, sin pasar por el intermediario
 
     // MARK: Abrir
 
@@ -138,25 +139,26 @@ final class Reproductor: UIViewController, VLCMediaPlayerDelegate, UIGestureReco
     /// Cierra lo que haya abierto (de verdad: la conexión también) y, cuando TODO lo que se estaba cerrando esté cerrado, sigue.
     /// (Aunque aquí ya no haya nada puesto, puede que lo de antes aún se esté cerrando.)
     private func soltar(_ luego: (() -> Void)? = nil) {
-        if let paso = medio { medio = nil; paso.cerrar(Self.esperarA("la conexión")) }        // (primero la conexión: así VLC no se queda esperando a que lleguen datos)
-        if let viejo = vlc { let tela = lienzo; vlc = nil; lienzo = nil; viejo.delegate = nil; Self.parar(viejo, tela) }
+        let suya = medio == nil && !e.archivo          // la conexión la tiene VLC (lo que no pasa por el intermediario)
+        if let paso = medio { medio = nil; paso.esLista = nil; paso.cerrar(Self.esperarA("la conexión", 5)) }        // (primero la conexión: así VLC no se queda esperando a que lleguen datos)
+        if let viejo = vlc { let tela = lienzo; vlc = nil; lienzo = nil; viejo.delegate = nil; Self.parar(viejo, tela, suya ? 5 : 1.5) }
         if let luego { Self.cerrando.notify(queue: .main, execute: luego) }
     }
 
-    /// Una cosa más que esperar antes de abrir otro vídeo. Devuelve a qué llamar cuando acabe (si en 5 segundos no ha acabado, se sigue sin ella)
-    private static func esperarA(_ que: String) -> () -> Void {
+    /// Una cosa más que esperar antes de abrir otro vídeo. Devuelve a qué llamar cuando acabe (si en «tope» segundos no ha acabado, se sigue sin ella)
+    private static func esperarA(_ que: String, _ tope: TimeInterval) -> () -> Void {
         cerrando.enter()
         var hecho = false
         let fin = { if !hecho { hecho = true; cerrando.leave() } }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 5) { if !hecho { Registro.apuntar("Tarda en cerrarse: \(que)"); fin() } }
+        DispatchQueue.main.asyncAfter(deadline: .now() + tope) { if !hecho { Registro.apuntar("Tarda en cerrarse: \(que)"); fin() } }
         return { DispatchQueue.main.async(execute: fin) }
     }
 
     /// En VLC, `stop()` vuelve al momento (y avisa de que ha parado), pero el vídeo y su conexión se siguen cerrando en otro hilo.
     /// Solo es seguro que ha acabado cuando el reproductor se libera, que espera a ese hilo. Y tiene que liberarse aquí, fuera del hilo principal:
     /// si lo suelta el principal, se queda esperando a VLC, VLC al hilo principal, y la app se congela.
-    private static func parar(_ viejo: VLCMediaPlayer, _ tela: UIView?) {
-        let fin = esperarA("el vídeo anterior")
+    private static func parar(_ viejo: VLCMediaPlayer, _ tela: UIView?, _ tope: TimeInterval) {
+        let fin = esperarA(tope < 5 ? "el vídeo" : "el vídeo y su conexión", tope)
         final class Caja { var aviso: NSObjectProtocol? }
         let caja = Caja()
         caja.aviso = NotificationCenter.default.addObserver(forName: NSNotification.Name(rawValue: VLCMediaPlayerStateChanged), object: viejo, queue: nil) { _ in
@@ -186,10 +188,15 @@ final class Reproductor: UIViewController, VLCMediaPlayerDelegate, UIGestureReco
         soltar { [weak self] in
             guard let self, self.pedido == mio, !self.saliendo, !self.enSegundoPlano else { return }
             guard let u = dir.lowercased().hasPrefix("http") ? Red.url(dir) : URL(fileURLWithPath: dir) else { return self.seCorto("dirección rara") }
-            // Las pelis, por el intermediario: una sola conexión pase lo que pase. (Las que van a trozos, HLS, y los canales, directamente)
-            if self.e.directo || u.isFileURL || ["m3u8", "mpd"].contains(u.pathExtension.lowercased()) { return self.ponerEnVLC(u) }
-            let x = Intermediario(u)
+            // Lo que gasta la cuenta, por el intermediario: una sola conexión pase lo que pase. (Lo que va a trozos, HLS, y los canales gratuitos, directamente)
+            if u.isFileURL || ["m3u8", "mpd"].contains(u.pathExtension.lowercased()) || self.e.directo && (!self.e.usaLaCuenta || self.aPelo) { return self.ponerEnVLC(u) }
+            let x = Intermediario(u, directo: self.e.directo)
             self.medio = x
+            x.esLista = { [weak self] in
+                guard let self, self.pedido == mio, self.medio === x else { return }
+                self.soltar { [weak self] in if let self, self.pedido == mio, !self.saliendo, !self.enSegundoPlano { self.pedidoDesde = Date(); self.acabado = false; self.ponerEnVLC(u) } }
+                self.acabado = true
+            }
             x.empezar { [weak self] local in if let self, self.pedido == mio, self.medio === x { self.ponerEnVLC(local ?? u) } }
         }
     }
@@ -306,7 +313,7 @@ final class Reproductor: UIViewController, VLCMediaPlayerDelegate, UIGestureReco
         if e.seguidos < vueltas {
             let t = seVeia || e.cortes > 0 ? Self.ESPERAS[e.seguidos] : 2
             e.seguidos += 1; e.reconectando = e.cortes > 0
-            if !seVeia { e.intento = 0 }
+            if !seVeia { e.intento = 0; if e.cortes == 0 { aPelo.toggle() } }          // (la segunda vuelta, sin intermediario: por si es de un servidor raro)
             Registro.apuntar(seVeia ? "El servidor cortó «\(e.titulo)» (\(razon)): se vuelve a pedir" : "«\(e.titulo)» no abre: otro intento (\(e.seguidos))")
             controles.esperando("Reconectando…")
             soltar()
@@ -321,7 +328,7 @@ final class Reproductor: UIViewController, VLCMediaPlayerDelegate, UIGestureReco
         let mio = pedido, nunca = e.cortes == 0, dir = e.urls[0]
         let decir = { [weak self] (c: String) in if let self, self.pedido == mio { self.controles.fallo("No se puede reproducir «\(self.e.titulo)».\n\(c)") } }
         // Si no ha llegado a verse, lo primero es lo que conteste el servidor; si no dice nada claro, se mira toda la red
-        MiraInicio.mirar(dir, 4096) { r in
+        Self.cerrando.notify(queue: .main) { MiraInicio.mirar(dir, 4096) { r in
             DispatchQueue.main.async { [weak self] in
                 guard let self, self.pedido == mio else { return }
                 let (causa, http) = FalloPeli.causa(r)
@@ -331,7 +338,7 @@ final class Reproductor: UIViewController, VLCMediaPlayerDelegate, UIGestureReco
                 default: self.porQueSeCorta { c, _ in decir(c) }
                 }
             }
-        }
+        } }
     }
 
     /// Una peli que no ha llegado a abrirse: la misma en otro servidor de la cuenta; si no puede ninguno, otra vuelta al rato.
@@ -370,6 +377,7 @@ final class Reproductor: UIViewController, VLCMediaPlayerDelegate, UIGestureReco
         guard e.directo, e.canales.count > 1 else { return }
         let n = e.canales.count, i = ((i % n) + n) % n, c = e.canales[i]
         e.actual = i; e.clave = c.clave; e.titulo = c.nombre; e.urls = c.urls; e.intento = 0; e.gratis = c.gratis; e.libre = c.libre
+        if e.visto == nil { aPelo = false }
         e.cortes = 0; e.seguidos = 0; e.visto = nil; e.reconectando = false; e.pos = 0
         if e.usaLaCuenta { Descargas.shared.esperar(true) }
         controles.cerrarPanel()
