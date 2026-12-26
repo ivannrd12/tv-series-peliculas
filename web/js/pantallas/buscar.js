@@ -31,9 +31,13 @@ function alEscribir(texto) {
 }
 /** Busca un texto desde cualquier sitio (la voz, el móvil como mando, una búsqueda reciente). */
 function buscarTexto(texto) {
-  if (!esDeBuscar()) ir("#/buscar");
+  const deFuera = !esDeBuscar();
+  if (deFuera) ir("#/buscar");
   const q = $("#q"); if (!q) return;
-  q.value = texto; alEscribir(texto);
+  q.value = texto;
+  if (!deFuera) return alEscribir(texto);
+  estado.q = texto; pintarBusqueda();                    // se ha llegado con ello puesto: Atrás vuelve a donde se estaba, no a un Buscar vacío
+  if (conTeclado()) restaurarFoco();
 }
 
 const Buscadas = {

@@ -52,7 +52,7 @@ function opcionesDe(b) {
   }
   if (it.t === "Series" && !ep) return { titulo: it.n, opciones: [["play", "Ver los episodios", () => ir("#/ficha/" + enc(it.c))], favorito, reciente, caido].filter(Boolean) };
   const e = ep?.ep, d = puedeBajar() ? bajadas()[clave] : null, url = e ? e.u : it.u;
-  return { titulo: it.n, sub: e ? e.t : "", opciones: [
+  return { titulo: it.n, sub: e ? capituloCorto(conNombre(it, e)) : "", opciones: [
     ["play", prog ? `Seguir en ${tiempo(prog.pos)}` : "Ver ahora", () => reproducir(clave, prog?.pos || 0)],
     prog && ["reiniciar", "Ver desde el principio", () => reproducir(clave, 0)], favorito,
     !location.hash.startsWith("#/ficha/") && [e ? "lista" : "peliculas", e ? "Todos los episodios" : "Ver la ficha", () => ir("#/ficha/" + enc(it.c))],
@@ -109,7 +109,7 @@ document.addEventListener("contextmenu", ev => {
 /** El siguiente clic o el OK que se suelta después de abrir el menú no cuentan (si no, pulsarían la primera opción). */
 const dedo = { b: null, t: 0, x: 0, y: 0, tragar: 0 };
 document.addEventListener("touchstart", ev => {
-  clearTimeout(dedo.t);
+  clearTimeout(dedo.t); dedo.tragar = 0;                            // (en Android, al soltar tras una pulsación larga no llega ningún clic: sin esto se perdía el toque siguiente)
   const b = !reproductorAbierto() && !$(".dialogo-capa") && ev.touches.length === 1 && ev.target.closest?.(CON_MENU);
   dedo.b = b || null;
   if (!b) return;

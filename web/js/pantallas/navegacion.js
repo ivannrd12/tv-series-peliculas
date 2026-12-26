@@ -36,9 +36,19 @@ const mismaRuta = ruta => { try { return decodeURIComponent(location.hash) === d
 /** Las pantallas donde se escribe para buscar: en todo (#/buscar…) y en la guía. */
 const esDeBuscar = (ruta = location.hash) => /^#\/(buscar|s\/Gu(í|%C3%AD)a\/buscar)/.test(ruta || "");
 
+/**
+ * Dos toques seguidos: el segundo caía en lo que acababa de salir debajo del dedo (abría una película sin querer o cerraba la ventanita
+ * recién abierta). Nada más cambiar de pantalla o abrir una ventanita, ese toque no cuenta. El mando y el menú de abajo, siempre.
+ */
+const Toques = { hasta: 0, esperar() { this.hasta = performance.now() + 260; } };
+addEventListener("click", e => {
+  if (e.detail && e.timeStamp < Toques.hasta && !e.target.closest(".pestanas, .sub-pestanas, .lateral")) { e.stopPropagation(); e.preventDefault(); }
+}, true);
+
 /** Ir a otra pantalla. reemplazar: sin dejar la actual en el historial. */
 function ir(ruta, { reemplazar = false } = {}) {
   ruta = ruta || "#/inicio";
+  if (!mismaRuta(ruta)) Toques.esperar();
   history.replaceState({ ...history.state, sitio: guardarSitio() }, "");     // para volver al mismo sitio
   if (reemplazar || mismaRuta(ruta)) history.replaceState({ app: 1 }, "", ruta);
   else history.pushState({ app: 1 }, "", ruta);
@@ -111,10 +121,15 @@ addEventListener("popstate", async () => {
     olvidarBusqueda(); await enrutar(); return;                 // atrás con algo escrito: borrarlo
   }
   if (reproductorAbierto()) return cerrarReproductor();
+  if (estado.q && esDeBuscar(estado.rutaPintada) && !esDeBuscar()) olvidarBusqueda();      // se sale de Buscar hacia atrás: lo buscado ya no hace falta
+  Toques.esperar();
+  if (!estado.perfil && estado.perfilAntes) await abrirPerfil(estado.perfilAntes);        // «Cambiar de perfil» y Atrás: sigue el que estaba
   const s = history.state?.sitio;
   await enrutar();
   await volverAlSitio(s);
   if (conTeclado()) volverALoElegido(s);          // la tarjeta de la que se salió
+  const { agenda, ...resto } = history.state || {};
+  if (agenda) { history.replaceState(resto, ""); Agenda.abrir(agenda); }                    // se abrió un partido desde la agenda: otra vez en ella
 });
 
 // ---------------------------------------------------------------------

@@ -26,7 +26,7 @@ async function grabarPrograma(canal, ini, fin, titulo) {
         const error = Grabaciones.programar(canal, ini, fin, titulo);
         await cerrarDialogo();
         nota(error || (yaEmpezado ? "Grabando…" : `Se grabará ${cuando(ini, ini + 1).toLowerCase()}`));
-        if (estado.seccion === "Guardado" || location.hash.startsWith("#/guia/")) repintarSinMover();   // que se vea marcada
+        if (estado.seccion === "Guardado" || /^#\/(guia|partido)\//.test(location.hash)) repintarSinMover();   // que se vea marcada
       };
     }, "[data-si]");
 }

@@ -192,7 +192,7 @@ const ACCIONES_AJUSTES = {
     () => { for (const k of Object.keys(bajadas())) Nativo.borrarDescarga(k); }),
   caidos: () => hechoEnAjustes(() => Caidos.olvidar(), "Se vuelve a mostrar todo"),
   teles: () => hechoEnAjustes(() => { Teles.ocultas = []; localStorage.setItem("teles_ocultas", "[]"); }, "Teles visibles otra vez"),
-  perfil: () => salirDelPerfil(),
+  perfil: () => elegirOtroPerfil(),
   avatar: () => Perfil.ficha && elegirAvatar(Perfil.ficha, () => { pintarAvatarCabecera(); mostrarAjustes(); }),
   arranque: () => hechoEnAjustes(async () => {
     const si = !Nativo.abrirAlEncender();

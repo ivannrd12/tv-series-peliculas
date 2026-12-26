@@ -17,18 +17,29 @@ async function pantallaPerfiles() {
   if (conTeclado()) seleccionar($(".perfil"));
 }
 
-async function entrarConPerfil(id) {
-  estado.perfil = id; localStorage.setItem("perfil", id);
+async function abrirPerfil(id) {
+  estado.perfil = id; estado.perfilAntes = ""; localStorage.setItem("perfil", id);
   await Perfil.abrir(id);
-  ir("#/inicio");
+}
+async function entrarConPerfil(id) {
+  await abrirPerfil(id);
+  ir("#/inicio", { reemplazar: true });               // (la pantalla de perfiles no se queda en el historial)
 }
 
-/** Volver a la pantalla de perfiles (botón «Cambiar perfil», o el perfil se borró). */
+/** Volver a la pantalla de perfiles porque el perfil se ha borrado (aquí o en otro aparato). */
 function salirDelPerfil() {
   localStorage.removeItem("perfil");
-  estado.perfil = ""; Perfil.id = "";
+  estado.perfil = estado.perfilAntes = ""; Perfil.id = "";
   history.replaceState(null, "", location.pathname);
   enrutar();
+}
+/** «Cambiar de perfil»: lo mismo, pero con Atrás se vuelve a donde se estaba, con el de antes. */
+function elegirOtroPerfil() {
+  const antes = Perfil.id;
+  history.replaceState({ ...history.state, sitio: guardarSitio() }, "");
+  history.pushState(null, "", location.pathname);
+  salirDelPerfil();
+  estado.perfilAntes = antes;
 }
 
 // ---------------------------------------------------------------------
