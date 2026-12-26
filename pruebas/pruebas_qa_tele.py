@@ -148,6 +148,8 @@ def tele_temporadas(nav, srv):
     R.comprobar("al elegir otra salen sus capítulos y se sigue en el botón", a.js("[document.querySelector('#temp').value, document.activeElement.id].join()") == "2,temp" and "|2|" in a.js("document.querySelector('.episodio').dataset.c"), a.foco())
     a.tecla("Enter", .4); a.js("history.back()"); a.esperar(.5); a.tecla("ArrowLeft", .3)
     R.comprobar("Atrás lo cierra sin salir de la ficha, y ◀ sigue llevando al menú", a.js("location.hash.startsWith('#/ficha') && !document.querySelector('.dialogo-capa') && !!document.activeElement.closest('.lateral')"), a.foco())
+    a.ir("#/fuentes", .8); a.js("document.querySelector('[data-anadir=gratis]').click()"); a.esperar(.6); a.js("HTMLSelectElement.prototype.showPicker = function () { window.__pico = this.id; }; seleccionar(document.querySelector('#gr-zona'))"); a.tecla("Enter", .3)
+    R.comprobar("una lista dentro de una ventanita no se lleva la ventanita", a.js("window.__pico === 'gr-zona' && !!document.querySelector('.dialogo #gr-zona')"), a.js("document.querySelector('.dialogo')?.innerText.slice(0, 80)"))
     R.sin_errores(a, "temporadas"); a.cerrar()
 
 
