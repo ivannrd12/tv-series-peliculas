@@ -67,6 +67,11 @@ enum Prueba {
         rep?.canal(1); await espera(0.3); rep?.canal(1)
         mira("cambia de canal pasando rápido", rep?.e.titulo == "Antena 3", rep?.e.titulo)
         mira("y se ve", await seVeVideo())
+        // Zapping como un loco: que no se congele ni se quede con varios a la vez
+        for i in 0..<45 { rep?.canal(i % 7 == 0 ? -1 : 1); await espera([0.05, 0.12, 0.28, 0.3, 0.45, 0.7, 1.1, 0.26][i % 8]) }
+        rep?.irACanal(2); mira("tras 45 cambios seguidos, el que toca se ve", await seVeVideo(25) && rep?.e.titulo == "Antena 3", [rep?.e.titulo ?? "", Registro.texto.suffix(300)] as [Any])
+        for _ in 0..<6 { let c = rep?.e.clave ?? ""; await cerrar(); _ = await js("rep.abierto = -1e9; reproducir(\(c.js))"); await espera(0.7) }
+        mira("abrir y cerrar seguido", await seVeVideo(25))
         mira("la web sabe el canal nuevo", await bien("Vivo.clave === __clave('Antena 3') || Conexion.queAqui.includes('Antena 3')"), await js("return [Vivo.clave, Conexion.queAqui].join()"))
         Reproductor.panelPartido(rep?.e.clave ?? "", "<b>Barcelona – Real Madrid</b><br><font color=\"#9aa0a6\">LaLiga EA Sports, Jornada 17</font><br><br><b><font color=\"#ffcc66\">Qué se juegan</font></b><br>Si gana, líder con 41 puntos.<br><tt>&nbsp;1&nbsp;<b>Barcelona</b>&nbsp;&nbsp;17&nbsp;&nbsp;41</tt>")
         controles("mostrar"); await foto("21-partido-boton"); controles("partido"); await foto("22-partido-panel"); controles("canales"); await foto("23-canales"); controles("cerrar")

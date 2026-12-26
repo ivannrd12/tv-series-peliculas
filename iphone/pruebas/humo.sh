@@ -22,7 +22,14 @@ LOG=$(mktemp)
     l=${l%$'\r'}
     case "$l" in "FOTO "*) xcrun simctl io "$ID" screenshot --type=jpeg "fotos/${l#FOTO }.jpg" >/dev/null 2>&1; touch "$V/${l#FOTO }.hecha" ;; "PRUEBA "*|"   js:"*) echo "$l" ;; esac
   done ) & P=$!
-for i in $(seq 420); do grep -q "PRUEBA FIN" "$LOG" && break; kill -0 $P 2>/dev/null || break; sleep 1; done
+for i in $(seq 600); do
+  grep -q "PRUEBA FIN" "$LOG" && break; kill -0 $P 2>/dev/null || break
+  # Un minuto y medio sin decir nada: se ha congelado. Dónde, antes de cerrarla
+  if [ $(( $(date +%s) - $(stat -f %m "$LOG") )) -gt 90 ]; then
+    echo "--- congelada:"; sample "$(pgrep -f 'Telon.app/Telon' | head -1)" 2 -file "$V/donde.txt" >/dev/null 2>&1; sed -n '/Call graph/,/Total number/p' "$V/donde.txt" | cut -c1-190 | head -400; break
+  fi
+  sleep 1
+done
 xcrun simctl terminate "$ID" es.ivan.tvsp 2>/dev/null || true
 cp "$LOG" fotos/registro.txt
 # Las fotos, también en el registro (en pequeño), para verlas sin descargar nada

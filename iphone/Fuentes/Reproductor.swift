@@ -59,7 +59,7 @@ final class Reproductor: UIViewController, VLCMediaPlayerDelegate, UIGestureReco
     /// algunos proveedores bloqueen la cuenta). Si aguanta 30 s viéndose, se empieza de cero.
     private static let ESPERAS: [TimeInterval] = [0.5, 1, 2, 3, 5, 5, 8, 8]
     /// Cerrar una conexión puede tardar si el servidor no contesta: de una en una y fuera del hilo principal.
-    private static let cierres = DispatchQueue(label: "vlc.cierres", qos: .userInitiated)
+    private static let cierres = DispatchQueue(label: "vlc.cierres", qos: .userInitiated), cerrando = DispatchGroup()
 
     private(set) var e: Estado
     private var vlc: VLCMediaPlayer?, lienzo: UIView?, medio: Intermediario?
@@ -135,19 +135,27 @@ final class Reproductor: UIViewController, VLCMediaPlayerDelegate, UIGestureReco
 
     // MARK: VLC
 
-    /// Cierra lo que haya abierto (de verdad: la conexión también) y, cuando esté cerrado, sigue.
+    /// Cierra lo que haya abierto (de verdad: la conexión también) y, cuando TODO lo que se estaba cerrando esté cerrado, sigue.
+    /// (Aunque aquí ya no haya nada puesto, puede que lo de antes aún se esté cerrando: abrir encima congelaba la app al pasar canales deprisa.)
     private func soltar(_ luego: (() -> Void)? = nil) {
-        let viejo = vlc, tela = lienzo, paso = medio
-        vlc = nil; lienzo = nil; medio = nil
-        guard viejo != nil || paso != nil else { luego.map { DispatchQueue.main.async(execute: $0) }; return }
-        viejo?.delegate = nil
+        if let paso = medio { medio = nil; Self.cerrando.enter(); paso.cerrar { Self.cerrando.leave() } }        // (primero la conexión: así VLC no se queda esperando a que lleguen datos)
+        if let viejo = vlc {
+            let tela = lienzo
+            vlc = nil; lienzo = nil; viejo.delegate = nil
+            Self.cerrando.enter()
+            Self.cierres.async {
+                viejo.stop()
+                DispatchQueue.main.async {
+                    viejo.drawable = nil; tela?.removeFromSuperview()
+                    Self.cierres.async { _ = viejo; Self.cerrando.leave() }          // (que se libere fuera del hilo principal: también puede tardar)
+                }
+            }
+        }
+        guard let luego else { return }
         var hecho = false
-        let seguir = { DispatchQueue.main.async { if !hecho { hecho = true; luego?() } } }
-        let grupo = DispatchGroup()
-        if let paso { grupo.enter(); paso.cerrar { grupo.leave() } }             // (primero la conexión: así VLC no se queda esperando a que lleguen datos)
-        if let viejo { grupo.enter(); Self.cierres.async { viejo.stop(); DispatchQueue.main.async { viejo.drawable = nil; tela?.removeFromSuperview() }; grupo.leave() } }
-        grupo.notify(queue: .main) { seguir() }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 4) { seguir() }       // (si el servidor no suelta, no se espera eternamente)
+        let seguir = { if !hecho { hecho = true; luego() } }
+        Self.cerrando.notify(queue: .main) { seguir() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 5) { if !hecho { Registro.apuntar("El vídeo anterior tarda en cerrarse"); seguir() } }       // (si el servidor no suelta, no se espera eternamente)
     }
 
     /// Pide lo que toca (con la posición de inicio, si es una peli o un capítulo).
