@@ -111,6 +111,7 @@ addEventListener("popstate", async () => {
     olvidarBusqueda(); await enrutar(); return;                 // atrás con algo escrito: borrarlo
   }
   if (reproductorAbierto()) return cerrarReproductor();
+  if (estado.q && esDeBuscar(estado.rutaPintada) && !esDeBuscar()) olvidarBusqueda();
   const s = history.state?.sitio;
   await enrutar();
   await volverAlSitio(s);

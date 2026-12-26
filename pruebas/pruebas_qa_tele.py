@@ -109,3 +109,30 @@ def tele_perfiles_y_fichas(nav, srv):
         abajo = a.foco(); a.ir("#/ajustes", .8); a.js("history.back()"); a.esperar(1.2); vuelve = a.foco(); a.ir("#/inicio", .8); a.ir(ruta, 1.2)
         R.comprobar(f"{ruta[:10]}: al volver atrás, donde se estaba; abierta otra vez, lo principal y arriba", vuelve == abajo != era and a.foco() == era and a.js("scrollY") < 5 and (not bueno or era == bueno), [era, abajo, vuelve, a.foco(), a.js("scrollY")])
     R.sin_errores(a, "perfiles y fichas"); a.cerrar()
+
+
+@prueba
+def tele_ficha_a_fondo(nav, srv):
+    print("Tele: dentro de una ficha nada cae encima de nada, y del reparto se vuelve de una vez")
+    a = tele(nav); con_cosas(a)
+    tapa = """(() => { const l = document.querySelector('#abrir-menu').getBoundingClientRect(), m = document.querySelector('#mio2')?.getBoundingClientRect(), mal = [];
+      const w = document.createTreeWalker(document.querySelector('#contenido'), 4), g = document.createRange(); while (w.nextNode()) { if (!w.currentNode.nodeValue.trim() || !seVe(w.currentNode.parentElement) || w.currentNode.parentElement.closest('.leido')) continue; g.selectNodeContents(w.currentNode); const r = g.getBoundingClientRect();
+        for (const c of [l, m]) if (c && c.bottom > 0 && r.left < c.right && r.right > c.left && r.top < c.bottom && r.bottom > c.top) mal.push(w.currentNode.nodeValue.trim().slice(0, 25)); } return mal; })()"""
+    serie = a.js("'#/ficha/' + encodeURIComponent(Catalogo.items.find(i => i.t === 'Series').c)")
+    for w, h in ((1280, 720), (960, 540)):
+        a.pag.set_viewport_size({"width": w, "height": h})
+        for ruta in (serie, "#/partido/1001"):
+            a.ir(ruta, 1.2); mal, encima = [], []
+            for k in ["ArrowDown"] * 6 + ["ArrowUp"] * 7:
+                a.tecla(k); t = a.js(tapa); mal += [t] if t else []; o = a.js("__M.oculto(document.activeElement)"); encima += [[a.foco(), o]] if o else []
+            R.comprobar(f"{w}×{h} {ruta[:10]}: ni el logo ni el perfil caen encima del texto, ni tapan lo elegido", not mal and not encima, [mal[:3], encima[:3]])
+    a.pag.set_viewport_size({"width": 1280, "height": 720})
+    ficha = a.js("'#/ficha/' + encodeURIComponent(Catalogo.items.find(i => i.t === 'Películas').c)"); a.ir(ficha, 1); era = a.foco()
+    a.js("buscarTexto('a')"); a.esperar(1)
+    R.comprobar("al pulsar un actor se queda elegido lo que ha salido, no el teclado", a.js("!!document.activeElement.closest('.b-res')"), a.foco())
+    a.js("history.back()"); a.esperar(1); R.comprobar("y con un solo Atrás se vuelve a la ficha", a.js("location.hash").startswith("#/ficha") and a.foco() == era and a.js("estado.q") == "", [a.js("location.hash"), a.foco()])
+    a.js("buscarTexto('a')"); a.esperar(1); a.js("document.querySelector('.t-mas button:last-child').click()"); a.esperar(.6)
+    R.comprobar("si se borra lo escrito se sigue en Buscar", a.js("location.hash") == "#/buscar" and a.js("estado.q + document.querySelector('#q').value") == "" and a.js("!!document.querySelector('.teclado-tele')"), a.js("location.hash"))
+    a.js("document.querySelector('.t-teclas [data-t=a]').click()"); a.esperar(.6); a.js("history.back()"); a.esperar(.7); uno = a.js("[location.hash, estado.q]"); a.js("history.back()"); a.esperar(1)
+    R.comprobar("lo que se escribe después se quita con un Atrás, y con otro se vuelve a la ficha", uno == ["#/buscar", ""] and a.js("location.hash").startswith("#/ficha"), [uno, a.js("location.hash")])
+    R.sin_errores(a, "fichas a fondo"); a.cerrar()

@@ -25,15 +25,19 @@ function alEscribir(texto) {
   estado.q = texto;
   // Buscar es un «paso» más: Atrás quita lo escrito y deja la pantalla
   if (texto && !antes && !history.state?.busqueda) history.pushState({ ...history.state, busqueda: 1 }, "");
-  if (!texto && antes && history.state?.busqueda) { quitandoBusqueda = true; history.back(); }
+  if (!texto && antes && history.state?.busqueda) {
+    if (history.state.directa) history.replaceState({ ...history.state, busqueda: 0, directa: 0 }, ""); else { quitandoBusqueda = true; history.back(); }
+  }
   pintarBusqueda();
   if (conTeclado()) restaurarFoco();                     // (escrito con la voz o desde el móvil: lo elegido era de lo que había antes)
 }
 /** Busca un texto desde cualquier sitio (la voz, el móvil como mando, una búsqueda reciente). */
 function buscarTexto(texto) {
-  if (!esDeBuscar()) ir("#/buscar");
+  const directa = !esDeBuscar();
+  if (directa) { ir("#/buscar"); history.replaceState({ ...history.state, busqueda: 1, directa: 1 }, ""); }        // (un solo paso: Atrás vuelve a donde se estaba, no a Buscar vacío)
   const q = $("#q"); if (!q) return;
   q.value = texto; alEscribir(texto);
+  if (directa && modoTele()) seleccionar($(".b-res :is(.tarjeta, .partido, .resultado)"));                         // y ya en lo encontrado, no en el teclado
 }
 
 const Buscadas = {
