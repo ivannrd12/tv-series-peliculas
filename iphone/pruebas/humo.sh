@@ -13,7 +13,7 @@ x -i "$V/canal1.ts" -c copy -f hls -hls_time 4 -hls_list_size 0 -hls_segment_fil
 python3 servidor.py 9566 "$V" & S=$!
 SDK=$(xcrun simctl list runtimes | grep -o 'com.apple.CoreSimulator.SimRuntime.iOS[-0-9]*' | tail -1)
 ID=$(xcrun simctl create TelonPrueba "$MODELO" "$SDK"); echo "Simulador: $MODELO, $SDK"
-H=""; for i in $(seq ${APRETAR:-0}); do yes > /dev/null & H="$H $!"; done          # APRETAR=2: con el Mac ocupado, que es cuando salen los fallos
+H=""; for ((i = 0; i < ${APRETAR:-0}; i++)); do yes > /dev/null & H="$H $!"; done          # APRETAR=2: con el Mac ocupado, que es cuando salen los fallos
 trap 'kill $S $H 2>/dev/null; xcrun simctl shutdown "$ID" 2>/dev/null; xcrun simctl delete "$ID" 2>/dev/null; rm -r "$V"' EXIT
 xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID" -b >/dev/null
 xcrun simctl status_bar "$ID" override --time 21:30 --batteryState charged --batteryLevel 100 2>/dev/null || true
@@ -29,9 +29,9 @@ LOG=$(mktemp)
   done ) & P=$!
 for i in $(seq 600); do
   grep -q "PRUEBA FIN" "$LOG" && break; kill -0 $P 2>/dev/null || break
-  # Un minuto y medio sin decir nada: se ha congelado. Dónde, antes de cerrarla
-  if [ $(( $(date +%s) - $(stat -f %m "$LOG") )) -gt 90 ]; then
-    echo "--- congelada:"; sample "$(pgrep -f 'Telon.app/Telon' | head -1)" 2 -file "$V/donde.txt" >/dev/null 2>&1; sed -n '/Call graph/,/Total number/p' "$V/donde.txt" | cut -c1-190 | head -400; break
+  # Un minuto y medio sin decir nada: se ha congelado. Dónde, antes de cerrarla (abrirla por primera vez puede tardar más)
+  if grep -q PRUEBA "$LOG" && [ $(( $(date +%s) - $(stat -f %m "$LOG") )) -gt 90 ]; then
+    echo "--- congelada:"; sample "$(pgrep -f 'Telon.app/Telon' | head -1)" 2 -file "$V/donde.txt" >/dev/null 2>&1 || true; sed -n '/Call graph/,/Total number/p' "$V/donde.txt" | cut -c1-190 | head -400; break
   fi
   sleep 1
 done
