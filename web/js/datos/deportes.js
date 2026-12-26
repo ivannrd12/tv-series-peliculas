@@ -529,7 +529,7 @@ const Deportes = {
   /** El próximo partido de un equipo tuyo, con lo que ya se sabe (sin pedir nada): el de la guía, el de hoy o mañana, o el último que se trajo. */
   _siguiente: new Map(),
   siguienteDe(e) {
-    const ahora = Date.now() / 1000, suyo = p => p.deporte === e.dep && (p.local.id === e.id || p.visit.id === e.id) && p.estado !== "post" && p.ini > ahora - 2.2 * 3600;
+    const ahora = Date.now() / 1000, suyo = p => p.deporte === e.dep && (p.local.id === e.id || p.visit.id === e.id) && p.estado !== "post" && p.ini > ahora - (p.estado === "in" ? 5 : 2.2) * 3600;       // (si se está jugando, aunque haya prórroga o sea de los largos)
     const lista = [...this.partidos, ...this._prestados, ...(e.dep === "club" ? this.propios() : []), ...(this._siguiente.get(this.claveEquipo(e.id, e.dep)) || [])].filter(suyo);
     return lista.sort((a, b) => a.ini - b.ini)[0] || null;
   },

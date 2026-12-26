@@ -1095,6 +1095,7 @@ def guia_y_guardado(nav, srv):
     fila = lambda t: a.js(f"[...document.querySelectorAll('.guardada')].find(b => b.innerText.includes('{t}')).click()")
     fila("Partido"); a.esperar(0.3)
     R.comprobar("se ve una grabación", a.js("window.__reproducido.urls[0]") == "/m/g1.ts")
+    a.js("alSalirDelReproductor(rep.datos.clave, 0, 0, false, {})"); a.esperar(0.3)
     fila("Ya no está"); a.esperar(0.3)
     R.comprobar("y una descarga, aunque ya no esté en la lista", "Ya no" in a.js("window.__reproducido.urls[0]"), a.js("window.__reproducido.urls"))
     a.js("document.querySelector('[data-que=grabaciones]').click()"); a.esperar(0.3)
@@ -1557,7 +1558,7 @@ def repaso(nav, srv):
       e2.tit = 'La promesa'; await reproducir(e1.c, 0); const v = [S().clave === e1.c, S().sig, S().sub];
       Ajustes.valores.siguiente = false; alSalirDelReproductor(e1.c, 2800, 2820, true, {}); v.push(S().clave === e1.c);
       alSalirDelReproductor(e1.c, 900, 2820, false, { siguiente: true }); v.push(S().clave === e2.c, S().sub);
-      Ajustes.valores.siguiente = true; rep.datos.siguiente = e1.c; alSalirDelReproductor(e2.c, 2800, 2820, true, {}); v.push(S().clave === e1.c);
+      Ajustes.valores.siguiente = true; rep.datos.siguiente = e1.c; alSalirDelReproductor(e2.c, 2800, 2820, true, {}); v.push(S().clave === e1.c); alSalirDelReproductor(e1.c, 0, 0, false, {});
       const u = s.eps.at(-1); await reproducir(u.c, 0); v.push(S().sig); alSalirDelReproductor(u.c, 0, 0, false, {}); return v })()""")
     R.comprobar("serie: el reproductor sabe cuál es el capítulo siguiente, con su nombre", r[0] and r[1].endswith(", La promesa") and r[1].startswith("T") and "," not in r[2], r)
     R.comprobar("con el automático quitado no se pone solo, pero si lo pides, sí", r[3] and r[4] and r[5].endswith("La promesa"), r)
