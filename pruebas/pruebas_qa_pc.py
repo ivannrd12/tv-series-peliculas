@@ -178,3 +178,15 @@ def equipos_que_se_llaman_igual(nav, srv):
     R.comprobar("en Buscar", "Real Madrid fútbol" in t and "Real Madrid baloncesto" in t and all(x.split()[-1] in ("fútbol", "baloncesto") or not x.startswith("Real Madrid") for x in t), t)
     a.ir("#/avisos", 1); t = a.js("[...document.querySelectorAll('.av-equipo[data-eq]')].map(b => b.innerText.replace(/\\s+/g, ' ').trim())")
     R.comprobar("y en Avisos; los demás, sin nada detrás", sorted(t) == ["Real Madrid baloncesto", "Real Madrid fútbol", "Unicaja"], t); R.sin_errores(a, "mismo nombre"); a.cerrar()
+
+
+@prueba
+def arrepentirse_de_cambiar_de_perfil(nav, srv):
+    print("Ordenador: «Cambiar de perfil» y Atrás, con el ratón o con Escape, vuelve a donde se estaba")
+    a = preparado(nav, escritorio=True); a.pag.set_viewport_size({"width": 1440, "height": 860})
+    raton = lambda: a.js("document.dispatchEvent(new MouseEvent('mouseup', { button: 3, bubbles: true })); void 0")
+    for como, atras in (("el botón del ratón", raton), ("Escape", lambda: a.pag.keyboard.press("Escape"))):
+        a.ir("#/mio", 1); a.pag.locator("#cambiar").click(); a.esperar(.7); antes = a.js("!!document.querySelector('.perfiles')"); atras(); a.esperar(1)
+        R.comprobar(f"con {como}", antes and a.js("location.hash") == "#/mio" and a.js("!!document.querySelector('.marco') && !document.querySelector('.perfiles') && !!estado.perfil"), a.js("location.hash"))
+        if a.js("!estado.perfil"): a.js("document.querySelector('.perfil[data-id]').click()"); a.esperar(1)
+    a.ir("#/inicio", 1); raton(); a.esperar(.6); R.comprobar("(y en Inicio no hace nada)", a.js("location.hash") == "#/inicio" and a.js("!!document.querySelector('.marco')")); R.sin_errores(a, "perfiles"); a.cerrar()

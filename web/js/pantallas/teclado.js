@@ -301,7 +301,7 @@ document.addEventListener("keydown", e => {
       return;
     }
     if ($(".dialogo-capa")) return void cerrarDialogo();
-    if (["", "#/inicio"].includes(location.hash) && !estado.q) return;      // ya se está en Inicio
+    if (!hayDondeVolver()) return;                                  // ya se está en Inicio
     reproductorAbierto() ? cerrarReproductor() : history.back();
     return;
   }
@@ -337,5 +337,7 @@ document.addEventListener("mousemove", e => {
   } else ratonEn ||= [e.clientX, e.clientY];
 });
 document.addEventListener("keydown", () => { ratonEn = null; }, true);
+/** Con Atrás (teclado o ratón): en Inicio no hay nada detrás; en los perfiles, solo si se venía de «Cambiar de perfil». */
+const hayDondeVolver = () => !["", "#/inicio"].includes(location.hash) || !!estado.q || (!estado.perfil && !!estado.perfilAntes);
 // El botón «atrás» del ratón
-document.addEventListener("mouseup", e => { if (e.button === 3) { e.preventDefault(); if ($(".dialogo-capa")) cerrarDialogo(); else if (!["", "#/inicio"].includes(location.hash) || estado.q) history.back(); } });
+document.addEventListener("mouseup", e => { if (e.button === 3) { e.preventDefault(); if ($(".dialogo-capa")) cerrarDialogo(); else if (hayDondeVolver()) history.back(); } });
