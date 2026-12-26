@@ -125,7 +125,11 @@ function otraZona(zona, abajo, desde, lista) {
     const suyos = lista.filter(e => zonaDe(e) === z);
     if (!suyos.length) continue;
     if (z === ZONA.cartel) return suyos.find(e => e.matches(".principal")) || suyos[0];
-    if (z === ZONA.techo) return suyos.find(e => e.matches(".sub-pestanas .activo")) || enVertical(suyos, x);
+    if (z === ZONA.techo) {                                               // lo que quede justo encima, si son los filtros; si no, las pestañas
+      const filtros = suyos.filter(e => e.closest(".filtros"));
+      if (filtros.length && x > filtros[0].getBoundingClientRect().left - 20) return enVertical(filtros, x);
+      return suyos.find(e => e.matches(".sub-pestanas .activo")) || enVertical(suyos, x);
+    }
     const arriba = suyos[0].getBoundingClientRect();                       // la primera línea de lo de debajo
     return enVertical(suyos.filter(e => { const c = e.getBoundingClientRect(); return Math.min(c.bottom, arriba.bottom) - Math.max(c.top, arriba.top) > 4; }), x);
   }
@@ -170,13 +174,13 @@ function senasDe(e = document.activeElement) {
   if (!c || !e || e === c || !c.contains(e)) return null;
   const d = Object.entries(e.dataset), una = ([k, v]) => `[data-${k.replace(/[A-Z]/g, m => "-" + m.toLowerCase())}="${CSS.escape(v)}"]`, r = e.getBoundingClientRect();
   const s = e.dataset.clave ? una(["clave", e.dataset.clave]) : e.id ? "#" + CSS.escape(e.id) : d.length ? d.map(una).join("") : e.tagName.toLowerCase() + [...e.classList].map(k => "." + CSS.escape(k)).join("");
-  return { s, n: [...c.querySelectorAll(s)].indexOf(e), x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  return { s, n: [...c.querySelectorAll(s)].filter(elegible).indexOf(e), x: r.left + r.width / 2, y: r.top + r.height / 2 };
 }
 function porSenas(h) {
-  const buscar = () => { const l = [...$("#contenido").querySelectorAll(h.s)].filter(elegible); return l[h.n] || l.at(-1); };
-  let e = buscar();
-  if (!e && Resto.cola.length) { Resto.ya(); e = buscar(); }
-  return e || null;
+  const buscar = () => [...$("#contenido").querySelectorAll(h.s)].filter(elegible);
+  let l = buscar();
+  if (Resto.cola.length && (h.n || !l[0])) { Resto.ya(); l = buscar(); }        // (si está en varias filas, con todas pintadas: si no, se confunde de fila)
+  return l[h.n] || l.at(-1) || null;
 }
 /** Ya no está (ha acabado el partido, se ha quitado de la lista…): lo que ha quedado en su sitio. */
 function enSuSitio(h) {
@@ -271,10 +275,12 @@ document.addEventListener("keydown", e => {
     if (!destino && !enDialogo) {
       // La cartelera: ▶ en su último botón pasa a la siguiente. ◀, cuando ya no hay nada a la izquierda, lleva SIEMPRE al menú
       if (dir === "der" && zona === ZONA.cartel) return Destacado.conFlechas();
-      if (dir === "izq") return Lateral.entrar();
+      if (dir === "izq" && $(".lateral")) return Lateral.entrar();
       if (ya.closest(".aviso-dentro")) { ya.blur(); return restaurarFoco(); }      // de la tarjeta del aviso se vuelve a la pantalla
       if (!horizontal && zona !== ZONA.menu) destino = otraZona(zona, abajo, ya, lista);
     }
+    // Sin menú (la primera vez, los perfiles) no hay zonas: a la otra columna, aunque no esté a la misma altura; y al acabar una, sigue por la otra
+    if (!destino && !enDialogo && !$(".lateral")) destino = horizontal ? vecino(ya, dir, lista) : lista[lista.indexOf(ya) + (abajo ? 1 : -1)];
     if (!destino) return;
     if (modoTele() && destino.matches("input")) destino.readOnly = true;          // pasar por un campo no saca el teclado: solo OK
     seleccionar(destino);

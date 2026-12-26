@@ -51,7 +51,7 @@ function ir(ruta, { reemplazar = false } = {}) {
   if (!mismaRuta(ruta)) Toques.esperar();
   history.replaceState({ ...history.state, sitio: guardarSitio() }, "");     // para volver al mismo sitio
   if (reemplazar || mismaRuta(ruta)) history.replaceState({ app: 1 }, "", ruta);
-  else history.pushState({ app: 1 }, "", ruta);
+  else { history.pushState({ app: 1 }, "", ruta); if (/^#\/(ficha|partido|equipo|guia)\//.test(ruta)) delete focoPorRuta[location.hash]; }      // (una ficha que se abre empieza por lo principal; solo al volver atrás, por donde se iba)
   return enrutar();
 }
 
@@ -104,6 +104,7 @@ async function pintarRuta() {
   return mostrarInicio();
 }
 
+history.scrollRestoration = "manual";                // el sitio lo pone volverAlSitio(): el navegador lo cambiaba después, y lo elegido se quedaba fuera de la pantalla
 let quitandoBusqueda = false;
 /** Quitar la búsqueda escrita (al volver atrás o al cambiar de pantalla). */
 function olvidarBusqueda() {

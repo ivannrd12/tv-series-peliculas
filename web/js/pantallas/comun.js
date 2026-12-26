@@ -164,6 +164,8 @@ function nota(texto, ms = 2500) {
 /** Los desplegables (orden, género, temporada) con OK: se abre la lista;
  *  si el navegador no deja abrirla, cada OK pasa a la siguiente opción. */
 function abrirDesplegable(s) {
+  // En la tele, el panel de los filtros: el del sistema es blanco, pequeño y se queda con las flechas
+  if (modoTele()) return Filtros.abrir({ titulo: s.getAttribute("aria-label") || s.closest("label")?.firstChild.textContent.trim() || "", valor: s.value, opciones: () => [...s.options].map(o => [o.value, o.textContent]), elegir: v => { s.value = v; s.dispatchEvent(new Event("change")); } }, s);
   try { if (s.showPicker) { s.showPicker(); return; } } catch (e) {}
   s.selectedIndex = (s.selectedIndex + 1) % s.options.length;
   s.dispatchEvent(new Event("change"));
@@ -209,6 +211,7 @@ const Lateral = {
 };
 /** Atrás en la tele (lo pregunta Android antes de volver): con el menú abierto, solo se cierra. true: ya está hecho. */
 window.alPulsarAtras = () => {
+  if (!estado.perfil && $(".perfiles") && !$(".dialogo-capa")) { Nativo.salir(); return true; }        // en «¿Quién está viendo?» no hay nada detrás: salir (volvía por las pantallas del perfil anterior sin que se viera nada)
   const l = $(".lateral");
   if (!l || !l.contains(document.activeElement) || !document.documentElement.classList.contains("menu-oculto")) return false;
   document.activeElement.blur(); l.classList.remove("abierto"); restaurarFoco();
