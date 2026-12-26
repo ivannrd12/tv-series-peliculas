@@ -125,7 +125,11 @@ function otraZona(zona, abajo, desde, lista) {
     const suyos = lista.filter(e => zonaDe(e) === z);
     if (!suyos.length) continue;
     if (z === ZONA.cartel) return suyos.find(e => e.matches(".principal")) || suyos[0];
-    if (z === ZONA.techo) return suyos.find(e => e.matches(".sub-pestanas .activo")) || enVertical(suyos, x);
+    if (z === ZONA.techo) {                                               // lo que quede justo encima, si son los filtros; si no, las pestañas
+      const filtros = suyos.filter(e => e.closest(".filtros"));
+      if (filtros.length && x > filtros[0].getBoundingClientRect().left - 20) return enVertical(filtros, x);
+      return suyos.find(e => e.matches(".sub-pestanas .activo")) || enVertical(suyos, x);
+    }
     const arriba = suyos[0].getBoundingClientRect();                       // la primera línea de lo de debajo
     return enVertical(suyos.filter(e => { const c = e.getBoundingClientRect(); return Math.min(c.bottom, arriba.bottom) - Math.max(c.top, arriba.top) > 4; }), x);
   }
@@ -271,10 +275,12 @@ document.addEventListener("keydown", e => {
     if (!destino && !enDialogo) {
       // La cartelera: ▶ en su último botón pasa a la siguiente. ◀, cuando ya no hay nada a la izquierda, lleva SIEMPRE al menú
       if (dir === "der" && zona === ZONA.cartel) return Destacado.conFlechas();
-      if (dir === "izq") return Lateral.entrar();
+      if (dir === "izq" && $(".lateral")) return Lateral.entrar();
       if (ya.closest(".aviso-dentro")) { ya.blur(); return restaurarFoco(); }      // de la tarjeta del aviso se vuelve a la pantalla
       if (!horizontal && zona !== ZONA.menu) destino = otraZona(zona, abajo, ya, lista);
     }
+    // Sin menú (la primera vez, los perfiles) no hay zonas: a la otra columna, aunque no esté a la misma altura; y al acabar una, sigue por la otra
+    if (!destino && !enDialogo && !$(".lateral")) destino = horizontal ? vecino(ya, dir, lista) : lista[lista.indexOf(ya) + (abajo ? 1 : -1)];
     if (!destino) return;
     if (modoTele() && destino.matches("input")) destino.readOnly = true;          // pasar por un campo no saca el teclado: solo OK
     seleccionar(destino);
