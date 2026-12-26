@@ -330,6 +330,7 @@ def deteccion_partidos(nav, srv):
       otro('Autonómica', [[x, x + 120, 'Fútbol: Manchester City-Newcastle']], 'TV');
       const y = x + 24 * 60; otro('DAZN 4', [[y, y + 120, 'DIRECTO Jornada 18: España - Inglaterra · Nations League']]);
       const b = Catalogo.epg.base, p = (id, m, l, v, dl, dv) => ({ id, ini: b + m * 60, estado: 'pre', liga: 'esp.1', deporte: 'soccer', comp: 'P', local: { id: id * 10, n: l, a: [dl || l] }, visit: { id: id * 10 + 1, n: v, a: [dv || v] } });
+      Deportes.repartir = () => {};          // (los de verdad, si acaban de llegar ahora, que no pisen estos)
       Deportes.partidos = [p(1, x, 'Spurs', 'Bournemouth', 'Tottenham Hotspur', 'AFC Bournemouth'), p(2, x, 'Man City', 'Newcastle', 'Manchester City', 'Newcastle United'), p(3, y, 'España', 'Inglaterra')];
       Deportes._emparejados = new Map(); Deportes._porCanal = null; })()""")
     l = a.js("partidosDeHoy().map(p => [p.equipos, p.canales.map(c => c.n)])")
