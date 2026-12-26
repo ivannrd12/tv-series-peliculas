@@ -206,7 +206,7 @@ select option { background: var(--panel); }
 
 /* Tus equipos */
 .mis-equipos { display: flex; gap: 10px; overflow-x: auto; scrollbar-width: none !important; margin: 14px calc(-1 * var(--mx)) 0; padding: 0 var(--mx) 4px; }
-.chip-equipo { flex: none; display: inline-flex; align-items: center; gap: 9px; padding: 7px 16px 7px 8px; border-radius: 99px; background: #ffffff14; font-size: 14px; font-weight: 600; transition: background .15s; } @media (hover: hover) { .chip-equipo:hover { background: #ffffff2b; } } .chip-equipo img { width: 30px; height: 30px; object-fit: contain; }
+.chip-equipo { flex: none; display: inline-flex; align-items: center; gap: 9px; padding: 7px 16px 7px 8px; border-radius: 99px; background: #ffffff14; font-size: 14px; font-weight: 600; transition: background .15s; } @media (hover: hover) { .chip-equipo:hover { background: #ffffff2b; } } .chip-equipo img { width: 30px; height: 30px; object-fit: contain; } .chip-equipo b { font-weight: inherit; } :is(.chip-equipo, .av-equipo) small { margin-left: 3px; font-size: .86em; font-weight: 400; color: var(--texto2); }
 /* Tus equipos: su color, su escudo y cuándo juegan */
 .tj-equipo { position: relative; flex: none; width: var(--w-equipo); height: var(--h-equipo); border-radius: var(--r2); background: var(--c, var(--panel)); overflow: hidden; }
 .te-ficha { display: flex; align-items: center; gap: 12px; width: 100%; height: 100%; padding: 0 14px 0 12px; border-radius: inherit; text-align: left; } .te-escudo { flex: none; width: 54px; height: 54px; display: grid; place-items: center; } .te-escudo img { width: 100%; height: 100%; object-fit: contain; opacity: 0; transition: opacity .3s; filter: drop-shadow(0 2px 5px #0005); }

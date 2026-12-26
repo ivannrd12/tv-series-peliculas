@@ -167,3 +167,14 @@ def ventanas_que_no_saltan(nav, srv):
     for t in ("", "real", "zzz"): a.js("t => { const q = document.querySelector('.buscar-equipo'); q.value = t; q.dispatchEvent(new Event('input')); }", t); a.esperar(.3); r.append(a.js(CAJA, ".buscar-equipo")[1])
     R.comprobar("y el buscador de equipos", len(set(r)) == 1, r)
     R.comprobar("sin botones en blanco, aunque haya un equipo de otra versión", a.js("[...document.querySelectorAll('[data-deporte]')].every(b => b.innerText.trim())"), a.js("[...document.querySelectorAll('[data-deporte]')].map(b => b.innerText)")); a.cerrar()
+
+
+@prueba
+def equipos_que_se_llaman_igual(nav, srv):
+    print("El Real Madrid de fútbol y el de baloncesto se distinguen")
+    a = preparado(nav, escritorio=True); a.js = lambda c, *x: a.pag.evaluate(c, *x); a.pag.set_viewport_size({"width": 1440, "height": 860})
+    a.js("for (const e of [{ id: 541, n: 'Real Madrid', dep: 'soccer' }, { id: 1, n: 'Real Madrid', dep: 'club', l: 'club:1' }, { id: 3, n: 'Unicaja', dep: 'club', l: 'club:3' }]) Deportes.alternarFavorito(e)")
+    a.ir("#/buscar", .6); a.js("(() => { const q = document.querySelector('#q'); q.readOnly = false; q.value = 'madrid'; q.dispatchEvent(new Event('input')); })()"); a.esperar(1.5); t = a.js("[...document.querySelectorAll('.chip-equipo')].map(b => b.innerText.replace(/\\s+/g, ' '))")
+    R.comprobar("en Buscar", "Real Madrid fútbol" in t and "Real Madrid baloncesto" in t and all(x.split()[-1] in ("fútbol", "baloncesto") or not x.startswith("Real Madrid") for x in t), t)
+    a.ir("#/avisos", 1); t = a.js("[...document.querySelectorAll('.av-equipo[data-eq]')].map(b => b.innerText.replace(/\\s+/g, ' ').trim())")
+    R.comprobar("y en Avisos; los demás, sin nada detrás", sorted(t) == ["Real Madrid baloncesto", "Real Madrid fútbol", "Unicaja"], t); R.sin_errores(a, "mismo nombre"); a.cerrar()

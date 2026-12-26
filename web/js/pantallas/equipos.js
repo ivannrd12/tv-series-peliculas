@@ -94,6 +94,8 @@ function avisosDeEquipo(e, alCerrar) {
 
 /** Por qué deportes se pueden ver los equipos al elegirlos. */
 const deporteDeEquipo = e => e.dep === "club" ? NOMBRE_DEPORTE[Clubes.porId.get(e.id)?.deporte] || "Otros" : { soccer: "Fútbol", basketball: "Baloncesto", wnba: "Baloncesto", ncaa: "Baloncesto", football: "Fútbol americano", ncaaf: "Fútbol americano", hockey: "Hockey", baseball: "Béisbol" }[e.dep] || "Otros";
+/** El Real Madrid de fútbol y el de baloncesto, uno al lado del otro: detrás del nombre, su deporte (solo si en esa lista hay otro que se llama igual). */
+const suDeporte = (e, lista) => lista.some(x => normalizar(x.n || "") === normalizar(e.n || "") && (x.dep !== e.dep || x.id !== e.id)) ? ` <small>${esc(deporteDeEquipo(e).toLowerCase())}</small>` : "";
 
 /** Añadir o quitar equipos favoritos: la lista de los de tus competiciones (y los clubes de baloncesto, balonmano y fútbol sala), con buscador. */
 async function elegirEquiposFavoritos() {
