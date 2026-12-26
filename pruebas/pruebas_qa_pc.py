@@ -133,3 +133,24 @@ def recordado_que_ya_no_esta(nav, srv):
     for r in ("TV", "Deportes", "Películas", "Series"):
         a.ir("#/s/" + r, 1); R.comprobar(f"{r}: como si no se hubiera elegido nada", a.js("document.querySelectorAll('#contenido .tarjeta').length") > 0 and a.js("document.querySelectorAll('.filtro.puesto').length") == 0 and a.js("[...document.querySelectorAll('.f-boton')].every(b => b.textContent.trim())"), a.js("[...document.querySelectorAll('.f-boton')].map(b => b.textContent.trim())"))
     R.sin_errores(a, "filtros perdidos"); a.cerrar()
+
+
+CAJA = "s => { const e = document.querySelector(s); if (!e) return null; const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom].map(Math.round); }"
+
+
+@prueba
+def ventanitas_del_raton(nav, srv):
+    print("Ordenador: los menús y los selectores, enteros dentro de la ventana, también al cambiarla de tamaño")
+    a = preparado(nav, escritorio=True); a.js = lambda c, *x: a.pag.evaluate(c, *x); a.pag.set_viewport_size({"width": 1440, "height": 860}); a.ir("#/s/TV", 1)
+    a.js("document.querySelector('#contenido .tarjeta').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2, clientX: 1436, clientY: 856 }))"); a.esperar(.5); c = a.js(CAJA, ".menu-ctx")
+    R.comprobar("clic derecho en la esquina: no se sale", c and c[2] <= 1440 and c[3] <= 860, c)
+    a.pag.set_viewport_size({"width": 1000, "height": 700}); a.esperar(.4); R.comprobar("al cambiar la ventana, el menú se cierra", a.js(CAJA, ".dialogo") is None)
+    a.pag.set_viewport_size({"width": 1440, "height": 860}); a.esperar(.3); a.js("document.querySelector('[data-f=cat]').click()"); a.esperar(.3)
+    a.pag.set_viewport_size({"width": 1000, "height": 600}); a.esperar(.4); b, c = a.js(CAJA, "[data-f=cat]"), a.js(CAJA, ".selector")
+    R.comprobar("y el selector de un filtro sigue a su botón", c and c[2] <= 1000 and c[3] <= 600 and 0 <= c[1] - b[3] < 14 and c[0] < b[2] and c[2] > b[0], [b, c])
+    a.pag.set_viewport_size({"width": 700, "height": 600}); a.esperar(.5); R.comprobar("(si la ventana se queda pequeña, se cierra)", a.js(CAJA, ".dialogo") is None)
+    a.pag.set_viewport_size({"width": 1440, "height": 860}); a.js("Deportes.alternarFavorito({ id: 529, n: 'Barcelona', dep: 'soccer' })"); a.ir("#/s/Deportes", 1)
+    a.pag.locator(".te-ficha").first.click(button="right"); a.esperar(.4); t = a.js("(document.querySelector('.menu-ctx') || document.body).innerText")
+    R.comprobar("clic derecho en uno de tus equipos: su ficha y quitarlo", "Ficha del equipo" in t and "Quitar de favoritos" in t and t.startswith("Barcelona"), t[:120])
+    a.js("[...document.querySelectorAll('.menu-ctx button')].find(b => b.innerText.includes('Quitar')).click()"); a.esperar(1)
+    R.comprobar("y al quitarlo desaparece de la fila", a.js("location.hash.includes('Deportes')") and not a.js("!!document.querySelector('.te-ficha')")); R.sin_errores(a, "ventanitas"); a.cerrar()

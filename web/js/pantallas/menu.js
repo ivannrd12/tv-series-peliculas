@@ -9,14 +9,14 @@
    Para añadir una opción: una línea en opcionesDe().
    ============================================================================= */
 
-const CON_MENU = ".tarjeta, .guia-canal, .partido, .chip-equipo, .episodio, .eq-partido, .fp-equipo, .guardada";
+const CON_MENU = ".tarjeta, .guia-canal, .partido, .chip-equipo, .te-ficha, .episodio, .eq-partido, .fp-equipo, .guardada";
 const PULSACION_LARGA = 550;                                      // ms
 
 /** Qué se puede hacer con lo que hay en un botón: { titulo, sub, opciones: [[icono, texto, hacer]] } o null. */
 function opcionesDe(b) {
   const enc = encodeURIComponent;
   if (b.matches(".guardada, [data-serie]")) return opcionesGuardada(b);             // lo de «Guardado» (guardado.js)
-  if (b.matches(".fp-equipo, .chip-equipo")) {
+  if (b.matches(".fp-equipo, .chip-equipo, .te-ficha")) {
     let k = b.dataset.equipo;
     if (b.matches(".fp-equipo")) { const f = Deportes.partido(location.hash.split("/").at(-1)); if (!f) return null; k = Deportes.claveEquipo(+k, f.deporte).slice(2); }
     const [dep, id] = k.includes(":") ? k.split(":") : ["soccer", k], e = { id: +id, dep, n: (b.querySelector("b") || b).textContent.replace("★", "").trim(), l: b.querySelector("img")?.src || "" };
@@ -80,12 +80,15 @@ function abrirMenu(b, x, y) {
       dlg.querySelectorAll("[data-i]").forEach(o => o.onclick = async () => { await cerrarDialogo(); m.opciones[+o.dataset.i][2](); });
       if (!junto) return;
       dlg.parentElement.classList.add("junto");
-      const r = dlg.getBoundingClientRect(), hueco = 8;
-      dlg.style.left = Math.max(hueco, Math.min(x, innerWidth - r.width - hueco)) + "px";
-      dlg.style.top = Math.max(hueco, Math.min(y, innerHeight - r.height - hueco)) + "px";
+      const hueco = 8;                                              // (offsetWidth: lo que mide de verdad; al abrirse aún está creciendo)
+      dlg.style.left = Math.max(hueco, Math.min(x, innerWidth - dlg.offsetWidth - hueco)) + "px";
+      dlg.style.top = Math.max(hueco, Math.min(y, innerHeight - dlg.offsetHeight - hueco)) + "px";
     }, ".dlg-opcion", "menu-ctx");
   return true;
 }
+
+// Si cambia el tamaño de la ventana, lo de debajo se mueve: el menú se cierra, como los del sistema (el de un filtro va con su botón: filtros.js)
+addEventListener("resize", () => { if ($(".dialogo-capa.junto > .menu-ctx:not(.selector)")) cerrarDialogo(); });
 
 /** Tras cambiar algo desde el menú (favorito, vistos…): lo que se ve, al día y en el mismo sitio. */
 function trasCambiar() {
