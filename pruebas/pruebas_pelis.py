@@ -26,12 +26,13 @@ class Lento:
     """TMDB e imágenes que tardan (sin parar la página): dibujos del tamaño que se pide, del color de lo que son."""
     def __init__(self, a, api=.5, imagen=.25, limpia=True, fondo=True, falla=""):
         self.a, self.api, self.imagen, self.cola, self.falla, self.pedidas = a, api, imagen, [], falla, []
+        self.hechas = set()                                 # (Playwright apaga la caché del navegador, y desde Chrome 161 eso hace que lo que ya se ve se pida otra vez: aquí llega al momento, como con la caché puesta)
         self.limpia, self.fondo = limpia, fondo
-        a.ctx.route("https://image.tmdb.org/**", lambda r: self.cola.append((time.time() + self.imagen, self.dibujo, r)))
+        a.ctx.route("https://image.tmdb.org/**", lambda r: self.dibujo(r) if r.request.url in self.hechas else self.cola.append((time.time() + self.imagen, self.dibujo, r)))
         a.ctx.route("https://api.themoviedb.org/**", lambda r: self.cola.append((time.time() + self.api, self.datos, r)))
 
     def dibujo(self, r):
-        u = r.request.url; self.pedidas.append(u)
+        u = r.request.url; self.pedidas.append(u); self.hechas.add(u)
         tam, que = re.search(r"/t/p/([^/]+)/(\w+)\.", u).groups()
         if self.falla and re.search(self.falla, u): return r.fulfill(status=404, headers=CORS)
         w = ANCHOS[tam]; h = w * 9 // 16 if que.startswith("fondo") else w // 4 if que.startswith("logo") else w * 3 // 2
