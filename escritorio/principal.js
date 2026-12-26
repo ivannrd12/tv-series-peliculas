@@ -131,12 +131,12 @@ async function pruebaReproductor() {
   r.escudos = !!im && im.getSize().width === 256 && im.toBitmap().some(x => x > 0) && (await escudos.imagen(["https://127.0.0.1:1/no.png"])) === null;
   nativo.llamar("reproducir", [JSON.stringify({ clave: "c1", titulo: "Canal 1", directo: true, urls: [b + "/no-existe.ts", b + "/canal1.ts"],
     canales: [{ c: "c1", n: "Canal 1", u: [b + "/no-existe.ts", b + "/canal1.ts"], a: "Ahora: Noticias" }, { c: "c2", n: "Canal 2", u: [b + "/canal2.ts"] }], ajustes: { pantallaCompleta: false } })]);
-  await espera(5000);
-  let e = rep.estadoActual();
+  let e;
+  const hasta = async (f, s) => { for (let i = 0; i < s * 5 && !((e = rep.estadoActual()) && f(e)); i++) await espera(200); return !!e && !!f(e); };
+  await hasta(x => x.bien.has("c1"), 20); await espera(300);        // (la primera vez, mpv puede tardar en abrirse)
   r.abre_mpv = rep.abierto();
   r.prueba_otra_direccion = !!e && e.intento === 1 && e.bien.has("c1");
-  rep._pulsar("UP"); await espera(3000);
-  e = rep.estadoActual();
+  rep._pulsar("UP"); await hasta(x => x.bien.has("c2"), 10); await espera(300);
   r.cambia_de_canal = !!e && e.clave === "c2" && e.bien.has("c2");
   r.avisa_a_la_web = (await ventana.webContents.executeJavaScript("__canales")).join() === "c2";
   nativo.llamar("panelPartido", ["c2", "<b>Barça – Madrid</b><br><font color=\"#ffcc66\">Qué se juegan</font>", "1001"]);
@@ -222,7 +222,6 @@ async function pruebaReproductor() {
   const { FalloPeli } = require("./nativo/fallopeli"), peli = (clave, urls) => nativo.llamar("reproducir", [JSON.stringify({ clave, titulo: "Peli", directo: false, urls, canales: [], ajustes: { pantallaCompleta: false } })]);
   await web("__salidas = []; 1");
   peli("p2", ["http://127.0.0.1:9/movie/u/p/1.mp4", b + "/no-existe.mp4", b + "/peli.mp4"]);
-  const hasta = async (f, s) => { for (let i = 0; i < s * 5 && !((e = rep.estadoActual()) && f(e)); i++) await espera(200); return !!e && !!f(e); };
   r.peli_en_otro_servidor = await hasta(x => x.intento === 2 && x.bien.has("p2") && x.va === 2, 20);        // (Windows no nota un puerto cerrado hasta los 10 s)
   // Un servidor que acepta la conexión y no manda nada: tampoco se queda esperando para siempre
   const mudo = require("net").createServer(() => {}); await new Promise(ok => mudo.listen(0, "127.0.0.1", ok));

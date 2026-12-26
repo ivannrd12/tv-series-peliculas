@@ -184,7 +184,7 @@ function conectar(p, tuberia, intento) {
       evento(m);
     }
   });
-  s.on("error", () => { if (p === proceso && !tubo && intento < 300) setTimeout(() => conectar(p, tuberia, intento + 1), 40); });
+  s.on("error", () => { if (p === proceso && !tubo && intento < 700) setTimeout(() => conectar(p, tuberia, intento + 1), intento < 200 ? 40 : 100); });
   s.on("close", () => { if (tubo === s) tubo = null; });
 }
 
