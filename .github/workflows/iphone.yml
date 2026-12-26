@@ -21,6 +21,7 @@ jobs:
       - run: iphone/pruebas/humo.sh "$PWD/iphone/construido/Build/Products/Debug-iphonesimulator/Telon.app"
         env: { FOTOS_EN_REGISTRO: "1" }
       - name: El archivo para instalar
+        if: always()
         env: { TVSP_VERSION: "3.25" }
         run: |
           iphone/construir.sh > salida2.log 2>&1 || { grep -E "error" salida2.log | head -40; tail -30 salida2.log; exit 1; }

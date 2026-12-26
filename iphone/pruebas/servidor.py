@@ -83,4 +83,5 @@ class H(http.server.BaseHTTPRequestHandler):
 
 
 http.server.ThreadingHTTPServer.daemon_threads = True
+http.server.ThreadingHTTPServer.handle_error = lambda *a: None          # (que la app cuelgue a medias es lo normal)
 http.server.ThreadingHTTPServer(("127.0.0.1", PUERTO), H).serve_forever()

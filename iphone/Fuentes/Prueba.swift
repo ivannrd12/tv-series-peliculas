@@ -123,6 +123,7 @@ enum Prueba {
         // --- Volver con el gesto
         await ir("#/inicio"); await ir("#/ajustes"); PantallaWeb.shared.volver(); await espera(1); mira("volver desde el borde", await bien("location.hash === '#/inicio'"), await js("return location.hash"))
         await espera(1.5)
+        mira("nada tarda en cerrarse", !Registro.texto.contains("Tarda en cerrarse"), Registro.texto.components(separatedBy: "\n").filter { $0.contains("Tarda en") })
         let c = await conexiones(); mira("nunca dos conexiones a la vez", c["maximo"] as? Int == 1, "máximo \(c["maximo"] ?? "?"): \((c["dobles"] as? [String] ?? []).joined(separator: "; "))")
         let err = await js("return __errores.filter(x => !/Load failed|network|no responde/i.test(x)).join(' | ')") as? String ?? "?"; mira("sin errores de JavaScript", err.isEmpty, err)
     }

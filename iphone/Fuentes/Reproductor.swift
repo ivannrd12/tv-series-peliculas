@@ -152,21 +152,30 @@ final class Reproductor: UIViewController, VLCMediaPlayerDelegate, UIGestureReco
         return { DispatchQueue.main.async(execute: fin) }
     }
 
-    /// En VLC, `stop()` vuelve al momento y para por detrás; avisa cuando ha parado de verdad (y ha soltado la conexión).
-    /// Hasta ese aviso hay que conservarlo: si se libera antes, el hilo principal se queda esperando a VLC, VLC al hilo principal, y la app se congela.
+    /// En VLC, `stop()` vuelve al momento (y avisa de que ha parado), pero el vídeo y su conexión se siguen cerrando en otro hilo.
+    /// Solo es seguro que ha acabado cuando el reproductor se libera, que espera a ese hilo. Y tiene que liberarse aquí, fuera del hilo principal:
+    /// si lo suelta el principal, se queda esperando a VLC, VLC al hilo principal, y la app se congela.
     private static func parar(_ viejo: VLCMediaPlayer, _ tela: UIView?) {
         let fin = esperarA("el vídeo anterior")
         final class Caja { var aviso: NSObjectProtocol? }
         let caja = Caja()
         caja.aviso = NotificationCenter.default.addObserver(forName: NSNotification.Name(rawValue: VLCMediaPlayerStateChanged), object: viejo, queue: nil) { _ in
-            guard viejo.state == .stopped, let a = caja.aviso else { return }          // (este bloque es quien lo conserva)
-            caja.aviso = nil; NotificationCenter.default.removeObserver(a)
-            viejo.drawable = nil; tela?.removeFromSuperview()
-            cierres.asyncAfter(deadline: .now() + 1) { withExtendedLifetime(viejo) {} }
-            fin()
+            guard viejo.state == .stopped, let a = caja.aviso else { return }          // (hasta el aviso, este bloque es quien lo conserva)
+            caja.aviso = nil
+            let mio = Unmanaged.passRetained(viejo)
+            NotificationCenter.default.removeObserver(a)
+            cierres.async {
+                let vara = Unmanaged.passRetained(NSObject()), uno = duenos(vara); vara.release()
+                var vueltas = 0
+                while duenos(mio) > uno && vueltas < 400 { vueltas += 1; usleep(5000) }          // (el hilo principal aún puede tenerlo cogido un instante)
+                if vueltas == 400 { Registro.apuntar("Tarda en cerrarse: el vídeo anterior lo tenía cogido alguien más") }
+                autoreleasepool { mio.release() }
+                DispatchQueue.main.async { tela?.removeFromSuperview(); fin() }
+            }
         }
         cierres.async { viejo.stop() }
     }
+    @inline(never) private static func duenos<T: AnyObject>(_ u: Unmanaged<T>) -> Int { autoreleasepool { u._withUnsafeGuaranteedRef { CFGetRetainCount($0) } } }
 
     /// Pide lo que toca (con la posición de inicio, si es una peli o un capítulo).
     private func cargar() {
