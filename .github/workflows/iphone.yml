@@ -1,0 +1,16 @@
+name: iPhone (pruebas)
+on: { push: { branches: [iphone] } }
+permissions: { contents: read }
+concurrency: { group: iphone, cancel-in-progress: true }
+jobs:
+  mirar:
+    runs-on: macos-latest
+    steps:
+      - run: |
+          sw_vers; uname -m; xcodebuild -version; ls /Applications | grep -i xcode
+          xcrun simctl list runtimes; xcrun simctl list devicetypes | grep -i "iphone 1[5-9]" | head
+          which pod xcodegen ffmpeg swift; pod --version || true
+          H=$(printf MobileVLCKit | md5); echo "${H:0:1}/${H:1:1}/${H:2:1}"
+          curl -s "https://cdn.cocoapods.org/all_pods_versions_${H:0:1}_${H:1:1}_${H:2:1}.txt" | grep -i "^MobileVLCKit"
+          V=$(curl -s "https://cdn.cocoapods.org/all_pods_versions_${H:0:1}_${H:1:1}_${H:2:1}.txt" | grep "^MobileVLCKit/" | tr / '\n' | tail -1); echo "ultima $V"
+          curl -s "https://cdn.cocoapods.org/Specs/${H:0:1}/${H:1:1}/${H:2:1}/MobileVLCKit/$V/MobileVLCKit.podspec.json"
