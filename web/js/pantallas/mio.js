@@ -16,8 +16,8 @@ function mostrarMio() {
       <div><h2>${esc(f.nombre || "")}</h2><p>${[fav.length ? n(fav.length, "favorito", "favoritos") : "", seguir.length ? `${seguir.length} a medias` : ""].filter(Boolean).join(" y ") || "Aquí irá quedando lo tuyo"}</p>
         <button class="boton" id="cambiar">${icono("gente")}Cambiar de perfil</button></div></div>
     <div class="accesos">
-      ${ES_MOVIL ? acceso("#/avisos", "campana", "Avisos", avisos ? n(avisos, "aviso puesto", "avisos puestos") : "Partidos, goles y programas") : ""}
-      ${HAY_GUARDADO ? acceso("#/s/Guardado", "bajar", "Guardado", guardado ? n(guardado, "vídeo para ver sin internet", "vídeos para ver sin internet") : "Grabaciones y descargas") : ""}
+      ${ES_MOVIL ? acceso("#/avisos", "campana", "Avisos", avisos ? n(avisos, "aviso puesto", "avisos puestos") : Nativo.avisosGol ? "Partidos, goles y programas" : "Partidos y programas") : ""}
+      ${HAY_GUARDADO ? acceso("#/s/Guardado", "bajar", "Guardado", guardado ? n(guardado, "vídeo para ver sin internet", "vídeos para ver sin internet") : Grabaciones.disponible() ? "Grabaciones y descargas" : "Películas y capítulos descargados") : ""}
       ${HAY_MANDO ? acceso("#/mando", "mando", "Mando", "Maneja la tele o el ordenador") : ""}
       ${acceso("#/fuentes", "lista", "Listas y contenido", resumenFuentes())}
       ${acceso("#/ajustes", "ajustes", "Ajustes", "Reproducción, deportes y aspecto")}

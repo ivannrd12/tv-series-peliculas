@@ -5,7 +5,7 @@
    ============================================================================= */
 const Bienvenida = {
   pasos() {
-    const tele = ES_TELE, pc = EN_ESCRITORIO, movil = ES_MOVIL && !pc;
+    const tele = ES_TELE, pc = EN_ESCRITORIO, movil = ES_MOVIL && !pc, graba = Grabaciones.disponible(), goles = ES_MOVIL && !!Nativo.avisosGol;
     const k = t => `<kbd>${t}</kbd>`;
     return [
       ["tv", "Esto es Telón", `Canales, deportes, películas y series, cada cosa en su sitio: tu lista, los canales gratis o las dos cosas.`, [
@@ -14,7 +14,7 @@ const Bienvenida = {
         "En <b>Buscar</b> encuentras cualquier cosa, aunque la escribas con alguna falta."]],
       ["play", "Ver un canal", "Entra en Directo y elige un canal. Mientras lo ves:", [
         tele ? `${k("▲")} ${k("▼")} cambian de canal y los números van directos a uno.` : pc ? `${k("▲")} ${k("▼")} cambian de canal, ${k("Espacio")} para y ${k("F")} pone la pantalla completa.` : "Desliza hacia arriba o hacia abajo para cambiar de canal.",
-        tele ? `${k("◀")} ${k("▶")} retroceden y avanzan, también en directo.` : pc ? `${k("◀")} ${k("▶")} retroceden y avanzan, también en directo. Con ${k("H")} ves todas las teclas.` : "Toca dos veces a un lado para retroceder o avanzar 10 segundos, también en directo.",
+        tele ? `${k("◀")} ${k("▶")} retroceden y avanzan, también en directo.` : pc ? `${k("◀")} ${k("▶")} retroceden y avanzan, también en directo. Con ${k("H")} ves todas las teclas.` : EN_IPHONE ? "Pellizca la imagen para que llene la pantalla. En una peli, toca dos veces a un lado para retroceder o avanzar 10 segundos." : "Toca dos veces a un lado para retroceder o avanzar 10 segundos, también en directo.",
         tele ? `Mantén ${k("OK")} para elegir audio, subtítulos e imagen.` : pc ? `${k("A")} cambia el audio y ${k("S")} los subtítulos.` : "Con el botón de ajustes eliges audio, subtítulos e imagen."]],
       ["peliculas", "Películas y series", "Al tocar una se abre su ficha, con la sinopsis, el reparto y el tráiler.", [
         "Se guarda por dónde vas: sigue en cualquier momento desde Inicio.",
@@ -23,15 +23,15 @@ const Bienvenida = {
       ["lista", "La guía", "Está en <b>Directo → Guía</b>: qué echan ahora y después en cada canal.", [
         "Elige la hora para ver qué habrá más tarde.",
         "Toca el nombre de un canal para ver toda su programación.",
-        movil || pc ? `Toca un programa que aún no ha empezado para que te <b>avise</b> o para <b>grabarlo</b>.` : "Busca un programa o un equipo y verás a qué hora y dónde lo echan."]],
+        movil || pc ? `Toca un programa que aún no ha empezado para que te <b>avise</b>${graba ? " o para <b>grabarlo</b>" : ""}.` : "Busca un programa o un equipo y verás a qué hora y dónde lo echan."]],
       movil || pc ? ["bajar", "Guardado", `En <b>Lo mío → Guardado</b>, lo que tienes en ${ESTE_APARATO} para verlo sin internet.`, [
-        "Las <b>grabaciones</b> de programas de la guía.",
+        graba ? "Las <b>grabaciones</b> de programas de la guía." : "",
         "Las <b>películas y capítulos</b> que descargues desde su ficha.",
-        "Mientras se graba no se puede ver otro canal con tu cuenta: la app te avisa antes."]] : null,
+        graba ? "Mientras se graba no se puede ver otro canal con tu cuenta: la app te avisa antes." : "Siguen bajando aunque cierres la app. Mientras ves algo de tu lista, esperan."]] : null,
       ["deportes", "Deportes", "Partidos de hoy, clasificaciones y todo sobre tus equipos.", [
         "Añade <b>tus equipos</b> desde la propia sección. Las competiciones que sigues, en <b>Ajustes → Deportes</b>.",
         "Toca un partido para ver qué se juegan, cómo llegan y en qué canal lo echan.",
-        movil || pc ? "Con la <b>campana</b> de cada equipo te aviso antes de sus partidos y, si quieres, de los goles." : "",
+        movil || pc ? "Con la <b>campana</b> de cada equipo te aviso antes de sus partidos" + (goles ? " y, si quieres, de los goles." : ".") : "",
         "Nunca se enseña el resultado sin que lo pidas."]],
       ["perfil", "En todos tus aparatos", "Si tienes la app en la tele, el móvil y el ordenador, van a la par.", [
         "En la misma Wi‑Fi, favoritos y capítulos vistos se <b>sincronizan solos</b>.",

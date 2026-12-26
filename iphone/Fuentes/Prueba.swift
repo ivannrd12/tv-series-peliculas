@@ -22,7 +22,8 @@ enum Prueba {
     }
     private static func bien(_ c: String) async -> Bool { (await js("return !!(\(c))")) as? Bool ?? false }
     private static func mira(_ n: String, _ ok: Bool, _ x: Any? = nil) { if !ok { mal += 1 }; print("PRUEBA \(ok ? "✓" : "✗") \(n)\(ok || x == nil ? "" : "  → \(x!)")"); fflush(stdout) }
-    private static func foto(_ n: String) async { await espera(0.6); print("FOTO \(n)"); fflush(stdout); await espera(2.2) }
+    private static func foto(_ n: String) async { await espera(0.6); print("FOTO \(n)"); fflush(stdout)
+        let f = (ProcessInfo.processInfo.environment["TVSP_FOTOS"] ?? "") + "/\(n).hecha"; _ = await hasta(12) { FileManager.default.fileExists(atPath: f) } }
     private static func hasta(_ s: Double, _ f: () async -> Bool) async -> Bool { let t = Date(); while Date().timeIntervalSince(t) < s { if await f() { return true }; await espera(0.25) }; return await f() }
     private static func ir(_ r: String, _ s: Double = 1.2) async { _ = await js("ir(\(r.js))"); await espera(s) }
     private static var rep: Reproductor? { Reproductor.actual }

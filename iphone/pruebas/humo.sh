@@ -16,10 +16,11 @@ trap 'kill $S 2>/dev/null; xcrun simctl shutdown "$ID" 2>/dev/null; xcrun simctl
 xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID" -b >/dev/null
 xcrun simctl status_bar "$ID" override --time 21:30 --batteryState charged --batteryLevel 100 2>/dev/null || true
 xcrun simctl install "$ID" "$APP"
+sleep 20                                    # (los avisos de bienvenida de iOS, que no salgan en las fotos)
 LOG=$(mktemp)
-( SIMCTL_CHILD_TVSP_PRUEBA=http://127.0.0.1:9566 xcrun simctl launch --console-pty "$ID" es.ivan.tvsp 2>&1 | tee "$LOG" | while IFS= read -r l; do
+( SIMCTL_CHILD_TVSP_PRUEBA=http://127.0.0.1:9566 SIMCTL_CHILD_TVSP_FOTOS="$V" xcrun simctl launch --console-pty "$ID" es.ivan.tvsp 2>&1 | tee "$LOG" | while IFS= read -r l; do
     l=${l%$'\r'}
-    case "$l" in "FOTO "*) xcrun simctl io "$ID" screenshot --type=jpeg "fotos/${l#FOTO }.jpg" >/dev/null 2>&1 ;; "PRUEBA "*|"   js:"*) echo "$l" ;; esac
+    case "$l" in "FOTO "*) xcrun simctl io "$ID" screenshot --type=jpeg "fotos/${l#FOTO }.jpg" >/dev/null 2>&1; touch "$V/${l#FOTO }.hecha" ;; "PRUEBA "*|"   js:"*) echo "$l" ;; esac
   done ) & P=$!
 for i in $(seq 420); do grep -q "PRUEBA FIN" "$LOG" && break; kill -0 $P 2>/dev/null || break; sleep 1; done
 xcrun simctl terminate "$ID" es.ivan.tvsp 2>/dev/null || true

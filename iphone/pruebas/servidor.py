@@ -1,13 +1,14 @@
 """Un proveedor de mentira para probar la app de iPhone: su lista, canales en directo, pelis y capítulos.
 Como los de verdad, cuenta las conexiones de la cuenta: GET /conexiones dice cuántas ha habido como mucho a la vez.
 Uso: python3 servidor.py PUERTO CARPETA_DE_VÍDEOS"""
-import http.server, json, os, re, sys, threading, time
+import http.server, json, os, re, select, socket, sys, threading, time
 
 PUERTO, DIR = int(sys.argv[1]), sys.argv[2]
 B = f"http://127.0.0.1:{PUERTO}"
 CANALES = [("La 1 HD", "[ES] TDT", 1001), ("La 2", "[ES] TDT", 1002), ("Antena 3", "[ES] TDT", 1003), ("Cuatro", "[ES] TDT", 1004), ("M+ LaLiga TV", "[ES] SPORT", 1005), ("DAZN 1", "[ES] SPORT", 1006), ("Canal caído", "[ES] TDT", 1009)]
 PELIS = [("Peli buena (2020)", 2001, "mkv"), ("Peli con índice al final (2021)", 2002, "mp4"), ("Peli que ya no está (2019)", 2404, "mp4"), ("Peli rechazada (2018)", 2551, "mp4"), ("Peli de cuenta estricta (2017)", 2003, "mp4"), ("Peli que se corta (2016)", 2004, "mkv")] + [(f"Película {i} ({1990 + i % 30})", 2100 + i, "mp4") for i in range(40)]
-candado, vivas, maximo, registro, dobles = threading.Lock(), 0, 0, [], []
+abiertas = {}                       # conexiones con un vídeo a medias: enchufe → dirección
+candado, maximo, registro, dobles = threading.Lock(), 0, [], []
 
 
 def lista():
@@ -18,6 +19,16 @@ def lista():
     return "\n".join(l).encode()
 
 
+def quedan():
+    """Las que siguen abiertas de verdad: si la app ya ha colgado, no cuenta aunque aquí aún se esté enviando."""
+    n = 0
+    for s in list(abiertas):
+        try:
+            if not (select.select([s], [], [], 0)[0] and s.recv(1, socket.MSG_PEEK) == b""): n += 1
+        except (OSError, ValueError): pass
+    return n
+
+
 class H(http.server.BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
     def log_message(self, *a): pass
@@ -25,26 +36,26 @@ class H(http.server.BaseHTTPRequestHandler):
         self.send_response(codigo); self.send_header("Content-Type", tipo); self.send_header("Content-Length", str(len(cuerpo))); self.send_header("Access-Control-Allow-Origin", "*"); self.end_headers(); self.wfile.write(cuerpo)
 
     def do_GET(self):
-        global vivas, maximo
+        global maximo
         r = self.path.split("?")[0]
         if r == "/lista.m3u": return self.corto(200, lista())
-        if r == "/conexiones": return self.corto(200, json.dumps({"maximo": maximo, "vivas": vivas, "dobles": dobles[:20], "pedidas": len(registro)}).encode(), "application/json")
-        if r == "/player_api.php": return self.corto(200, json.dumps({"user_info": {"auth": 1, "status": "Active", "active_cons": str(vivas), "max_connections": "1", "username": "ivan", "password": "secreta"}, "server_info": {"url": "127.0.0.1", "port": str(PUERTO)}}).encode(), "application/json")
+        if r == "/conexiones": return self.corto(200, json.dumps({"maximo": maximo, "vivas": quedan(), "dobles": dobles[:20], "pedidas": len(registro)}).encode(), "application/json")
+        if r == "/player_api.php": return self.corto(200, json.dumps({"user_info": {"auth": 1, "status": "Active", "active_cons": str(quedan()), "max_connections": "1", "username": "ivan", "password": "secreta"}, "server_info": {"url": "127.0.0.1", "port": str(PUERTO)}}).encode(), "application/json")
         m = re.fullmatch(r"/(?:(live|movie|series)/)?ivan/secreta/(\d+)(?:\.(\w+))?", r)
         if not m: return self.corto(404)
         clase, n, ext = m[1], int(m[2]), m[3]
-        with candado: registro.append(f"{r} vivas={vivas}")
+        with candado: registro.append(r)
         if n in (1009, 2404) or ext == "m3u8": return self.corto(404)
         if n == 2551: return self.corto(551)
-        if n == 2003 and vivas: dobles.append(r + " (rechazada)"); return self.corto(403)              # una cuenta estricta: la segunda conexión, no
+        if n == 2003 and quedan(): dobles.append(r + " (rechazada)"); return self.corto(403)              # una cuenta estricta: la segunda conexión, no
         f = os.path.join(DIR, f"canal{n % 2 + 1}.ts" if n < 2000 else "final.mp4" if n in (2002, 2003) else "peli.mkv")
         with candado:
-            vivas += 1; maximo = max(maximo, vivas)
-            if vivas > 1: dobles.append(f"{r} {self.headers.get('Range')}")
+            v = quedan() + 1; maximo = max(maximo, v); abiertas[self.connection] = r
+            if v > 1: dobles.append(f"{r} {self.headers.get('Range')} con {[x for s, x in abiertas.items() if s is not self.connection]}")
         try: self.directo(f) if n < 2000 else self.archivo(f, 700_000 if n == 2004 else 0)
         except OSError: pass
         finally:
-            with candado: vivas -= 1
+            with candado: abiertas.pop(self.connection, None)
             self.close_connection = True
 
     def directo(self, f):

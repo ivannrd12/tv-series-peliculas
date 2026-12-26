@@ -63,7 +63,7 @@ function mostrarAjustes() {
       elegir("audio", "Idioma del audio", "Si el vídeo trae varios"),
       elegir("subs", "Subtítulos", "Se ponen solos si el vídeo los trae"),
       elegir("siguiente", "Siguiente capítulo automático", "Al acabar uno, se pone el que viene"),
-      EN_APP ? elegir("retroceso", "Pausa y retroceso en directo", "Para parar un canal o volver atrás") : "",
+      EN_APP && !EN_IPHONE ? elegir("retroceso", "Pausa y retroceso en directo", "Para parar un canal o volver atrás") : "",
       EN_ESCRITORIO ? elegir("pantallaCompleta", "Abrir el vídeo a pantalla completa", "Con F o doble clic se cambia mientras lo ves") : "",
     ])}
     ${Deportes.activo() ? grupo("Deportes", [
@@ -100,9 +100,9 @@ function mostrarAjustes() {
     ])}
     ${!dev ? "" : `<h1 class="aj-dev">Opciones de desarrollador</h1>
     ${EN_APP ? grupo("Directo", [
-      Ajustes.valores.retroceso ? elegir("minutos", "Cuánto se puede retroceder", "Más minutos ocupan más sitio") : "",
+      Ajustes.valores.retroceso && !EN_IPHONE ? elegir("minutos", "Cuánto se puede retroceder", "Más minutos ocupan más sitio") : "",
       elegir("abierto", "Canales en abierto", `Ver gratis su emisión oficial sin gastar tu conexión${Abierto.cuantos() ? "" : " · cargando…"}`),
-      elegir("stats", "Datos técnicos en pantalla", "Velocidad, reserva y reconexiones"),
+      EN_IPHONE ? "" : elegir("stats", "Datos técnicos en pantalla", "Velocidad, reserva y reconexiones"),
       Nativo.diagnostico ? accion("diagnostico", "Diagnóstico de reproducción", "Qué ha pasado en los últimos directos") : "",
     ]) : ""}
     ${Proveedor.disponible === false ? "" : grupo("Cuenta", [
@@ -144,7 +144,7 @@ function mostrarAjustes() {
 function resumenAvisos() {
   const eq = Avisos.algoDeEquipos() ? Avisos.equipos().map(e => e.n) : [], n = Avisos.lista().length - Avisos.programas().length, p = Avisos.programas().length;
   return [esc(eq.join(", ")), n ? cuenta(n, "partido suelto", "partidos sueltos") : "", p ? cuenta(p, "programa", "programas") : ""].filter(Boolean).join(", ")
-    || "Partidos, goles, tus programas… Ahora, ninguno";
+    || `Partidos, ${EN_APP && Nativo.avisosGol ? "goles, " : ""}tus programas… Ahora, ninguno`;
 }
 
 /** Ventanita con las opciones de un ajuste (la elegida, marcada). */

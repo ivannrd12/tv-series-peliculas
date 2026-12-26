@@ -30,7 +30,7 @@ function mostrarAvisos() {
         <button class="av-equipo" data-anadir>${icono("mas")}<span>${equipos.length ? "Otro equipo" : "Elegir equipos"}</span></button></div>
       <div class="aj-lista">${Avisos.QUE.filter(([k]) => conGoles || k === "avisoPartido").map(([k, t, s]) => inter(k, t, s, V[k])).join("")}
         <button class="aj-fila" data-antes><span class="txt"><b>Con cuánta antelación</b><small>Para partidos y programas</small></span><span class="valor">${OPCIONES_AJUSTES.avisoAntes.find(x => x[0] === (V.avisoAntes ?? 10))?.[1] || ""}</span><span class="flecha-der">›</span></button></div>
-      <p class="nota-menu">Nunca avisa de los goles de un partido que estás viendo, aquí o en otro aparato de casa. ¿Solo un partido? Pulsa la campana en su ficha.</p></section>` : ""}
+      <p class="nota-menu">${conGoles ? "Nunca avisa de los goles de un partido que estás viendo, aquí o en otro aparato de casa. " : ""}¿Solo un partido? Pulsa la campana en su ficha.</p></section>` : ""}
     <section><div class="fila-titulo">${icono("tv")} Programas</div>
       <div class="aviso-form">
         <input id="av-texto" placeholder="Nombre del programa (Pasapalabra, Fórmula 1…)" autocomplete="off" enterkeyhint="done">
