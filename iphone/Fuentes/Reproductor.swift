@@ -69,6 +69,7 @@ final class Reproductor: UIViewController, VLCMediaPlayerDelegate, UIGestureReco
     private var pedidoDesde = Date(), avanzo = Date(), acabado = false
     private var llenar = false, cambio = Date.distantPast, saliendo = false, enSegundoPlano = false, tumbado = true
     private var aPelo = false                   // los canales, sin pasar por el intermediario
+    private var porSaltar: Double?, salto: (t: Double, desde: Date, veces: Int)?          // a dónde se ha pedido ir, hasta que VLC esté ahí
 
     // MARK: Abrir
 
@@ -90,7 +91,7 @@ final class Reproductor: UIViewController, VLCMediaPlayerDelegate, UIGestureReco
     /// Otra cosa con el reproductor ya abierto (el capítulo siguiente).
     private func cambiarA(_ nuevo: Estado) {
         guardarSitio()
-        saliendo = false
+        saliendo = false; porSaltar = nil
         e = nuevo
         controles?.cerrarPanel()
         empezar()
@@ -182,7 +183,7 @@ final class Reproductor: UIViewController, VLCMediaPlayerDelegate, UIGestureReco
     /// Pide lo que toca (con la posición de inicio, si es una peli o un capítulo).
     private func cargar() {
         espera?.cancel()
-        pedido += 1; acabado = false; pedidoDesde = Date(); avanzo = Date(); e.visto = nil; e.pausaDesde = nil
+        pedido += 1; acabado = false; pedidoDesde = Date(); avanzo = Date(); e.visto = nil; e.pausaDesde = nil; salto = nil
         let mio = pedido, dir = e.urls[min(e.intento, e.urls.count - 1)]
         if !e.reconectando && e.seguidos == 0 { controles.esperando(e.directo ? "Conectando…" : "Abriendo…") }
         soltar { [weak self] in
@@ -244,8 +245,15 @@ final class Reproductor: UIViewController, VLCMediaPlayerDelegate, UIGestureReco
     }
     private func ponerAlDia(_ p: VLCMediaPlayer) {
         let t = Double(p.time.intValue) / 1000, l = Double(p.media?.length.intValue ?? 0) / 1000
+        if l > 0 && !e.directo { e.dur = l; if let s = porSaltar { porSaltar = nil; return irA(s) } }
+        if let s = salto, t > 0 {
+            // Tras un salto, VLC aún dice un momento la hora de antes; y si estaba empezando, puede no hacer caso: se le pide otra vez
+            let hace = Date().timeIntervalSince(s.desde)
+            if t > s.t - 8 && t < s.t + hace + 8 || hace > 2 && s.veces > 1 { salto = nil }
+            else if hace > 2 { return saltarA(s.t, s.veces + 1) }
+            else { return }
+        }
         if t > 0 { if abs(t - e.pos) > 0.05 { avanzo = Date() }; e.pos = t }
-        if l > 0 && !e.directo { e.dur = l }
         controles.tiempo(e)
     }
 
@@ -413,9 +421,13 @@ final class Reproductor: UIViewController, VLCMediaPlayerDelegate, UIGestureReco
     func alDirecto() { e.seguidos = 0; e.reconectando = false; controles.esperando("Conectando…"); cargar() }
     func saltar(_ s: Double) { irA(e.pos + s) }
     func irA(_ s: Double) {
-        guard let p = vlc, !e.directo, e.dur > 0 else { return }
-        let t = max(0, min(e.dur - 2, s))
-        p.time = VLCTime(int: Int32(t * 1000))
+        guard !e.directo else { return }
+        guard vlc != nil, e.dur > 0 else { porSaltar = s; return }             // se está abriendo: en cuanto se sepa lo que dura
+        saltarA(max(0, min(e.dur - 2, s)), 0)
+    }
+    private func saltarA(_ t: Double, _ veces: Int) {
+        vlc?.time = VLCTime(int: Int32(t * 1000))
+        salto = (t, Date(), veces)
         e.pos = t; avanzo = Date()
         controles.tiempo(e)
     }

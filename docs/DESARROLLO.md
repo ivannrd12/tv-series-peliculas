@@ -29,8 +29,10 @@ El `.ipa` sale **sin firmar**: lo firma AltStore con la cuenta de cada uno. `Inf
 - `window.Nativo` contesta al momento usando `prompt()`, lo único de WebKit que espera la respuesta (`PantallaWeb.swift`).
 - Lo que iOS no permite (grabar, goles, vigilar la cuenta, DLNA) **no está en `Puente.FUNCIONES`**: la web lo nota y no lo ofrece. Los textos que
   cambian, con `EN_IPHONE`.
-- VLC abre una conexión nueva antes de cerrar la anterior al saltar por un vídeo. Las películas pasan por `Intermediario.swift` (un servidor
-  dentro de la app), que nunca tiene más de una abierta y sigue por donde iba si se corta. Los canales van directos.
+- VLC abre una conexión nueva antes de cerrar la anterior al saltar por un vídeo. Todo lo que gasta la cuenta pasa por `Intermediario.swift` (un
+  servidor dentro de la app), que usa una sola conexión y la suelta al momento al cerrar.
+- `stop()` de VLC no espera, y si el reproductor se libera en el hilo principal mientras se cierra, la app se congela: siempre con `parar()`,
+  en `Reproductor.swift`. `APRETAR=2 iphone/pruebas/humo.sh …` prueba con el procesador ocupado, que es cuando salen estos fallos.
 - Al añadir un permiso nuevo a `project.yml` (`NS…UsageDescription`), `fuente-altstore.py` lo declara solo: AltStore no instala si no coincide.
 
 ## La web (`web/js/`)
