@@ -24,6 +24,8 @@ LOG=$(mktemp)
 for i in $(seq 420); do grep -q "PRUEBA FIN" "$LOG" && break; kill -0 $P 2>/dev/null || break; sleep 1; done
 xcrun simctl terminate "$ID" es.ivan.tvsp 2>/dev/null || true
 cp "$LOG" fotos/registro.txt
+# Las fotos, también en el registro (en pequeño), para verlas sin descargar nada
+[ -n "$FOTOS_EN_REGISTRO" ] && for f in fotos/*.jpg; do ffmpeg -loglevel error -y -i "$f" -vf "scale='if(gt(iw,ih),900,430)':-2" -q:v 6 "$V/mini.jpg" && echo "FOTO64 $(basename "$f" .jpg) $(base64 < "$V/mini.jpg" | tr -d '\n')"; done
 F=$(grep -o "PRUEBA FIN [0-9]*" "$LOG" | grep -o "[0-9]*$" || true)
 if [ "$F" = 0 ]; then echo "✓ iPhone: todo bien ($(grep -c "PRUEBA ✓" "$LOG"))"; exit 0; fi
 echo "✗ iPhone: ${F:-no ha acabado}"; tail -c 4000 "$LOG"

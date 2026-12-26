@@ -40,6 +40,9 @@ final class PantallaWeb: UIViewController, WKNavigationDelegate, WKUIDelegate, U
         c.allowsInlineMediaPlayback = true
         c.mediaTypesRequiringUserActionForPlayback = []
         c.userContentController.addUserScript(WKUserScript(source: Puente.javascript, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        #if DEBUG
+        c.userContentController.addUserScript(WKUserScript(source: "window.__errores = []; addEventListener('error', e => __errores.push(e.message + ' ' + (e.filename || '').split('/').pop() + ':' + e.lineno)); addEventListener('unhandledrejection', e => __errores.push('promesa: ' + (e.reason && e.reason.message || e.reason)));", injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        #endif
         web = WKWebView(frame: .zero, configuration: c)
         web.navigationDelegate = self
         web.uiDelegate = self

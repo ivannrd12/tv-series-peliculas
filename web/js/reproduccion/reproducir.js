@@ -41,11 +41,11 @@ async function reproducir(clave, inicio = 0, canales = null) {
 
 /**
  * Direcciones a probar para un canal. Android: primero las HLS (.m3u8), luego la original.
- * Ordenador (mpv): primero la original (.ts): es una sola conexión que se cierra al momento al salir,
+ * Ordenador (mpv) y iPhone (VLC): primero la original (.ts): es una sola conexión que se cierra al momento al salir,
  * mientras que con HLS el proveedor sigue contando la conexión un buen rato después de cerrar.
  */
 const urlsDe = (url, directo) => !directo ? Servidores.para(url)      // (pelis y capítulos: también en los otros servidores de la cuenta)
-  : EN_ESCRITORIO ? [url, ...Catalogo.candidatosHLS(url).filter(u => u !== url)] : [...Catalogo.candidatosHLS(url), url];
+  : EN_ESCRITORIO || EN_IPHONE ? [url, ...Catalogo.candidatosHLS(url).filter(u => u !== url)] : [...Catalogo.candidatosHLS(url), url];
 
 /**
  * Los canales por los que se va con ▲ ▼: los que se dicen o, si solo se sabe el que se abre (desde su programación, un partido que da

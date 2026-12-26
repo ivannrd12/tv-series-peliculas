@@ -62,7 +62,7 @@ final class Reproductor: UIViewController, VLCMediaPlayerDelegate, UIGestureReco
     private static let cierres = DispatchQueue(label: "vlc.cierres", qos: .userInitiated)
 
     private(set) var e: Estado
-    private var vlc: VLCMediaPlayer?, lienzo: UIView?
+    private var vlc: VLCMediaPlayer?, lienzo: UIView?, medio: Intermediario?
     private var controles: Controles!
     private var espera: DispatchWorkItem?, vigila: Timer?
     private var pedido = 0                      // cada vez que se pide algo a VLC (lo que llegue de lo anterior no cuenta)
@@ -137,13 +137,16 @@ final class Reproductor: UIViewController, VLCMediaPlayerDelegate, UIGestureReco
 
     /// Cierra lo que haya abierto (de verdad: la conexión también) y, cuando esté cerrado, sigue.
     private func soltar(_ luego: (() -> Void)? = nil) {
-        let viejo = vlc, tela = lienzo
-        vlc = nil; lienzo = nil
-        guard let viejo else { luego.map { DispatchQueue.main.async(execute: $0) }; return }
-        viejo.delegate = nil
+        let viejo = vlc, tela = lienzo, paso = medio
+        vlc = nil; lienzo = nil; medio = nil
+        guard viejo != nil || paso != nil else { luego.map { DispatchQueue.main.async(execute: $0) }; return }
+        viejo?.delegate = nil
         var hecho = false
         let seguir = { DispatchQueue.main.async { if !hecho { hecho = true; luego?() } } }
-        Self.cierres.async { viejo.stop(); DispatchQueue.main.async { viejo.drawable = nil; tela?.removeFromSuperview() }; seguir() }
+        let grupo = DispatchGroup()
+        if let paso { grupo.enter(); paso.cerrar { grupo.leave() } }             // (primero la conexión: así VLC no se queda esperando a que lleguen datos)
+        if let viejo { grupo.enter(); Self.cierres.async { viejo.stop(); DispatchQueue.main.async { viejo.drawable = nil; tela?.removeFromSuperview() }; grupo.leave() } }
+        grupo.notify(queue: .main) { seguir() }
         DispatchQueue.main.asyncAfter(deadline: .now() + 4) { seguir() }       // (si el servidor no suelta, no se espera eternamente)
     }
 
@@ -156,26 +159,33 @@ final class Reproductor: UIViewController, VLCMediaPlayerDelegate, UIGestureReco
         soltar { [weak self] in
             guard let self, self.pedido == mio, !self.saliendo, !self.enSegundoPlano else { return }
             guard let u = dir.lowercased().hasPrefix("http") ? Red.url(dir) : URL(fileURLWithPath: dir) else { return self.seCorto("dirección rara") }
-            let m = VLCMedia(url: u), a = self.e.ajustes
-            m.addOption(":http-user-agent=\(Red.AGENTE)")
-            m.addOption(":http-reconnect")
-            m.addOption(":network-caching=\(self.e.directo ? 1500 : 2500)")
-            m.addOption(":no-sub-autodetect-file")
-            if let i = a["audio"] as? String, i != "orig" { m.addOption(":audio-language=\(Self.idiomas(i))") } else if a["audio"] == nil { m.addOption(":audio-language=\(Self.idiomas("es"))") }
-            if let s = a["subs"] as? String, s != "no", !s.isEmpty { m.addOption(":sub-language=\(Self.idiomas(s))") }
-            if self.e.inicio > 0 && !self.e.directo { m.addOption(":start-time=\(Int(self.e.inicio))") }
-            let tela = UIView(frame: self.view.bounds)
-            tela.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-            tela.isUserInteractionEnabled = false
-            self.view.insertSubview(tela, at: 0)
-            let p = VLCMediaPlayer()
-            p.delegate = self
-            p.drawable = tela
-            p.media = m
-            self.vlc = p; self.lienzo = tela
-            self.pedidoDesde = Date(); self.avanzo = Date()
-            p.play()
+            // Las pelis, por el intermediario: una sola conexión pase lo que pase. (Las que van a trozos, HLS, y los canales, directamente)
+            if self.e.directo || u.isFileURL || ["m3u8", "mpd"].contains(u.pathExtension.lowercased()) { return self.ponerEnVLC(u) }
+            let x = Intermediario(u)
+            self.medio = x
+            x.empezar { [weak self] local in if let self, self.pedido == mio, self.medio === x { self.ponerEnVLC(local ?? u) } }
         }
+    }
+    private func ponerEnVLC(_ u: URL) {
+        let m = VLCMedia(url: u), a = self.e.ajustes
+        m.addOption(":http-user-agent=\(Red.AGENTE)")
+        m.addOption(":http-reconnect")
+        m.addOption(":network-caching=\(self.e.directo ? 1500 : 2500)")
+        m.addOption(":no-sub-autodetect-file")
+        if let i = a["audio"] as? String, i != "orig" { m.addOption(":audio-language=\(Self.idiomas(i))") } else if a["audio"] == nil { m.addOption(":audio-language=\(Self.idiomas("es"))") }
+        if let s = a["subs"] as? String, s != "no", !s.isEmpty { m.addOption(":sub-language=\(Self.idiomas(s))") }
+        if self.e.inicio > 0 && !self.e.directo { m.addOption(":start-time=\(Int(self.e.inicio))") }
+        let tela = UIView(frame: self.view.bounds)
+        tela.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        tela.isUserInteractionEnabled = false
+        self.view.insertSubview(tela, at: 0)
+        let p = VLCMediaPlayer()
+        p.delegate = self
+        p.drawable = tela
+        p.media = m
+        self.vlc = p; self.lienzo = tela
+        self.pedidoDesde = Date(); self.avanzo = Date()
+        p.play()
     }
     /// "es" → "spa,es,esp" (VLC elige la primera pista que coincida).
     private static func idiomas(_ c: String) -> String {
@@ -226,7 +236,7 @@ final class Reproductor: UIViewController, VLCMediaPlayerDelegate, UIGestureReco
         guard let p = vlc, !saliendo, !acabado, !enSegundoPlano else { return }
         if e.visto == nil {
             if p.hasVideoOut && p.isPlaying { empiezaAVerse(p) }
-            else if Date().timeIntervalSince(pedidoDesde) > (e.directo ? 15 : 12) { acabado = true; seCorto("no contesta") }
+            else if Date().timeIntervalSince(pedidoDesde) > (e.directo ? 15 : 20) { acabado = true; seCorto("no contesta") }
         } else if e.pausaDesde == nil {
             if Date().timeIntervalSince(avanzo) > (e.directo ? 12 : 25) { acabado = true; seCorto("no llega nada") }
             else if Date().timeIntervalSince(avanzo) > 2 { controles.esperando("") } else { controles.esperando(nil) }
@@ -287,12 +297,17 @@ final class Reproductor: UIViewController, VLCMediaPlayerDelegate, UIGestureReco
 
     /// Una peli que no ha llegado a abrirse: la misma en otro servidor de la cuenta; si no puede ninguno, otra vuelta al rato.
     private func noSeAbre() {
-        let mio = pedido, dir = e.urls[min(e.intento, e.urls.count - 1)], archivo = e.archivo
-        soltar { [weak self] in
+        let mio = pedido, dir = e.urls[min(e.intento, e.urls.count - 1)], archivo = e.archivo, paso = medio
+        let sabido = { [weak self] (r: [String: Any]?) in
             guard let self, self.pedido == mio, !self.saliendo else { return }
-            if archivo { return self.trasNoAbrirse(("otra", 0)) }
-            MiraInicio.mirar(dir, 4096) { r in DispatchQueue.main.async { if self.pedido == mio && !self.saliendo { self.trasNoAbrirse(FalloPeli.causa(r)) } } }
+            self.soltar {
+                guard self.pedido == mio, !self.saliendo else { return }
+                if archivo { return self.trasNoAbrirse(("otra", 0)) }
+                if let r { return self.trasNoAbrirse(FalloPeli.causa(r)) }          // el intermediario ya sabe lo que contestó el servidor
+                MiraInicio.mirar(dir, 4096) { r in DispatchQueue.main.async { if self.pedido == mio && !self.saliendo { self.trasNoAbrirse(FalloPeli.causa(r)) } } }
+            }
         }
+        if let paso { paso.porque(sabido) } else { sabido(nil) }
     }
     private func trasNoAbrirse(_ c: (String, Int)) {
         e.fallo.apuntar(c)

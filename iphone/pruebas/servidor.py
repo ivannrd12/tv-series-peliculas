@@ -6,8 +6,8 @@ import http.server, json, os, re, sys, threading, time
 PUERTO, DIR = int(sys.argv[1]), sys.argv[2]
 B = f"http://127.0.0.1:{PUERTO}"
 CANALES = [("La 1 HD", "[ES] TDT", 1001), ("La 2", "[ES] TDT", 1002), ("Antena 3", "[ES] TDT", 1003), ("Cuatro", "[ES] TDT", 1004), ("M+ LaLiga TV", "[ES] SPORT", 1005), ("DAZN 1", "[ES] SPORT", 1006), ("Canal caído", "[ES] TDT", 1009)]
-PELIS = [("Peli buena (2020)", 2001, "mkv"), ("Peli con índice al final (2021)", 2002, "mp4"), ("Peli que ya no está (2019)", 2404, "mp4"), ("Peli rechazada (2018)", 2551, "mp4")] + [(f"Película {i} ({1990 + i % 30})", 2100 + i, "mp4") for i in range(40)]
-candado, vivas, maximo, registro = threading.Lock(), 0, 0, []
+PELIS = [("Peli buena (2020)", 2001, "mkv"), ("Peli con índice al final (2021)", 2002, "mp4"), ("Peli que ya no está (2019)", 2404, "mp4"), ("Peli rechazada (2018)", 2551, "mp4"), ("Peli de cuenta estricta (2017)", 2003, "mp4"), ("Peli que se corta (2016)", 2004, "mkv")] + [(f"Película {i} ({1990 + i % 30})", 2100 + i, "mp4") for i in range(40)]
+candado, vivas, maximo, registro, dobles = threading.Lock(), 0, 0, [], []
 
 
 def lista():
@@ -28,7 +28,7 @@ class H(http.server.BaseHTTPRequestHandler):
         global vivas, maximo
         r = self.path.split("?")[0]
         if r == "/lista.m3u": return self.corto(200, lista())
-        if r == "/conexiones": return self.corto(200, json.dumps({"maximo": maximo, "vivas": vivas, "pedidas": registro[-60:]}).encode(), "application/json")
+        if r == "/conexiones": return self.corto(200, json.dumps({"maximo": maximo, "vivas": vivas, "dobles": dobles[:20], "pedidas": len(registro)}).encode(), "application/json")
         if r == "/player_api.php": return self.corto(200, json.dumps({"user_info": {"auth": 1, "status": "Active", "active_cons": str(vivas), "max_connections": "1", "username": "ivan", "password": "secreta"}, "server_info": {"url": "127.0.0.1", "port": str(PUERTO)}}).encode(), "application/json")
         m = re.fullmatch(r"/(?:(live|movie|series)/)?ivan/secreta/(\d+)(?:\.(\w+))?", r)
         if not m: return self.corto(404)
@@ -36,9 +36,12 @@ class H(http.server.BaseHTTPRequestHandler):
         with candado: registro.append(f"{r} vivas={vivas}")
         if n in (1009, 2404) or ext == "m3u8": return self.corto(404)
         if n == 2551: return self.corto(551)
-        f = os.path.join(DIR, f"canal{n % 2 + 1}.ts" if n < 2000 else "final.mp4" if n == 2002 else "peli.mkv")
-        with candado: vivas += 1; maximo = max(maximo, vivas)
-        try: self.directo(f) if n < 2000 else self.archivo(f)
+        if n == 2003 and vivas: dobles.append(r + " (rechazada)"); return self.corto(403)              # una cuenta estricta: la segunda conexión, no
+        f = os.path.join(DIR, f"canal{n % 2 + 1}.ts" if n < 2000 else "final.mp4" if n in (2002, 2003) else "peli.mkv")
+        with candado:
+            vivas += 1; maximo = max(maximo, vivas)
+            if vivas > 1: dobles.append(f"{r} {self.headers.get('Range')}")
+        try: self.directo(f) if n < 2000 else self.archivo(f, 700_000 if n == 2004 else 0)
         except OSError: pass
         finally:
             with candado: vivas -= 1
@@ -53,14 +56,15 @@ class H(http.server.BaseHTTPRequestHandler):
             if enviado > (time.time() - t0 + 3) * len(d) / seg: time.sleep(.03); continue
             i = enviado % len(d); x = d[i:i + trozo]; self.wfile.write(x); enviado += len(x)
 
-    def archivo(self, f):
+    def archivo(self, f, corta=0):
+        """Un archivo, desde donde se pida. corta: se cierra la conexión cada tantos bytes, como hacen algunos servidores."""
         largo = os.path.getsize(f); m = re.match(r"bytes=(\d+)-(\d*)", self.headers.get("Range") or ""); a = int(m[1]) if m else 0; b = int(m[2]) if m and m[2] else largo - 1
         if a >= largo: return self.corto(416)
         b = min(b, largo - 1); self.send_response(206 if m else 200); self.send_header("Content-Type", "video/mp4"); self.send_header("Accept-Ranges", "bytes"); self.send_header("ETag", f'"{largo}"')
         if m: self.send_header("Content-Range", f"bytes {a}-{b}/{largo}")
         self.send_header("Content-Length", str(b - a + 1)); self.end_headers()
         with open(f, "rb") as h:
-            h.seek(a); queda = b - a + 1
+            h.seek(a); queda = min(b - a + 1, corta or 1 << 60)
             while queda > 0:
                 x = h.read(min(65536, queda))
                 if not x: break

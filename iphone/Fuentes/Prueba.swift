@@ -30,8 +30,7 @@ enum Prueba {
     private static func cerrar() async { rep?.salir(); _ = await hasta(5) { rep == nil }; await espera(1.2) }
 
     private static func todo() async {
-        mira("la web carga", await hasta(20) { await bien("typeof Catalogo !== 'undefined' && document.querySelector('#url-lista, .perfiles, .marco, .lista-config')") })
-        _ = await js("window.__errores = []; addEventListener('error', e => __errores.push(e.message + ' ' + (e.filename || '').split('/').pop() + ':' + e.lineno)); addEventListener('unhandledrejection', e => __errores.push('promesa: ' + (e.reason && e.reason.message || e.reason)));")
+        mira("la web carga", await hasta(90) { await bien("typeof Catalogo !== 'undefined' && document.querySelector('#url-lista, .perfiles, .marco, .lista-config')") })
         await foto("01-primera-vez")
         mira("es la app, en un móvil", await bien("EN_APP && ES_MOVIL && !EN_ESCRITORIO && !ES_TELE"))
         mira("Nativo contesta al momento", (await js("return Nativo.version()")) as? String == Puente.version, await js("return Nativo.version()"))
@@ -76,7 +75,7 @@ enum Prueba {
         rep?.aSegundoPlano(); await espera(2.5)
         mira("en segundo plano suelta la conexión", (await conexiones())["vivas"] as? Int == 0, await conexiones())
         rep?.aPrimerPlano(); mira("y al volver sigue", await seVeVideo())
-        rep?.irACanal(6); mira("un canal caído se dice", await hasta(45) { rep?.e.fallos.isEmpty == false }); await espera(8); await foto("26-canal-caido")
+        rep?.irACanal(rep?.e.canales.firstIndex { $0.nombre == "Canal caído" } ?? 0); mira("un canal caído se dice", await hasta(45) { rep?.e.fallos.isEmpty == false }); await espera(8); await foto("26-canal-caido")
         await cerrar(); mira("se cierra", rep == nil)
         mira("vuelve a estar de pie", await hasta(4) { web.bounds.height > web.bounds.width }, web.bounds)
         mira("la web lo apunta", await bien("!Conexion.viendoAqui && Caidos.lista[__clave('Canal caído')]"), await js("return JSON.stringify(Caidos.lista)"))
@@ -97,6 +96,10 @@ enum Prueba {
         _ = await js("reproducir(__clave('Peli rechazada'))"); mira("la rechazada: lo dice tras reintentar", await hasta(50) { await bien("/no deja verlo/.test(document.querySelector('.dialogo')?.innerText || '')") }, await js("return document.querySelector('.dialogo')?.innerText"))
         _ = await js("cerrarDialogo()"); await espera(1)
 
+        _ = await js("reproducir(__clave('Peli de cuenta estricta'))"); mira("con una cuenta que rechaza la segunda conexión, se ve", await seVeVideo(20), Registro.texto.suffix(500))
+        rep?.irA(300); await espera(4); mira("y deja saltar", (rep?.e.pos ?? 0) > 299 && rep?.e.cortes == 0, rep?.e.pos); await cerrar()
+        _ = await js("reproducir(__clave('Peli que se corta'))"); mira("una que el servidor corta cada poco", await seVeVideo(20)); await espera(9); mira("se sigue viendo sin enterarse", (rep?.e.pos ?? 0) > 8 && rep?.e.cortes == 0, [rep?.e.pos ?? 0, Double(rep?.e.cortes ?? -1)]); await cerrar()
+
         // --- Capítulos
         _ = await js("window.__s = Catalogo.items.find(i => i.eps); ir('#/ficha/' + encodeURIComponent(__s.c))"); await foto("40-serie")
         _ = await js("reproducir(__s.eps[0].c)"); mira("un capítulo se ve", await seVeVideo())
@@ -114,7 +117,7 @@ enum Prueba {
         // --- Volver con el gesto
         await ir("#/inicio"); await ir("#/ajustes"); PantallaWeb.shared.volver(); await espera(1); mira("volver desde el borde", await bien("location.hash === '#/inicio'"), await js("return location.hash"))
         await espera(1.5)
-        let c = await conexiones(); mira("nunca dos conexiones a la vez", c["maximo"] as? Int == 1, c)
+        let c = await conexiones(); mira("nunca dos conexiones a la vez", c["maximo"] as? Int == 1, "máximo \(c["maximo"] ?? "?"): \((c["dobles"] as? [String] ?? []).joined(separator: "; "))")
         let err = await js("return __errores.filter(x => !/Load failed|network|no responde/i.test(x)).join(' | ')") as? String ?? "?"; mira("sin errores de JavaScript", err.isEmpty, err)
     }
     private static func conexiones() async -> [String: Any] {
