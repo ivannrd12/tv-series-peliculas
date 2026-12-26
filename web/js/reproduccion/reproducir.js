@@ -10,7 +10,11 @@
    ============================================================================= */
 
 /** Lo que se está reproduciendo (y lo que usa el reproductor web). */
-const rep = { datos: null, hls: null, canales: [], guardar: null, ocultar: null };
+const rep = { datos: null, hls: null, canales: [], guardar: null, ocultar: null, abierto: -1e9 };
+
+/** ¿Se acaba de abrir algo en el reproductor de la app? Con dos toques seguidos Android abría dos, uno encima del otro: el segundo no cuenta. */
+const abriendose = () => performance.now() - rep.abierto < 1200;
+function abrirEnLaApp(datos) { rep.abierto = performance.now(); Nativo.reproducir(JSON.stringify(datos)); }
 
 async function reproducir(clave, inicio = 0, canales = null) {
   const it = Catalogo.porClave.get(clave);
@@ -60,7 +64,7 @@ function canalesPara(clave, canales) {
  * los canales con emisión gratuita: cambiar a otro le quitaría la conexión a quien la usa.
  */
 function reproducirNativo(clave, inicio = 0, canales = null, ocupada = false) {
-  const d = datosReproduccion(clave);
+  const d = abriendose() ? null : datosReproduccion(clave);
   if (!d) return;
   if (inicio === -1) inicio = d.pos || 0;
   rep.datos = Object.assign(d, { clave });
@@ -82,14 +86,14 @@ function reproducirNativo(clave, inicio = 0, canales = null, ocupada = false) {
   if (bajada && d.siguiente && !navigator.onLine && !enElAparato(d.siguiente)) d.siguiente = null, d.sig = "";      // sin internet, el siguiente solo si también está bajado
   // Lo gratuito no ocupa la cuenta: no se apunta como «viendo» (no cuenta para la conexión)
   if (!gratis) Conexion.avisarViendo(d.sub && !d.directo ? `${d.titulo} · ${d.sub.split(", ")[0]}` : d.titulo);
-  Nativo.reproducir(JSON.stringify({
+  abrirEnLaApp({
     clave, titulo: d.titulo, sub: capituloCorto(d.sub || ""), directo: d.directo, gratis, libre: !!libre, subtitulos: d.subtitulos || [],
     sig: capituloCorto(d.sig || ""),             // el capítulo que viene, para la tarjeta del final
     urls,
     inicio, canales: lista, ahora: d.directo ? textoAhora(clave) : "",
     teles: ES_MOVIL ? Teles.lista : [],          // móvil: botón "mandar a la tele" en el reproductor
     ajustes: Ajustes.valores,                    // idioma de audio, subtítulos, minutos de directo
-  }));
+  });
   if (d.directo) Vivo.empezar(clave);            // «Datos del partido» (panel.js)
 }
 
@@ -165,7 +169,7 @@ window.alSoltarConexion = soltada => {
 /** Android avisa al cerrar el vídeo: se guarda por dónde ibas, se apunta qué funcionó
  *  y, si acabó un episodio (o se pidió el siguiente antes de acabar), se pone. */
 window.alSalirDelReproductor = (clave, pos, dur, terminado, resultado) => {
-  Vivo.parar(); rep.enPausa = "";
+  Vivo.parar(); rep.enPausa = ""; rep.abierto = -1e9;
   const d = rep.datos;
   // Apuntar qué ha funcionado y qué no (para ocultar o marcar lo caído)
   if (resultado) { (resultado.bien || []).forEach(c => Caidos.bien(c)); (resultado.fallos || []).forEach(c => Caidos.fallo(c)); }

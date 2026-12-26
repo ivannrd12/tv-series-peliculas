@@ -16,7 +16,7 @@ function abrirDialogo(html, preparar, enfocar, clase = "") {
   capa.onclick = e => { if (e.target === capa) cerrarDialogo(); };
   document.body.appendChild(capa);
   preparar?.(capa.querySelector(".dialogo"));
-  if (!yaHabia) history.pushState({ ...history.state, dialogo: 1 }, "");
+  if (!yaHabia) { history.pushState({ ...history.state, dialogo: 1 }, ""); Toques.esperar(); }
   seleccionar((enfocar && capa.querySelector(enfocar)) || capa.querySelector("button"));
 }
 

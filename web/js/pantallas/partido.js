@@ -163,6 +163,7 @@ async function mostrarPartido(id, pedido = false) {
 
   if (Baloncesto.tiene(f.liga)) poner("#fp-alin", "");              // sus fuentes no dan los quintetos
   else Deportes.alineaciones(f).then(l => {
+    if (!l.length && f.ini <= ahora) return poner("#fp-alin", `<p class="fp-nota">No están disponibles.</p>`);
     if (!l.length) return poner("#fp-alin", `<p class="fp-nota">Salen unos 40 minutos antes del partido${f.ini - ahora > 75 * 60 ? ` (sobre las ${hora(f.ini - 40 * 60)})` : ""}.</p>`);
     const eq = x => x.equipo === f.local.id ? f.local : f.visit;
     poner("#fp-alin", `<div class="fp-alineaciones">${l.map(x => `<div><h3><img src="${esc(logoEquipo(eq(x)))}" alt="" onerror="this.remove()">${esc(eq(x).n)} <small>${esc(x.formacion)}</small></h3>

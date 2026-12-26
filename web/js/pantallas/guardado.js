@@ -130,11 +130,12 @@ function tocarGuardada(b) {
 function verGuardado(clave, inicio = -1) {
   const d = bajadas()[clave], g = d ? null : Grabaciones.lista().find(x => x.id === clave), ruta = d ? enElAparato(clave) : g?.archivo;
   if (!ruta) return nota(`Ese vídeo ya no está en ${ESTE_APARATO}`);
+  if (abriendose()) return;
   if (d && (Catalogo.porClave.has(clave) || Catalogo.episodios.has(clave))) return reproducirNativo(clave, inicio);
   // Una grabación, o algo que tu proveedor ya ha quitado de la lista
   rep.datos = { clave, directo: false, urls: [ruta], siguiente: null };
-  Nativo.reproducir(JSON.stringify({ clave, titulo: (d || g).titulo, sub: d ? capituloCorto(d.sub || "") : g.canal, directo: false, gratis: true, libre: true, urls: [ruta],
-    inicio: inicio < 0 ? Perfil.progreso(clave)?.pos || 0 : inicio, canales: [], teles: [], ajustes: Ajustes.valores }));
+  abrirEnLaApp({ clave, titulo: (d || g).titulo, sub: d ? capituloCorto(d.sub || "") : g.canal, directo: false, gratis: true, libre: true, urls: [ruta],
+    inicio: inicio < 0 ? Perfil.progreso(clave)?.pos || 0 : inicio, canales: [], teles: [], ajustes: Ajustes.valores });
 }
 
 function volverABajar(d) {

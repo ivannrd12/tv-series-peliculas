@@ -32,7 +32,7 @@ function estadoBajada(d) {
 /** El botón de la ficha según el estado de la descarga (HTML). */
 function textoBajada(d) {
   if (!d) return `${icono("bajar")}Descargar`;
-  if (d.estado === "lista") return `${icono("visto")}Descargada (${d.mb} MB)`;
+  if (d.estado === "lista") return `${icono("visto")}Descargada (${mb(d.mb * 1048576)})`;
   if (d.estado === "error") return `${icono("recargar")}Volver a descargar`;
   return (d.motivo === "mano" ? icono("bajar") : "") + esc(d.motivo === "mano" ? "Seguir descargando" : estadoBajada(d));
 }
