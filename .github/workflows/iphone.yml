@@ -4,17 +4,15 @@ permissions: { contents: read }
 concurrency: { group: iphone, cancel-in-progress: true }
 jobs:
   mirar:
-    strategy: { fail-fast: false, matrix: { en: [macos-latest, macos-27] } }
-    runs-on: ${{ matrix.en }}
+    runs-on: macos-26
     timeout-minutes: 8
     steps:
       - run: |
           set +e
-          sw_vers; xcodebuild -version; xcrun simctl list runtimes | grep iOS
           H=$(printf MobileVLCKit | md5); A="${H:0:1}"; B="${H:1:1}"; C="${H:2:1}"
           curl -s "https://cdn.cocoapods.org/all_pods_versions_${A}_${B}_${C}.txt" | grep -i "^MobileVLCKit" | cut -c1-1200
-          V=$(curl -s "https://cdn.cocoapods.org/all_pods_versions_${A}_${B}_${C}.txt" | grep "^MobileVLCKit/" | tr / '\n' | grep -v b | sort -V | tail -1); echo "ultima $V"
-          curl -s "https://cdn.cocoapods.org/Specs/$A/$B/$C/MobileVLCKit/$V/MobileVLCKit.podspec.json"
-          H=$(printf VLCKit | md5); A="${H:0:1}"; B="${H:1:1}"; C="${H:2:1}"
-          curl -s "https://cdn.cocoapods.org/all_pods_versions_${A}_${B}_${C}.txt" | grep -i "^VLCKit/" | cut -c1-1200
-          brew install xcodegen 2>&1 | tail -2
+          V=$(curl -s "https://cdn.cocoapods.org/all_pods_versions_${A}_${B}_${C}.txt" | grep "^MobileVLCKit/" | tr / '\n' | grep -v "[a-zA-Z]" | sort -V | tail -1); echo "ultima $V"
+          curl -s "https://cdn.cocoapods.org/Specs/$A/$B/$C/MobileVLCKit/$V/MobileVLCKit.podspec.json"; echo
+          URL=$(curl -s "https://cdn.cocoapods.org/Specs/$A/$B/$C/MobileVLCKit/$V/MobileVLCKit.podspec.json" | python3 -c "import json,sys; print(json.load(sys.stdin)['source']['http'])")
+          curl -sSL -o vlc.tar.xz "$URL"; ls -l vlc.tar.xz; shasum -a 256 vlc.tar.xz; tar xf vlc.tar.xz; find . -maxdepth 4 -name "*.xcframework*"; X=$(find . -name MobileVLCKit.xcframework | head -1); ls -R "$X" | head -40
+          F=$(find "$X" -path "*ios-arm64*" -name "VLCMedia.h" | grep -v simul | head -1); grep -n "itrate\|statistics\|Stats" "$F"; file "$(dirname "$F")/../MobileVLCKit"
