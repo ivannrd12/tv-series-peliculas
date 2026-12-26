@@ -236,7 +236,7 @@ directo»), no el retraso exacto, que sube y baja solo según llegan los trozos.
 
 ```
 herramientas/preparar-web.sh                  # una vez (crea claves.js, aunque sea sin clave)
-cd pruebas && python3 pruebas.py              # todas (unos 15 minutos; pip install playwright)
+cd pruebas && python3 pruebas.py              # todas (unos 40 minutos; PARTE=2/5 hace solo la segunda de cinco partes; pip install playwright)
 python3 pruebas.py sincronizar avisos         # solo algunas
 ```
 

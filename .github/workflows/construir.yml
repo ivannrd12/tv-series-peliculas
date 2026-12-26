@@ -40,6 +40,11 @@ jobs:
   web:
     name: Pruebas de la interfaz
     runs-on: ubuntu-latest
+    timeout-minutes: 40
+    # Son muchas: se reparten entre varios equipos a la vez
+    strategy:
+      fail-fast: false
+      matrix: { parte: ["1/5", "2/5", "3/5", "4/5", "5/5"] }
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
@@ -52,9 +57,13 @@ jobs:
       - name: Nombres que no existen
         run: herramientas/revisar-nombres.sh
       - name: Pruebas
-        # Las pruebas simulan una guía de unas horas: lejos de la medianoche para que no cambie el día a mitad
-        env: { TZ: Asia/Tokyo }
-        run: cd pruebas && python pruebas.py
+        # Las pruebas simulan una guía de unas horas: con el reloj a mediodía, para que no cambie el día a mitad
+        env: { PARTE: "${{ matrix.parte }}" }
+        run: |
+          h=$(( 10#$(date -u +%H) - 12 ))
+          export TZ="Etc/GMT$( [ $h -ge 0 ] && echo + )$h"
+          date
+          cd pruebas && python pruebas.py
 
   android:
     name: Android (móviles y teles)

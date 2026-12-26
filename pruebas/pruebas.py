@@ -1828,6 +1828,8 @@ if __name__ == "__main__":
     sys.modules["pruebas"] = sys.modules["__main__"]
     for f in sorted(glob.glob(os.path.join(os.path.dirname(os.path.abspath(__file__)), "pruebas_*.py"))): importlib.import_module(os.path.basename(f)[:-3])
     elegidas = sys.argv[1:] or list(PRUEBAS)
+    if os.environ.get("PARTE"):                    # "2/4": la segunda de cuatro partes (en GitHub se reparten entre varios equipos)
+        k, n = map(int, os.environ["PARTE"].split("/")); elegidas = elegidas[k - 1::n]
     with Servidores() as srv, sync_playwright() as p:
         nav = p.chromium.launch()
         for n in elegidas:
