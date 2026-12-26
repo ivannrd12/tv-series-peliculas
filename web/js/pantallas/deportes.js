@@ -23,7 +23,8 @@ const Agenda = {
   boton: (alFinal = false) => `<button class="${alFinal ? "ver-mas" : "ver-todo a-agenda"}" data-agenda data-clave="agenda${alFinal ? "-fin" : ""}">${icono("calendario")}${alFinal ? "<b>Agenda</b>" : "Agenda"}</button>`,
   hueco: `<div class="px-rejilla">${`<i class="prox hueco"></i>`.repeat(6)}</div>`,
 
-  abrir() {
+  /** volverA: el partido que se acaba de mirar (con Atrás se vuelve aquí, al mismo día y a su lado). */
+  abrir(volverA = "") {
     const dias = [hoyTexto(), ...Deportes.dias()], nombre = (d, i) => { const x = new Date(d + "T12:00:00"); return i > 1 ? x.toLocaleDateString("es-ES", { weekday: "short", day: "numeric" }).replace(/[.,]/g, "").replace(/^./, l => l.toUpperCase()) : i ? "Mañana" : "Hoy"; };
     const elegido = dias.includes(this.dia); if (!elegido) this.dia = dias[0];
     abrirDialogo(`<h3>Agenda</h3>
@@ -31,7 +32,8 @@ const Agenda = {
       <div class="px-caja">${this.hueco}</div>`, s => {
       s.querySelectorAll("[data-dia]").forEach(b => b.onclick = () => this.poner(s, b.dataset.dia));
       s.addEventListener("click", e => this.pulsar(s, e.target.closest("button")));
-      elegido ? this.poner(s, this.dia) : this.primero(s, dias);
+      const listo = elegido ? this.poner(s, this.dia) : this.primero(s, dias);
+      if (volverA) listo.then(() => { const b = s.querySelector(`[data-px="${volverA}"]`); if (!b) return; b.scrollIntoView({ block: "center" }); if (conTeclado()) seleccionar(b); });
     }, `[data-dia="${this.dia}"]`, "grande proximos");
   },
   /** La primera vez: hoy o, si ya no queda nada, el primer día en que haya algo. */
@@ -100,7 +102,7 @@ const Agenda = {
   },
   async pulsar(s, b) {
     if (!b) return;
-    if (b.dataset.px) { await cerrarDialogo(); ir("#/partido/" + b.dataset.px); }
+    if (b.dataset.px) { await cerrarDialogo(); history.replaceState({ ...history.state, agenda: b.dataset.px }, ""); ir("#/partido/" + b.dataset.px); }
     else if (b.dataset.prueba) {
       const x = this.datos.otros[+b.dataset.prueba], canales = x.canales.map(c => c.c), ver = () => reproducir(canales[0], 0, canales);
       if (x.ini > Date.now() / 1000 + 5 * 60) return dialogoPrograma(x.canales[0], x.ini, [x.t, x.sub].filter(Boolean).join(", "), ver);

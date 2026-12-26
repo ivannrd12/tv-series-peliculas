@@ -52,7 +52,7 @@ function opcionesDe(b) {
   }
   if (it.t === "Series" && !ep) return { titulo: it.n, opciones: [["play", "Ver los episodios", () => ir("#/ficha/" + enc(it.c))], favorito, reciente, caido].filter(Boolean) };
   const e = ep?.ep, d = puedeBajar() ? bajadas()[clave] : null, url = e ? e.u : it.u;
-  return { titulo: it.n, sub: e ? e.t : "", opciones: [
+  return { titulo: it.n, sub: e ? capituloCorto(conNombre(it, e)) : "", opciones: [
     ["play", prog ? `Seguir en ${tiempo(prog.pos)}` : "Ver ahora", () => reproducir(clave, prog?.pos || 0)],
     prog && ["reiniciar", "Ver desde el principio", () => reproducir(clave, 0)], favorito,
     !location.hash.startsWith("#/ficha/") && [e ? "lista" : "peliculas", e ? "Todos los episodios" : "Ver la ficha", () => ir("#/ficha/" + enc(it.c))],

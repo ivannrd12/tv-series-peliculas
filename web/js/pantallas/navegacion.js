@@ -121,12 +121,15 @@ addEventListener("popstate", async () => {
     olvidarBusqueda(); await enrutar(); return;                 // atrás con algo escrito: borrarlo
   }
   if (reproductorAbierto()) return cerrarReproductor();
+  if (estado.q && esDeBuscar(estado.rutaPintada) && !esDeBuscar()) olvidarBusqueda();      // se sale de Buscar hacia atrás: lo buscado ya no hace falta
   Toques.esperar();
   if (!estado.perfil && estado.perfilAntes) await abrirPerfil(estado.perfilAntes);        // «Cambiar de perfil» y Atrás: sigue el que estaba
   const s = history.state?.sitio;
   await enrutar();
   await volverAlSitio(s);
   if (conTeclado()) volverALoElegido(s);          // la tarjeta de la que se salió
+  const { agenda, ...resto } = history.state || {};
+  if (agenda) { history.replaceState(resto, ""); Agenda.abrir(agenda); }                    // se abrió un partido desde la agenda: otra vez en ella
 });
 
 // ---------------------------------------------------------------------

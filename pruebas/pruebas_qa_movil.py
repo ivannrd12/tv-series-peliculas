@@ -153,3 +153,22 @@ def partido_grabar_y_en_juego(nav, srv):
     R.comprobar("con prórroga, el equipo sigue «En directo»", a.js("""(() => { const p = { ...Deportes.partidos[0], id: 5, ini: Date.now() / 1000 - 9000, estado: 'in', local: { id: 777, n: 'Uno' } };
       Deportes._siguiente.set(Deportes.claveEquipo(777, 'soccer'), [p]); return Deportes.siguienteDe({ id: 777, dep: 'soccer' })?.id === 5; })()"""))
     R.sin_errores(a, "ficha de partido"); a.cerrar()
+
+
+@prueba
+def atras_a_donde_se_estaba(nav, srv):
+    print("\n=== Móvil: Atrás desde un partido de la agenda y desde un actor ===")
+    a = preparado(Tactil(nav)); a.js(GUIA_FALSA); a.js("renovarDeportes()"); a.esperar(1.0); a.ir("#/s/Deportes", 1.0)
+    a.js("document.querySelector('[data-agenda]').click()"); a.esperar(1.2); dia = a.js("document.querySelector('.px-dias .activo').dataset.dia")
+    toca(a, ".dialogo [data-px]", s=1.0)
+    R.comprobar("de la agenda se entra en el partido", a.js(RUTA).startswith("#/partido/") and not a.js(ventanita), a.js(RUTA))
+    a.js("history.back()"); a.esperar(1.2)
+    R.comprobar("y Atrás vuelve a la agenda, en su día", a.js(RUTA) == "#/s/Deportes" and a.js("document.querySelector('.dialogo h3')?.innerText") == "Agenda" and a.js("document.querySelector('.px-dias .activo').dataset.dia") == dia, a.js(RUTA))
+    a.js("history.back()"); a.esperar(0.8); R.comprobar("otro Atrás la cierra", a.js(RUTA) == "#/s/Deportes" and not a.js(ventanita))
+    a.ir("#/s/TV"); a.js("history.back()"); a.esperar(1.0); R.comprobar("y ya no vuelve a salir sola", a.js(RUTA) == "#/s/Deportes" and not a.js(ventanita))
+    ficha = "#/ficha/" + a.js("Catalogo.items.find(i => i.t === 'Películas').c"); a.ir(ficha, 0.8); a.js("buscarTexto('Película 5')"); a.esperar(0.8)
+    R.comprobar("un actor de la ficha: se busca", a.js(RUTA) == "#/buscar" and a.js("document.querySelectorAll('#b-res .tarjeta').length") > 0)
+    a.js("history.back()"); a.esperar(0.8); R.comprobar("con un solo Atrás se está otra vez en la ficha", a.js(RUTA) == ficha, a.js(RUTA))
+    a.ir("#/buscar"); a.pag.locator("#q").fill("película"); a.esperar(0.8); a.js("history.back()"); a.esperar(0.7)
+    R.comprobar("lo que se escribe a mano se sigue quitando antes", a.js(RUTA) == "#/buscar" and a.js("document.querySelector('#q').value") == "", a.js(RUTA))
+    R.sin_errores(a, "atrás a donde se estaba"); a.cerrar()
