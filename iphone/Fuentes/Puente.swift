@@ -1,0 +1,78 @@
+/* =============================================================================
+   Puente.swift — window.Nativo en el iPhone: cada función de la web, a su sitio.
+   La lista de funciones es la misma que en Android (web/js/puente.js la explica). Las que
+   iOS no permite (grabar, avisos de gol, vigilar la cuenta…) no están, y la web no las ofrece.
+   ============================================================================= */
+import UIKit
+
+final class Puente {
+    static let shared = Puente()
+    static let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?"
+    /// De un aviso pulsado: lo que la web tiene que abrir (Nativo.pendiente()).
+    var pendiente = ""
+
+    static let FUNCIONES = ["esTele", "nombre", "version", "salir", "diagnostico", "miDireccion", "tipoInstalacion",
+        "reproducir", "panelPartido", "avisoPartido", "bajarLista", "borrarListaLeida", "pedirWeb", "pedirWebCon", "mirarInicio", "listaPendiente", "pendiente",
+        "guardarCuenta", "guardarCuentaDe", "hayCuenta", "completar", "espacioLibre",
+        "descargar", "descargas", "descargada", "borrarDescarga", "pausarDescarga",
+        "programarAvisos", "buscarTeles", "compartirTexto"]
+
+    static let javascript = """
+    (() => {
+      const N = { iphone: true };
+      for (const m of \(Json.texto(FUNCIONES))) N[m] = (...a) => { const r = prompt("telon-nativo", JSON.stringify([m, a])); return r === null ? undefined : JSON.parse(r).r ?? undefined; };
+      Object.defineProperty(window, "Nativo", { value: Object.freeze(N) });
+    })();
+    """
+
+    func llamar(_ f: String, _ a: [Any]) -> Any? {
+        func t(_ i: Int) -> String { i < a.count ? (a[i] as? String ?? (a[i] as? NSNumber)?.stringValue ?? "") : "" }
+        switch f {
+        // El aparato
+        case "esTele": return false
+        case "nombre": return "iPhone"
+        case "version": return Puente.version
+        case "salir": return nil                                     // (en iOS una app no se cierra sola)
+        case "diagnostico": return Registro.texto
+        case "miDireccion": return ""
+        case "tipoInstalacion": return "iphone"
+        case "espacioLibre":
+            return (try? Carpetas.videos.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]).volumeAvailableCapacityForImportantUsage) ?? 0
+        case "compartirTexto":
+            let s = UIActivityViewController(activityItems: [t(0)], applicationActivities: nil), v = PantallaWeb.shared.encima
+            s.popoverPresentationController?.sourceView = v.view
+            s.popoverPresentationController?.sourceRect = CGRect(x: v.view.bounds.midX, y: v.view.bounds.maxY - 80, width: 1, height: 1)
+            v.present(s, animated: true)
+        // Vídeo
+        case "reproducir": Reproductor.abrir(Json.objeto(Cuenta.completar(t(0))))
+        case "panelPartido": Reproductor.panelPartido(t(0), t(1))
+        case "avisoPartido": Reproductor.actual?.avisoPartido(t(0))
+        // Lista y red
+        case "bajarLista": Red.bajarLista(t(0))
+        case "borrarListaLeida": Red.borrarListaLeida()
+        case "pedirWeb": Red.pedirWeb(a.first ?? "", t(1), [:])
+        case "pedirWebCon": Red.pedirWeb(a.first ?? "", t(1), Json.objeto(t(2)).compactMapValues { $0 as? String })
+        case "mirarInicio":
+            let id = a.first ?? "", n = max(1024, min(1_000_000, Int(t(2)) ?? 0))
+            MiraInicio.mirar(Cuenta.completar(t(1)), n) { Web.llamar("alMirarInicio", id, $0) }
+        case "listaPendiente": return ""
+        case "pendiente": defer { pendiente = "" }; return pendiente
+        // Cuenta protegida
+        case "guardarCuenta": return Cuenta.guardar(t(0), t(1))
+        case "guardarCuentaDe": return Cuenta.guardarDe(t(0), t(1), t(2))
+        case "hayCuenta": return Cuenta.hay
+        case "completar": return Cuenta.completar(t(0))
+        // Descargas
+        case "descargar": Descargas.shared.descargar(Json.objeto(t(0)))
+        case "descargas": return Descargas.shared.paraLaWeb()
+        case "descargada": return Descargas.shared.descargada(t(0))
+        case "borrarDescarga": Descargas.shared.borrar(t(0))
+        case "pausarDescarga": Descargas.shared.pausar(t(0), (a.last as? NSNumber)?.boolValue ?? true)
+        // Avisos y teles
+        case "programarAvisos": Avisos.shared.programar(Json.lista(t(0)))
+        case "buscarTeles": Teles.buscar()
+        default: Registro.apuntar("La web ha pedido algo que aquí no hay: \(f)")
+        }
+        return nil
+    }
+}

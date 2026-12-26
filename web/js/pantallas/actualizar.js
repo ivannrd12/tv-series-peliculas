@@ -22,13 +22,14 @@ function dialogoActualizar(v = Actualizar.nueva()) {
   if (retomarActualizacion()) return;                                // ya se está actualizando: por dónde va
   const graba = Grabaciones.enCurso();
   abrirDialogo(`<div class="bv-icono">${icono("bajar")}</div><h3>Versión ${esc(v.version)} disponible</h3>
-    <p>Tienes la ${esc(Nativo.version())}. Se descarga (${Math.round(v.tam / 1048576)} MB) y se instala encima: no pierdes nada.</p>
+    <p>Tienes la ${esc(Nativo.version())}. ${EN_IPHONE ? "Se abre AltStore y la instala encima" : `Se descarga (${Math.round(v.tam / 1048576)} MB) y se instala encima`}: no pierdes nada.</p>
     ${v.notas.length ? `<ul class="bv-puntos notas-version">${v.notas.map(n => `<li>${esc(n)}</li>`).join("")}</ul>` : ""}
     ${graba ? `<p class="error">Se está grabando «${esc(graba.titulo)}»: al actualizar se cortaría.</p>` : ""}
     <div class="dlg-botones"><button class="boton" data-no>Ahora no</button><button class="boton primario" data-si>Actualizar</button></div>`,
     dlg => {
       dlg.querySelector("[data-no]").onclick = () => cerrarDialogo();
-      dlg.querySelector("[data-si]").onclick = () => progresoActualizar(v);
+      // (en el iPhone solo puede instalar AltStore: se le pasa la dirección)
+      dlg.querySelector("[data-si]").onclick = () => EN_IPHONE ? (cerrarDialogo(), abrirFuera("altstore://install?url=" + encodeURIComponent(v.url))) : progresoActualizar(v);
     }, "[data-si]", "actualizar");
 }
 

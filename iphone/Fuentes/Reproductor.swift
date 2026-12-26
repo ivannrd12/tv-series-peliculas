@@ -1,0 +1,502 @@
+/* =============================================================================
+   Reproductor.swift — Ver un canal, una película o un capítulo, con el motor de VLC
+   (abre lo que mandan los proveedores IPTV: .ts, HLS, MKV, sonido Dolby…).
+
+   Lo mismo que ReproductorActivity.java y escritorio/nativo/reproductor.js:
+     · un canal que se corta se vuelve a pedir solo, esperando cada vez un poco más;
+     · una peli que no se abre se prueba en los otros servidores de la cuenta;
+     · nunca hay dos conexiones a la vez: la siguiente no se pide hasta cerrar la anterior;
+     · al cerrar se dice a la web por dónde iba (alSalirDelReproductor).
+   Lo que se ve encima del vídeo está en Controles.swift.
+   ============================================================================= */
+import UIKit
+import AVFoundation
+import MobileVLCKit
+
+/// Un canal de la lista que se pasa para cambiar sin salir.
+struct Canal {
+    let clave, nombre, ahora, programa, luego: String, urls: [String], gratis, libre: Bool, ini, fin, luegoIni: Double
+    init?(_ d: [String: Any]) {
+        guard let c = d["c"] as? String, let u = d["u"] as? [String], !u.isEmpty else { return nil }
+        clave = c; urls = u; nombre = d["n"] as? String ?? ""; ahora = d["a"] as? String ?? ""
+        programa = d["pt"] as? String ?? ""; luego = d["ps"] as? String ?? ""
+        gratis = d["g"] as? Bool ?? false; libre = d["l"] as? Bool ?? false
+        ini = d["pi"] as? Double ?? 0; fin = d["pf"] as? Double ?? 0; luegoIni = d["psi"] as? Double ?? 0
+    }
+}
+
+/// Lo que se está viendo.
+final class Estado {
+    var clave, titulo, sub, sig: String, urls: [String], directo, gratis, libre: Bool
+    let canales: [Canal], ajustes: [String: Any], teles: [[String: Any]], subtitulos: [[String: Any]]
+    var actual = 0, intento = 0, inicio = 0.0, pos = 0.0, dur = 0.0, cortes = 0, seguidos = 0
+    var visto: Date?, bien = Set<String>(), fallos = Set<String>(), va = -1, fallo = FalloPeli(), sinManera: [String: Any]?
+    var reconectando = false, terminado = false, siguiente = false, apuntado = Date(), pausaDesde: Date?
+
+    init(_ d: [String: Any]) {
+        func t(_ k: String) -> String { d[k] as? String ?? "" }
+        clave = t("clave"); titulo = t("titulo"); sub = t("sub"); sig = t("sig")
+        urls = d["urls"] as? [String] ?? []
+        directo = d["directo"] as? Bool ?? false; gratis = d["gratis"] as? Bool ?? false; libre = d["libre"] as? Bool ?? false
+        inicio = d["inicio"] as? Double ?? 0
+        canales = (d["canales"] as? [[String: Any]] ?? []).compactMap(Canal.init)
+        ajustes = d["ajustes"] as? [String: Any] ?? [:]
+        teles = d["teles"] as? [[String: Any]] ?? []
+        subtitulos = d["subtitulos"] as? [[String: Any]] ?? []
+        actual = canales.firstIndex { $0.clave == clave } ?? 0
+    }
+    var canal: Canal? { directo && canales.indices.contains(actual) ? canales[actual] : nil }
+    var archivo: Bool { !(urls.first ?? "").lowercased().hasPrefix("http") }
+    /// ¿Gasta la conexión de la cuenta? (lo gratuito y lo guardado, no)
+    var usaLaCuenta: Bool { !gratis && !archivo }
+}
+
+final class Reproductor: UIViewController, VLCMediaPlayerDelegate, UIGestureRecognizerDelegate {
+    static private(set) var actual: Reproductor?
+    /// «Datos del partido» de cada canal (los prepara la web: reproduccion/panel.js).
+    private static var paneles: [String: String] = [:]
+    /// Un canal que se corta se vuelve a pedir, esperando cada vez un poco más (insistir muy rápido hace que
+    /// algunos proveedores bloqueen la cuenta). Si aguanta 30 s viéndose, se empieza de cero.
+    private static let ESPERAS: [TimeInterval] = [0.5, 1, 2, 3, 5, 5, 8, 8]
+    /// Cerrar una conexión puede tardar si el servidor no contesta: de una en una y fuera del hilo principal.
+    private static let cierres = DispatchQueue(label: "vlc.cierres", qos: .userInitiated)
+
+    private(set) var e: Estado
+    private var vlc: VLCMediaPlayer?, lienzo: UIView?
+    private var controles: Controles!
+    private var espera: DispatchWorkItem?, vigila: Timer?
+    private var pedido = 0                      // cada vez que se pide algo a VLC (lo que llegue de lo anterior no cuenta)
+    private var pedidoDesde = Date(), avanzo = Date(), acabado = false
+    private var llenar = false, cambio = Date.distantPast, saliendo = false, enSegundoPlano = false, tumbado = true
+
+    // MARK: Abrir
+
+    /// Nativo.reproducir(json): {clave, titulo, sub, directo, gratis, libre, urls[], inicio, canales[{c,n,u,a,g,l,pt,pi,pf,ps}], sig, teles[], ajustes}
+    static func abrir(_ d: [String: Any]) {
+        let e = Estado(d)
+        guard !e.urls.isEmpty else { return }
+        if let r = actual { r.cambiarA(e); return }
+        let r = Reproductor(e), web = PantallaWeb.shared
+        actual = r
+        r.tumbado = web.view.bounds.width > web.view.bounds.height
+        r.modalPresentationStyle = .fullScreen
+        r.modalTransitionStyle = .crossDissolve
+        web.encima.present(r, animated: true)
+    }
+    private init(_ e: Estado) { self.e = e; super.init(nibName: nil, bundle: nil) }
+    required init?(coder: NSCoder) { fatalError() }
+
+    /// Otra cosa con el reproductor ya abierto (el capítulo siguiente).
+    private func cambiarA(_ nuevo: Estado) {
+        guardarSitio()
+        saliendo = false
+        e = nuevo
+        controles?.cerrarPanel()
+        empezar()
+    }
+
+    override var prefersStatusBarHidden: Bool { true }
+    override var prefersHomeIndicatorAutoHidden: Bool { true }
+    override var preferredScreenEdgesDeferringSystemGestures: UIRectEdge { controles?.bloqueado == true ? .all : [] }
+    override var supportedInterfaceOrientations: UIInterfaceOrientationMask { UIDevice.current.userInterfaceIdiom == .pad ? .all : .landscape }
+    override var preferredInterfaceOrientationForPresentation: UIInterfaceOrientation { .landscapeRight }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        view.backgroundColor = .black
+        controles = Controles(self)
+        controles.frame = view.bounds
+        controles.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        view.addSubview(controles)
+        for d in [UISwipeGestureRecognizer.Direction.up, .down] {              // canales: deslizar arriba o abajo
+            let g = UISwipeGestureRecognizer(target: self, action: #selector(deslizar)); g.direction = d; g.delegate = self; controles.addGestureRecognizer(g)
+        }
+        let p = UIPinchGestureRecognizer(target: self, action: #selector(pellizcar)); p.delegate = self; controles.addGestureRecognizer(p)
+        let doble = UITapGestureRecognizer(target: self, action: #selector(dosToques)); doble.numberOfTapsRequired = 2; doble.delegate = self
+        let uno = UITapGestureRecognizer(target: self, action: #selector(unToque)); uno.delegate = self; uno.require(toFail: doble)
+        controles.addGestureRecognizer(doble); controles.addGestureRecognizer(uno)
+        NotificationCenter.default.addObserver(self, selector: #selector(interrupcion), name: AVAudioSession.interruptionNotification, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(cambiaElSonido), name: AVAudioSession.routeChangeNotification, object: nil)
+        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
+        try? AVAudioSession.sharedInstance().setActive(true)
+        UIApplication.shared.isIdleTimerDisabled = true                       // que no se apague la pantalla
+        empezar()
+    }
+
+    private func empezar() {
+        Registro.apuntar("Abriendo: \(e.titulo)")
+        if e.usaLaCuenta { Descargas.shared.esperar(true) }                    // la cuenta suele dar una sola conexión
+        controles.poner(e, panel: Self.paneles[e.clave] != nil)
+        controles.mostrar()
+        cargar()
+        vigila?.invalidate()
+        vigila = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in self?.vigilar() }
+    }
+
+    // MARK: VLC
+
+    /// Cierra lo que haya abierto (de verdad: la conexión también) y, cuando esté cerrado, sigue.
+    private func soltar(_ luego: (() -> Void)? = nil) {
+        let viejo = vlc, tela = lienzo
+        vlc = nil; lienzo = nil
+        guard let viejo else { luego.map { DispatchQueue.main.async(execute: $0) }; return }
+        viejo.delegate = nil
+        var hecho = false
+        let seguir = { DispatchQueue.main.async { if !hecho { hecho = true; luego?() } } }
+        Self.cierres.async { viejo.stop(); DispatchQueue.main.async { viejo.drawable = nil; tela?.removeFromSuperview() }; seguir() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 4) { seguir() }       // (si el servidor no suelta, no se espera eternamente)
+    }
+
+    /// Pide lo que toca (con la posición de inicio, si es una peli o un capítulo).
+    private func cargar() {
+        espera?.cancel()
+        pedido += 1; acabado = false; pedidoDesde = Date(); avanzo = Date(); e.visto = nil; e.pausaDesde = nil
+        let mio = pedido, dir = e.urls[min(e.intento, e.urls.count - 1)]
+        if !e.reconectando && e.seguidos == 0 { controles.esperando(e.directo ? "Conectando…" : "Abriendo…") }
+        soltar { [weak self] in
+            guard let self, self.pedido == mio, !self.saliendo, !self.enSegundoPlano else { return }
+            guard let u = dir.lowercased().hasPrefix("http") ? Red.url(dir) : URL(fileURLWithPath: dir) else { return self.seCorto("dirección rara") }
+            let m = VLCMedia(url: u), a = self.e.ajustes
+            m.addOption(":http-user-agent=\(Red.AGENTE)")
+            m.addOption(":http-reconnect")
+            m.addOption(":network-caching=\(self.e.directo ? 1500 : 2500)")
+            m.addOption(":no-sub-autodetect-file")
+            if let i = a["audio"] as? String, i != "orig" { m.addOption(":audio-language=\(Self.idiomas(i))") } else if a["audio"] == nil { m.addOption(":audio-language=\(Self.idiomas("es"))") }
+            if let s = a["subs"] as? String, s != "no", !s.isEmpty { m.addOption(":sub-language=\(Self.idiomas(s))") }
+            if self.e.inicio > 0 && !self.e.directo { m.addOption(":start-time=\(Int(self.e.inicio))") }
+            let tela = UIView(frame: self.view.bounds)
+            tela.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+            tela.isUserInteractionEnabled = false
+            self.view.insertSubview(tela, at: 0)
+            let p = VLCMediaPlayer()
+            p.delegate = self
+            p.drawable = tela
+            p.media = m
+            self.vlc = p; self.lienzo = tela
+            self.pedidoDesde = Date(); self.avanzo = Date()
+            p.play()
+        }
+    }
+    /// "es" → "spa,es,esp" (VLC elige la primera pista que coincida).
+    private static func idiomas(_ c: String) -> String {
+        ["es": "spa,es,esp,cas", "en": "eng,en", "ca": "cat,ca", "fr": "fra,fre,fr", "de": "deu,ger,de", "it": "ita,it", "pt": "por,pt"][c] ?? c
+    }
+
+    func mediaPlayerStateChanged(_ n: Notification) {
+        guard let p = n.object as? VLCMediaPlayer, p === vlc else { return }
+        switch p.state {
+        case .error, .ended, .stopped:
+            if acabado { return }
+            acabado = true
+            ponerAlDia(p)
+            alAcabarse(p.state == .error)
+        default: controles.reproduciendo(p.isPlaying || p.state == .buffering && e.pausaDesde == nil)
+        }
+    }
+    func mediaPlayerTimeChanged(_ n: Notification) {
+        guard let p = n.object as? VLCMediaPlayer, p === vlc else { return }
+        ponerAlDia(p)
+        if e.visto == nil && (p.hasVideoOut || e.pos > 0) { empiezaAVerse(p) }
+    }
+    private func ponerAlDia(_ p: VLCMediaPlayer) {
+        let t = Double(p.time.intValue) / 1000, l = Double(p.media?.length.intValue ?? 0) / 1000
+        if t > 0 { if abs(t - e.pos) > 0.05 { avanzo = Date() }; e.pos = t }
+        if l > 0 && !e.directo { e.dur = l }
+        controles.tiempo(e)
+    }
+
+    /// Ya hay imagen.
+    private func empiezaAVerse(_ p: VLCMediaPlayer) {
+        e.visto = Date(); e.bien.insert(e.clave); e.fallos.remove(e.clave); e.va = e.intento; e.fallo.olvidar(seVe: true); e.inicio = 0
+        Registro.apuntar("Se ve: \(e.titulo) (dirección \(e.intento + 1) de \(e.urls.count))")
+        controles.esperando(nil)
+        controles.reproduciendo(true)
+        if !e.reconectando { controles.mostrar(); if e.directo && e.gratis && !e.libre { controles.aviso("Emisión gratuita: no gasta tu cuenta") } }
+        e.reconectando = false
+        for s in e.subtitulos { if let t = s["u"] as? String, let u = Red.url(t) { p.addPlaybackSlave(u, type: .subtitle, enforce: false) } }
+        if ["no", ""].contains(e.ajustes["subs"] as? String ?? "no") { p.currentVideoSubTitleIndex = -1 }
+        ajustarImagen()
+        #if DEBUG
+        Prueba.seVe()
+        #endif
+    }
+
+    /// Cada segundo: ¿sigue llegando vídeo? VLC se queda esperando para siempre a un servidor que no contesta.
+    private func vigilar() {
+        guard let p = vlc, !saliendo, !acabado, !enSegundoPlano else { return }
+        if e.visto == nil {
+            if p.hasVideoOut && p.isPlaying { empiezaAVerse(p) }
+            else if Date().timeIntervalSince(pedidoDesde) > (e.directo ? 15 : 12) { acabado = true; seCorto("no contesta") }
+        } else if e.pausaDesde == nil {
+            if Date().timeIntervalSince(avanzo) > (e.directo ? 12 : 25) { acabado = true; seCorto("no llega nada") }
+            else if Date().timeIntervalSince(avanzo) > 2 { controles.esperando("") } else { controles.esperando(nil) }
+        }
+        controles.tiempo(e)
+        if !e.directo, e.visto != nil, Date().timeIntervalSince(e.apuntado) > 60 { e.apuntado = Date(); guardarSitio() }        // por si se apaga el iPhone
+    }
+
+    // MARK: Se corta, no se abre, se acaba
+
+    private func alAcabarse(_ error: Bool) {
+        if e.directo || error { return seCorto(error ? "error" : "fin") }
+        if e.visto == nil { return seCorto("no abre") }
+        if e.dur > 0, e.pos < e.dur * 0.9, e.dur - e.pos > 120 { return seCorto("a medias") }         // no ha acabado: la cortó el servidor
+        e.terminado = true
+        salir()
+    }
+    private func despues(_ t: TimeInterval, _ f: @escaping () -> Void) {
+        espera?.cancel()
+        let w = DispatchWorkItem { [weak self] in if self?.saliendo == false { f() } }
+        espera = w
+        DispatchQueue.main.asyncAfter(deadline: .now() + t, execute: w)
+    }
+
+    /// Se ha cortado o no se ha podido abrir (las mismas reglas que en Android y en el ordenador).
+    private func seCorto(_ razon: String) {
+        let seVeia = e.visto != nil
+        if !e.directo && !seVeia && e.cortes == 0 { return noSeAbre() }
+        if seVeia {
+            if Date().timeIntervalSince(e.visto!) > 30 { e.seguidos = 0 }
+            e.cortes += 1
+            if !e.directo { e.inicio = max(e.inicio, e.pos) }
+        } else if e.intento + 1 < e.urls.count {
+            e.intento += 1
+            Registro.apuntar("Probando otra dirección de \(e.titulo)")
+            return cargar()
+        }
+        e.visto = nil
+        let vueltas = seVeia || e.cortes > 0 ? Self.ESPERAS.count : e.directo ? 2 : 0
+        if e.seguidos < vueltas {
+            let t = seVeia || e.cortes > 0 ? Self.ESPERAS[e.seguidos] : 2
+            e.seguidos += 1; e.reconectando = e.cortes > 0
+            if !seVeia { e.intento = 0 }
+            Registro.apuntar(seVeia ? "El servidor cortó «\(e.titulo)» (\(razon)): se vuelve a pedir" : "«\(e.titulo)» no abre: otro intento (\(e.seguidos))")
+            controles.esperando("Reconectando…")
+            soltar()
+            return despues(t) { [weak self] in self?.cargar() }
+        }
+        e.fallos.insert(e.clave); if e.cortes == 0 { e.bien.remove(e.clave) }
+        Registro.apuntar("No se puede reproducir: \(e.titulo)")
+        soltar()
+        controles.esperando(nil)
+        if !e.directo { controles.fallo("No se puede reproducir «\(e.titulo)»."); return despues(4) { [weak self] in self?.salir() } }
+        controles.fallo("No se puede reproducir «\(e.titulo)»." + (e.canales.count > 1 ? "\nPrueba otro canal." : ""))
+        let mio = pedido
+        porQueSeCorta { [weak self] c, _ in if let self, self.pedido == mio { self.controles.fallo("No se puede reproducir «\(self.e.titulo)».\n\(c)") } }
+    }
+
+    /// Una peli que no ha llegado a abrirse: la misma en otro servidor de la cuenta; si no puede ninguno, otra vuelta al rato.
+    private func noSeAbre() {
+        let mio = pedido, dir = e.urls[min(e.intento, e.urls.count - 1)], archivo = e.archivo
+        soltar { [weak self] in
+            guard let self, self.pedido == mio, !self.saliendo else { return }
+            if archivo { return self.trasNoAbrirse(("otra", 0)) }
+            MiraInicio.mirar(dir, 4096) { r in DispatchQueue.main.async { if self.pedido == mio && !self.saliendo { self.trasNoAbrirse(FalloPeli.causa(r)) } } }
+        }
+    }
+    private func trasNoAbrirse(_ c: (String, Int)) {
+        e.fallo.apuntar(c)
+        Registro.apuntar("«\(e.titulo)» no se abre por la dirección \(e.intento + 1) de \(e.urls.count) (\(c.0)\(c.1 > 0 ? " \(c.1)" : ""))")
+        if e.intento + 1 < e.urls.count { e.intento += 1; cargar(); controles.esperando("Probando en otro servidor…"); return }
+        let porque = e.fallo.texto(tuya: !e.libre, archivo: e.archivo), t = e.archivo ? 0 : e.fallo.otraVuelta()
+        if t > 0 {
+            controles.esperando("\(porque)\nSe vuelve a intentar…")
+            return despues(t) { [weak self] in guard let self else { return }; self.e.fallo.olvidar(); self.e.intento = 0; self.cargar(); self.controles.esperando("Volviendo a intentarlo…") }
+        }
+        // Se cierra, y la web dice por qué y qué se puede hacer (pantallas/nosve.js)
+        if e.fallo.delTitulo && !e.archivo { e.fallos.insert(e.clave) }
+        Registro.apuntar(porque)
+        e.sinManera = ["causa": e.fallo.causa.isEmpty ? "otra" : e.fallo.causa, "http": e.fallo.http, "texto": porque, "archivo": e.archivo]
+        salir()
+    }
+
+    // MARK: Canales
+
+    func irACanal(_ i: Int) {
+        guard e.directo, e.canales.count > 1 else { return }
+        let n = e.canales.count, i = ((i % n) + n) % n, c = e.canales[i]
+        e.actual = i; e.clave = c.clave; e.titulo = c.nombre; e.urls = c.urls; e.intento = 0; e.gratis = c.gratis; e.libre = c.libre
+        e.cortes = 0; e.seguidos = 0; e.visto = nil; e.reconectando = false; e.pos = 0
+        if e.usaLaCuenta { Descargas.shared.esperar(true) }
+        controles.cerrarPanel()
+        controles.poner(e, panel: Self.paneles[c.clave] != nil)
+        controles.esperando("Conectando…")
+        controles.mostrar()
+        // El nombre sale al momento, pero no se conecta hasta dejar de pulsar: al pasar 5 canales seguidos se abrirían 5 conexiones a la cuenta
+        pedido += 1; acabado = true
+        soltar()
+        let seguido = Date().timeIntervalSince(cambio) < 1.5
+        cambio = Date()
+        despues(seguido ? 0.6 : 0.25) { [weak self] in self?.cargar() }
+        Web.llamar("alCanalReproductor", c.clave)                              // la web prepara «Datos del partido» del nuevo canal
+    }
+    func canal(_ n: Int) { irACanal(e.actual + n) }
+
+    static func panelPartido(_ clave: String, _ html: String) {
+        if html.isEmpty { paneles[clave] = nil } else { if paneles.count > 60 { paneles.removeAll() }; paneles[clave] = html }
+        if let r = actual, r.e.clave == clave, r.isViewLoaded { r.controles.partido(html) }
+    }
+    var panelDelPartido: String? { Self.paneles[e.clave] }
+    func avisoPartido(_ html: String) { if isViewLoaded { controles.avisoPartido(html) } }
+
+    // MARK: Lo que hacen los botones
+
+    func pausa() {
+        guard let p = vlc else { return }
+        if e.pausaDesde == nil && p.isPlaying { p.pause(); e.pausaDesde = Date(); controles.reproduciendo(false) }
+        else if e.directo, let d = e.pausaDesde, Date().timeIntervalSince(d) > 20 { alDirecto() }        // tras una pausa larga el canal ya va por otro sitio
+        else { p.play(); e.pausaDesde = nil; avanzo = Date(); controles.reproduciendo(true) }
+        controles.tiempo(e)
+    }
+    func alDirecto() { e.seguidos = 0; e.reconectando = false; controles.esperando("Conectando…"); cargar() }
+    func saltar(_ s: Double) { irA(e.pos + s) }
+    func irA(_ s: Double) {
+        guard let p = vlc, !e.directo, e.dur > 0 else { return }
+        let t = max(0, min(e.dur - 2, s))
+        p.time = VLCTime(int: Int32(t * 1000))
+        e.pos = t; avanzo = Date()
+        controles.tiempo(e)
+    }
+    func siguiente() { e.siguiente = true; salir() }
+
+    /// Las pistas de audio o de subtítulos: [(número, nombre)] y la que está puesta.
+    func pistas(audio: Bool) -> ([(Int32, String)], Int32) {
+        guard let p = vlc else { return ([], -1) }
+        let n = (audio ? p.audioTrackIndexes : p.videoSubTitlesIndexes) as? [NSNumber] ?? [], t = (audio ? p.audioTrackNames : p.videoSubTitlesNames) as? [String] ?? []
+        let l = zip(n, t).map { ($0.int32Value, Self.enEspanol($1)) }.filter { $0.0 >= 0 }
+        return (l, audio ? p.currentAudioTrackIndex : p.currentVideoSubTitleIndex)
+    }
+    func ponerPista(audio: Bool, _ i: Int32) { if audio { vlc?.currentAudioTrackIndex = i } else { vlc?.currentVideoSubTitleIndex = i } }
+    /// "Track 1 - [Spanish]" → "Español"
+    private static func enEspanol(_ t: String) -> String {
+        var r = t.replacingOccurrences(of: "Track", with: "Pista").replacingOccurrences(of: "Closed captions", with: "Subtítulos")
+        let m = ["Spanish": "Español", "Castilian": "Castellano", "English": "Inglés", "French": "Francés", "German": "Alemán", "Italian": "Italiano", "Portuguese": "Portugués", "Catalan": "Catalán",
+                 "Basque": "Euskera", "Galician": "Gallego", "Japanese": "Japonés", "Undetermined": "Sin indicar", "Original audio": "Original"]
+        for (a, b) in m { r = r.replacingOccurrences(of: a, with: b) }
+        if let c = r.range(of: "["), let f = r.range(of: "]", range: c.upperBound..<r.endIndex) {
+            let idioma = String(r[c.upperBound..<f.lowerBound]), antes = r[..<c.lowerBound].trimmingCharacters(in: CharacterSet(charactersIn: " -"))
+            return antes.isEmpty || antes.hasPrefix("Pista") ? idioma + (antes.isEmpty ? "" : " (\(antes.lowercased()))") : "\(antes), \(idioma)"
+        }
+        return r
+    }
+    var velocidad: Float { get { vlc?.rate ?? 1 } set { vlc?.rate = newValue } }
+    var llena: Bool { get { llenar } set { llenar = newValue; ajustarImagen() } }
+    /// Normal: la imagen entera, con franjas si hace falta. Llena: se recorta lo que sobra.
+    private func ajustarImagen() {
+        guard let p = vlc else { return }
+        let b = view.bounds.size
+        if llenar, b.height > 0 { "\(Int(b.width)):\(Int(b.height))".withCString { p.videoCropGeometry = UnsafeMutablePointer(mutating: $0) } } else { p.videoCropGeometry = nil }
+    }
+    override func viewDidLayoutSubviews() { super.viewDidLayoutSubviews(); if llenar { ajustarImagen() } }
+
+    func mandar(a t: [String: Any]) {
+        guard let ip = t["ip"] as? String else { return }
+        let c = e.clave, i = e.directo ? 0 : e.pos
+        salir {
+            Web.ejecutar("(async () => { const antes = Teles.destino; Teles.elegir(\(ip.js)); try { await enviarATele(\(c.js), \(i)); } finally { Teles.elegir(antes); } })(); 0")
+        }
+    }
+
+    func porQueSeCorta(_ ok: @escaping (String, [String]) -> Void) {
+        if e.archivo { return ok("Esto está guardado en el iPhone: no depende de la red.", []) }
+        let s = vlc?.media?.statistics
+        Diagnostico.analizar(url: e.urls[min(e.intento, e.urls.count - 1)], recibe: Double(s?.inputBitrate ?? 0) * 8_000_000, necesita: Double(s?.demuxBitrate ?? 0) * 8_000_000, reconexiones: e.cortes, seVe: e.visto != nil) { c, l in
+            DispatchQueue.main.async { ok(c, l) }
+        }
+    }
+
+    // MARK: Gestos
+
+    @objc private func unToque() { controles.tocar() }
+    @objc private func dosToques(_ g: UITapGestureRecognizer) {
+        guard !controles.bloqueado, !e.directo else { return controles.tocar() }
+        let x = g.location(in: view).x / max(1, view.bounds.width)
+        if x < 0.4 { saltar(-10); controles.destello(-10) } else if x > 0.6 { saltar(10); controles.destello(10) } else { pausa(); controles.mostrar() }
+    }
+    @objc private func deslizar(_ g: UISwipeGestureRecognizer) { if e.directo && !controles.bloqueado { canal(g.direction == .up ? 1 : -1) } }
+    @objc private func pellizcar(_ g: UIPinchGestureRecognizer) {
+        guard g.state == .ended, !controles.bloqueado else { return }
+        if g.scale > 1.15 && !llenar { llena = true; controles.aviso("Llenar la pantalla") } else if g.scale < 0.87 && llenar { llena = false; controles.aviso("Imagen entera") }
+    }
+    /// Los gestos, solo en el vídeo: no en los botones, la línea de tiempo ni el panel.
+    func gestureRecognizer(_ g: UIGestureRecognizer, shouldReceive t: UITouch) -> Bool {
+        var v = t.view
+        while let x = v, x !== controles { if x is UIControl || x is UIScrollView || x.tag == Controles.NO_GESTOS { return false }; v = x.superview }
+        return true
+    }
+
+    // MARK: Segundo plano, llamadas, auriculares
+
+    /// Se sale de la app con el vídeo puesto: se suelta la conexión (la cuenta queda libre) y al volver se sigue.
+    func aSegundoPlano() {
+        guard !saliendo, !enSegundoPlano else { return }
+        enSegundoPlano = true
+        var tarea = UIBackgroundTaskIdentifier.invalid
+        let fin = { if tarea != .invalid { UIApplication.shared.endBackgroundTask(tarea); tarea = .invalid } }
+        tarea = UIApplication.shared.beginBackgroundTask(expirationHandler: fin)
+        guardarSitio()
+        espera?.cancel(); pedido += 1
+        if e.visto != nil && !e.directo { e.inicio = e.pos }
+        Web.llamar("alSoltarConexion", true)
+        soltar { DispatchQueue.main.asyncAfter(deadline: .now() + 2, execute: fin) }
+    }
+    func aPrimerPlano() {
+        guard enSegundoPlano else { return }
+        enSegundoPlano = false
+        Web.llamar("alSoltarConexion", false)
+        try? AVAudioSession.sharedInstance().setActive(true)
+        e.seguidos = 0; e.reconectando = false
+        controles.esperando(e.directo ? "Conectando…" : "Abriendo…")
+        cargar()
+    }
+    @objc private func interrupcion(_ n: Notification) {
+        guard let t = n.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt else { return }
+        DispatchQueue.main.async {
+            if t == AVAudioSession.InterruptionType.began.rawValue { if self.e.pausaDesde == nil && self.vlc?.isPlaying == true { self.pausa() } }
+            else { try? AVAudioSession.sharedInstance().setActive(true); self.controles.mostrar() }
+        }
+    }
+    /// Se quitan los auriculares: pausa, como hacen todas las apps de vídeo.
+    @objc private func cambiaElSonido(_ n: Notification) {
+        guard n.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt == AVAudioSession.RouteChangeReason.oldDeviceUnavailable.rawValue else { return }
+        DispatchQueue.main.async { if self.e.pausaDesde == nil && self.vlc?.isPlaying == true { self.pausa(); self.controles.mostrar() } }
+    }
+
+    // MARK: Cerrar
+
+    private func guardarSitio() { if !e.directo && e.dur > 0 && e.pos > 0 { Web.llamar("alGuardarSitio", e.clave, e.pos, e.dur) } }
+
+    /// Cerrar el vídeo y decir a la web por dónde iba. Si la web pone enseguida otra cosa (el capítulo siguiente), se sigue en esta misma pantalla.
+    func salir(_ luego: (() -> Void)? = nil) {
+        guard !saliendo else { return }
+        saliendo = true
+        espera?.cancel(); vigila?.invalidate(); pedido += 1
+        let e = self.e, seguira = e.terminado || e.siguiente
+        soltar()
+        if !seguira { cerrarPantalla() } else { controles.esperando("") }
+        var r: [String: Any] = ["bien": Array(e.bien), "fallos": Array(e.fallos), "va": e.directo ? -1 : e.va, "siguiente": e.siguiente]
+        r["fallo"] = e.sinManera ?? NSNull()
+        Web.llamar("alSalirDelReproductor", e.clave, e.pos, e.dur, e.terminado, r) {
+            if seguira && self.saliendo { self.cerrarPantalla() }                // (si ha puesto otra cosa, «saliendo» ya es false)
+            luego?()
+        }
+    }
+    private func cerrarPantalla() {
+        guard Reproductor.actual === self else { return }
+        Reproductor.actual = nil
+        UIApplication.shared.isIdleTimerDisabled = false
+        Descargas.shared.esperar(false)
+        let web = PantallaWeb.shared, escena = view.window?.windowScene
+        let fin = {
+            // De vuelta en la web, como estaba el móvil antes de abrir el vídeo
+            if !self.tumbado && UIDevice.current.userInterfaceIdiom == .phone { escena?.requestGeometryUpdate(.iOS(interfaceOrientations: .portrait)) }
+            web.setNeedsUpdateOfSupportedInterfaceOrientations()
+            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+            Web.llamar("alVolverALaApp")
+            #if DEBUG
+            Prueba.cerrado()
+            #endif
+        }
+        if presentingViewController != nil { presentingViewController?.dismiss(animated: true, completion: fin) } else { fin() }
+    }
+}

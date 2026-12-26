@@ -1,0 +1,71 @@
+"""Un proveedor de mentira para probar la app de iPhone: su lista, canales en directo, pelis y capítulos.
+Como los de verdad, cuenta las conexiones de la cuenta: GET /conexiones dice cuántas ha habido como mucho a la vez.
+Uso: python3 servidor.py PUERTO CARPETA_DE_VÍDEOS"""
+import http.server, json, os, re, sys, threading, time
+
+PUERTO, DIR = int(sys.argv[1]), sys.argv[2]
+B = f"http://127.0.0.1:{PUERTO}"
+CANALES = [("La 1 HD", "[ES] TDT", 1001), ("La 2", "[ES] TDT", 1002), ("Antena 3", "[ES] TDT", 1003), ("Cuatro", "[ES] TDT", 1004), ("M+ LaLiga TV", "[ES] SPORT", 1005), ("DAZN 1", "[ES] SPORT", 1006), ("Canal caído", "[ES] TDT", 1009)]
+PELIS = [("Peli buena (2020)", 2001, "mkv"), ("Peli con índice al final (2021)", 2002, "mp4"), ("Peli que ya no está (2019)", 2404, "mp4"), ("Peli rechazada (2018)", 2551, "mp4")] + [(f"Película {i} ({1990 + i % 30})", 2100 + i, "mp4") for i in range(40)]
+candado, vivas, maximo, registro = threading.Lock(), 0, 0, []
+
+
+def lista():
+    l = ["#EXTM3U"]
+    for n, g, i in CANALES: l += [f'#EXTINF:-1 tvg-id="" tvg-name="{n}" tvg-logo="" group-title="{g}",{n}', f"{B}/ivan/secreta/{i}"]
+    for n, i, x in PELIS: l += [f'#EXTINF:-1 tvg-name="{n}" tvg-logo="" group-title="CINE ACCION",{n}', f"{B}/movie/ivan/secreta/{i}.{x}"]
+    for e in range(1, 4): l += [f'#EXTINF:-1 tvg-name="Serie de prueba S01 E0{e}" tvg-logo="" group-title="SRS-ESP",Serie de prueba S01 E0{e}', f"{B}/series/ivan/secreta/300{e}.mkv"]
+    return "\n".join(l).encode()
+
+
+class H(http.server.BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+    def log_message(self, *a): pass
+    def corto(self, codigo, cuerpo=b"", tipo="text/plain; charset=utf-8"):
+        self.send_response(codigo); self.send_header("Content-Type", tipo); self.send_header("Content-Length", str(len(cuerpo))); self.send_header("Access-Control-Allow-Origin", "*"); self.end_headers(); self.wfile.write(cuerpo)
+
+    def do_GET(self):
+        global vivas, maximo
+        r = self.path.split("?")[0]
+        if r == "/lista.m3u": return self.corto(200, lista())
+        if r == "/conexiones": return self.corto(200, json.dumps({"maximo": maximo, "vivas": vivas, "pedidas": registro[-60:]}).encode(), "application/json")
+        if r == "/player_api.php": return self.corto(200, json.dumps({"user_info": {"auth": 1, "status": "Active", "active_cons": str(vivas), "max_connections": "1", "username": "ivan", "password": "secreta"}, "server_info": {"url": "127.0.0.1", "port": str(PUERTO)}}).encode(), "application/json")
+        m = re.fullmatch(r"/(?:(live|movie|series)/)?ivan/secreta/(\d+)(?:\.(\w+))?", r)
+        if not m: return self.corto(404)
+        clase, n, ext = m[1], int(m[2]), m[3]
+        with candado: registro.append(f"{r} vivas={vivas}")
+        if n in (1009, 2404) or ext == "m3u8": return self.corto(404)
+        if n == 2551: return self.corto(551)
+        f = os.path.join(DIR, f"canal{n % 2 + 1}.ts" if n < 2000 else "final.mp4" if n == 2002 else "peli.mkv")
+        with candado: vivas += 1; maximo = max(maximo, vivas)
+        try: self.directo(f) if n < 2000 else self.archivo(f)
+        except OSError: pass
+        finally:
+            with candado: vivas -= 1
+            self.close_connection = True
+
+    def directo(self, f):
+        """Un canal: no se acaba nunca y va llegando a su ritmo."""
+        d = open(f, "rb").read(); seg = 60; trozo = 188 * 40
+        self.send_response(200); self.send_header("Content-Type", "video/mp2t"); self.send_header("Connection", "close"); self.end_headers()
+        t0, enviado = time.time(), 0
+        while time.time() - t0 < 600:
+            if enviado > (time.time() - t0 + 3) * len(d) / seg: time.sleep(.03); continue
+            i = enviado % len(d); x = d[i:i + trozo]; self.wfile.write(x); enviado += len(x)
+
+    def archivo(self, f):
+        largo = os.path.getsize(f); m = re.match(r"bytes=(\d+)-(\d*)", self.headers.get("Range") or ""); a = int(m[1]) if m else 0; b = int(m[2]) if m and m[2] else largo - 1
+        if a >= largo: return self.corto(416)
+        b = min(b, largo - 1); self.send_response(206 if m else 200); self.send_header("Content-Type", "video/mp4"); self.send_header("Accept-Ranges", "bytes"); self.send_header("ETag", f'"{largo}"')
+        if m: self.send_header("Content-Range", f"bytes {a}-{b}/{largo}")
+        self.send_header("Content-Length", str(b - a + 1)); self.end_headers()
+        with open(f, "rb") as h:
+            h.seek(a); queda = b - a + 1
+            while queda > 0:
+                x = h.read(min(65536, queda))
+                if not x: break
+                self.wfile.write(x); queda -= len(x); time.sleep(.004)
+
+
+http.server.ThreadingHTTPServer.daemon_threads = True
+http.server.ThreadingHTTPServer(("127.0.0.1", PUERTO), H).serve_forever()

@@ -78,7 +78,8 @@ if __name__ == "__main__":
                (icono(), 96, 96, R + "mipmap-xhdpi/ic_launcher.png"), (icono(256), 96, 96, R + "mipmap-xhdpi/ic_launcher_round.png"),
                (icono(), 144, 144, R + "mipmap-xxhdpi/ic_launcher.png"), (icono(256), 144, 144, R + "mipmap-xxhdpi/ic_launcher_round.png"),
                (adaptable(), 432, 432, R + "drawable-nodpi/icono_fondo.png"), (silueta("-128 -128 768 768"), 432, 432, R + "drawable-nodpi/icono_figura.png"),
-               (cartel(), 640, 360, R + "drawable-xhdpi/banner.png")]
+               (cartel(), 640, 360, R + "drawable-xhdpi/banner.png"),
+               (icono(0), 1024, 1024, "iphone/Recursos/Assets.xcassets/Icono.appiconset/icono.png")]         # (sin esquinas: las recorta iOS)
     with sync_playwright() as p:
         n = p.chromium.launch()
         for svg, w, h, a in salidas:

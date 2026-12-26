@@ -11,7 +11,7 @@
 const Actualizar = {
   API: "https://api.github.com/repos/ivannrd12/tv-series-peliculas/releases/latest",
   PAGINA: "https://github.com/ivannrd12/tv-series-peliculas/releases/latest",
-  ARCHIVO: { android: /^TVSP-[\d.]+-android\.apk$/, win: /-win-x64\.exe$/, deb: /-linux-amd64\.deb$/, appimage: /-linux-x86_64\.AppImage$/ },
+  ARCHIVO: { android: /^TVSP-[\d.]+-android\.apk$/, iphone: /^TVSP-[\d.]+-iphone\.ipa$/, win: /-win-x64\.exe$/, deb: /-linux-amd64\.deb$/, appimage: /-linux-x86_64\.AppImage$/ },
   tipo: () => (EN_APP && Nativo.tipoInstalacion ? Nativo.tipoInstalacion() : ""),
   puede() { return !!this.ARCHIVO[this.tipo()]; },
 

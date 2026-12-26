@@ -21,7 +21,7 @@ function mostrarMio() {
       ${HAY_MANDO ? acceso("#/mando", "mando", "Mando", "Maneja la tele o el ordenador") : ""}
       ${acceso("#/fuentes", "lista", "Listas y contenido", resumenFuentes())}
       ${acceso("#/ajustes", "ajustes", "Ajustes", "Reproducción, deportes y aspecto")}
-      ${EN_APP && !EN_ESCRITORIO ? acceso("salir", "cerrar", "Salir de la app", "") : ""}</div></div>
+      ${EN_APP && !EN_ESCRITORIO && !EN_IPHONE ? acceso("salir", "cerrar", "Salir de la app", "") : ""}</div></div>
     ${filas.map(filaHTML).join("")}`;
   c.querySelector(".accesos").style.setProperty("--n", c.querySelectorAll(".acceso").length);
   activarFilas(c, filas);

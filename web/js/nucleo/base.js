@@ -21,10 +21,11 @@
 // ---------------------------------------------------------------------
 // Dónde corre
 // ---------------------------------------------------------------------
-const EN_APP = !!window.Nativo;                 // dentro de una app (Android o escritorio)
+const EN_APP = !!window.Nativo;                 // dentro de una app (Android, iPhone o escritorio)
 const EN_ESCRITORIO = EN_APP && !!Nativo.escritorio;   // app de Windows / Linux (escritorio/)
-// En la app los huecos de las barras del sistema ya los deja Android: la web no reserva otros
-if (EN_APP) document.documentElement.classList.add("en-app");
+const EN_IPHONE = EN_APP && !!Nativo.iphone;            // app de iPhone (iphone/)
+// En la app los huecos de las barras del sistema ya los deja Android: la web no reserva otros (en el iPhone sí: los dice Safari)
+if (EN_APP && !EN_IPHONE) document.documentElement.classList.add("en-app");
 
 // El almacén de la app tiene un tope (unos 5 MB). Si se llena, los partidos guardados («dep:…», que se vuelven a bajar solos) dejan
 // sitio: si no, dejarían de guardarse los ajustes, el orden elegido, lo que no funciona…
@@ -47,7 +48,7 @@ const ES_TELE = /SmartTV|SMART-TV|Tizen|Web0S|webOS|BRAVIA|HbbTV/i.test(navigato
 const ES_MOVIL = EN_APP && !ES_TELE;
 /** El mando es el móvil: maneja la tele y el ordenador (al revés no tiene sentido). */
 const HAY_MANDO = ES_MOVIL && !EN_ESCRITORIO;
-const ESTE_APARATO = EN_ESCRITORIO ? "este ordenador" : "este móvil";
+const ESTE_APARATO = EN_ESCRITORIO ? "este ordenador" : EN_IPHONE ? "este iPhone" : "este móvil";
 
 // "Modo tele": la pantalla está pensada para una tele (se desplaza la página entera, letra grande…)
 const modoTele = () => document.documentElement.classList.contains("tele");

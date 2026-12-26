@@ -1,0 +1,6 @@
+# Se crean al compilar
+Telon.xcodeproj/
+Info.plist
+Librerias/
+construido/
+salida/

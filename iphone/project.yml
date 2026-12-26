@@ -1,0 +1,60 @@
+# Proyecto de Xcode de la app para iPhone. No se guarda el .xcodeproj: lo crea XcodeGen (iphone/construir.sh).
+name: Telon
+options:
+  bundleIdPrefix: es.ivan
+  deploymentTarget: { iOS: "16.4" }
+  developmentLanguage: es
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "3.25"
+    CURRENT_PROJECT_VERSION: "1"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    ENABLE_USER_SCRIPT_SANDBOXING: NO
+    CODE_SIGN_STYLE: Manual
+    DEAD_CODE_STRIPPING: YES
+targets:
+  Telon:
+    type: application
+    platform: iOS
+    sources:
+      - path: Fuentes
+      - path: Recursos
+      - path: ../web                         # la misma interfaz que en Android y en el ordenador, tal cual
+        type: folder
+        buildPhase: resources
+    dependencies:
+      - framework: Librerias/MobileVLCKit.xcframework
+        embed: true
+    settings:
+      base:
+        PRODUCT_NAME: Telon
+        PRODUCT_BUNDLE_IDENTIFIER: es.ivan.tvsp
+        ASSETCATALOG_COMPILER_APPICON_NAME: Icono
+        LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/Frameworks"
+    info:
+      path: Info.plist
+      properties:
+        CFBundleDisplayName: Telón
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        CFBundleLocalizations: [es]
+        LSRequiresIPhoneOS: true
+        UILaunchScreen: { UIColorName: Fondo }
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+          UISceneConfigurations:
+            UIWindowSceneSessionRoleApplication:
+              - UISceneConfigurationName: Principal
+                UISceneDelegateClassName: $(PRODUCT_MODULE_NAME).Escena
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UIUserInterfaceStyle: Dark
+        UIBackgroundModes: [audio]
+        UIFileSharingEnabled: true           # lo descargado se ve en la app Archivos
+        LSSupportsOpeningDocumentsInPlace: true
+        # Casi todos los proveedores y las teles de casa van por http
+        NSAppTransportSecurity: { NSAllowsArbitraryLoads: true, NSAllowsLocalNetworking: true }
+        NSLocalNetworkUsageDescription: Para encontrar tu tele y tu ordenador con Telón y manejarlos desde el iPhone.
+        NSBonjourServices: ["_tvsp._tcp"]
+        CFBundleURLTypes: [{ CFBundleURLName: es.ivan.tvsp, CFBundleURLSchemes: [telon] }]

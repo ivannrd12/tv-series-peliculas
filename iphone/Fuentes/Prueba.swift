@@ -1,0 +1,129 @@
+/* Prueba.swift — Prueba automática en el iPhone simulado (iphone/pruebas/humo.sh). Solo en la compilación de pruebas: la app que se
+   publica no la lleva. Hace lo que haría una persona y dice qué ha ido bien («PRUEBA ✓ …»); con «FOTO …» se hace una foto de la pantalla. */
+#if DEBUG
+import UIKit
+import WebKit
+
+@MainActor
+enum Prueba {
+    nonisolated static let base = ProcessInfo.processInfo.environment["TVSP_PRUEBA"] ?? ""
+    nonisolated static var activa: Bool { !base.isEmpty }
+    nonisolated static func seVe() {}
+    nonisolated static func cerrado() {}
+    private static var mal = 0
+    private static var web: WKWebView { PantallaWeb.shared.web }
+
+    nonisolated static func empezar() { if activa { Task { @MainActor in await todo(); print("PRUEBA FIN \(mal)"); fflush(stdout) } } }
+
+    private static func espera(_ s: Double) async { try? await Task.sleep(nanoseconds: UInt64(s * 1e9)) }
+    private static func js(_ c: String) async -> Any? {
+        do { return try await web.callAsyncJavaScript(c, arguments: [:], in: nil, contentWorld: .page) }
+        catch { let m = (error as NSError).userInfo["WKJavaScriptExceptionMessage"] ?? error.localizedDescription; print("   js: \(m) en \(c.prefix(120))"); return nil }
+    }
+    private static func bien(_ c: String) async -> Bool { (await js("return !!(\(c))")) as? Bool ?? false }
+    private static func mira(_ n: String, _ ok: Bool, _ x: Any? = nil) { if !ok { mal += 1 }; print("PRUEBA \(ok ? "✓" : "✗") \(n)\(ok || x == nil ? "" : "  → \(x!)")"); fflush(stdout) }
+    private static func foto(_ n: String) async { await espera(0.6); print("FOTO \(n)"); fflush(stdout); await espera(2.2) }
+    private static func hasta(_ s: Double, _ f: () async -> Bool) async -> Bool { let t = Date(); while Date().timeIntervalSince(t) < s { if await f() { return true }; await espera(0.25) }; return await f() }
+    private static func ir(_ r: String, _ s: Double = 1.2) async { _ = await js("ir(\(r.js))"); await espera(s) }
+    private static var rep: Reproductor? { Reproductor.actual }
+    private static func seVeVideo(_ s: Double = 14) async -> Bool { await hasta(s) { rep?.e.visto != nil } }
+    private static func cerrar() async { rep?.salir(); _ = await hasta(5) { rep == nil }; await espera(1.2) }
+
+    private static func todo() async {
+        mira("la web carga", await hasta(20) { await bien("typeof Catalogo !== 'undefined' && document.querySelector('#url-lista, .perfiles, .marco, .lista-config')") })
+        _ = await js("window.__errores = []; addEventListener('error', e => __errores.push(e.message + ' ' + (e.filename || '').split('/').pop() + ':' + e.lineno)); addEventListener('unhandledrejection', e => __errores.push('promesa: ' + (e.reason && e.reason.message || e.reason)));")
+        await foto("01-primera-vez")
+        mira("es la app, en un móvil", await bien("EN_APP && ES_MOVIL && !EN_ESCRITORIO && !ES_TELE"))
+        mira("Nativo contesta al momento", (await js("return Nativo.version()")) as? String == Puente.version, await js("return Nativo.version()"))
+        mira("la cuenta se guarda y se pone", await bien("Nativo.guardarCuenta('a\"b', 'c/d') && Nativo.hayCuenta() && Nativo.completar('u={U}&p={P}') === 'u=a\\\\\"b&p=c/d'"), await js("return Nativo.completar('u={U}&p={P}')"))
+        mira("otra cuenta", await bien("Nativo.guardarCuentaDe('l1', 'ana', 'x') && Nativo.completar('{U:l1}/{P:l1}/{U:l2}') === 'ana/x/{U:l2}'"))
+        mira("hay sitio", ((await js("return Nativo.espacioLibre()")) as? NSNumber)?.doubleValue ?? 0 > 1000)
+        mira("lo que no hay no se ofrece", await bien("!Nativo.programarGrabacion && !Nativo.avisosGol && !HAY_VOZ && !Grabaciones.disponible() && HAY_MANDO && HAY_GUARDADO"))
+        // La lista, por su dirección, escribiéndola como una persona
+        _ = await js("const u = document.querySelector('#url-lista'); u.value = \((base + "/lista.m3u").js); u.dispatchEvent(new Event('input')); document.querySelector('#cargar-url').click()")
+        mira("la lista se descarga y se lee", await hasta(20) { await bien("Catalogo.items.length > 40") }, await js("return document.body.innerText.slice(0, 300)"))
+        mira("y se borra (lleva la contraseña)", await bien("(await fetch('/datos/lista.m3u')).status === 404"))
+        mira("la contraseña no está en la web", await bien("!JSON.stringify(Catalogo.items).includes('secreta') && JSON.stringify(Catalogo.items).includes('{P}')"))
+        _ = await js("localStorage.setItem('bienvenida', '1'); localStorage.setItem('tmdbAviso', '1')")
+        await espera(1)
+        if await bien("document.querySelector('#nuevo')") {
+            _ = await js("document.querySelector('#nuevo').click(); await new Promise(r => setTimeout(r, 400)); const t = document.querySelector('.dlg-texto'); t.value = 'Iván'; t.dispatchEvent(new Event('input')); [...document.querySelectorAll('.dialogo .boton')].at(-1).click(); await new Promise(r => setTimeout(r, 700)); document.querySelector('.dialogo [data-si]')?.click()")
+        }
+        mira("perfil abierto", await hasta(8) { await bien("Perfil.id && document.querySelector('.marco')") })
+        _ = await js("""
+        const b = Math.floor(Date.now() / 1000 / 3600) * 3600 - 3600; Catalogo.epg = { base: b, canales: {} };
+        for (const i of Catalogo.items.filter(i => i.d)) Catalogo.epg.canales[i.c] = [[0, 150, 'Programa de ' + i.n], [150, 230, 'El tiempo'], [230, 400, 'Cine: Una tarde cualquiera']];
+        const L = Catalogo.items.find(i => i.n.includes('LaLiga')); Catalogo.epg.canales[L.c] = [[0, 40, 'Previa'], [40, 180, 'DIRECTO LaLiga EA Sports: Barcelona - Real Madrid · LaLiga EA Sports'], [180, 400, 'Resumen']]; 0
+        """)
+        for (r, n) in [("#/inicio", "02-inicio"), ("#/s/TV", "03-directo"), ("#/s/Guía", "04-guia"), ("#/s/Deportes", "05-deportes"), ("#/cine", "06-cine"), ("#/s/Películas", "07-peliculas"), ("#/buscar", "08-buscar"), ("#/mio", "09-mio"), ("#/ajustes", "10-ajustes"), ("#/avisos", "11-avisos"), ("#/mando", "12-mando")] { await ir(r); await foto(n) }
+        mira("nada pide salir de la app", await bien("(ir('#/mio'), await new Promise(r => setTimeout(r, 600)), !document.querySelector('[data-ir=salir]'))"))
+
+        // --- Un canal
+        _ = await js("window.__clave = n => Catalogo.items.find(i => i.n === n).c; reproducir(__clave('La 1 HD'))")
+        mira("un canal se ve", await seVeVideo(), rep.map { "intento \($0.e.intento) urls \($0.e.urls.count) \(Registro.texto.suffix(600))" })
+        await espera(1.5); rep?.canal(0); rep?.view.layoutIfNeeded(); await espera(0.1)
+        _ = await seVeVideo(); controles("mostrar"); await foto("20-canal")
+        mira("en horizontal", (rep?.view.bounds.width ?? 0) > (rep?.view.bounds.height ?? 0), rep?.view.bounds)
+        rep?.canal(1); await espera(0.3); rep?.canal(1)
+        mira("cambia de canal pasando rápido", rep?.e.titulo == "Antena 3", rep?.e.titulo)
+        mira("y se ve", await seVeVideo())
+        mira("la web sabe el canal nuevo", await bien("Vivo.clave === __clave('Antena 3') || Conexion.queAqui.includes('Antena 3')"), await js("return [Vivo.clave, Conexion.queAqui].join()"))
+        Reproductor.panelPartido(rep?.e.clave ?? "", "<b>Barcelona – Real Madrid</b><br><font color=\"#9aa0a6\">LaLiga EA Sports, Jornada 17</font><br><br><b><font color=\"#ffcc66\">Qué se juegan</font></b><br>Si gana, líder con 41 puntos.<br><tt>&nbsp;1&nbsp;<b>Barcelona</b>&nbsp;&nbsp;17&nbsp;&nbsp;41</tt>")
+        controles("mostrar"); await foto("21-partido-boton"); controles("partido"); await foto("22-partido-panel"); controles("canales"); await foto("23-canales"); controles("cerrar")
+        rep?.avisoPartido("⚽ <b>Gol del Betis</b><br>Betis 1-0 Sevilla"); await foto("24-gol")
+        controles("diagnostico"); await espera(9); await foto("25-diagnostico"); controles("cerrar")
+        rep?.pausa(); await espera(0.6); mira("pausa", rep?.e.pausaDesde != nil); rep?.pausa()
+        rep?.aSegundoPlano(); await espera(2.5)
+        mira("en segundo plano suelta la conexión", (await conexiones())["vivas"] as? Int == 0, await conexiones())
+        rep?.aPrimerPlano(); mira("y al volver sigue", await seVeVideo())
+        rep?.irACanal(6); mira("un canal caído se dice", await hasta(45) { rep?.e.fallos.isEmpty == false }); await espera(8); await foto("26-canal-caido")
+        await cerrar(); mira("se cierra", rep == nil)
+        mira("vuelve a estar de pie", await hasta(4) { web.bounds.height > web.bounds.width }, web.bounds)
+        mira("la web lo apunta", await bien("!Conexion.viendoAqui && Caidos.lista[__clave('Canal caído')]"), await js("return JSON.stringify(Caidos.lista)"))
+        await foto("27-tras-cerrar")
+
+        // --- Una peli
+        await ir("#/s/Películas", 0.8); _ = await js("ir('#/ficha/' + encodeURIComponent(__clave('Peli buena')))"); await foto("30-ficha")
+        _ = await js("reproducir(__clave('Peli buena'))")
+        mira("una peli .mkv se ve", await seVeVideo(), Registro.texto.suffix(500)); await espera(2)
+        mira("se sabe lo que dura", abs((rep?.e.dur ?? 0) - 400) < 5, rep?.e.dur)
+        rep?.irA(200); await espera(3); mira("salta a la mitad", abs((rep?.e.pos ?? 0) - 203) < 12, rep?.e.pos); controles("mostrar"); await foto("31-peli")
+        rep?.llena = true; await foto("32-peli-llena"); await cerrar()
+        mira("se guarda por dónde ibas", await bien("Math.abs(Perfil.progreso(__clave('Peli buena')).pos - 203) < 15"), await js("return JSON.stringify(Perfil.progreso(__clave('Peli buena')))"))
+        _ = await js("reproducir(__clave('Peli buena'), -1)"); mira("sigue por ahí", await seVeVideo() && (await hasta(5) { (rep?.e.pos ?? 0) > 190 }), rep?.e.pos); await cerrar()
+        _ = await js("reproducir(__clave('Peli con índice al final'))"); mira("un .mp4 con el índice al final se ve", await seVeVideo(), Registro.texto.suffix(500)); await cerrar()
+        _ = await js("reproducir(__clave('Peli que ya no está'))"); mira("la que ya no está: lo dice", await hasta(30) { await bien("/ya no tiene este título/.test(document.querySelector('.dialogo')?.innerText || '')") }, await js("return document.querySelector('.dialogo')?.innerText")); await foto("33-no-esta")
+        _ = await js("cerrarDialogo()"); await espera(1)
+        _ = await js("reproducir(__clave('Peli rechazada'))"); mira("la rechazada: lo dice tras reintentar", await hasta(50) { await bien("/no deja verlo/.test(document.querySelector('.dialogo')?.innerText || '')") }, await js("return document.querySelector('.dialogo')?.innerText"))
+        _ = await js("cerrarDialogo()"); await espera(1)
+
+        // --- Capítulos
+        _ = await js("window.__s = Catalogo.items.find(i => i.eps); ir('#/ficha/' + encodeURIComponent(__s.c))"); await foto("40-serie")
+        _ = await js("reproducir(__s.eps[0].c)"); mira("un capítulo se ve", await seVeVideo())
+        controles("mostrar"); await foto("41-capitulo"); let antes = rep; rep?.siguiente()
+        mira("el siguiente, en la misma pantalla", await hasta(12) { rep === antes && rep?.e.clave.contains("|2") == true && rep?.e.visto != nil }, rep?.e.clave)
+        rep?.irA((rep?.e.dur ?? 0) - 4); mira("al acabar pone el que viene solo", await hasta(25) { rep?.e.clave.contains("|3") == true }, rep?.e.clave); await cerrar()
+
+        // --- Descargar y verla sin conexión
+        _ = await js("const i = Catalogo.items.find(i => i.n === 'Peli buena'); accionBajada({ clave: i.c, titulo: i.n, sub: '', url: i.u, ext: 'mkv', imagen: '' }, null)")
+        await ir("#/s/Guardado", 1); await foto("50-descargando")
+        mira("se descarga", await hasta(60) { await bien("bajadas()[__clave('Peli buena')]?.estado === 'lista'") }, await js("return Nativo.descargas()")); await espera(2.5); await foto("51-guardado")
+        _ = await js("reproducir(__clave('Peli buena'), 0)"); mira("y se ve desde el iPhone", await seVeVideo() && rep?.e.archivo == true, rep?.e.urls); await cerrar()
+        _ = await js("Nativo.borrarDescarga(__clave('Peli buena'))"); mira("se borra", await bien("Nativo.descargas() === '[]'"), await js("return Nativo.descargas()"))
+
+        // --- Volver con el gesto
+        await ir("#/inicio"); await ir("#/ajustes"); PantallaWeb.shared.volver(); await espera(1); mira("volver desde el borde", await bien("location.hash === '#/inicio'"), await js("return location.hash"))
+        await espera(1.5)
+        let c = await conexiones(); mira("nunca dos conexiones a la vez", c["maximo"] as? Int == 1, c)
+        let err = await js("return __errores.filter(x => !/Load failed|network|no responde/i.test(x)).join(' | ')") as? String ?? "?"; mira("sin errores de JavaScript", err.isEmpty, err)
+    }
+    private static func conexiones() async -> [String: Any] {
+        guard let (d, _) = try? await Red.sesion.data(from: URL(string: base + "/conexiones")!) else { return [:] }
+        return (try? JSONSerialization.jsonObject(with: d) as? [String: Any]) ?? [:]
+    }
+    private static func controles(_ q: String) { rep?.paraProbar(q) }
+}
+extension Reproductor {
+    func paraProbar(_ q: String) { (view.subviews.last as? Controles)?.paraProbar(q) }
+}
+#endif
