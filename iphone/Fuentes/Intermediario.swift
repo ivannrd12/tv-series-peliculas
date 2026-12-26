@@ -1,5 +1,5 @@
 /* =============================================================================
-   Intermediario.swift — Las películas llegan a VLC pasando por aquí, con UNA sola conexión.
+   Intermediario.swift — Lo que gasta la cuenta llega a VLC pasando por aquí, con UNA sola conexión.
 
    VLC, para buscar el índice de un vídeo o saltar a otro punto, abre la conexión nueva antes de
    cerrar la que tenía. Casi todas las cuentas IPTV admiten una sola: el servidor rechaza la
@@ -7,13 +7,18 @@
    se cierra siempre la anterior antes de pedir la siguiente, y además:
      · si el servidor aún no ha soltado la de antes y dice que no, se insiste con paciencia;
      · si se corta a medias, se sigue por donde iba sin que VLC se entere;
-     · si no hay manera, se sabe por qué (lo que contestó el servidor).
+     · si no hay manera, se sabe por qué (lo que contestó el servidor);
+     · al cerrar, la conexión se suelta al momento, aunque VLC tarde en cerrarse. Por eso los canales también pasan por aquí.
    Es lo que en Android hace FuentePaciente.java.
    ============================================================================= */
 import Foundation
 import Network
 
 final class Intermediario: NSObject, URLSessionDataDelegate {
+    /// Un canal: no tiene final, así que no se pide a trozos ni se sigue por donde iba (si se corta, lo vuelve a pedir Reproductor).
+    private let directo: Bool
+    /// Es una lista de trozos (HLS), aunque la dirección no lo diga: tiene que pedirla VLC directamente.
+    var esLista: (() -> Void)?
     private let real: URL, cola = DispatchQueue(label: "intermediario", qos: .userInitiated)
     private var oyente: NWListener?, sesion: URLSession!, cerrado = false
     private var actual: Tubo?, siguiente: Tubo?, alSoltar: [() -> Void] = []
@@ -29,11 +34,11 @@ final class Intermediario: NSObject, URLSessionDataDelegate {
         init(_ c: NWConnection, _ p: Int, _ h: Int?, _ r: Bool) { vlc = c; punto = p; hasta = h; conRango = r }
     }
 
-    init(_ u: URL) {
-        real = u
+    init(_ u: URL, directo d: Bool = false) {
+        real = u; directo = d
         super.init()
         let c = URLSessionConfiguration.ephemeral
-        c.httpMaximumConnectionsPerHost = 1; c.requestCachePolicy = .reloadIgnoringLocalCacheData; c.httpShouldSetCookies = false; c.timeoutIntervalForRequest = 15; c.timeoutIntervalForResource = 6 * 3600
+        c.httpMaximumConnectionsPerHost = 1; c.requestCachePolicy = .reloadIgnoringLocalCacheData; c.httpShouldSetCookies = false; c.timeoutIntervalForRequest = 15; c.timeoutIntervalForResource = d ? 7 * 86400 : 6 * 3600
         let q = OperationQueue(); q.underlyingQueue = cola; q.maxConcurrentOperationCount = 1
         sesion = URLSession(configuration: c, delegate: self, delegateQueue: q)
     }
@@ -46,7 +51,7 @@ final class Intermediario: NSObject, URLSessionDataDelegate {
         oyente = o
         var dicho = false
         let decir = { (u: URL?) in DispatchQueue.main.async { if !dicho { dicho = true; ok(u) } } }
-        let ext = real.pathExtension.isEmpty ? "mkv" : real.pathExtension
+        let ext = directo ? "ts" : real.pathExtension.isEmpty ? "mkv" : real.pathExtension
         o.stateUpdateHandler = { s in
             switch s {
             case .ready: decir(o.port.flatMap { URL(string: "http://127.0.0.1:\($0.rawValue)/video.\(ext)") })
@@ -132,7 +137,7 @@ final class Intermediario: NSObject, URLSessionDataDelegate {
         var q = URLRequest(url: real)
         q.setValue(Red.AGENTE, forHTTPHeaderField: "User-Agent")
         q.setValue("identity", forHTTPHeaderField: "Accept-Encoding")
-        q.setValue("bytes=\(t.punto)-\(t.hasta.map(String.init) ?? "")", forHTTPHeaderField: "Range")
+        if !directo { q.setValue("bytes=\(t.punto)-\(t.hasta.map(String.init) ?? "")", forHTTPHeaderField: "Range") }
         let x = sesion.dataTask(with: q)
         t.tarea = x; t.parada = false
         x.resume()
@@ -153,19 +158,23 @@ final class Intermediario: NSObject, URLSessionDataDelegate {
     func urlSession(_ s: URLSession, dataTask x: URLSessionDataTask, didReceive r: URLResponse, completionHandler ok: @escaping (URLSession.ResponseDisposition) -> Void) {
         guard let t = actual, t.tarea === x, !t.muerto, let h = r as? HTTPURLResponse else { return ok(.cancel) }
         let codigo = h.statusCode, tipo = h.value(forHTTPHeaderField: "Content-Type") ?? "", total = h.value(forHTTPHeaderField: "Content-Range")?.split(separator: "/").last.flatMap { Int($0) }
-        if !(200..<300).contains(codigo) || tipo.lowercased().hasPrefix("text/html") {
+        if directo, (200..<300).contains(codigo), ["mpegurl", "dash+xml"].contains(where: { tipo.lowercased().contains($0) }) || ["m3u8", "mpd"].contains(h.url?.pathExtension.lowercased() ?? "") {
+            t.muerto = true; t.vlc.cancel(); ok(.cancel)
+            return DispatchQueue.main.async { self.esLista?() }
+        }
+        if !(200..<300).contains(codigo) || !directo && tipo.lowercased().hasPrefix("text/html") {
             fallo = ["http": codigo, "tipo": tipo, "b64": Data("<html".utf8).base64EncodedString()]
             return ok(.cancel)                                                      // (se decide en didComplete)
         }
         fallo = nil; vistoAlgo = true; t.intentos = 0
-        let largo = Int(h.value(forHTTPHeaderField: "Content-Length") ?? "")
+        let largo = directo ? nil : Int(h.value(forHTTPHeaderField: "Content-Length") ?? "")
         if t.contestado {                                                          // sigue uno que se cortó: tiene que ser por el mismo sitio
             return ok(codigo == 206 || t.punto == 0 ? .allow : .cancel)
         }
         t.contestado = true; t.queda = largo
         var c = "HTTP/1.1 \(codigo == 206 && t.conRango ? "206 Partial Content" : "200 OK")\r\nContent-Type: \(tipo.isEmpty ? "application/octet-stream" : tipo)\r\nConnection: close\r\n"
         if codigo == 206 { c += "Accept-Ranges: bytes\r\n"; if t.conRango, let v = h.value(forHTTPHeaderField: "Content-Range") { c += "Content-Range: \(v)\r\n" } }
-        if let n = largo { c += "Content-Length: \(n)\r\n" } else if let total, total > t.punto { t.queda = total - t.punto; c += "Content-Length: \(total - t.punto)\r\n" }
+        if let n = largo { c += "Content-Length: \(n)\r\n" } else if !directo, let total, total > t.punto { t.queda = total - t.punto; c += "Content-Length: \(total - t.punto)\r\n" }
         t.vlc.send(content: Data((c + "\r\n").utf8), completion: .contentProcessed { _ in })
         if t.soloCabecera { return ok(.cancel) }
         ok(.allow)
@@ -197,11 +206,11 @@ final class Intermediario: NSObject, URLSessionDataDelegate {
         if let f = fallo {
             let c = f["http"] as? Int ?? 0
             // Dice que no: puede que aún no haya soltado la conexión de antes. Si no está (404), no hay nada que esperar
-            if ![404, 410].contains(c), !(200..<300).contains(c), repetir(t, vistoAlgo ? [0.5, 1, 2, 3] : [1.2]) { return }
+            if ![404, 410].contains(c), !(200..<300).contains(c), repetir(t, directo ? [] : vistoAlgo ? [0.5, 1, 2, 3] : [1.2]) { return }
             negado = (c, f["tipo"] as? String ?? "", Date().addingTimeInterval(4))
             negar(t, c)
         } else {
-            if repetir(t, vistoAlgo ? [0.5, 1.5, 3] : [1]) { return }
+            if repetir(t, directo ? [] : vistoAlgo ? [0.5, 1.5, 3] : [1]) { return }
             fallo = ["error": e.map(MiraInicio.error) ?? "corta"]
             negado = (502, "", Date().addingTimeInterval(4))
             negar(t, 502)

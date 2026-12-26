@@ -81,6 +81,7 @@ enum Prueba {
         rep?.aSegundoPlano(); await espera(2.5)
         mira("en segundo plano suelta la conexión", (await conexiones())["vivas"] as? Int == 0, await conexiones())
         rep?.aPrimerPlano(); mira("y al volver sigue", await seVeVideo())
+        rep?.irACanal(rep?.e.canales.firstIndex { $0.nombre == "Canal a trozos" } ?? 0); mira("un canal que en realidad es una lista de trozos", await seVeVideo(20) && rep?.e.titulo == "Canal a trozos", Registro.texto.suffix(400)); await espera(3)
         rep?.irACanal(rep?.e.canales.firstIndex { $0.nombre == "Canal caído" } ?? 0); mira("un canal caído se dice", await hasta(45) { rep?.e.fallos.isEmpty == false }); await espera(8); await foto("26-canal-caido")
         await cerrar(); mira("se cierra", rep == nil)
         mira("vuelve a estar de pie", await hasta(4) { web.bounds.height > web.bounds.width }, web.bounds)
@@ -111,7 +112,8 @@ enum Prueba {
         _ = await js("reproducir(__s.eps[0].c)"); mira("un capítulo se ve", await seVeVideo())
         controles("mostrar"); await foto("41-capitulo"); let antes = rep; rep?.siguiente()
         mira("el siguiente, en la misma pantalla", await hasta(12) { rep === antes && rep?.e.clave.contains("|2") == true && rep?.e.visto != nil }, rep?.e.clave)
-        rep?.irA((rep?.e.dur ?? 0) - 4); mira("al acabar pone el que viene solo", await hasta(25) { rep?.e.clave.contains("|3") == true }, rep?.e.clave); await cerrar()
+        _ = await hasta(10) { (rep?.e.dur ?? 0) > 0 && (rep?.e.pos ?? 0) > 0.5 }
+        rep?.irA((rep?.e.dur ?? 0) - 4); mira("al acabar pone el que viene solo", await hasta(25) { rep?.e.clave.contains("|3") == true }, [rep?.e.clave ?? "", rep?.e.pos ?? 0, rep?.e.dur ?? 0] as [Any]); await cerrar()
 
         // --- Descargar y verla sin conexión
         _ = await js("const i = Catalogo.items.find(i => i.n === 'Peli buena'); accionBajada({ clave: i.c, titulo: i.n, sub: '', url: i.u, ext: 'mkv', imagen: '' }, null)")
@@ -123,7 +125,8 @@ enum Prueba {
         // --- Volver con el gesto
         await ir("#/inicio"); await ir("#/ajustes"); PantallaWeb.shared.volver(); await espera(1); mira("volver desde el borde", await bien("location.hash === '#/inicio'"), await js("return location.hash"))
         await espera(1.5)
-        mira("nada tarda en cerrarse", !Registro.texto.contains("Tarda en cerrarse"), Registro.texto.components(separatedBy: "\n").filter { $0.contains("Tarda en") })
+        // (que a VLC le cueste no importa si la conexión ya está suelta: solo se apunta)
+        mira("ninguna conexión tarda en cerrarse", Registro.texto.components(separatedBy: "\n").allSatisfy { !($0.contains("Tarda en cerrarse") && $0.contains("conexión")) }, Registro.texto.components(separatedBy: "\n").filter { $0.contains("Tarda en") })
         let c = await conexiones(); mira("nunca dos conexiones a la vez", c["maximo"] as? Int == 1, "máximo \(c["maximo"] ?? "?"): \((c["dobles"] as? [String] ?? []).joined(separator: "; "))")
         let err = await js("return __errores.filter(x => !/Load failed|network|no responde/i.test(x)).join(' | ')") as? String ?? "?"; mira("sin errores de JavaScript", err.isEmpty, err)
     }
