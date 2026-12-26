@@ -209,6 +209,7 @@ const Lateral = {
 };
 /** Atrás en la tele (lo pregunta Android antes de volver): con el menú abierto, solo se cierra. true: ya está hecho. */
 window.alPulsarAtras = () => {
+  if (!estado.perfil && $(".perfiles") && !$(".dialogo-capa")) { Nativo.salir(); return true; }        // en «¿Quién está viendo?» no hay nada detrás: salir (volvía por las pantallas del perfil anterior sin que se viera nada)
   const l = $(".lateral");
   if (!l || !l.contains(document.activeElement) || !document.documentElement.classList.contains("menu-oculto")) return false;
   document.activeElement.blur(); l.classList.remove("abierto"); restaurarFoco();

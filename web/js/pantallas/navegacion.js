@@ -41,7 +41,7 @@ function ir(ruta, { reemplazar = false } = {}) {
   ruta = ruta || "#/inicio";
   history.replaceState({ ...history.state, sitio: guardarSitio() }, "");     // para volver al mismo sitio
   if (reemplazar || mismaRuta(ruta)) history.replaceState({ app: 1 }, "", ruta);
-  else history.pushState({ app: 1 }, "", ruta);
+  else { history.pushState({ app: 1 }, "", ruta); if (/^#\/(ficha|partido|equipo|guia)\//.test(ruta)) delete focoPorRuta[location.hash]; }      // (una ficha que se abre empieza por lo principal; solo al volver atrás, por donde se iba)
   return enrutar();
 }
 

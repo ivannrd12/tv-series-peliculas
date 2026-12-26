@@ -92,3 +92,20 @@ def tele_se_lee(nav, srv):
         a.pag.set_viewport_size({"width": w, "height": h}); a.ir("#/s/Deportes", 1)
         R.comprobar(f"{w}×{h}: el título del partido no tapa los escudos", a.js("!!document.querySelector('.partido-d .e1')") and a.js(choca) == [], a.js("document.querySelector('.partido-d') ? 0 : 'no hay partido'") or a.js(choca))
     R.sin_errores(a, "se lee desde el sofá"); a.cerrar()
+
+
+@prueba
+def tele_perfiles_y_fichas(nav, srv):
+    print("Tele: Atrás en los perfiles, y una ficha que se abre empieza por el principio")
+    a = tele(nav); con_cosas(a); a.js("window.__fuera = 0; Nativo.salir = () => { __fuera++; }; 0"); a.ir("#/s/TV", .8); a.ir("#/mio", .8)
+    a.js("seleccionar(document.querySelector('#cambiar'))"); a.tecla("Enter", 1)
+    R.comprobar("«Cambiar de perfil» lleva a elegirlo", a.js("!!document.activeElement.closest('.perfiles')"), a.foco())
+    hecho = a.js("alPulsarAtras()"); R.comprobar("ahí, Atrás sale de la app a la primera (antes no se veía nada)", hecho and a.js("__fuera") == 1, [hecho, a.js("__fuera")])
+    n = a.js("history.length"); a.tecla("Enter", 1); R.comprobar("y al entrar con uno no queda detrás la pantalla de los perfiles", a.js("location.hash") == "#/inicio" and a.js("history.length") == n, [n, a.js("history.length")])
+    ficha = a.js("'#/ficha/' + encodeURIComponent(Catalogo.items.find(i => i.t === 'Series').c)")
+    for ruta, bueno in ((ficha, "play"), ("#/partido/1001", None), ("#/equipo/529", None)):
+        a.ir("#/ajustes", .6); a.ir(ruta, 1.2); era = a.foco()
+        for _ in range(3): a.tecla("ArrowDown")
+        abajo = a.foco(); a.ir("#/ajustes", .8); a.js("history.back()"); a.esperar(1.2); vuelve = a.foco(); a.ir("#/inicio", .8); a.ir(ruta, 1.2)
+        R.comprobar(f"{ruta[:10]}: al volver atrás, donde se estaba; abierta otra vez, lo principal y arriba", vuelve == abajo != era and a.foco() == era and a.js("scrollY") < 5 and (not bueno or era == bueno), [era, abajo, vuelve, a.foco(), a.js("scrollY")])
+    R.sin_errores(a, "perfiles y fichas"); a.cerrar()

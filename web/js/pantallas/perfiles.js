@@ -20,7 +20,7 @@ async function pantallaPerfiles() {
 async function entrarConPerfil(id) {
   estado.perfil = id; localStorage.setItem("perfil", id);
   await Perfil.abrir(id);
-  ir("#/inicio");
+  ir("#/inicio", { reemplazar: true });                   // (sin dejar detrás la de elegir perfil: el primer «Atrás» no hacía nada)
 }
 
 /** Volver a la pantalla de perfiles (botón «Cambiar perfil», o el perfil se borró). */
