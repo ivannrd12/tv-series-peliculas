@@ -31,6 +31,8 @@ async function mostrarPartido(id, pedido = false) {
   const canales = Deportes.canalesDe(f.id);
   const ahora = Date.now() / 1000, empezado = f.ini <= ahora;
   const futbol = esFutbol(f.liga);
+  // Grabarlo: solo si la guía dice cuándo acaba (si no, no se podría parar)
+  const desde = Deportes.inicioEnGuia(f.id) || f.ini, hasta = canales[0]?.u && Grabaciones.disponible() && !terminado(f) ? (programasDe(canales[0].c).find(([a]) => a === desde) || [])[1] : 0, segraba = () => Grabaciones.programada(canales[0].c, desde);
   const escudo = (e, lado) => `<button class="fp-equipo ${lado}" data-equipo="${e.id}" ${e.id ? `title="Ver ${esc(e.n)}"` : "disabled"}>
       <img src="${esc(logoEquipo(e))}" alt="" onerror="this.style.visibility='hidden'">
       <b>${esc(e.n)}${Deportes.esFavorito(e.id, f.deporte) ? ' <span class="dorado">★</span>' : ""}</b>
@@ -52,7 +54,7 @@ async function mostrarPartido(id, pedido = false) {
     <div class="fp-botones">
       ${canales.map(k => `<button class="boton primario" data-ver="${esc(k.c)}">${icono("play")} ${empezado ? "Ver en" : "Abrir"} ${esc(k.n)}</button>`).join("")}
       ${!empezado && ES_MOVIL ? `<button class="boton" data-avisar></button>` : ""}
-      ${!terminado(f) && canales.length && Grabaciones.disponible() ? `<button class="boton" data-grabar>${icono("grabar")} Grabar</button>` : ""}
+      ${hasta > ahora ? `<button class="boton ${segraba() ? "puesto" : ""}" data-grabar>${icono("grabar")} ${!segraba() ? "Grabar" : empezado ? "Grabándose" : "Se va a grabar"}</button>` : ""}
       ${!canales.length ? `<p class="fp-nota">No sale en la guía de ningún canal de tu lista.</p>` : ""}
     </div>
     ${f.propio ? deLaGuiaHTML(f, canales) : `<div class="fp-rejilla">
@@ -85,8 +87,7 @@ async function mostrarPartido(id, pedido = false) {
       nota(on ? `Te avisaré a las ${hora(f.ini - (Ajustes.valores.avisoAntes ?? 10) * 60)}` : "Aviso quitado"); };
   }
   const gr = c.querySelector("[data-grabar]");
-  if (gr) gr.onclick = () => dialogoPrograma(canales[0], Deportes.inicioEnGuia(f.id) || f.ini, `${f.local.n} - ${f.visit.n}`,
-    () => reproducir(canales[0].c, 0, canales.map(k => k.c)));
+  if (gr) gr.onclick = () => segraba() ? ir("#/s/Guardado") : grabarPrograma(canales[0], desde, hasta, `${f.local.n} - ${f.visit.n}`);
   if (conTeclado()) c.querySelector(".fp-botones .boton")?.focus();
 
   // Cada bloque se rellena cuando llega lo suyo (y si ya no se está en esta ficha, nada)

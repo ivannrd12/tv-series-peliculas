@@ -109,7 +109,7 @@ document.addEventListener("contextmenu", ev => {
 /** El siguiente clic o el OK que se suelta después de abrir el menú no cuentan (si no, pulsarían la primera opción). */
 const dedo = { b: null, t: 0, x: 0, y: 0, tragar: 0 };
 document.addEventListener("touchstart", ev => {
-  clearTimeout(dedo.t);
+  clearTimeout(dedo.t); dedo.tragar = 0;                            // (en Android, al soltar tras una pulsación larga no llega ningún clic: sin esto se perdía el toque siguiente)
   const b = !reproductorAbierto() && !$(".dialogo-capa") && ev.touches.length === 1 && ev.target.closest?.(CON_MENU);
   dedo.b = b || null;
   if (!b) return;

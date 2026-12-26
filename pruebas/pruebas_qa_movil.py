@@ -121,3 +121,35 @@ def canales_con_logo_y_sin_guia(nav, srv):
     mal = a.js("[...document.querySelectorAll('#rejilla .c-pie .titulo')].filter(e => e.offsetWidth && (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 3)).map(e => e.innerText)")
     R.comprobar("ningún nombre cortado («Ante…»)", a.js("!!document.querySelector('.apretada .c-pie .titulo')?.offsetWidth") and not mal, mal)
     R.sin_errores(a, "canales con logo"); a.cerrar()
+
+
+@prueba
+def tras_una_pulsacion_larga(nav, srv):
+    print("\n=== Móvil: después de dejar el dedo puesto, el primer toque cuenta ===")
+    a = preparado(Tactil(nav)); a.js(GUIA_FALSA); a.ir("#/s/TV", 1.0)
+    # En Android, al levantar el dedo después de una pulsación larga no llega ningún clic
+    a.js("""(async () => { const b = document.querySelector('#rejilla .tarjeta'), r = b.getBoundingClientRect(), t = new Touch({ identifier: 1, target: b, clientX: r.x + 20, clientY: r.y + 20 });
+      b.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, touches: [t], changedTouches: [t] })); await new Promise(o => setTimeout(o, 800));
+      b.dispatchEvent(new TouchEvent('touchend', { bubbles: true, touches: [], changedTouches: [t] })); })()"""); a.esperar(0.6)
+    R.comprobar("sale el menú", a.js(ventanita)); antes = a.js("Perfil.fav.length")
+    e = a.pag.locator(".dialogo button", has_text="Añadir a favoritos").bounding_box(); a.pag.touchscreen.tap(e["x"] + 60, e["y"] + 20); a.esperar(0.7)
+    R.comprobar("la opción se elige al primer toque", a.js("Perfil.fav.length") == antes + 1 and not a.js(ventanita), [antes, a.js("Perfil.fav.length")])
+    R.sin_errores(a, "pulsación larga"); a.cerrar()
+
+
+@prueba
+def partido_grabar_y_en_juego(nav, srv):
+    print("\n=== Móvil: la ficha de un partido: grabar de una vez, y nada que no cuadre si ya se juega ===")
+    a = preparado(Tactil(nav)); a.js(GUIA_FALSA); a.js("renovarDeportes()"); a.esperar(1.0); a.ir("#/partido/1001", 1.0)
+    toca(a, "[data-grabar]")
+    R.comprobar("«Grabar» pregunta directamente, sin otro menú por medio", a.js("document.querySelector('.dialogo h3')?.innerText").startswith("Grabar «"), a.js("document.querySelector('.dialogo')?.innerText"))
+    toca(a, ".dialogo [data-si]", s=1.2)
+    R.comprobar("queda programado y el botón lo dice", a.js("window.__grabaciones.length") == 1 and "Se va a grabar" in a.js("document.querySelector('.fp-botones').innerText"), a.js("document.querySelector('.fp-botones').innerText"))
+    a.js("Catalogo.epg.canales = {}; Deportes._emparejados.clear(); Deportes._porCanal = null"); a.ir("#/s/TV"); a.ir("#/partido/1001", 0.8)
+    R.comprobar("sin saber cuándo acaba, no se ofrece grabar", not a.js("!!document.querySelector('[data-grabar]')"))
+    a.js("window.__iniPartido = Math.floor(Date.now() / 1000) - 900; renovarDeportes()"); a.esperar(1.2); a.ir("#/s/TV"); a.ir("#/partido/1001", 1.0)
+    t = a.js("document.querySelector('#contenido').innerText")
+    R.comprobar("empezado: no dice que las alineaciones salen «antes del partido»", "En directo" in t and "antes del partido" not in t, t[:300])
+    R.comprobar("con prórroga, el equipo sigue «En directo»", a.js("""(() => { const p = { ...Deportes.partidos[0], id: 5, ini: Date.now() / 1000 - 9000, estado: 'in', local: { id: 777, n: 'Uno' } };
+      Deportes._siguiente.set(Deportes.claveEquipo(777, 'soccer'), [p]); return Deportes.siguienteDe({ id: 777, dep: 'soccer' })?.id === 5; })()"""))
+    R.sin_errores(a, "ficha de partido"); a.cerrar()
