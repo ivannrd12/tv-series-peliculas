@@ -325,9 +325,9 @@ iphone/construir.sh                           # iPhone: .ipa sin firmar en iphon
 ## Publicar una versión
 
 1. Pasar las pruebas y apuntar los cambios en `docs/NOVEDADES.md` (es el texto de la versión).
-2. En GitHub: **Actions → Probar y compilar → Run workflow**, escribir la versión (`3.25`) y pulsar *Run*.
-   (O con una etiqueta: `git tag v3.25 && git push origin v3.25`.) GitHub pasa las pruebas, compila Android,
-   Windows, Linux y iPhone y lo publica en Releases (Android: versión 3.25, código 3250), con la «fuente» de AltStore (`altstore.json`).
+2. En GitHub: **Actions → Probar y compilar → Run workflow**, escribir la versión (`3.26`) y pulsar *Run*.
+   (O con una etiqueta: `git tag v3.26 && git push origin v3.26`.) GitHub pasa las pruebas, compila Android,
+   Windows, Linux y iPhone y lo publica en Releases (Android: versión 3.26, código 3260), con la «fuente» de AltStore (`altstore.json`).
 
 Secretos de GitHub (*Settings → Secrets and variables → Actions*), una sola vez:
 

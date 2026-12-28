@@ -95,6 +95,7 @@ def agenda_mismos_equipos(nav, srv):
     a = en(nav, srv, "2026-12-27 10:00", guia=g, espn={"mlb": [[10, t("19:00"), [1, "Yankees"], [2, "Mets"]], [11, t("23:00"), [1, "Yankees"], [2, "Mets"]]]})
     r = a.js(DEL_DIA, "2026-12-27")
     R.comprobar("cada uno, con su hora y su canal", [x[1:4] for x in r] == [["Barcelona", "12:00", 1], ["Sevilla", "16:00", 1], ["Barcelona", "18:00", 1], ["Sevilla", "18:15", 1], ["Yankees", "19:00", 0], ["Yankees", "23:00", 0]], r)
+    a.js("Deportes.alternarDeporte('futbol sala')")
     R.comprobar("y cada ficha es la suya", a.js("partidosConDatos().map(p => Deportes.partido(p.m.id).comp)") == ["Primera División de Fútbol Sala", "Liga F", "Liga Endesa", "LaLiga EA Sports"], a.js("partidosConDatos().map(p => Deportes.partido(p.m.id).comp)")); a.cerrar()
 
 

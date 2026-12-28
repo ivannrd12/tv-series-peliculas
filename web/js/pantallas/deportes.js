@@ -140,8 +140,8 @@ async function mostrarDeportes() {
   const c = marco("Deportes", false, { cartel: destacados.length > 0 });
   c.innerHTML = `${Destacado.html(destacados)}<div class="debajo">
     ${filaPartidos(todos, todos.some(p => p.prueba) ? "Hoy" : "Partidos de hoy", "partidos", "", true) || `<div class="hoy-nada"><span>Hoy no hay más partidos en tus canales</span><button class="boton" data-agenda data-clave="agenda">${icono("calendario")}Agenda</button></div>`}
-    ${renglonDeportes(fuera)}
     ${filaEquipos() || (Deportes.activo() ? `<button class="invita" data-anadir-equipo>${icono("estrella")}<span><b>Elige tus equipos</b><small>Sus partidos saldrán los primeros, con su ficha y sus avisos</small></span></button>` : "")}
+    ${renglonDeportes(fuera)}
     <div class="fila-titulo">Canales de deportes</div>${rejillaHTML("Deportes")}</div>`;
   activarPartidos(c, todos);
   c.querySelectorAll("[data-agenda]").forEach(b => { b.onclick = () => Agenda.abrir(); });

@@ -51,7 +51,8 @@ RECORRIDO = r"""window.__M = {
     const r = e.getBoundingClientRect(), m = 3;
     if (r.height > innerHeight * .8 || e.matches("section, pre, ul")) return "";
     if (r.top < 0 || r.left < 0 || r.bottom > innerHeight + 1 || r.right > innerWidth + 1) return "fuera " + [r.left, r.top, r.right, r.bottom].map(Math.round);
-    const encima = [[r.left + m, r.top + m], [r.right - m, r.top + m], [(r.left + r.right) / 2, (r.top + r.bottom) / 2], [r.left + m, r.bottom - m], [r.right - m, r.bottom - m]].map(p => document.elementFromPoint(...p)).filter(t => !t || !(e.contains(t) || t.contains(e) || t.matches(".con-cartel .cabecera")));      // (la cabecera de una ficha es transparente)
+    const redondo = getComputedStyle(e).borderRadius === "50%", cx = (r.left + r.right) / 2, cy = (r.top + r.bottom) / 2;                 // (las esquinas de un círculo no son suyas)
+    const encima = (redondo ? [[cx, r.top + m], [r.left + m, cy], [cx, cy], [r.right - m, cy], [cx, r.bottom - m]] : [[r.left + m, r.top + m], [r.right - m, r.top + m], [(r.left + r.right) / 2, (r.top + r.bottom) / 2], [r.left + m, r.bottom - m], [r.right - m, r.bottom - m]]).map(p => document.elementFromPoint(...p)).filter(t => !t || !(e.contains(t) || t.contains(e) || t.matches(".con-cartel .cabecera")));      // (la cabecera de una ficha es transparente)
     return encima.length > 1 ? "tapado por " + (encima[0]?.className || "?") : "";
   },
 }; 0"""
