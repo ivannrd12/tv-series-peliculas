@@ -336,7 +336,8 @@ function otraVez(e, seVeia, razon) {
     e.reintento = setTimeout(() => { if (estado === e && !cerrandose) cargar(); }, espera);
     return;
   }
-  e.fallos.add(e.clave); if (!e.cortes) e.bien.delete(e.clave);
+  if (e.directo || !e.cortes) e.fallos.add(e.clave);                    // (una peli que ya se estaba viendo no está «caída»: es un corte)
+  if (!e.cortes) e.bien.delete(e.clave);
   registro.apuntar(`No se puede reproducir: ${e.titulo}`);
   texto(`No se puede reproducir «${e.titulo}».` + (e.directo && e.canales.length > 1 ? "\nPrueba otro canal con ▲ ▼" : ""), 8000);
   if (e.directo) porQueSeCorta(true);
