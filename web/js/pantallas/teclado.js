@@ -341,3 +341,22 @@ document.addEventListener("keydown", () => { ratonEn = null; }, true);
 const hayDondeVolver = () => !["", "#/inicio"].includes(location.hash) || !!estado.q || (!estado.perfil && !!estado.perfilAntes);
 // El botón «atrás» del ratón
 document.addEventListener("mouseup", e => { if (e.button === 3) { e.preventDefault(); if ($(".dialogo-capa")) cerrarDialogo(); else if (hayDondeVolver()) history.back(); } });
+
+/**
+ * El teclado en pantalla del iPhone no encoge la página: la tapa. Aquí se mide lo que ocupa (--teclado, en estilo.css) para que las
+ * ventanitas se queden encima y lo que se escribe esté siempre a la vista. (En Android ya la encoge el sistema: no hace nada.)
+ */
+if (window.visualViewport && !ES_TELE) {
+  let antes = 0;
+  const medir = () => {
+    const v = visualViewport, tapa = v.scale > 1.05 ? 0 : Math.round(Math.max(0, innerHeight - v.height)), si = tapa > 120, h = document.documentElement;
+    if (Math.abs(tapa - antes) < 2) return;
+    antes = tapa;
+    h.style.setProperty("--teclado", si ? tapa + "px" : "0px"); h.classList.toggle("con-teclado", si);
+    if (scrollY || v.offsetTop) scrollTo(0, 0);                       // (iOS sube la página entera y a veces la deja así)
+    const e = document.activeElement;
+    if (si && e?.matches("input, textarea")) requestAnimationFrame(() => e.scrollIntoView({ block: e.closest(".dialogo") ? "nearest" : "center" }));
+  };
+  visualViewport.addEventListener("resize", medir); visualViewport.addEventListener("scroll", medir);
+  addEventListener("focusout", () => setTimeout(medir, 120));
+}

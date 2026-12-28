@@ -36,6 +36,13 @@ class H(http.server.BaseHTTPRequestHandler):
     def corto(self, codigo, cuerpo=b"", tipo="text/plain; charset=utf-8"):
         self.send_response(codigo); self.send_header("Content-Type", tipo); self.send_header("Content-Length", str(len(cuerpo))); self.send_header("Access-Control-Allow-Origin", "*"); self.end_headers(); self.wfile.write(cuerpo)
 
+    def do_OPTIONS(self):                                 # (como el receptor de la tele y del ordenador: lo pregunta la web antes de mandar JSON)
+        self.send_response(204)
+        for k, v in (("Origin", "*"), ("Methods", "GET, POST, OPTIONS"), ("Headers", "Content-Type, X-Nombre")): self.send_header("Access-Control-Allow-" + k, v)
+        self.send_header("Content-Length", "0"); self.end_headers()
+    def do_POST(self):
+        self.rfile.read(int(self.headers.get("Content-Length") or 0)); self.corto(200, b'{"ok":true}', "application/json")
+
     def do_GET(self):
         global maximo
         r = self.path.split("?")[0]
@@ -93,4 +100,4 @@ class H(http.server.BaseHTTPRequestHandler):
 
 http.server.ThreadingHTTPServer.daemon_threads = True
 http.server.ThreadingHTTPServer.handle_error = lambda *a: None          # (que la app cuelgue a medias es lo normal)
-http.server.ThreadingHTTPServer(("127.0.0.1", PUERTO), H).serve_forever()
+http.server.ThreadingHTTPServer(("", PUERTO), H).serve_forever()

@@ -343,7 +343,7 @@ function buscarEnGuia(partidos, desde, hasta) {
   if (!partidos.length || !Catalogo.epg?.canales) return [];
   const candidatos = deUnaVez.de("c" + tramo(desde, hasta), () => {          // programas largos que pueden ser un partido
     const res = [], base = Catalogo.epg.base;
-    for (const it of [...canalesGuia("Deportes", ""), ...canalesGuia("TV", "")]) for (const [a, b, titulo] of conDespues(it.c)) {
+    for (const it of canalesDePartidos()) for (const [a, b, titulo] of conDespues(it.c)) {
       const ini = base + a * 60, fin = base + b * 60;
       if (fin <= desde || ini >= hasta || b - a < 45 || !/[-–@]|\bvs\b|\bat\b/i.test(titulo) || NO_PARTIDO.test(titulo)) continue;
       res.push({ it, ini, fin, texto: normalizar(titulo) });
@@ -371,7 +371,7 @@ function canalesDelPartido(p) {
   let inicio = 0;
   if (!Catalogo.epg?.canales) return { canales: res, ini: 0 };
   const base = Catalogo.epg.base;
-  for (const it of [...canalesGuia("Deportes", ""), ...canalesGuia("TV", "")]) {
+  for (const it of canalesDePartidos()) {
     const x = conDespues(it.c).find(([a, b, t]) => Math.abs(base + a * 60 - p.ini) <= 90 * 60 && b - a >= 45 && base + b * 60 > ahora
       && !NO_PARTIDO.test(t) && equipoEn(p.local, normalizar(t)) && equipoEn(p.visit, normalizar(t)));
     if (x) { res.push(it); inicio = inicio ? Math.min(inicio, base + x[0] * 60) : base + x[0] * 60; }
@@ -381,7 +381,7 @@ function canalesDelPartido(p) {
 
 /**
  * Canales de la guía para un tipo (TV / Deportes) y una categoría, como en las secciones.
- * - Los caídos no salen: ni los que han fallado aquí (Caidos) ni los que se ha visto que no van (Funciona). Si es solo uno de los de
+ * - Los caídos no salen; con queVan (para los partidos), tampoco los que se ha visto que ahora no van (funciona.js). Si es solo uno de los de
  *   una emisora («M+ LaLiga SD»), sale el siguiente.
  * - Un solo canal por emisora: "M+ LaLiga HD", "M+ LaLiga SD" y "M+ LaLiga 4K" tienen
  *   la misma programación, así que se queda solo el primero. "DAZN 1" y "DAZN 2" se parecen
@@ -391,16 +391,18 @@ const mismaEmisora = i => {
   const p = Catalogo.epg.canales[i.c] || [];
   return Guia.candidatas(i.n).at(-1) + "|" + p.length + "|" + [p[0], p[p.length >> 1], p.at(-1)].map(x => x?.slice(0, 3)).join("|");
 };
-function canalesGuia(tipo, cat) {
+/** Los que pueden dar un partido, primero los de deportes: solo los que funcionan. */
+const canalesDePartidos = () => [...canalesGuia("Deportes", "", true), ...canalesGuia("TV", "", true)];
+function canalesGuia(tipo, cat, queVan = false) {
   if (tipo === "Todos") {                       // TV y luego deportes, sin repetir canal
     const vistos = new Set();
-    return [...canalesGuia("TV", cat), ...canalesGuia("Deportes", cat)]
+    return [...canalesGuia("TV", cat, queVan), ...canalesGuia("Deportes", cat, queVan)]
       .filter(i => { const k = mismaEmisora(i); if (vistos.has(k)) return false; vistos.add(k); return true; });
   }
   const vistos = new Set();
   return Catalogo.items
     .filter(i => i.d && i.t === tipo && Catalogo.epg.canales[i.c] && (!cat || i.cat === cat)
-      && !(Ajustes.valores.ocultarCaidos && (Caidos.es(i.c) || Funciona.caido(i.c))))
+      && !(Ajustes.valores.ocultarCaidos && (Caidos.es(i.c) || (queVan && Funciona.caido(i.c)))))
     .sort((a, b) => a.o - b.o)
     .filter(i => { const k = mismaEmisora(i); if (vistos.has(k)) return false; vistos.add(k); return true; });
 }

@@ -15,11 +15,11 @@ const Comprobar = {
   BYTES: 262_144, RESPIRO: 2500, _esperando: {}, _turno: 0,
 
   /** Lo que contesta el servidor a una dirección, tal cual (MiraInicio.java y nativo/mirainicio.js). */
-  pedir(url) {
+  pedir(url, bytes = this.BYTES) {
     return new Promise(ok => {
       const id = "m" + Math.random().toString(36).slice(2), t = setTimeout(() => { delete this._esperando[id]; ok({ error: "tiempo", saltos: [] }); }, 40_000);
       this._esperando[id] = r => { clearTimeout(t); delete this._esperando[id]; ok(r || { error: "red", saltos: [] }); };
-      Nativo.mirarInicio(id, url, this.BYTES);
+      Nativo.mirarInicio(id, url, bytes);
     });
   },
 

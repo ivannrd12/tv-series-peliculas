@@ -11,8 +11,23 @@ function mostrarMando() {
   const c = marco("Mando", true);
   const teles = Teles.app;
   if (!teles.length) {
-    c.innerHTML = vacioHTML("tv", "No encuentro ninguna tele", "Abre la app en la tele o en el ordenador, en esta misma Wi‑Fi, y vuelve a entrar aquí.");
-    Teles.buscar(); return;
+    // Mientras se mira esta pantalla se sigue buscando: en cuanto aparezca, sale el mando
+    const pintar = () => {
+      if (location.hash !== "#/mando" || $(".mando")) return false;
+      const nada = Teles.sinPermiso ? ["El iPhone no me deja mirar tu Wi‑Fi", "Actívalo en Ajustes del iPhone → Telón → Red local, y vuelve aquí."] : ["Buscando tu tele o tu ordenador…", "Abre Telón en la tele o en el ordenador, en esta misma Wi‑Fi. Si no aparece, escribe la dirección que sale allí en Ajustes → «Dirección en tu red»."];
+      if ($(".vacio h2")?.textContent !== nada[0]) {
+        c.innerHTML = `${vacioHTML("tv", ...nada)}<div class="dlg-botones centro">${Teles.sinPermiso && Nativo.abrirAjustesDelMovil ? `<button class="boton primario" id="m-permiso">Abrir Ajustes</button>` : ""}<button class="boton" id="m-direccion">Escribir la dirección</button></div>`;
+        $("#m-permiso")?.addEventListener("click", () => Nativo.abrirAjustesDelMovil());
+        $("#m-direccion").onclick = () => pedirTexto("Dirección de la tele o el ordenador", "192.168.1.20", "", async t => {
+          nota("Conectando…");
+          try { nota(`Conectado con ${(await Teles.conDireccion(t)).nombre}`); mostrarMando(); } catch (e) { nota(/^Escr/.test(e.message) ? e.message : "No contesta. Comprueba la dirección, que Telón esté abierto allí y que el cortafuegos de Windows le deje pasar.", 6000); }
+        }, "url");
+      }
+      return true;
+    };
+    pintar(); Teles.buscar();
+    const otra = setInterval(() => { if (pintar()) Teles.buscar(); else clearInterval(otra); }, 6000);
+    return;
   }
   let tele = teles.find(t => t.ip === localStorage.getItem("mando-tele")) || Teles.app.find(t => t.ip === Teles.elegida()?.ip) || teles[0];
   const pc = !!tele.pc, alli = pc ? "el ordenador" : "la tele";
@@ -44,7 +59,7 @@ function mostrarMando() {
       try { const r = await pedir(`http://${tele.ip}:${tele.puerto || 8738}/mando`, fila.shift(), 4000); decir(r?.nota || ""); }
       catch (e) {
         if (/^HTTP/.test(e.message)) { decir(`${tele.nombre} no ha entendido la orden: puede que tenga una versión anterior de la app`); continue; }
-        fila = []; decir(`${tele.nombre} no responde. ¿Está ${pc ? "encendido y con la app abierta" : "encendida y con la app"}?`);      // lo pulsado mientras tanto ya no vale
+        fila = []; decir(`${tele.nombre} no responde. ${pc ? "Mira que Telón esté abierto allí, en esta misma Wi‑Fi, y que el cortafuegos de Windows le deje pasar." : "¿Está encendida y con la app?"}`);      // lo pulsado mientras tanto ya no vale
       }
     }
     mandando = false;

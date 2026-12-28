@@ -65,7 +65,7 @@ function mostrarAjustes() {
       elegir("audio", "Audio preferido", "Si el vídeo trae varios idiomas"),
       elegir("subs", "Subtítulos", "Se ponen solos si el vídeo los trae"),
       elegir("siguiente", "Siguiente capítulo automático", "Al acabar uno, se pone el que viene"),
-      EN_APP && !EN_IPHONE ? elegir("retroceso", "Pausa y retroceso en directo", "Para parar un canal o volver atrás") : "",
+      EN_APP ? elegir("retroceso", "Pausa y retroceso en directo", "Para parar un canal o volver atrás") : "",
       EN_ESCRITORIO ? elegir("pantallaCompleta", "Abrir el vídeo a pantalla completa", "Con F o doble clic se cambia mientras lo ves") : "",
     ])}
     ${grupo("Tus gustos", [
@@ -101,6 +101,7 @@ function mostrarAjustes() {
       Lateral.puede() ? interruptor("menuOculto", "Esconder el menú", ES_TELE ? "Sale al pulsar ◀ en el borde izquierdo" : "Sale al llevar el ratón al borde izquierdo o a la T de arriba", Ajustes.valores.menuOculto !== false) : "",
       EN_ESCRITORIO && Nativo.abrirAlEncender ? interruptor("arranque", "Abrir al encender el ordenador",
         "Se queda junto al reloj, para que las grabaciones y los avisos funcionen siempre", Nativo.abrirAlEncender()) : "",
+      (ES_TELE || EN_ESCRITORIO) && Nativo.miDireccion?.() ? info("Dirección en tu red", esc(Nativo.miDireccion().replace(/^https?:\/\/|:\d+\/?$/g, ""))) : "",
       HAY_MANDO ? accion("mando", "Usar el móvil como mando", "De la tele y del ordenador con la app, en la misma Wi‑Fi") : "",
       accion("bienvenida", "Cómo funciona la app", "Un repaso rápido a todo lo que puedes hacer"),
       Actualizar.puede() ? accion("actualizar", "Actualizar la app", `Tienes la ${esc(Nativo.version())}${Actualizar.nueva() ? ` · <b class="hay-nueva">Hay una nueva: la ${esc(Actualizar.nueva().version)}</b>` : ""}`)
@@ -109,14 +110,14 @@ function mostrarAjustes() {
     ])}
     ${!dev ? "" : `<h1 class="aj-dev">Opciones de desarrollador</h1>
     ${EN_APP ? grupo("Directo", [
-      Ajustes.valores.retroceso && !EN_IPHONE ? elegir("minutos", "Cuánto se puede retroceder", "Más minutos ocupan más sitio") : "",
+      Ajustes.valores.retroceso ? elegir("minutos", "Cuánto se puede retroceder", "Más minutos ocupan más sitio") : "",
       elegir("abierto", "Canales en abierto", `Ver gratis su emisión oficial sin gastar tu conexión${Abierto.cuantos() ? "" : " · cargando…"}`),
       EN_IPHONE ? "" : elegir("stats", "Datos técnicos en pantalla", "Velocidad, reserva y reconexiones"),
       Nativo.diagnostico ? accion("diagnostico", "Diagnóstico de reproducción", "Qué ha pasado en los últimos directos") : "",
     ]) : ""}
     ${Proveedor.disponible === false ? "" : grupo("Cuenta", [
       accion("conexion-detalle", "Mediciones de la conexión", "Qué dice el proveedor y qué se ve en casa"),
-      Vigilancia.disponible() ? elegir("vigilarCuenta", "Avisar si usan mi cuenta fuera de casa", "Se mira cada 15 minutos, aunque la app esté cerrada") : "",
+      Vigilancia.disponible() ? elegir("vigilarCuenta", "Avisar si usan mi cuenta fuera de casa", EN_IPHONE ? "Se mira cada 15 minutos con Telón abierto y, si está en segundo plano, cuando iOS lo permite" : "Se mira cada 15 minutos, aunque la app esté cerrada") : "",
       Vigilancia.disponible() && (Ajustes.valores.vigilarCuenta || Vigilancia.historial().length)
         ? accion("historial-cuenta", "Historial de uso de la cuenta", (n => n ? cuenta(n, "vez apuntada", "veces apuntadas") : "Todavía vacío")(Vigilancia.historial().length)) : "",
     ])}

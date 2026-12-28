@@ -42,6 +42,8 @@ enum Prueba {
         // Casi todos los proveedores van por http: que iOS no lo prohíba (con el servidor de aquí al lado no se nota)
         let fuera = await withCheckedContinuation { c in MiraInicio.mirar("http://captive.apple.com/hotspot-detect.html", 2048) { c.resume(returning: $0) } }
         mira("el http de fuera está permitido", [200, 206].contains(fuera["http"] as? Int ?? 0), fuera)
+        // El mando y lo de casa van por http a una dirección de la red (192.168…): iOS tampoco debe prohibirlo
+        if let ip = ipDeCasa() { mira("una dirección de la red de casa contesta", await bien("(await pedir('\(base.replacingOccurrences(of: "127.0.0.1", with: ip))/mando', { o: 'ok' }, 6000)).ok === true"), await js("return await pedir('\(base.replacingOccurrences(of: "127.0.0.1", with: ip))/mando', { o: 'ok' }, 6000).catch(e => e.message)")) }
         mira("los avisos de gol y la vigilancia, con el código del ordenador", Vigia.shared.paraProbar == "goles true cuenta true", Vigia.shared.paraProbar)
         Vigia.shared.avisosGol(#"{"activo":true,"goles":true,"final":true,"rivales":false,"favoritos":[{"id":83,"n":"Barcelona","dep":"soccer"}],"ligas":[{"slug":"esp.1","tabla":true,"dep":"soccer","fam":"soccer"}],"cajas":[]}"#)
         let dia = await Vigia.shared.probarGol(); mira("y miran los partidos de hoy", dia.contains("\"partidos\""), [dia.prefix(200), Registro.texto.suffix(300)] as [Any]); Vigia.shared.avisosGol(#"{"activo":false}"#)
@@ -172,6 +174,14 @@ enum Prueba {
     private static func conexiones() async -> [String: Any] {
         guard let (d, _) = try? await Red.sesion.data(from: URL(string: base + "/conexiones")!) else { return [:] }
         return (try? JSONSerialization.jsonObject(with: d) as? [String: Any]) ?? [:]
+    }
+    private static func ipDeCasa() -> String? {
+        var l: UnsafeMutablePointer<ifaddrs>?, res: String?
+        guard getifaddrs(&l) == 0 else { return nil }
+        defer { freeifaddrs(l) }
+        for x in sequence(first: l, next: { $0?.pointee.ifa_next }) { guard let i = x?.pointee, let a = i.ifa_addr, a.pointee.sa_family == UInt8(AF_INET), String(cString: i.ifa_name).hasPrefix("en") else { continue }
+            var h = [CChar](repeating: 0, count: Int(NI_MAXHOST)); getnameinfo(a, socklen_t(a.pointee.sa_len), &h, socklen_t(h.count), nil, 0, NI_NUMERICHOST); res = res ?? String(cString: h) }
+        return res
     }
     private static func controles(_ q: String) { rep?.paraProbar(q) }
 }

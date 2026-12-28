@@ -9,11 +9,14 @@ import Network
 enum Teles {
     private static var buscador: NWBrowser?
 
-    /// Nativo.buscarTeles() → window.alEncontrarTeles([{nombre, ip, puerto, pc?}])
+    /// Nativo.buscarTeles() → window.alEncontrarTeles([{nombre, ip, puerto, pc?}]). Si iOS no deja mirar la red de casa (se dijo que no
+    /// cuando preguntó, o está apagado en sus Ajustes), además window.alFaltarRedLocal(true).
     static func buscar() {
         buscador?.cancel()
+        var sinPermiso = false
         let b = NWBrowser(for: .bonjourWithTXTRecord(type: "_tvsp._tcp", domain: nil), using: .tcp)
         buscador = b
+        b.stateUpdateHandler = { s in if case .waiting(let e) = s, case .dns(let n) = e, Int(n) == -65570 { sinPermiso = true } }          // (kDNSServiceErr_PolicyDenied)
         b.start(queue: .main)
         DispatchQueue.main.asyncAfter(deadline: .now() + 3.5) {
             let vistas = Array(b.browseResults)
@@ -30,7 +33,7 @@ enum Teles {
                     grupo.leave()
                 }
             }
-            grupo.notify(queue: .main) { Web.llamar("alEncontrarTeles", teles) }
+            grupo.notify(queue: .main) { Web.llamar("alFaltarRedLocal", sinPermiso); Web.llamar("alEncontrarTeles", teles) }
         }
     }
     /// La IP de una tele: se abre una conexión un momento y se mira con quién.

@@ -34,7 +34,7 @@ async function reproducir(clave, inicio = 0, canales = null) {
     if (ocupada) nota("Tu cuenta está en uso: se ve la emisión gratuita oficial");
     return reproducirNativo(clave, inicio, canales, ocupada);
   }
-  if (!(await permitirConexion())) return;                         // ¿la conexión está libre? (pantallas/cuenta.js)
+  if (!(await permitirConexion(clave))) return;                         // ¿la conexión está libre? (pantallas/cuenta.js)
   if (EN_APP) return reproducirNativo(clave, inicio, canales);
   return reproducirWeb(clave, inicio, canales);
 }
@@ -173,6 +173,7 @@ window.alSalirDelReproductor = (clave, pos, dur, terminado, resultado) => {
   const d = rep.datos;
   // Apuntar qué ha funcionado y qué no (para ocultar o marcar lo caído)
   if (resultado) { (resultado.bien || []).forEach(c => Caidos.bien(c)); (resultado.fallos || []).forEach(c => Caidos.fallo(c)); }
+  if (resultado) { const bien = resultado.bien || [], libre = Conexion.yaSabido(300)?.libre !== false; bien.forEach(c => Funciona.bien(c)); if (libre && navigator.onLine) (resultado.fallos || []).filter(c => !bien.includes(c)).forEach(c => Funciona.noVa(c)); }
   if (d && !d.directo && resultado?.bien?.length && resultado.va >= 0) Servidores.apuntar(d.urls?.[resultado.va]);       // de dónde ha venido
   if (!d?.directo && dur > 0) Perfil.guardarProgreso(clave, pos, dur);           // (sin d: la página se ha vuelto a cargar mientras se veía)
   if (Conexion.viendoAqui) Conexion.avisarViendo("");    // (lo gratuito no se apuntó: no hay nada que soltar)

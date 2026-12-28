@@ -13,6 +13,7 @@
 const Conexion = {
   SOLTAR: 300_000,                  // lo que puede tardar el proveedor en soltar una conexión (ms)
   ultimoMio: 0,                     // cuándo dejó de ver algo este aparato (el proveedor tarda en soltarlo)
+  misAperturas: [],                 // cuándo ha abierto algo este aparato en los últimos 5 min: pasando canales deprisa, el proveedor cuenta varias a la vez
   viendoAqui: false,                // este aparato está viendo algo ahora (esa conexión es la suya)
   medido: null, horaMedido: 0,      // lo último preguntado: { estado (del proveedor), casa } y cuándo
 
@@ -25,6 +26,7 @@ const Conexion = {
 
   /** Apuntar en la caja qué se ve en este aparato ("" = nada). La tele lo hace sola desde Android. */
   avisarViendo(que) {
+    if (que && que !== this.queAqui) this.heAbierto();
     this.viendoAqui = !!que;
     this.queAqui = que || "";
     if (!que) { this.ultimoMio = Date.now(); setTimeout(() => this.refrescar(), 8000); }
@@ -35,6 +37,9 @@ const Conexion = {
     clearInterval(this._latido);
     if (que) this._latido = setInterval(() => this.mandarViendo(), 60_000);
   },
+  heAbierto() { const t = Date.now(); this.misAperturas = [...this.misAperturas.filter(x => t - x < this.SOLTAR), t]; },
+  /** Cuántas de las que cuenta el proveedor pueden ser de aquí. */
+  mias() { return Math.max(1, this.misAperturas.filter(x => Date.now() - x < this.SOLTAR && x > this.ultimoCero - 20_000).length); },
   mandarViendo(extra = {}) {
     for (const c of this.cajas())
       pedir(c + "/viendo", { aparato: this.miNombre(), que: this.queAqui, latido: true, ...extra }, 2000).catch(() => {});
@@ -173,14 +178,15 @@ const Conexion = {
    *     sigue diciendo 0, manda él (ese aparato se quedó colgado sin avisar).
    *   · Un uso que nadie de casa explica solo sale si dura más de CONFIRMAR (los proveedores a veces
    *     cuentan una conexión de más un momento: al bajar la lista, al abrir un canal…).
+   *   · Pasando canales deprisa, el proveedor puede contar dos o tres de aquí a la vez: se restan tantas como se hayan abierto (mias).
    */
   calcular({ estado, casa }, confirmar = true) {
     const otros = casa ? casa.length : 0;                     // aparatos de casa viendo algo (sin este)
     const recienMio = this.sinSoltar(this.ultimoMio), recienOtro = this.sinSoltar(this.soltadoEn);
     let enUso = estado.enUso;
-    if (this.viendoAqui) enUso = casa && !otros ? 0 : Math.max(0, enUso - 1);
+    if (this.viendoAqui) enUso = casa && !otros ? 0 : Math.max(0, enUso - this.mias());
     else if (casa && !otros && (recienMio || recienOtro)) enUso = 0;
-    else if (recienMio) enUso = Math.max(0, enUso - 1);      // fuera de casa: lo mío, como mucho una
+    else if (recienMio) enUso = Math.max(0, enUso - this.mias());      // fuera de casa: lo mío, las que haya abierto aquí hace poco
     const colgado = this.ceroDesde && this.casaDesde && this.horaMedido - Math.max(this.ceroDesde, this.casaDesde) > 60_000;
     if (otros && !colgado) enUso = Math.max(enUso, otros);
     // Uso sin explicar (nadie de casa ve nada): solo si se mantiene CONFIRMAR ms seguidos

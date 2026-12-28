@@ -46,9 +46,10 @@ function verConexion() {
 Eventos.escuchar("conexion", c => pintarEstadoCuenta(c));
 
 /** Antes de reproducir: si la conexión está ocupada, preguntar. Devuelve true si se puede seguir. */
-async function permitirConexion() {
+async function permitirConexion(clave = "") {
   if (reproductorAbierto()) return true;                       // ya se está viendo algo aquí (cambio de canal)
   const g = Grabaciones.enCurso();
+  if (g && EN_IPHONE && g.clave === clave) return true;        // el mismo que se graba: se ve con la misma conexión
   if (g) return preguntarConexion(`${ESTE_APARATO[0].toUpperCase() + ESTE_APARATO.slice(1)} está grabando <b>«${esc(g.titulo)}»</b>. Si ves otra cosa, la grabación se parará.`);
   const c = Conexion.yaSabido();                                // lo último medido: sin esperar a nadie
   Conexion.refrescarLuego();                                    // (y se vuelve a medir para la próxima)

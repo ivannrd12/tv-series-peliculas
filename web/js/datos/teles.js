@@ -31,6 +31,16 @@ const Teles = {
   },
   destino: localStorage.getItem("destino") || "",       // "" = este dispositivo; si no, la IP de la tele
   buscando: false, ultimaBusqueda: 0,
+  sinPermiso: false,                                    // iPhone: iOS no deja a la app mirar la red de casa (se activa en los Ajustes del iPhone)
+  /** Una que no se encuentra sola: se escribe su dirección (la dice ella en Ajustes). Devuelve su nombre, o lanza un error si no contesta. */
+  async conDireccion(texto) {
+    const m = /^(?:https?:\/\/)?(\d{1,3}(?:\.\d{1,3}){3})(?::(\d+))?\/?$/.exec(texto.trim());
+    if (!m) throw new Error("Escríbela como 192.168.1.20");
+    const r = await pedir(`http://${m[1]}:${m[2] || 8738}/hola`, null, 4000).catch(e => { if (/^HTTP/.test(e.message)) return {}; throw e; });          // (las versiones anteriores no saben decir quién son, pero contestan)
+    const t = { nombre: r.nombre || m[1], ip: m[1], puerto: +(m[2] || 8738), ...(r.rol === "pc" ? { pc: true } : {}) };
+    this.app = [t, ...this.app.filter(x => x.ip !== t.ip)]; localStorage.setItem("teles", JSON.stringify(this.app)); Eventos.lanzar("teles");
+    return t;
+  },
   /** Una caja guardada no contesta (¿el router le ha cambiado la dirección?): buscarla otra vez, sin insistir. */
   buscarSiToca() { if (this.app.length && Date.now() - this.ultimaBusqueda > 5 * 60_000) this.buscar(); },
   elegida() { return this.lista.find(t => t.ip === this.destino) || null; },
@@ -45,6 +55,7 @@ const Teles = {
   elegir(ip) { this.destino = ip; localStorage.setItem("destino", ip); Eventos.lanzar("teles"); },
 };
 
+window.alFaltarRedLocal = si => { Teles.sinPermiso = !!si; };
 /** Respuesta de la app Android con las teles DLNA encontradas. */
 window.alEncontrarTeles = lista => {
   Teles.buscando = false;
