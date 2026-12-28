@@ -1,0 +1,102 @@
+/* =============================================================================
+   Turno.swift — Cuándo se puede pedir algo al servidor de la cuenta, y qué hacer cuando dice que no.
+
+   Casi todas las cuentas IPTV admiten UNA conexión, y el proveedor bloquea a quien insiste demasiado. Todo lo que abre una
+   conexión de vídeo (ver, grabar, descargar, comprobar) pasa por aquí. Las mismas reglas en escritorio/nativo/turno.js y Turno.java:
+
+     1. No se abre nada hasta que lo anterior está cerrado de verdad, y hasta que el proveedor lo ha soltado: cuánto tarda el tuyo
+        se aprende solo (tarda). Así no hace falta preguntarle una y otra vez.
+     2. Freno: como mucho 12 aperturas en 30 segundos, y si dice que no varias veces seguidas, cada vez se espera más.
+     3. Qué hacer si no abre (siguiente), siempre con pocos intentos:
+          no está (404)        otra dirección; si no hay, se dice
+          dice que no (403…)   si se acaba de cerrar algo, puede que aún lo cuente: se espera y se repite, hasta 10 s. Si no, otra
+                               dirección que no sea lo mismo con la misma cuenta; si no hay, se dice
+          falla o no contesta  otra dirección; si no hay, una vuelta más al cabo de 3 s; si tampoco, se dice
+     4. Si se corta lo que ya se veía: se vuelve a pedir esperando cada vez más (trasCorte), y mientras se ve lo guardado.
+   ============================================================================= */
+import Foundation
+
+/// Lo que ha pasado con una conexión: "no_esta", "rechazada", "servidor", "red", "certificado", "no_es_video", "otra"; y lo que contestó (0: nada).
+typealias Porque = (causa: String, http: Int)
+
+final class Turno {
+    private static let RECIENTE = 15.0                                              // lo que tarda un proveedor normal en soltar lo que se cierra
+    private static let NO: [TimeInterval] = [0.4, 0.6, 1, 1.5, 2.5, 4]
+    private static let CORTES: [TimeInterval] = [0.3, 0.7, 1.5, 3, 5, 5, 8, 8, 10, 15, 15, 20, 30, 30, 30]          // unos tres minutos
+
+    private static var cuentas: [String: Turno] = [:], llaves = NSLock()
+    /// El turno de una cuenta. (La de tu lista es "mia"; una lista o un servidor aparte tienen el suyo.)
+    static func de(_ cuenta: String) -> Turno { llaves.lock(); defer { llaves.unlock() }; if let t = cuentas[cuenta] { return t }; let t = Turno(); cuentas[cuenta] = t; return t }
+    static let mia = de("mia")
+
+    private let llave = NSLock()
+    private var cerrandose = 0, noes = 0, noesTrasCierre = 0, aperturas: [Date] = [], ultimoNo = Date.distantPast, ultimoCierre = Date.distantPast, _tarda = 0.0
+    private func con<T>(_ f: () -> T) -> T { llave.lock(); defer { llave.unlock() }; return f() }
+    var tarda: TimeInterval { con { _tarda } }
+
+    /// Lo que contesta un servidor → causa. Los paneles IPTV usan números propios (509, 551…) cuando no quieren dar el vídeo: no es que estén averiados.
+    static func causa(_ http: Int) -> String {
+        if http == 404 || http == 410 { return "no_esta" }
+        if http == 509 || (512..<520).contains(http) || http > 530 { return "rechazada" }
+        return http >= 500 ? "servidor" : http >= 400 ? "rechazada" : "otra"
+    }
+
+    /// Se empieza a cerrar una conexión (conDatos: el servidor había llegado a aceptarla). Cuando esté cerrada, cerrada().
+    func cerrando(_ conDatos: Bool) { con { cerrandose += 1; if conDatos { ultimoCierre = Date(); noesTrasCierre = 0 } } }
+    func cerrada() { con { cerrandose = max(0, cerrandose - 1) } }
+
+    /// Cuánto hay que esperar para la siguiente apertura.
+    func freno() -> TimeInterval {
+        con {
+            let ya = Date()
+            aperturas.removeAll { ya.timeIntervalSince($0) >= 30 }
+            let muchas = aperturas.count >= 12 ? aperturas[aperturas.count - 12].addingTimeInterval(30).timeIntervalSince(ya) : 0
+            let no = noes >= 4 ? ultimoNo.addingTimeInterval(min(20, pow(2, Double(noes - 3)))).timeIntervalSince(ya) : 0
+            return max(0, muchas, no, noesTrasCierre > 0 ? 0 : ultimoCierre.addingTimeInterval(_tarda).timeIntervalSince(ya))
+        }
+    }
+    /// Esperar turno para abrir. sigue: false = ya no hace falta (entonces no se llama a «ok»). Todo, en esa cola.
+    func paso(en cola: DispatchQueue, _ sigue: @escaping () -> Bool, _ ok: @escaping () -> Void) {
+        let tope = Date().addingTimeInterval(3)                                     // un cierre que no acaba no puede parar lo demás
+        func mirar() {
+            guard sigue() else { return }
+            let otra = con { () -> Bool in if cerrandose > 0 && Date() < tope { return true }; cerrandose = 0; return false }
+            let ms = otra ? 0.02 : freno()
+            if ms > 0 { return cola.asyncAfter(deadline: .now() + min(ms, 0.1)) { mirar() } }
+            con { aperturas.append(Date()) }
+            ok()
+        }
+        cola.async { mirar() }
+    }
+    /// Cuando no quede nada cerrándose.
+    func alCerrarse(_ ok: @escaping () -> Void, tope: Date = Date().addingTimeInterval(3)) {
+        if con({ cerrandose == 0 }) || Date() > tope { return DispatchQueue.main.async(execute: ok) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { self.alCerrarse(ok, tope: tope) }
+    }
+    /// Lo que ha contestado ("" = ha dado el vídeo): con esto se sabe si hay que frenar, y cuánto tarda en soltar.
+    func dicho(_ causa: String) {
+        con {
+            if causa == "rechazada" { noes += 1; noesTrasCierre += 1; ultimoNo = Date(); return }
+            guard causa.isEmpty else { return }
+            let hace = (aperturas.last ?? .distantPast).timeIntervalSince(ultimoCierre)          // lo que ha pasado entre el cierre y la apertura buena
+            if noesTrasCierre > 0 { if hace > 0 && hace < 20 { _tarda = min(10, hace) } } else if hace < _tarda + 0.3 { _tarda *= 0.9 }          // (de vez en cuando, un poco antes: puede que ya no tarde tanto)
+            noes = 0; noesTrasCierre = 0
+        }
+    }
+    /// ¿Se acaba de cerrar algo, aquí o en otro aparato de casa (soltado)? Entonces un «no» puede ser solo que aún lo cuenta.
+    func reciente(_ soltado: Date = .distantPast, margen: TimeInterval = 0) -> Bool { con { Date().timeIntervalSince(max(ultimoCierre, soltado)) < Self.RECIENTE + margen } }
+
+    enum Que: Equatable { case repetir(TimeInterval), otra, vuelta(TimeInterval), dejar }
+    /// No ha abierto por esta dirección. repetidas: cuántas veces se ha repetido ya esta; vuelta: por cuál se va;
+    /// otra: ¿queda otra dirección donde probar?; soltado: cuándo se cerró lo último en otro aparato de casa.
+    func siguiente(_ causa: String, repetidas: Int, vuelta: Int, otra: Bool, soltado: Date) -> Que {
+        if causa == "rechazada", repetidas < Self.NO.count, reciente(soltado, margen: repetidas > 0 ? 10 : 0) { return .repetir(Self.NO[repetidas]) }
+        if otra { return .otra }
+        if (causa == "servidor" || causa == "red") && vuelta < 1 { return .vuelta(3) }
+        return .dejar
+    }
+    /// El servidor dice que no a una conexión que viene detrás de otra nuestra: cuánto esperar para repetir (nil: ya no más).
+    static func trasNo(_ n: Int) -> TimeInterval? { NO.indices.contains(n) ? NO[n] : nil }
+    /// Se ha cortado lo que se veía: cuánto esperar para pedirlo otra vez (nil: ya no más).
+    static func trasCorte(_ n: Int) -> TimeInterval? { CORTES.indices.contains(n) ? CORTES[n] : nil }
+}

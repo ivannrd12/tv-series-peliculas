@@ -11,7 +11,7 @@ final class Descargas: NSObject, URLSessionDownloadDelegate {
     static let shared = Descargas()
     /// clave → {clave, titulo, sub, url, otras, ext, imagen, archivo (nombre), estado (cola | bajando | parada | lista | error), motivo, hecho, total, t, foto, intentos, esperar}
     private var lista: [String: [String: Any]] = [:]
-    private var bajando: String?, tarea: URLSessionDownloadTask?, viendo = false, ultimoGuardado = Date.distantPast
+    private var bajando: String?, tarea: URLSessionDownloadTask?, viendo = false, llega = -1, ultimoGuardado = Date.distantPast
     var alAcabarEnSegundoPlano: (() -> Void)?
     private let archivoLista = Carpetas.datos.appendingPathComponent("descargas.json")
     private lazy var sesion: URLSession = {
@@ -116,7 +116,8 @@ final class Descargas: NSObject, URLSessionDownloadDelegate {
         bajando = nil; tarea = nil
         if t(lista[k] ?? [:], "estado") == "bajando" { poner(k, ["estado": "cola"]) }
         let f = aMedias(k)
-        x.cancel { d in if let d { try? d.write(to: f, options: .atomic) } }
+        Turno.mia.cerrando(llega == x.taskIdentifier)
+        x.cancel { d in if let d { try? d.write(to: f, options: .atomic) }; DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { Turno.mia.cerrada() } }
     }
     private func siguiente() {
         guard bajando == nil, !viendo else { return }
@@ -136,11 +137,12 @@ final class Descargas: NSObject, URLSessionDownloadDelegate {
         x.taskDescription = k
         bajando = k; tarea = x
         poner(k, ["estado": "bajando", "motivo": ""])
-        x.resume()
+        Turno.mia.paso(en: .main, { self.tarea === x }) { x.resume() }
     }
 
     func urlSession(_ s: URLSession, downloadTask x: URLSessionDownloadTask, didWriteData b: Int64, totalBytesWritten hecho: Int64, totalBytesExpectedToWrite total: Int64) {
         guard let k = x.taskDescription, lista[k] != nil, bajando == k else { return }
+        if llega != x.taskIdentifier { llega = x.taskIdentifier; Turno.mia.dicho("") }
         lista[k]!["hecho"] = hecho; if total > 0 { lista[k]!["total"] = total }; lista[k]!["intentos"] = 0
         if total > 0, hecho < 20_000_000, let libre = try? Carpetas.videos.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]).volumeAvailableCapacityForImportantUsage, libre > 0, libre < total - hecho + 200_000_000 {
             bajando = nil; tarea = nil; x.cancel()
@@ -171,12 +173,13 @@ final class Descargas: NSObject, URLSessionDownloadDelegate {
     func urlSession(_ s: URLSession, task x: URLSessionTask, didCompleteWithError e: Error?) {
         guard let k = x.taskDescription else { return }
         let mia = bajando == k && tarea?.taskIdentifier == x.taskIdentifier
-        if mia { bajando = nil; tarea = nil }
+        if mia { bajando = nil; tarea = nil; Turno.mia.cerrando(llega == x.taskIdentifier); Turno.mia.cerrada() }
         guard let d = lista[k] else { return siguiente() }
         if ["lista", "error", "parada"].contains(t(d, "estado")) { return siguiente() }
         if let e, (e as NSError).code == NSURLErrorCancelled { return siguiente() }           // la hemos parado nosotros
         // Cortada: a la cola, esperando un poco más cada vez. Si aún no había bajado nada, en otro servidor de la cuenta
         if let r = (e as NSError?)?.userInfo[NSURLSessionDownloadTaskResumeData] as? Data { try? r.write(to: aMedias(k), options: .atomic) }
+        if let c = d["mal"] as? Int, c >= 400 { Turno.mia.dicho(Turno.causa(c)); lista[k]!["mal"] = nil }
         let n = (d["intentos"] as? Int ?? 0) + 1
         var c: [String: Any] = ["estado": "cola", "intentos": n, "esperar": Date().timeIntervalSince1970 + min(60, 3 * Double(n))]
         if e == nil || ((d["hecho"] as? NSNumber)?.int64Value ?? 0) == 0, var otras = d["otras"] as? [String], !otras.isEmpty { otras.append(t(d, "url")); c["url"] = otras.removeFirst(); c["otras"] = otras }

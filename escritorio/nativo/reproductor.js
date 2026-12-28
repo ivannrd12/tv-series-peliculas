@@ -379,6 +379,7 @@ function otraVez(e) {
   e.recargas = [...e.recargas.filter(t => ya - t < 120_000), ya];
   const ms = f ? (e.recargas.length > 4 ? null : 200) : turno.trasCorte(e.recargas.length - 1);
   if (ms === null) return noSigue(e, { causa: f ? "otra" : "red", http: 0 });
+  if (f && !e.directo) e.inicio += (e.recargas.length - 1) * 4;                    // (si es un trozo del archivo que no se entiende, un poco más adelante)
   e.vistoDesde = 0; e.reconectando = true; e.cortes = (e.cortes || 0) + 1;
   registro.apuntar(`«${e.titulo}» se ha parado: ${f ? "se abre otra vez lo que está llegando" : "se vuelve a pedir"}`);
   if (!f) texto("El servidor ha cortado. Reconectando…", 20_000);
@@ -400,6 +401,7 @@ function noHayManera(e, r, minuto = -1) {
   }
   const fallo = new FalloPeli(r), archivo = !/^https?:/.test(e.urls[0] || ""), error = r.http ? ` (error ${r.http})` : "";
   const t = r.causa === "incompleta" ? `El archivo de tu proveedor está incompleto: acaba en el minuto ${Math.floor(e.pos / 60)}.`
+    : minuto >= 0 && r.causa === "otra" ? `El archivo de tu proveedor está estropeado a partir del minuto ${minuto}.`
     : minuto >= 0 ? `Se ha cortado en el minuto ${minuto} y el servidor no deja seguir${error}.${r.causa === "rechazada" && !e.libre ? " Suele ser porque tu cuenta se está usando en otro aparato." : ""} Se ha guardado por dónde ibas: prueba dentro de un rato.`
     : fallo.texto(!e.libre, archivo);
   if (fallo.delTitulo && !archivo) e.fallos.add(e.clave);

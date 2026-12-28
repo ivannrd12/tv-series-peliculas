@@ -17,7 +17,7 @@ import UserNotifications
 final class Grabadora {
     static let shared = Grabadora()
     private static let ANTES: Double = 60_000, DESPUES: Double = 180_000, MAXIMO: Double = 4 * 3600_000
-    private var actual: Directo?, enCurso = "", hechos = 0, urls: [String] = [], cual = 0, reintentos = 0, reloj: Timer?, alEmpezar: DispatchWorkItem?
+    private var actual: Directo?, enCurso = "", hechos = 0, urls: [String] = [], cual = 0, repetidas = 0, reintentos = 0, reloj: Timer?, alEmpezar: DispatchWorkItem?
     private var ahora: Double { Date().timeIntervalSince1970 * 1000 }
     private static let carpeta: URL = {                                            // (en Documentos: se ven en la app Archivos)
         let d = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("Grabaciones")
@@ -105,7 +105,7 @@ final class Grabadora {
 
     private func grabar(_ g: [String: Any]) {
         guard let id = g["id"] as? String else { return }
-        enCurso = id; urls = (g["urls"] as? [String] ?? []).map(Cuenta.completar); cual = 0; reintentos = 0; hechos = 0
+        enCurso = id; urls = (g["urls"] as? [String] ?? []).map(Cuenta.completar); cual = 0; repetidas = 0; reintentos = 0; hechos = 0
         UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: ["grabar-\(id)"]); UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ["grabar-\(id)"])
         cambiar(id, ["estado": "grabando", "motivo": ""])
         Despierto.shared.poner("grabar", true)
@@ -123,28 +123,32 @@ final class Grabadora {
         guard cual < urls.count, let u = Red.url(urls[cual]) else { return acabar("fallo", "El canal no se pudo abrir") }
         if u.pathExtension.lowercased() == "m3u8" { cual += 1; return conectar(g) }           // (a trozos no se puede copiar tal cual)
         if let r = Reproductor.actual, r.e.usaLaCuenta { Registro.apuntar("Se cierra lo que se veía: toca grabar"); r.salir(); return Reproductor.alSoltarse { if self.enCurso == g["id"] as? String { self.conectar(g) } } }          // la cuenta solo da una conexión
-        let d = Directo(u, ajustes: ["retroceso": false])
-        d.esLista = { [weak self, weak d] in guard let self, let d, self.actual === d else { return }; self.actual = nil; self.cual += 1; d.cerrar { if let g = self.esta { self.conectar(g) } } }
-        d.empezar { [weak self] bien in
+        let d = Directo(u, .mia, ajustes: ["retroceso": false])
+        actual = d; escuchar(d)
+        d.empezar(tope: 12) { [weak self] bien in
             guard let self, self.actual === d else { return }
             if bien { self.copiar(d, g, 0) } else { self.acabar("fallo", "iOS no dejó empezar a grabar") }
         }
-        actual = d
-        alCortarse(d)
     }
-    private func alCortarse(_ d: Directo) {
-        let antes = d.alCortarse
-        d.alCortarse = { [weak self, weak d] in
-            if let antes { return antes() }                                        // (si se está viendo, lo vuelve a pedir el reproductor)
-            guard let self, let d, self.actual === d else { return }
-            self.volverAPedir(d)
+    /// Lo que cuenta la descarga cuando no se está viendo (los cortes los arregla ella sola: Conducto.swift).
+    private func escuchar(_ d: Directo) {
+        let si = { [weak self, weak d] (f: @escaping (Grabadora) -> Void) in if let self, let d, self.actual === d { f(self) } }
+        let otra = { [weak d] (g: Grabadora, t: TimeInterval) in                       // con otra dirección, o la misma dentro de un rato
+            g.actual = nil; d?.callar(); d?.cerrar()
+            let id = g.enCurso
+            DispatchQueue.main.asyncAfter(deadline: .now() + t) { if g.enCurso == id, g.actual == nil, let x = g.esta { g.conectar(x) } }
         }
-    }
-    private func volverAPedir(_ d: Directo) {
-        reintentos += 1
-        if hechos == 0 && reintentos > 2 { actual = nil; cual += 1; reintentos = 0; return d.cerrar { if let g = self.esta { self.conectar(g) } } }
-        if reintentos > 60 { return acabar("cortada", "El servidor dejó de mandar el canal") }
-        DispatchQueue.main.asyncAfter(deadline: .now() + min(10, Double(reintentos))) { if self.actual === d { d.otraVez() } }
+        d.esLista = { si { g in g.cual += 1; otra(g, 0) } }
+        d.noAbre = { p in si { g in
+            switch Turno.mia.siguiente(p.causa, repetidas: g.repetidas, vuelta: 1, otra: g.cual + 1 < g.urls.count, soltado: .distantPast) {
+            case .repetir(let t): g.repetidas += 1; otra(g, t)
+            case .otra: g.cual += 1; g.repetidas = 0; otra(g, 0)
+            default:                                                                // a ver si dentro de un rato: unos tres minutos
+                guard let t = Turno.trasCorte(g.reintentos + 2) else { return g.acabar("fallo", "El canal no se pudo abrir" + (p.http > 0 ? " (error \(p.http))" : "")) }
+                g.reintentos += 1; g.cual = 0; g.repetidas = 0; otra(g, t)
+            }
+        } }
+        d.seRinde = { _ in si { $0.acabar("cortada", "El servidor dejó de mandar el canal") } }
     }
     private func copiar(_ d: Directo, _ g: [String: Any], _ desde: TimeInterval) {
         actual = d
@@ -156,7 +160,6 @@ final class Grabadora {
         let libre = (try? Carpetas.videos.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]).volumeAvailableCapacityForImportantUsage) ?? .max
         d.estadoCopia { [weak self] n, bien in
             guard let self, self.actual === d else { return }
-            if n > self.hechos + 1_000_000 { self.reintentos = 0 }
             self.hechos = n
             if !bien || libre < 300_000_000 { self.acabar("sin espacio", "Se acabó el sitio en el iPhone") }
         }
@@ -182,7 +185,8 @@ final class Grabadora {
     /// Al cerrar el reproductor: ¿esta descarga sigue, porque se está grabando?
     func seQueda(_ d: Directo) -> Bool {
         guard actual === d else { return false }
-        d.alCortarse = nil; alCortarse(d)
+        if d.rendido { acabar("cortada", "El servidor dejó de mandar el canal"); return false }
+        escuchar(d)
         return true
     }
     func grabando(_ clave: String) -> Bool { !enCurso.isEmpty && esta?["clave"] as? String == clave }

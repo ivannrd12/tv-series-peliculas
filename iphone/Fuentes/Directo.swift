@@ -6,23 +6,15 @@
      · volver al directo al momento, sin pedir nada otra vez al proveedor;
      · grabar lo que se ve (y lo que ya se ha visto del programa) con la misma conexión;
      · soltar la conexión al instante al salir, tarde VLC lo que tarde en cerrarse.
-   Si el servidor corta, se vuelve a pedir y se sigue guardando detrás: lo de antes del corte no se pierde.
+   Si el servidor corta, se vuelve a pedir y se sigue guardando detrás: lo de antes del corte no se pierde. (De la conexión se encarga Conducto.swift.)
    ============================================================================= */
 import Foundation
 import Network
 
-final class Directo: NSObject, URLSessionDataDelegate {
+final class Directo: Conducto {
     /// Cada trozo del archivo que rueda. Los viejos se borran cuando sobran.
     private static let TROZO = 6_000_000
-    let real: URL
-    private let cola = DispatchQueue(label: "directo", qos: .userInitiated), carpeta: URL
-    private var sesion: URLSession!, tarea: URLSessionDataTask?, oyente: NWListener?, puerto: UInt16 = 0
-    private var cerrado = false, contestado = false, alSoltar: [() -> Void] = []
-
-    /// Es una lista de trozos (HLS), aunque la dirección no lo diga: tiene que pedirla el reproductor directamente.
-    var esLista: (() -> Void)?
-    /// El servidor ha dicho que no, o ha cortado (en el hilo principal). El que lo usa decide si se pide otra vez.
-    var alCortarse: (() -> Void)?
+    private let carpeta: URL
 
     // Lo guardado: del byte «primero» al «total». El trozo n tiene los bytes [n·TROZO, (n+1)·TROZO)
     private var primero = 0, total = 0, archivos: [Int: FileHandle] = [:]
@@ -31,22 +23,17 @@ final class Directo: NSObject, URLSessionDataDelegate {
     /// Cortes: donde empieza lo de cada conexión nueva (VLC lee hasta ahí y se vuelve a abrir detrás).
     private var cortes: [Int] = [0]
     private var ts = Ts(), bytes = 0, desde = Date()
-    private var minutos = 30.0, retroceso = true
+    private let minutos: Double, retroceso: Bool
 
     private final class Lector { let c: NWConnection; let desde: Int; var pos: Int, mandando = false, muerto = false; init(_ c: NWConnection, _ p: Int) { self.c = c; desde = p; pos = p } }
     private var lectores: [Lector] = []
     private var copia: (h: FileHandle, hechos: Int, fallo: Bool)?
 
-    init(_ u: URL, ajustes a: [String: Any]) {
-        real = u
+    init(_ u: URL, _ t: Turno, ajustes a: [String: Any]) {
         minutos = Double(a["minutos"] as? Int ?? Int(a["minutos"] as? String ?? "") ?? 30); retroceso = a["retroceso"] as? Bool ?? true
         carpeta = FileManager.default.temporaryDirectory.appendingPathComponent("directo-\(UUID().uuidString)")
-        super.init()
+        super.init(u, t, nombre: "directo")
         try? FileManager.default.createDirectory(at: carpeta, withIntermediateDirectories: true)
-        let c = URLSessionConfiguration.ephemeral
-        c.httpMaximumConnectionsPerHost = 1; c.requestCachePolicy = .reloadIgnoringLocalCacheData; c.httpShouldSetCookies = false; c.timeoutIntervalForRequest = 12; c.timeoutIntervalForResource = 7 * 86400
-        let q = OperationQueue(); q.underlyingQueue = cola; q.maxConcurrentOperationCount = 1
-        sesion = URLSession(configuration: c, delegate: self, delegateQueue: q)
     }
     /// Lo que quedara de otra vez (si iOS cerró la app a medias).
     static func limpiar() {
@@ -54,82 +41,29 @@ final class Directo: NSObject, URLSessionDataDelegate {
         for f in (try? FileManager.default.contentsOfDirectory(at: t, includingPropertiesForKeys: nil)) ?? [] where f.lastPathComponent.hasPrefix("directo-") { try? FileManager.default.removeItem(at: f) }
     }
 
-    /// Empieza a descargar y a escuchar a VLC. ok(true) cuando ya se le puede dar una dirección (iOS puede no dejar).
-    func empezar(_ ok: @escaping (Bool) -> Void) {
-        let p = NWParameters.tcp
-        p.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: .any)         // solo desde el propio iPhone
-        var dicho = false
-        let decir = { (b: Bool) in DispatchQueue.main.async { if !dicho { dicho = true; ok(b) } } }
-        guard let o = try? NWListener(using: p) else { return decir(false) }
-        oyente = o
-        o.stateUpdateHandler = { [weak self] s in
-            switch s {
-            case .ready: self?.puerto = o.port?.rawValue ?? 0; decir(true)
-            case .failed, .cancelled: decir(false)
-            default: break
-            }
-        }
-        o.newConnectionHandler = { [weak self] c in guard let self else { return c.cancel() }; c.start(queue: self.cola); self.leerPeticion(c, Data()) }
-        o.start(queue: cola)
-        cola.async { self.pedir() }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { decir(false) }
-    }
-    /// Otra vez, tras un corte: se sigue guardando detrás de lo que hay.
-    func otraVez() { cola.async { self.pedir() } }
-    private func pedir() {
-        guard !cerrado, tarea == nil else { return }
-        contestado = false; ts = Ts(); desdeCuando = nil
-        var q = URLRequest(url: real)
-        q.setValue(Red.AGENTE, forHTTPHeaderField: "User-Agent")
-        q.setValue("identity", forHTTPHeaderField: "Accept-Encoding")
-        let x = sesion.dataTask(with: q)
-        tarea = x; x.resume()
-    }
-
-    /// Cierra todo y borra lo guardado. «luego»: cuando la conexión con el servidor esté cerrada de verdad.
-    func cerrar(_ luego: (() -> Void)? = nil) {
-        cola.async {
-            if let luego { self.alSoltar.append(luego) }
-            if self.cerrado { if self.tarea == nil { self.soltado() }; return }
-            self.cerrado = true
-            self.oyente?.cancel()
-            for l in self.lectores { l.muerto = true; l.c.cancel() }
-            self.lectores = []
-            self.terminarCopia()
-            if let x = self.tarea { x.cancel() } else { self.soltado() }
-        }
-    }
-    private func soltado() {
-        let l = alSoltar; alSoltar = []
-        sesion.invalidateAndCancel()
-        for h in archivos.values { try? h.close() }
-        archivos = [:]
-        try? FileManager.default.removeItem(at: carpeta)
-        l.forEach { DispatchQueue.main.async(execute: $0) }
-    }
-
     // MARK: Lo que llega del servidor
 
-    /// Lo que contestó si no quiso darlo, con la forma de MiraInicio, y cuánto aguantó la última conexión (segundos).
-    private(set) var fallo: [String: Any]?, duro = 0.0
-    /// ¿Ha mandado ya algo del canal?
-    private(set) var llega = false
-    private var desdeCuando: Date?
-
-    func urlSession(_ s: URLSession, dataTask x: URLSessionDataTask, didReceive r: URLResponse, completionHandler ok: @escaping (URLSession.ResponseDisposition) -> Void) {
-        guard x === tarea, !cerrado, let h = r as? HTTPURLResponse else { return ok(.cancel) }
-        let codigo = h.statusCode, tipo = (h.value(forHTTPHeaderField: "Content-Type") ?? "").lowercased()
-        if (200..<300).contains(codigo), ["mpegurl", "dash+xml"].contains(where: { tipo.contains($0) }) || ["m3u8", "mpd"].contains(h.url?.pathExtension.lowercased() ?? "") {
-            ok(.cancel)
-            return DispatchQueue.main.async { self.esLista?() }
-        }
-        if !(200..<300).contains(codigo) { fallo = ["http": codigo, "tipo": tipo, "b64": ""]; return ok(.cancel) }
-        fallo = nil; contestado = true; desdeCuando = Date()
-        ok(.allow)
+    private var prueba = Data()                                                    // lo primero que manda, hasta saber qué es
+    override func alPedir(_ desde: Int?) { ts = Ts(); prueba = Data() }
+    override func haCundido(_ desde: Date?) -> Bool { desde.map { Date().timeIntervalSince($0) > 20 } ?? false }
+    /// Hasta aquí lee VLC; lo que venga será de otra conexión, y se abre aparte.
+    override func hacePedir() -> Bool {
+        if cortes.last != total { cortes.append(total) }
+        for l in lectores { mandar(l) }
+        return true
     }
-    func urlSession(_ s: URLSession, dataTask x: URLSessionDataTask, didReceive d: Data) {
-        guard x === tarea, !cerrado else { return }
-        bytes += d.count; llega = true
+    override func llega(_ d: Data) {
+        var d = d
+        if !visto {
+            prueba.append(d); d = prueba
+            let t = String(decoding: d.prefix(200), as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            if t.hasPrefix("#extm3u"), let e = enlace { return eraLista(e) }
+            if t.hasPrefix("<!doctype") || t.hasPrefix("<html") || t.hasPrefix("<?xml") || t.hasPrefix("{\"") { return noEsVideo() }
+            if d.count < 376 { return }
+            prueba = Data()
+        }
+        buena()
+        bytes += d.count
         if bytes > 40_000_000 { bytes = 0; desde = Date() }
         let ahora = Date().timeIntervalSince1970
         for b in ts.mirar(d, total) { marcas.append((b, ahora)) }
@@ -138,14 +72,13 @@ final class Directo: NSObject, URLSessionDataDelegate {
         if let k = copia, !k.fallo { do { try k.h.write(contentsOf: d); copia!.hechos += d.count } catch { copia!.fallo = true; Registro.apuntar("Grabación: no cabe más en el iPhone") } }
         for l in lectores { mandar(l) }
     }
-    func urlSession(_ s: URLSession, task x: URLSessionTask, didCompleteWithError e: Error?) {
-        guard x === tarea else { return }
-        tarea = nil; duro = desdeCuando.map { Date().timeIntervalSince($0) } ?? 0
-        if cerrado { return soltado() }
-        if !contestado && fallo == nil { fallo = ["error": e.map(MiraInicio.error) ?? "corta"] }
-        if cortes.last != total { cortes.append(total) }                          // hasta aquí lee VLC; lo que venga será de otra conexión
-        for l in lectores { mandar(l) }
-        DispatchQueue.main.async { self.alCortarse?() }
+    override func soltar() {
+        for l in lectores { l.muerto = true; l.c.cancel() }
+        lectores = []
+        terminarCopia()
+        for h in archivos.values { try? h.close() }
+        archivos = [:]
+        try? FileManager.default.removeItem(at: carpeta)
     }
 
     // MARK: El archivo que rueda
@@ -216,22 +149,17 @@ final class Directo: NSObject, URLSessionDataDelegate {
 
     // MARK: VLC pide
 
-    private func leerPeticion(_ c: NWConnection, _ antes: Data) {
-        c.receive(minimumIncompleteLength: 1, maximumLength: 16384) { [weak self] d, _, fin, e in
-            guard let self, !self.cerrado, e == nil, let d else { return c.cancel() }
-            let todo = antes + d
-            guard let r = todo.range(of: Data("\r\n\r\n".utf8)) else { return fin || todo.count > 65536 ? c.cancel() : self.leerPeticion(c, todo) }
-            let linea = String(decoding: todo[..<r.lowerBound], as: UTF8.self).components(separatedBy: "\r\n")[0].split(separator: " ")
-            guard linea.count > 1, let b = Int(linea[1].dropFirst().split(separator: ".").first ?? "") else { return c.cancel() }
-            c.send(content: Data("HTTP/1.1 200 OK\r\nContent-Type: video/mp2t\r\nConnection: close\r\n\r\n".utf8), completion: .contentProcessed { _ in })
-            if linea[0] == "HEAD" { return c.send(content: nil, isComplete: true, completion: .contentProcessed { _ in c.cancel() }) }
-            let l = Lector(c, max(b, self.primero))
-            self.lectores.append(l)
-            self.vigilar(l)
-            // Con lo que hace falta para entender lo que viene (qué pistas hay): sin esto se perdería la primera imagen
-            if b > 0, !self.ts.tablas.isEmpty { c.send(content: self.ts.tablas, completion: .contentProcessed { _ in }) }
-            self.mandar(l)
-        }
+    override func atender(_ c: NWConnection, _ cabecera: String) {
+        let linea = cabecera.components(separatedBy: "\r\n")[0].split(separator: " ")
+        guard linea.count > 1, let b = Int(linea[1].dropFirst().split(separator: ".").first ?? "") else { return c.cancel() }
+        c.send(content: Data("HTTP/1.1 200 OK\r\nContent-Type: video/mp2t\r\nConnection: close\r\n\r\n".utf8), completion: .contentProcessed { _ in })
+        if linea[0] == "HEAD" { return c.send(content: nil, isComplete: true, completion: .contentProcessed { _ in c.cancel() }) }
+        let l = Lector(c, max(b, primero))
+        lectores.append(l)
+        vigilar(l)
+        // Con lo que hace falta para entender lo que viene (qué pistas hay): sin esto se perdería la primera imagen
+        if b > 0, !ts.tablas.isEmpty { c.send(content: ts.tablas, completion: .contentProcessed { _ in }) }
+        mandar(l)
     }
     private func vigilar(_ l: Lector) {
         l.c.receive(minimumIncompleteLength: 1, maximumLength: 4096) { [weak self] _, _, fin, e in

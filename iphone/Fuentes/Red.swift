@@ -125,7 +125,7 @@ final class MiraInicio: NSObject, URLSessionDataDelegate {
     static func mirar(_ url: String, _ bytes: Int, _ ok: @escaping ([String: Any]) -> Void) {
         let t0 = Date()
         var saltos: [[String: Any]] = []
-        func acabar(_ x: [String: Any]) { var x = x; x["saltos"] = saltos; x["ms"] = Int(Date().timeIntervalSince(t0) * 1000); ok(x) }
+        func acabar(_ x: [String: Any]) { Turno.mia.cerrando(x["b64"] != nil); Turno.mia.cerrada(); var x = x; x["saltos"] = saltos; x["ms"] = Int(Date().timeIntervalSince(t0) * 1000); ok(x) }
         func paso(_ u: URL, _ n: Int) {
             let puerto = u.port ?? (u.scheme == "https" ? 443 : 80)
             _ = MiraInicio(u, bytes) { r, e in
@@ -136,6 +136,6 @@ final class MiraInicio: NSObject, URLSessionDataDelegate {
             }
         }
         guard let u = Red.url(url), u.scheme?.hasPrefix("http") == true else { return ok(["saltos": [], "error": "red", "ms": 0]) }
-        paso(u, 1)
+        Turno.mia.paso(en: .global(qos: .userInitiated), { true }) { paso(u, 1) }
     }
 }
