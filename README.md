@@ -8,7 +8,7 @@ grabaciones y datos de fútbol en directo. Funciona sin servidor ni PC encendido
 | Aparato | Descarga | Cómo se instala |
 |---|---|---|
 | 📱 Móvil Android (7 o superior) | `TVSP-x.y-android.apk` | [Instalar en el móvil](docs/INSTALAR.md#móvil-android) |
-| 📱 iPhone (iOS 16.4 o superior) | con AltStore | [Instalar en el iPhone](docs/INSTALAR.md#iphone) |
+| 📱 iPhone (iOS 16.4 o superior) | `TVSP-x.y-iphone.ipa` | [Instalar en el iPhone](docs/INSTALAR.md#iphone) |
 | 📺 Tele con Google TV / Android TV | el mismo `.apk` | [Instalar en la tele](docs/INSTALAR.md#tele-google-tv--android-tv) |
 | 🪟 Windows 10 y 11 (64 bits) | `TVSP-x.y.0-win-x64.exe` | [Instalar en Windows](docs/INSTALAR.md#windows) |
 | 🐧 Linux Mint, Ubuntu, Debian | `TVSP-x.y.0-linux-amd64.deb` | [Instalar en Linux](docs/INSTALAR.md#linux-mint-ubuntu-debian) |
@@ -29,8 +29,9 @@ Todo se descarga de la página **[Releases](../../releases/latest)** (última ve
 - **Directos, películas y series** de tu lista, ordenados por secciones, con carátulas, sinopsis y notas
   (TMDB, con [tu propia clave gratuita](docs/INSTALAR.md#carátulas-y-sinopsis-tu-clave-de-tmdb)).
 - **Guía de programación** (EPG) con buscador de programas y «qué echan ahora».
-- **Partidos de hoy** con escudos, competición y canal; **ficha del partido** (clasificación en directo,
-  racha, alineaciones, qué se juegan) y **avisos de gol sin spoilers** (de ESPN, gratis y sin clave).
+- **Partidos de hoy** con su resultado, escudos y canal; **ficha del partido** (goles, tarjetas, estadísticas, alineaciones, clasificación
+  en directo) y **avisos de gol sin spoilers** (de ESPN, gratis y sin clave).
+- **Recomendaciones** con lo que te gusta y en tu idioma: castellano o latino, elegido una vez.
 - **Seguir viendo**, siguiente episodio automático, idioma de audio y subtítulos a elegir.
 - **Pausa y retroceso en directo** (hasta 30 minutos), cambio de canal sin salir del vídeo y reconexión sola si se corta.
 - **Grabar programas** (justo el programa, sin grabar sin fin) en el móvil y el ordenador.

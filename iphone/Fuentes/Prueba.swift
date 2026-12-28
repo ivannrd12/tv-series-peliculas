@@ -37,6 +37,7 @@ enum Prueba {
         mira("Nativo contesta al momento", (await js("return Nativo.version()")) as? String == Puente.version, await js("return Nativo.version()"))
         mira("la cuenta se guarda y se pone", await bien("Nativo.guardarCuenta('a\"b', 'c/d') && Nativo.hayCuenta() && Nativo.completar('u={U}&p={P}') === 'u=a\\\\\"b&p=c/d'"), await js("return Nativo.completar('u={U}&p={P}')"))
         mira("otra cuenta", await bien("Nativo.guardarCuentaDe('l1', 'ana', 'x') && Nativo.completar('{U:l1}/{P:l1}/{U:l2}') === 'ana/x/{U:l2}'"))
+        mira("se puede buscar con la voz", await bien("HAY_VOZ && !!Nativo.voz"))
         mira("hay sitio", ((await js("return Nativo.espacioLibre()")) as? NSNumber)?.doubleValue ?? 0 > 1000)
         mira("lo que no hay no se ofrece y lo que hay sí", await bien("!HAY_VOZ && !Nativo.actualizar && Grabaciones.disponible() && Nativo.avisosGol && Vigilancia.disponible() && MisVideos.disponible() && HAY_MANDO && HAY_GUARDADO"))
         // Casi todos los proveedores van por http: que iOS no lo prohíba (con el servidor de aquí al lado no se nota)

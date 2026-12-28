@@ -62,5 +62,7 @@ targets:
         # iOS no hace caso de esta y prohíbe todo el http de fuera. En el simulador, con un servidor local, no se nota (iphone/construir.sh lo comprueba).
         NSAppTransportSecurity: { NSAllowsArbitraryLoads: true }
         NSLocalNetworkUsageDescription: Para encontrar tu tele y tu ordenador con Telón y manejarlos desde el iPhone.
+        NSMicrophoneUsageDescription: Para buscar con la voz. Solo se usa mientras ves «Te escucho…».
+        NSSpeechRecognitionUsageDescription: Para entender lo que dices al buscar con la voz.
         NSBonjourServices: ["_tvsp._tcp"]
         CFBundleURLTypes: [{ CFBundleURLName: es.ivan.tvsp, CFBundleURLSchemes: [telon] }]

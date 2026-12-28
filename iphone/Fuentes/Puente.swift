@@ -16,7 +16,7 @@ final class Puente {
         "guardarCuenta", "guardarCuentaDe", "hayCuenta", "completar", "espacioLibre",
         "descargar", "descargas", "descargada", "borrarDescarga", "pausarDescarga",
         "programarGrabacion", "grabaciones", "borrarGrabacion", "pararGrabacion", "elegirCarpeta", "videosDeCarpeta",
-        "programarAvisos", "avisosGol", "vigilarCuenta", "historialCuenta", "borrarHistorialCuenta", "buscarTeles", "abrirAjustesDelMovil", "compartirTexto"]
+        "programarAvisos", "avisosGol", "vigilarCuenta", "historialCuenta", "borrarHistorialCuenta", "buscarTeles", "voz", "abrirAjustesDelMovil", "compartirTexto"]
 
     static let javascript = """
     (() => {
@@ -84,6 +84,7 @@ final class Puente {
         case "abrirAjustesDelMovil": if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) }
         case "programarAvisos": Avisos.shared.programar(Json.lista(t(0)))
         case "buscarTeles": Teles.buscar()
+        case "voz": Voz.escuchar()
         default: Registro.apuntar("La web ha pedido algo que aquí no hay: \(f)")
         }
         return nil

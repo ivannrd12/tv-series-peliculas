@@ -24,11 +24,19 @@ La firma de Android tampoco está aquí (ver «Publicar una versión»).
 
 ## El iPhone (`iphone/`)
 
-El `.ipa` sale **sin firmar**: lo firma AltStore con la cuenta de cada uno. `Info.plist` y el proyecto de Xcode los crea XcodeGen (`project.yml`).
+El `.ipa` sale **sin firmar**: lo firma quien lo instala (iloader, AltStore) con la cuenta de cada uno. `Info.plist` y el proyecto de Xcode los crea XcodeGen (`project.yml`).
 
 - `window.Nativo` contesta al momento usando `prompt()`, lo único de WebKit que espera la respuesta (`PantallaWeb.swift`).
-- Lo que iOS no permite (grabar, goles, vigilar la cuenta, DLNA) **no está en `Puente.FUNCIONES`**: la web lo nota y no lo ofrece. Los textos que
+- Lo que iOS no permite (DLNA, que pide un permiso especial de Apple) **no está en `Puente.FUNCIONES`**: la web lo nota y no lo ofrece. Los textos que
   cambian, con `EN_IPHONE`.
+- **Dos motores**: VLC para tu lista (`Reproductor.swift`) y el de Apple para los HLS gratuitos (`MotorAV.swift`), que son los que VLC no abre bien.
+- **Directo con retroceso** (`Directo.swift`): lo que llega se va guardando en el teléfono y VLC lee de ahí. Así se pausa, se retrocede y se graba con
+  una sola conexión.
+- **Grabar** (`Grabadora.swift`), **goles y vigilancia** (`Vigia.swift`): iOS para las apps que no hacen nada. Mientras hace falta, `Despierto` suena en
+  silencio; el resto del tiempo iOS la despierta cuando quiere (`BGAppRefresh`). Los goles y la vigilancia son `escritorio/nativo/goles.js` y
+  `vigilancia.js`, tal cual, dentro de un `JSContext`.
+- En `NSAppTransportSecurity` solo puede ir `NSAllowsArbitraryLoads`. Con otra clave al lado, iOS no le hace caso y prohíbe todo el `http` de fuera; en el
+  simulador no se nota porque el servidor es local. `construir.sh` lo comprueba.
 - VLC abre una conexión nueva antes de cerrar la anterior al saltar por un vídeo. Todo lo que gasta la cuenta pasa por `Intermediario.swift` (un
   servidor dentro de la app), que usa una sola conexión y la suelta al momento al cerrar.
 - `stop()` de VLC no espera, y si el reproductor se libera en el hilo principal mientras se cierra, la app se congela: siempre con `parar()`,
@@ -103,13 +111,22 @@ equipo tiene el mismo número en todas sus competiciones: `equipos()` las junta 
 ficha del equipo (`pantallas/equipo.js`, `#/equipo/<id>`; estadio, plantilla y resultados: `jugados`, `plantilla`, `infoEquipo`; la foto, `fotoCampo`, de Wikipedia). Los partidos de la guía se emparejan con los de la API por equipos y hora
 (`equipoEnTexto`) → carátula con los dos colores en el canal (`duelo`, comun.js) y en «Partidos de hoy».
 Los partidos del día se guardan de TODAS las competiciones (en corto) y cada perfil filtra las que sigue
-(`c:<id>` en la parte `D`; sin elegir nada, `POR_DEFECTO`). Ficha del partido: `pantallas/partido.js`
+(`c:<id>` en la parte `D`; sin elegir nada, `POR_DEFECTO`). Qué deportes salen en Inicio y Deportes: `DEPORTES_A_ELEGIR` (`d:<deporte>`); en la agenda, todos.
+Los escudos y logos de las ligas grandes van de memoria (`datos/equipos-liga.js`, lo hace `herramientas/equipos.py`; `LOGOS_LIGA`). Ficha del partido: `pantallas/partido.js`
 (`#/partido/<id>`): qué se juegan (`contextoEquipo`), racha, clasificación, enfrentamientos y alineaciones.
-En el reproductor: `datos/vivo.js` (cada minuto, partidos en juego de esa competición, `tablaEnVivo`, goles de
-otros partidos que cambian el puesto/zona de los equipos que ves o de tus favoritos; el resultado del partido
-propio entra con `RETRASO`) y `reproduccion/panel.js` (HTML sencillo → `Nativo.panelPartido`, lo pinta
-`ReproductorActivity`; avisos con `Nativo.avisoPartido`). Cambio de canal dentro del reproductor →
-`MainActivity.ejecutarEnWeb("alCanalReproductor(…)")`.
+
+**Cómo van** (`datos/marcadores.js`, se dibuja en `pantallas/envivo.js`): `Marcadores.pedir(liga)` trae los de hoy de una competición con sus goles, tarjetas,
+parciales y estadísticas, y `detalle(f)` lo grande (cambios, onces, mejores). Cualquier elemento con `data-marcador="<id>"` se pone al día solo cada 15 s
+mientras esté a la vista; ESPN renueva entre 1 y 10 s. Con el ajuste «Resultados» apagado, `Marcadores.de()` no devuelve nada. Los datos `vivo:…` no se
+guardan ni pasan por la caja.
+
+**En el reproductor**: `datos/vivo.js` mira ese partido y los demás de la competición (`tablaEnVivo`, goles de otros que cambian el puesto de los equipos que
+ves o de tus favoritos) y `reproduccion/panel.js` hace la hoja con las mismas piezas que la ficha. Se enseña en `web/panel.html` (con `reproduccion/hoja.js`),
+que cada reproductor pinta a su manera: un `WebView` en Android (`PanelPartido.java`), un `WKWebView` en el iPhone (`HojaPartido.swift`) y, en el ordenador,
+una ventana de Electron que no se ve y cuya imagen se le pasa a mpv (`nativo/hojapartido.js`, `overlay-add`). Al cambiar de canal, `alCanalReproductor(…)`.
+
+**Canales que no van** (`datos/funciona.js`): un partido solo se ofrece en canales que funcionan (`canalesDePartidos`). Se miran 4 KB de cada uno, de uno en uno,
+solo si la cuenta está libre y mientras nadie toca nada; y se apunta el que falla al abrirlo.
 
 **Detectar partidos** (`datos/guia.js`): `canalesGuia` quita las versiones repetidas de un canal comparando nombre *y*
 programación («DAZN 1» y «DAZN 2» son dos). `leerPartido` saca los equipos de un título «DIRECTO …: X - Y · Competición»,
@@ -144,9 +161,18 @@ entra por `partidosDia(slug, dia)`.
 Se corrige al leerla, así que el resto de la app solo mira la marca. De las primeras 36 horas se guarda todo (`epg.canales`); de los 8 días siguientes, solo el deporte
 en directo (`epg.despues`, con `conDespues`).
 
+**Gustos y recomendaciones** (`datos/gustos.js`, `datos/recomendar.js`): el idioma (`i:idioma`) y los géneros (`g:<género>`) van en la parte `D` del perfil.
+`Gustos.vale(i)` dice si algo está en tu idioma: lo usan listas, filas y recomendaciones; la búsqueda, no. Los géneros se dicen siempre con los nombres de
+`GENEROS`, vengan en el idioma que vengan. `Recomendar.filas()` puntúa por géneros, nota, año y un poco de azar del día, sin mandar nada a nadie. Lo que se
+elige (idioma, géneros, deportes, equipos) son `PIEZAS` de `pantallas/gustos.js`, que valen igual en Ajustes y en la bienvenida.
+
+**Canales en su sitio** (`clasificar`, `REGLAS_DEPORTES` en `datos/lista.js`): manda el nombre del canal, no el grupo de la lista. Se repasa al cargar: al
+cambiar una regla no hace falta volver a bajar la lista.
+
 **Las diez de hoy** (`datos/diez.js`): se eligen una vez al día y se guardan con las de los siete anteriores para no repetir.
 
-**Avisos** (`datos/avisos.js`, `pantallas/avisos.js`): `proximos()` junta los partidos de tus equipos (de deportes.js, 7 días), los
+**Avisos** (`datos/avisos.js`, `pantallas/avisos.js`): en dos pantallas, los de equipos (`#/avisos`) y los de programas (`#/avisos/programas`), y en Android con un
+canal de notificación cada uno. `proximos()` junta los partidos de tus equipos (de deportes.js, 7 días), los
 sueltos y los programas de la guía (36 h), y `programar()` se los da al sistema (`Nativo.programarAvisos`) con los `logos` de los dos
 equipos; `Escudos.java` y `escritorio/nativo/escudos.js` los juntan en la imagen de la notificación. Al pulsarla: `alPulsarAviso`.
 
@@ -226,6 +252,8 @@ todo (sin `visibility`), para que las flechas puedan entrar. Con las flechas, `L
 **Listas a trozos** (canales, pelis, guía): se alargan solas al acercarse al final (`estado.vigia`) y, si con ▼ sostenido se llega antes, en ese momento
 (`traerMas`). Del `IntersectionObserver` hay que mirar el último aviso (`e.at(-1)`): en una tele lenta llegan varios juntos. En las muy largas solo se
 mide lo que queda cerca (`LARGAS`), y con la tecla sostenida se da un paso por imagen pintada.
+
+**Avatares** (`nucleo/avatares.js`): dibujos propios en SVG de 100 × 100. Uno nuevo es una línea; si un aparato no lo conoce, enseña la inicial.
 
 **Lo elegido al volver** (`senasDe` / `porSenas`, en `guardarSitio`): se guardan sus señas (`data-clave`, id o sus datos, y cuál es si hay varios) y se
 busca al volver atrás o al repintarse sola la pantalla. Al llegar de nuevas, `elegidoEnRuta` y `restaurarFoco`: por `data-clave`, pero solo entre lo que se puede elegir. La portada de la tele

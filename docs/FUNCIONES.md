@@ -1,7 +1,7 @@
 # Todo lo que puede hacer la app
 
 La interfaz es la misma en todos los aparatos. Lo que solo existe en algunos está marcado:
-📱 móvil Android · 📺 tele (Google TV / Android TV) · 💻 ordenador (Windows y Linux).
+📱 móvil (Android e iPhone) · 📺 tele (Google TV / Android TV) · 💻 ordenador (Windows y Linux).
 
 > La app no incluye contenido: reproduce la lista M3U que le des (de tu proveedor) y las emisiones gratuitas de las cadenas.
 
@@ -12,8 +12,8 @@ La interfaz es la misma en todos los aparatos. Lo que solo existe en algunos est
   del proveedor (formato *player_api* / Xtream): la app saca de ahí la guía, las carátulas y los capítulos.
 - **En la tele y en el ordenador, sin teclear**: la app muestra un **código QR**; lo escaneas con el móvil y le mandas la lista
   desde allí. También puedes mandarla desde otro aparato que ya tenga la app. 📺 💻
-- **Bienvenida** la primera vez, con lo que se puede hacer en cada aparato.
-- **Perfiles** con nombre y **avatar**: cada uno con sus favoritos, vistos, «seguir viendo» y equipos.
+- **Bienvenida** la primera vez: eliges tu idioma, tus géneros y tus equipos, y ves lo que se puede hacer. Se pasa con el dedo.
+- **Perfiles** con nombre y **avatar** (personas, animales, iconos…): cada uno con sus favoritos, vistos, «seguir viendo», equipos y gustos.
 
 ## Los apartados
 
@@ -21,7 +21,7 @@ La interfaz es la misma en todos los aparatos. Lo que solo existe en algunos est
   hoy, lo que echan ahora en tus canales y tus series.
 - **Directo**: canales por temas, con el programa que echan, y la **Guía**.
 - **Deportes**: lo que se juega ahora y hoy, por deportes, tus equipos y los próximos siete días.
-- **Cine y series**: películas, series, géneros, lo nuevo y **las diez de hoy**, distintas cada día.
+- **Cine y series**: recomendaciones, películas, series, géneros, lo nuevo y **las diez de hoy**, distintas cada día.
 - **Buscar**: canales, partidos, equipos, programas, películas y series a la vez. En 📺, con teclado en pantalla o con la voz.
 - **Lo mío** (tu avatar): favoritos, vistos, guardado, avisos, perfiles y ajustes.
 - **El menú se esconde solo** 📺 💻 para dejar más pantalla: sale con ◀ en la tele, y en el ordenador con el ratón en el borde izquierdo
@@ -47,7 +47,9 @@ La interfaz es la misma en todos los aparatos. Lo que solo existe en algunos est
 - **Datos técnicos en pantalla** (velocidad, reserva y reconexiones), si los quieres.
 - **Sonido Dolby/AC‑3** también en móviles que no lo traen. 📱
 - **Buscar** al instante en canales, películas, series y programas de la guía; con la **voz** en 📱 y 📺.
-- **Castellano o latino**: si tu lista trae una película en los dos idiomas, en su ficha se pasa de una a otra.
+- **Tu idioma, una sola vez**: eliges castellano o latino (o los dos) y las listas, las filas y las recomendaciones salen así. Si algo está en los dos,
+  en su ficha se pasa de uno a otro. Al buscar sale todo.
+- **Recomendaciones**: «Para ti», «Porque has visto…», tus géneros y otras ideas, distintas cada día. Se calculan en tu aparato: no se manda a nadie lo que ves.
 - **Si una película no se abre**: se prueba en los demás servidores de tu cuenta, se le pregunta a tu proveedor si la ha cambiado de sitio (y se corrige tu lista) y, si no hay manera, te dice por qué.
 - **Comprobar por qué no se ve** (al fallar una, o en Ajustes → Tu contenido y tu cuenta): mira qué contesta el servidor en esa, en tres latinas y en tres en castellano, y lo resume en una frase. El informe se copia o se comparte sin tu usuario, tu contraseña ni direcciones.
 - **Ficha de cada peli y serie**: imagen de fondo, duración, reparto con fotos y dirección, tráiler, títulos parecidos y favorito.
@@ -73,13 +75,16 @@ La interfaz es la misma en todos los aparatos. Lo que solo existe en algunos est
 - **En Directo → Guía**: por horas en la tele y el ordenador; en el móvil, una línea por canal con lo de ahora y lo siguiente.
 - **Buscar en la guía**: un programa, un equipo o un canal, sin salir de ella: cuándo lo echan y dónde (en la tele, con el teclado en pantalla).
 - **Qué echan ahora y después** en cada canal y **buscador de programas**.
-- **Avisos de programas**: marcas un programa, o escribes su nombre para que te avise siempre que salga (o solo en
+- **Avisos de programas** (en la campana de la Guía o en *Lo mío*): marcas un programa, o escribes su nombre para que te avise siempre que salga (o solo en
   directo), a la hora o unos minutos antes; tocando el aviso se abre el canal. 📱 💻
 
 ## Fútbol y otros deportes (gratis, datos públicos de ESPN, la ACB, la EuroLeague y la guía)
 
 - **Elige tus competiciones y equipos favoritos** en Ajustes: LaLiga, Segunda, Copa, Champions, Europa League,
   Conference, Premier, Serie A, Bundesliga, Ligue 1, copas y selecciones… y también Liga Endesa, Euroliga, EuroCup, NBA, WNBA, NCAA, NFL, NHL y MLB.
+- **Elige qué deportes ves**: de serie salen fútbol, baloncesto y motor; con «Elegir deportes» añades tenis, ciclismo, balonmano, NFL…
+- **Cómo va cada partido**, antes de entrar: el resultado y el minuto en su tarjeta y en su ficha, al día cada 15 segundos. Si prefieres no verlos,
+  *Ajustes → Deportes → Resultados*.
 - **Tus equipos** en Inicio y Deportes: cuándo juega cada uno, contra quién y en qué canal, con su campana de avisos 📱 💻 y un botón para
   añadir más.
 - **Partidos de hoy** con escudos y el canal que los emite, también los de competiciones que no sigues.
@@ -91,12 +96,14 @@ La interfaz es la misma en todos los aparatos. Lo que solo existe en algunos est
 - **Carátulas de partido en los canales**: en la guía y en las secciones ves qué partido echan en cada canal.
 - **Ficha de cada equipo**: el próximo partido, los siguientes, la clasificación de cada competición que sigues, la temporada
   en cifras, goleadores del equipo y de la liga, plantilla y su estadio. Los resultados, solo si los pides.
-- **Ficha del partido**: qué se juega cada equipo, racha, clasificación, enfrentamientos y alineaciones.
-- **Datos del partido mientras lo ves** (botón o tecla I): clasificación en directo y goles de otros partidos
-  que afectan a tus equipos. Respeta los rótulos del canal: no pone marcador encima de la imagen.
+- **Ficha del partido**: goles, tarjetas y cambios, parciales, estadísticas, los mejores, alineaciones sobre el campo, qué se juega cada equipo, racha,
+  clasificación y enfrentamientos.
+- **Solo canales que funcionan**: si uno está caído, el partido no se ofrece ahí.
+- **Datos del partido mientras lo ves** (botón «Partido» o tecla I): goles, estadísticas, alineaciones, clasificación en directo y los demás partidos,
+  por apartados, y un aviso si un gol de otro partido afecta a tus equipos. Respeta los rótulos del canal: no pone marcador encima de la imagen.
 - **Avisos de tus equipos** 📱 💻, con sus escudos: antes de que empiece cada partido (con el canal), los goles, el resultado
-  final y los goles de otros partidos que les cambian el puesto. Eliges cuáles y de qué equipos en *Ajustes → Avisos*, o
-  solo de un partido desde su ficha. Desactivados por defecto.
+  final y los goles de otros partidos que les cambian el puesto. Van aparte de los de programas. Eliges cuáles y de qué equipos
+  en *Lo mío → Avisos de equipos*, o solo de un partido desde su ficha. Desactivados por defecto.
 - **Sin spoilers**: nunca avisa de los goles del partido que estás viendo, en ese aparato ni en otro de casa.
 
 ## Grabar y descargar
@@ -138,19 +145,23 @@ Todo junto en **Lo mío → Guardado**. 📱 💻
 
 ## Diferencias entre aparatos
 
-| Función | 📱 Móvil | 📺 Tele | 💻 Ordenador |
-|---|:-:|:-:|:-:|
-| Ver directos, pelis y series, guía, deportes | ✓ | ✓ | ✓ |
-| Actualizar desde la app | ✓ | ✓ | ✓ |
-| Tus vídeos (una carpeta) | ✓ | — | ✓ |
-| Grabar programas | ✓ | — (para no llenarla) | ✓ |
-| Descargas | ✓ | — | ✓ |
-| Avisos de equipos y programas | ✓ | — (no molesta en la tele) | ✓ |
-| Enviar a otra tele / DLNA | ✓ | — | ✓ |
-| Recibir lo que mandas desde el móvil | — | ✓ | ✓ |
-| Manejarlo con el móvil como mando | — | ✓ | ✓ |
-| Buscar con la voz | ✓ | ✓ | — (no hay reconocimiento de voz gratuito) |
-| Aviso si usan tu cuenta | ✓ | — | ✓ |
-| Diagnóstico de cortes | ✓ | ✓ | ✓ |
-| Ventana flotante mientras usas otra cosa | ✓ | — | ✓ (el vídeo es una ventana aparte) |
-| Pausa y retroceso del directo | ✓ | ✓ | ✓ (en memoria: como mucho un cuarto de la del equipo) |
+| Función | Android | iPhone | Tele | Ordenador |
+|---|:-:|:-:|:-:|:-:|
+| Ver directos, pelis y series, guía, deportes | ✓ | ✓ | ✓ | ✓ |
+| Pausa y retroceso del directo | ✓ | ✓ | ✓ | ✓ (en memoria: como mucho un cuarto de la del equipo) |
+| Datos del partido mientras lo ves | ✓ | ✓ | ✓ | ✓ |
+| Actualizar desde la app | ✓ | — (por cable, o con AltStore) | ✓ | ✓ |
+| Tus vídeos (una carpeta) | ✓ | ✓ | — | ✓ |
+| Grabar lo que se está emitiendo | ✓ | ✓ | — (para no llenarla) | ✓ |
+| Grabar a una hora | ✓ | con la app abierta, o tocando el aviso | — | ✓ |
+| Descargas | ✓ | ✓ | — | ✓ |
+| Avisos de equipos y programas | ✓ | ✓ | — (no molesta en la tele) | ✓ |
+| Goles y resultados al momento | ✓ | con la app abierta o el móvil bloqueado; si no, cuando iOS lo permite | — | ✓ |
+| Enviar a otra tele con Telón | ✓ | ✓ | — | ✓ |
+| Enviar por DLNA a una tele sin Telón | ✓ | — (pide un permiso especial de Apple) | — | ✓ |
+| Recibir lo que mandas desde el móvil | — | — | ✓ | ✓ |
+| Ser el mando de la tele y del ordenador | ✓ | ✓ | — | — |
+| Buscar con la voz | ✓ | ✓ | ✓ | — (no hay reconocimiento de voz gratuito) |
+| Aviso si usan tu cuenta | ✓ | ✓ (en segundo plano, cuando iOS lo permite) | — | ✓ |
+| Diagnóstico de cortes | ✓ | ✓ | ✓ | ✓ |
+| Ventana flotante mientras usas otra cosa | ✓ | en los canales gratis | — | ✓ (el vídeo es una ventana aparte) |

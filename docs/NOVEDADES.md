@@ -1,5 +1,43 @@
 # Novedades
 
+## 3.26 — Cómo van los partidos, tus gustos y un iPhone completo
+
+- **El resultado, antes de entrar**: en las tarjetas y en la ficha ves cómo va cada partido y el minuto, al día cada 15 segundos.
+- **Goles, tarjetas, cambios, parciales y estadísticas** en la ficha del partido y mientras lo ves, en fútbol y en los demás deportes con datos.
+- **Alineaciones sobre el campo**, y también los titulares de la NBA.
+- **Datos del partido** con el aspecto de la app y por apartados. En el móvil, con su propio botón en el vídeo.
+- **Tu idioma, una sola vez**: eliges castellano o latino y todo sale así. Dentro de cada película o serie se puede cambiar.
+- **Recomendaciones** en Inicio y en Cine y series, con tus géneros favoritos y lo que vas viendo.
+- **Deportes**: salen fútbol, baloncesto y motor. Con «Elegir deportes» añades los que quieras.
+- **Avisos separados**: los de tus equipos por un lado y los de programas por otro.
+- **Bienvenida** que se pasa con el dedo, y donde eliges idioma, géneros y equipos.
+- **Avatares** nuevos: personas, animales y algún bicho.
+
+**En el iPhone**
+
+- **Las películas y series ya se ven.** En la 3.25, iOS bloqueaba todas las que llegaban por http.
+- **Canales gratis** (La 1, La 2, laSexta…): se ven con el reproductor de Apple, que entiende sus emisiones.
+- **Retroceder en directo**, **grabar programas**, **goles y resultados** de tus equipos, **vigilar la cuenta**, **tus vídeos** y **buscar con la voz**.
+- **La conexión se suelta al salir** de un canal, y pasar canales deprisa ya no los bloquea.
+- **La línea de tiempo** del directo acaba a la derecha, que es el ahora.
+- **El teclado** ya no tapa lo que escribes, y el **mando** encuentra el ordenador o te dice qué permiso falta.
+
+**Detalles**
+
+Si no quieres ver resultados, se ocultan todos en *Ajustes → Deportes → Resultados*. Los goles del partido que estás viendo no se avisan nunca.
+
+Un partido solo se ofrece en canales que funcionan. Si tu cuenta está libre, la app los mira antes, de uno en uno; si no, los aparta al ver que fallan.
+
+Las repeticiones y los torneos infantiles con nombres de equipos grandes ya no salen como partidos. Los escudos y los logos de las competiciones
+van dentro de la app: no falta ninguno de la Premier ni de las demás ligas grandes.
+
+Los canales de DAZN LaLiga ya no se cuelan en Hypermotion, y en Géneros no se mezclan idiomas ni alfabetos.
+
+Las filas, también «Las diez de hoy», se mueven solo hacia los lados.
+
+En el iPhone, iOS pone tres límites: con Telón cerrado del todo no se graba ni llegan los goles al momento, no se buscan teles sin Telón (DLNA)
+y, con una cuenta gratuita de Apple, hay que renovar la app cada 7 días.
+
 ## 3.25 — Telón en el iPhone
 
 - **App para iPhone** (iOS 16.4 o superior): la misma interfaz, con el motor de vídeo de VLC. Se instala con AltStore, gratis.
