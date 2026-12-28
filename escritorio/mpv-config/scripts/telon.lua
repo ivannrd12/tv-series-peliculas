@@ -9,7 +9,8 @@
 
   nativo/reproductor.js le manda los datos con script-message-to telon:
     datos {json}   qué se está viendo       canal {json}   enseñar el faldón
-    aviso texto ms un aviso (sin texto: quitarlo)
+    aviso texto ms un aviso (sin texto: quitarlo)      hoja si|no   los datos del partido están puestos a la derecha (hojapartido.js):
+                   los clics de ese lado y ◀ ▶ son suyos
   Lo que pulsan los botones vuelve como «script-message tvsp …», igual que las teclas (input.conf).
   Se dibuja en ASS sobre una pantalla que mide siempre 720 de alto. Solo se repinta si algo cambia.
 =========================================================================== ]]
@@ -26,6 +27,9 @@ local prop = { pos = 0, dur = 0, pausa = false, vol = 100, mudo = false, complet
 local raton = { x = -1, y = -1, dentro = false }
 local visto, alfa, faldon, aviso = 0, 0, 0, nil                     -- hasta cuándo se enseñan (hora de mp.get_time)
 local arrastra, arrastra_x, arrastra_w, zonas = nil, 0, 1, {}
+local hoja, TODO = false, 1280                                      -- ¿están puestos los datos del partido? · el ancho con ellos
+--- Lo que ocupan a la derecha (las mismas cuentas que medidas() en hojapartido.js), en nuestra escala.
+local function hojaAncho(w, h) return hoja and math.min(430 * math.max(.8, math.min(3, h / 900)), w * .55) * ALTO / h or 0 end
 local capa, antes, medida = mp.create_osd_overlay("ass-events"), nil, 0
 capa.z = 2
 
@@ -157,7 +161,7 @@ local function controles(op)
   boton("audio", d, by, 31, "Audio", function() mp.commandv("cycle", "audio") end, op); d = d - 56
   if datos.partido then boton("deportes", d, by, 31, "Datos del partido", function() tvsp("panel") end, op); d = d - 56 end
   if datos.sig then boton("siguiente", d, by, 31, "Siguiente capítulo", function() tvsp("siguiente") end, op); d = d - 56 end
-  if datos.directo and (datos.canales or 0) > 1 then
+  if datos.directo and (datos.canales or 0) > 1 and ANCHO > 1000 then
     boton("flecha_abajo", d, by, 26, "Canal anterior", function() tvsp("canal", "-1") end, op); d = d - 48
     boton("flecha_arriba", d, by, 26, "Canal siguiente", function() tvsp("canal", "1") end, op)
   end
@@ -210,7 +214,8 @@ local function pintar()
   local t = mp.get_time()
   local w, h = mp.get_osd_size()
   if not w or w < 2 then return end
-  ANCHO = ALTO * w / h
+  TODO = ALTO * w / h
+  ANCHO = TODO - hojaAncho(w, h)                                    -- los controles, en el sitio que queda
   ev, zonas = {}, {}
   local ver = (t < visto or prop.pausa or arrastra) and not prop.quieto
   local meta = ver and 1 or 0
@@ -232,9 +237,9 @@ local function pintar()
     caja(ANCHO / 2 - ancho / 2, y0, ancho, 24 + #lineas * 27, NEGRO, .84, 8)
     for i, l in ipairs(lineas) do texto(ANCHO / 2, y0 + 12 + (i - .5) * 27, l, 22, { an = 5 }) end
   end
-  capa.res_x, capa.res_y, capa.data = ANCHO, ALTO, table.concat(ev, "\n")
-  if capa.data == antes and medida == ANCHO then return end
-  antes, medida = capa.data, ANCHO
+  capa.res_x, capa.res_y, capa.data = TODO, ALTO, table.concat(ev, "\n")
+  if capa.data == antes and medida == TODO then return end
+  antes, medida = capa.data, TODO
   if capa.data == "" then capa:remove() else capa:update() end
 end
 
@@ -277,6 +282,7 @@ local ultimo = 0
 mp.add_forced_key_binding("mbtn_left", "telon-clic", function(e)
   if e.event == "down" or e.event == "press" then
     mirarRaton()
+    if hoja and raton.x >= ANCHO then return tvsp("clic", string.format("%.4f,%.4f", (raton.x - ANCHO) / (TODO - ANCHO), raton.y / ALTO)) end
     local z = enZona()
     if z and z[6] then arrastra = z[6]; arrastra_x, arrastra_w = z[7], z[8]; arrastrar(); return ya() end
     if z and z[5] then z[5](); visto = mp.get_time() + OCULTAR; return ya() end
@@ -323,6 +329,13 @@ mp.register_script_message("datos", function(j)
   ya()
 end)
 mp.register_script_message("partido", function(si) datos.partido = si == "si"; ya() end)
+mp.register_script_message("hoja", function(si)
+  hoja = si == "si"
+  for tecla, a in pairs({ LEFT = "izq", RIGHT = "der" }) do
+    if hoja then mp.add_forced_key_binding(tecla, "telon-hoja-" .. a, function() tvsp("pestana", a) end) else mp.remove_key_binding("telon-hoja-" .. a) end
+  end
+  visto = 0; ya()
+end)
 mp.register_script_message("canal", function() faldon = mp.get_time() + 4.5; ya() end)
 mp.register_script_message("controles", function() visto = mp.get_time() + 3; ya() end)
 mp.register_script_message("quieto", function(si) prop.quieto = si == "si"; ya() end)

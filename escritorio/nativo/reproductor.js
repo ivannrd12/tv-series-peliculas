@@ -26,6 +26,7 @@ const almacen = require("./almacen");
 const diagnostico = require("./diagnostico");
 const { AGENTE } = require("./red");
 const { FalloPeli } = require("./fallopeli");
+const hoja = require("./hojapartido");
 
 const WIN = process.platform === "win32";
 
@@ -47,7 +48,7 @@ let estado = null;            // lo que se está viendo (ver abrir())
 let cerrandose = false;       // se le ha dicho a mpv que se cierre (tarda un momento)
 let porAbrir = null;          // lo que se ha pedido abrir mientras mpv se cerraba
 let saliendoDeLaApp = false, alTerminar = [];
-let panel = null;             // lo que hay en el panel de la derecha: { tipo: "partido" | "ayuda" | "diagnostico", lineas, desde }
+let panel = null;             // lo que hay en el panel de la derecha: { tipo: "partido" } (hojapartido.js) o { tipo: "ayuda" | "diagnostico", lineas, desde }
 let numero = "", tNumero = null, tAviso = null;
 let osd = { w: 1280, h: 720 };
 let alFaltarMpv = () => {}, notificar = () => {};
@@ -230,7 +231,7 @@ function evento(m) {
   if (!e) return;
   if (m.event === "property-change") {
     if (m.name === "volume" && typeof m.data === "number") return recordarVolumen(m.data);
-    if (m.name === "osd-dimensions" && m.data && m.data.w > 0 && m.data.h > 0) { osd = m.data; if (panel) pintarPanel(); return; }
+    if (m.name === "osd-dimensions" && m.data && m.data.w > 0 && m.data.h > 0) { osd = m.data; if (hoja.abierto()) hoja.medir(osd); else if (panel) pintarPanel(); return; }
     if (e.entrada === null || typeof m.data !== "number") return;
     if (m.name === "time-pos") { e.pos = m.data; apuntarSitioDeVezEnCuando(e); }
     if (m.name === "duration") e.dur = m.data;
@@ -369,6 +370,13 @@ function tecla(accion, valor) {
   const e = estado;
   if (accion === "listo") { if (!conTelon) { conTelon = true; decirDatos(); if (e && e.directo && !e.vistoDesde) telon("canal"); } return; }
   if (!e) return;
+  if (panel && panel.tipo === "partido") {
+    const [x, y] = String(valor || "").split(",").map(Number);
+    if (accion === "canal") return hoja.tecla(Number(valor) > 0 ? "arriba" : "abajo");
+    if (accion === "rueda") return hoja.rueda(-Number(valor));
+    if (accion === "pestana") return hoja.tecla(valor).then(r => { if (r === "fuera") quitarPanel(); });
+    if (accion === "clic") return hoja.clic(x, y);
+  }
   if (panel && (accion === "canal" || accion === "rueda")) return moverPanel(accion === "rueda" ? -Number(valor) * 2 : -Number(valor) * 6);
   switch (accion) {
     case "rueda": mpv("add", "volume", Number(valor) * 2); break;
@@ -398,21 +406,21 @@ function tecla(accion, valor) {
 }
 
 // ---------------------------------------------------------------- el panel de la derecha
-// «Datos del partido» (la web prepara un HTML sencillo: reproduccion/panel.js), la ayuda de teclas y
-// «¿Por qué se corta?». Se pasa al formato de rótulos de mpv (ASS), línea a línea, sobre una franja
+// «Datos del partido» es una página de la app dibujada encima del vídeo (hojapartido.js; lo que enseña lo prepara
+// reproduccion/panel.js). La ayuda de teclas y «¿Por qué se corta?» son texto: se pasa al formato de rótulos de mpv (ASS), línea a línea, sobre una franja
 // oscura a la derecha; si no cabe, se mueve con ▲ ▼ o la rueda.
 
 const ALTO = 720, ANCHO = 430, LINEA = 25, CARACTERES = 44;      // en "píxeles" de rótulo: la pantalla mide siempre 720 de alto
 const VISIBLES = Math.floor((ALTO - 70) / LINEA);
 const MONO = WIN ? "Consolas" : "Monospace";                      // (en Windows no hay ninguna que se llame Monospace)
 
-const paneles = new Map();       // clave del canal → HTML ("" = sin partido)
+const paneles = new Map();       // clave del canal → HTML de los datos del partido ("" = sin partido)
 
 function panelPartido(clave, html) {
   if (!html) paneles.delete(clave);
   else { paneles.set(clave, html); if (paneles.size > 40) paneles.delete(paneles.keys().next().value); }
   if (estado && clave === estado.clave) telon("partido", html ? "si" : "no");
-  if (estado && clave === estado.clave && panel && panel.tipo === "partido") html ? ponerPanel() : quitarPanel();
+  if (estado && clave === estado.clave && panel && panel.tipo === "partido") html ? hoja.poner(html) : quitarPanel();
 }
 
 const sinEntidades = t => t.replace(/&nbsp;/g, "\u00a0").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, "&");
@@ -454,6 +462,7 @@ function lineasAss(html, ancho = CARACTERES) {
 }
 
 function abrirPanel(tipo, html) {
+  if (panel && panel.tipo === "partido") quitarPanel();
   const desde = panel && panel.tipo === tipo ? panel.desde : 0;           // se está actualizando: seguir donde estaba
   panel = { tipo, lineas: lineasAss(html), desde };
   pintarPanel();
@@ -461,7 +470,10 @@ function abrirPanel(tipo, html) {
 function ponerPanel() {
   const html = estado && paneles.get(estado.clave);
   if (!html) { texto(estado && estado.directo ? "Este canal no tiene datos de partido" : "Solo en canales con un partido"); return; }
-  abrirPanel("partido", html);
+  quitarPanel();
+  panel = { tipo: "partido" };
+  telon("hoja", "si");
+  hoja.abrir(html, osd, mpv, quitarPanel);
 }
 function moverPanel(n) { if (panel) { panel.desde += n; pintarPanel(); } }
 function pintarPanel() {
@@ -476,7 +488,11 @@ function pintarPanel() {
   ev.push(`{\\an7\\pos(${x + 20},${ALTO - 34})\\q2\\bord0\\shad0\\fs15\\1c&HA69FA0&}${pie}`);
   mandar({ name: "osd-overlay", id: 1, format: "ass-events", data: ev.join("\n"), res_x: ancho, res_y: ALTO, z: 10 });
 }
-function quitarPanel() { if (panel) mandar({ name: "osd-overlay", id: 1, format: "none", data: "" }); panel = null; }
+function quitarPanel() {
+  if (panel && panel.tipo === "partido") { panel = null; hoja.cerrar(); telon("hoja", "no"); return; }
+  if (panel) mandar({ name: "osd-overlay", id: 1, format: "none", data: "" });
+  panel = null;
+}
 
 const t = (k, q) => `<tt><font color="#ffcc66">${k.padEnd(9, "\u00a0")}</font></tt> ${q}<br>`;
 const AYUDA = "<b>Teclas</b><br><br>"
@@ -517,6 +533,7 @@ function terminar() {
   const e = estado, otra = porAbrir;
   if (e) clearTimeout(e.reintento);
   if (otra) guardarSitio();
+  hoja.cerrar();
   proceso = null; tubo = null; conTelon = false; buffer = ""; panel = null; cerrandose = false; porAbrir = null; estado = null;
   if (otra) return abrir(otra);                             // se pidió otra cosa mientras se cerraba
   alCerrarse();

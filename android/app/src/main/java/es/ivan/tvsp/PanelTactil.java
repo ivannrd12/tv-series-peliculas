@@ -39,6 +39,7 @@ public class PanelTactil {
         void ajustes();
         void ventanaFlotante();
         void siguiente();                 // el capítulo que viene
+        void partido();                   // los datos del partido que se ve
     }
 
     private static final long OCULTAR = 3500;
@@ -51,6 +52,7 @@ public class PanelTactil {
     private final View desbloquear;           // único botón visible con el candado puesto
     private final ImageButton playPausa;
     private final TextView titulo, sub, tiempo, duracion, directo;
+    private final TextView partido;            // «Partido»: solo en los canales que dan uno
     private final LinearLayout centro, pulso;  // los tres botones · el destello del doble toque
     private final TextView globo, pulsoTexto;  // a qué momento se va al arrastrar · cuánto se ha saltado
     private final ImageView pulsoIcono;
@@ -134,6 +136,9 @@ public class PanelTactil {
         directo.setPadding(dp(12), dp(7), dp(12), dp(7));
         directo.setOnClickListener(v -> { acc.irAlDirecto(); mostrar(); });
         if (esDirecto) acciones.addView(directo, margen(dp(6)));
+        partido = conNombre(R.drawable.ic_balon, "Partido", v -> acc.partido());
+        partido.setVisibility(View.GONE);
+        if (esDirecto) acciones.addView(partido);
         if (haySiguiente) acciones.addView(conNombre(R.drawable.ic_siguiente, "Siguiente capítulo", v -> acc.siguiente()));
         acciones.addView(new View(act), new LinearLayout.LayoutParams(0, 1, 1));
         acciones.addView(conNombre(R.drawable.ic_ajustes, "Audio y más", v -> acc.ajustes()));
@@ -245,6 +250,8 @@ public class PanelTactil {
         sub.setText(abajo);
         sub.setVisibility(abajo == null || abajo.isEmpty() ? View.GONE : View.VISIBLE);
     }
+
+    void ponerPartido(boolean si) { partido.setVisibility(si ? View.VISIBLE : View.GONE); }
 
     public void ponerReproduciendo(boolean si) {
         playPausa.setImageResource(si ? R.drawable.ic_pausa : R.drawable.ic_play);

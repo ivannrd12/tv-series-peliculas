@@ -140,8 +140,9 @@ async function pruebaReproductor() {
   r.cambia_de_canal = !!e && e.clave === "c2" && e.bien.has("c2");
   r.avisa_a_la_web = (await ventana.webContents.executeJavaScript("__canales")).join() === "c2";
   nativo.llamar("panelPartido", ["c2", "<b>Barça – Madrid</b><br><font color=\"#ffcc66\">Qué se juegan</font>", "1001"]);
-  rep._pulsar("i"); await espera(800);
-  r.panel = rep.panelVisible();
+  rep._pulsar("i"); await espera(2500);
+  const hoja = require("./nativo/hojapartido");
+  r.panel = rep.panelVisible() && hoja.abierto() && String(await hoja._js("document.body.innerText")).includes("Barça");
   rep._pulsar("ESC"); await espera(500);
   r.panel_se_cierra = !rep.panelVisible();
   await mando("anterior"); await espera(2500);

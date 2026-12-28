@@ -269,7 +269,7 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
         if (!enTele) {
             panel = new PanelTactil(this, raiz, directo, !teles.isEmpty(),
                     Build.VERSION.SDK_INT >= 26, !sig.isEmpty(), this);
-            ponerTituloPanel();
+            ponerTituloPanel(); ponerBotonPartido();
         }
         if (!sig.isEmpty()) tarjetaSiguiente = new Siguiente(this, raiz, sig, enTele, this::siguiente);
     }
@@ -401,7 +401,7 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
         pantallaCompleta();
         GestureDetector gestos = new GestureDetector(this, new GestureDetector.SimpleOnGestureListener() {
             @Override public boolean onDown(MotionEvent e) { return true; }
-            @Override public boolean onSingleTapConfirmed(MotionEvent e) { panel.tocar(); return true; }
+            @Override public boolean onSingleTapConfirmed(MotionEvent e) { if (panelAbierto()) cerrarPanelPartido(); else panel.tocar(); return true; }
             @Override public boolean onDoubleTap(MotionEvent e) {          // doble toque: 10 s
                 if (panel.bloqueado()) return true;
                 long ms = e.getX() < vista.getWidth() / 2f ? -SALTO : SALTO;
@@ -1014,7 +1014,7 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
         List<String> ops = new ArrayList<>();
         List<Integer> ics = new ArrayList<>();
         List<Runnable> hacer = new ArrayList<>();
-        if (hayPanelPartido()) { ops.add("Datos del partido"); ics.add(R.drawable.ic_balon); hacer.add(this::abrirPanelPartido); }
+        if (enTele && hayPanelPartido()) { ops.add("Datos del partido"); ics.add(R.drawable.ic_balon); hacer.add(this::abrirPanelPartido); }
         if (conAnterior) { ops.add("Canal anterior: " + canales.get(canalPrevio).nombre); ics.add(R.drawable.ic_anterior); hacer.add(this::canalAnterior); }
         ops.add("Audio"); ics.add(R.drawable.ic_audio); hacer.add(() -> elegirPista(C.TRACK_TYPE_AUDIO));
         ops.add("Subtítulos"); ics.add(R.drawable.ic_subtitulos); hacer.add(() -> elegirPista(C.TRACK_TYPE_TEXT));
@@ -1028,17 +1028,16 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
     }
 
     // ---------------- Datos del partido (fútbol) ----------------
-    // El contenido lo prepara la web (reproduccion/panel.js) y llega por MainActivity:
-    // aquí solo se pinta, a la derecha, encima del vídeo.
+    // El contenido lo prepara la web (reproduccion/panel.js) y llega por MainActivity; se ve en PanelPartido.
 
-    /** Último panel de cada canal: clave → HTML sencillo ("" = ese canal no tiene partido). */
+    /** Último panel de cada canal: clave → HTML ("" = ese canal no tiene partido). */
     private static final java.util.Map<String, String> PANELES = new java.util.HashMap<>();
     /** El reproductor abierto (para que la web le pase datos), o null. */
     private static ReproductorActivity actual;
     /** ¿Hay un vídeo puesto? (también en la ventana flotante) */
     static boolean abierto() { ReproductorActivity r = actual; return r != null && !r.isFinishing(); }
-    private android.widget.ScrollView panelPartido;
-    private TextView panelTexto, avisoGol;
+    private PanelPartido panelPartido;
+    private TextView avisoGol;
     private String canalAvisadoWeb = "";
 
     /** Partido (id de ESPN) del canal que se ve ahora, o 0. Lo usan Goles (no avisar de él) y la caja. */
@@ -1051,8 +1050,7 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
             partidoActual = html.isEmpty() ? 0 : partido;
             if (r.enTele) ReceptorService.marcarPartido(ReceptorService.nombreTele(r), partidoActual);
         }
-        if (r != null) r.runOnUiThread(() -> { if (clave.equals(r.clave) && r.panelPartido != null
-                && r.panelPartido.getVisibility() == View.VISIBLE) r.pintarPanel(html); });
+        if (r != null) r.runOnUiThread(() -> { if (!clave.equals(r.clave)) return; r.panelPartido.poner(html); r.ponerBotonPartido(); });
     }
 
     static void avisoPartido(String texto) {
@@ -1066,44 +1064,23 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
     }
 
     private void construirPanelPartido(FrameLayout raiz) {
-        float dp = getResources().getDisplayMetrics().density;
-        panelTexto = new TextView(this);
-        panelTexto.setTextColor(Color.WHITE);
-        panelTexto.setTypeface(Letra.texto(this));
-        panelTexto.setTextSize(TypedValue.COMPLEX_UNIT_SP, enTele ? 15 : 14);
-        panelTexto.setLineSpacing(0, 1.15f);
-        int p = (int) (18 * dp);
-        panelTexto.setPadding(p, p, p, p);
-        panelPartido = new android.widget.ScrollView(this);
-        panelPartido.setBackgroundColor(0xF2100E12);
-        panelPartido.addView(panelTexto);
-        panelPartido.setVisibility(View.GONE);
-        panelPartido.setFocusable(true);
-        int ancho = (int) Math.min(getResources().getDisplayMetrics().widthPixels * 0.9f, (enTele ? 520 : 420) * dp);
-        raiz.addView(panelPartido, new FrameLayout.LayoutParams(ancho, -1, Gravity.END));
-        if (!enTele) panelTexto.setOnClickListener(v -> cerrarPanelPartido());     // tocar: cerrar
-
+        panelPartido = new PanelPartido(this, raiz, enTele);
         avisoGol = texto(16, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
-        avisoGol.setMaxWidth((int) (560 * dp));
+        avisoGol.setMaxWidth((int) (560 * getResources().getDisplayMetrics().density));
         raiz.addView(avisoGol, (FrameLayout.LayoutParams) avisoGol.getTag());
-    }
-
-    private void pintarPanel(String html) {
-        panelTexto.setText(android.text.Html.fromHtml(html + "<br><br><small>" + (enTele ? "Atrás: cerrar · ▲ ▼: mover" : "Toca para cerrar") + "</small>",
-                android.text.Html.FROM_HTML_MODE_COMPACT));
     }
 
     private void abrirPanelPartido() {
         String h; synchronized (PANELES) { h = PANELES.get(clave); }
-        if (h == null || h.isEmpty()) return;
-        pintarPanel(h);
-        panelPartido.scrollTo(0, 0);
-        panelPartido.setVisibility(View.VISIBLE);
-        if (enTele) panelPartido.requestFocus();
+        if (panel != null) panel.ocultar();
+        panelPartido.abrir(h);
     }
+    /** El botón «Partido» de los controles del móvil: solo si el canal tiene uno. */
+    private void ponerBotonPartido() { if (panel != null) panel.ponerPartido(hayPanelPartido()); }
+    @Override public void partido() { if (panelAbierto()) cerrarPanelPartido(); else abrirPanelPartido(); }
 
-    private boolean panelAbierto() { return panelPartido != null && panelPartido.getVisibility() == View.VISIBLE; }
-    private void cerrarPanelPartido() { if (panelPartido != null) panelPartido.setVisibility(View.GONE); }
+    private boolean panelAbierto() { return panelPartido != null && panelPartido.abierto(); }
+    private void cerrarPanelPartido() { if (panelPartido != null) panelPartido.cerrar(); }
 
     private final Runnable ocultarAvisoGol = () -> { if (avisoGol != null) avisoGol.setVisibility(View.GONE); };
     private void mostrarAvisoGol(String texto) {
@@ -1142,7 +1119,7 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
     private void decirCanalAWeb() {
         if (clave == null || clave.equals(canalAvisadoWeb)) return;
         canalAvisadoWeb = clave;
-        cerrarPanelPartido();
+        cerrarPanelPartido(); ponerBotonPartido();
         partidoActual = 0;
         MainActivity.ejecutarEnWeb("window.alCanalReproductor && alCanalReproductor(" + org.json.JSONObject.quote(clave) + ")");
     }
@@ -1281,14 +1258,8 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
     public boolean dispatchKeyEvent(KeyEvent e) {
         int k = e.getKeyCode();
         boolean abajo = e.getAction() == KeyEvent.ACTION_DOWN;
-        // Con «Datos del partido» abierto: Atrás lo cierra; ▲ ▼ lo mueven (no cambian de canal)
-        if (panelAbierto()) {
-            if (k == KeyEvent.KEYCODE_BACK || k == KeyEvent.KEYCODE_DPAD_LEFT) { if (!abajo) cerrarPanelPartido(); return true; }
-            if (k == KeyEvent.KEYCODE_DPAD_UP || k == KeyEvent.KEYCODE_DPAD_DOWN) {
-                if (abajo) panelPartido.smoothScrollBy(0, (k == KeyEvent.KEYCODE_DPAD_UP ? -1 : 1) * panelPartido.getHeight() / 3);
-                return true;
-            }
-        }
+        // Con «Datos del partido» abierto, las flechas y Atrás son suyos (no cambian de canal)
+        if (panelAbierto() && panelPartido.tecla(e)) return true;
         if (!enTele) return super.dispatchKeyEvent(e);
         if (k == KeyEvent.KEYCODE_BACK && tarjetaVisible()) { if (!abajo) tarjetaSiguiente.descartar(); return true; }
 
@@ -1502,6 +1473,7 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
         DescargaServicio.pausarPorVideo(this, false);
         reloj.removeCallbacksAndMessages(null);
         if (panel != null) panel.liberar();
+        if (panelPartido != null) panelPartido.liberar();
         pararGrabador();
         if (player != null) player.release();
         player = null;

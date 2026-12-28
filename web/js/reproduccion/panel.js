@@ -1,9 +1,8 @@
 /* =============================================================================
-   reproduccion/panel.js — «Datos del partido» dentro del reproductor (Android).
+   reproduccion/panel.js — «Datos del partido» dentro del reproductor (Android, iPhone y ordenador).
 
-   El reproductor es nativo: aquí solo se prepara el contenido (HTML sencillo que
-   Android sabe pintar: <b>, <br>, <font color>, <tt>, <small>) y se le pasa con
-   Nativo.panelPartido(clave, html). Los avisos de gol de otros partidos van con
+   El reproductor es nativo: aquí se prepara el contenido y se le pasa con Nativo.panelPartido(clave, html);
+   él lo enseña a la derecha del vídeo en panel.html, que tiene el mismo aspecto que la app. Los avisos de gol de otros partidos van con
    Nativo.avisoPartido(texto). Los datos salen de datos/vivo.js.
    ============================================================================= */
 
@@ -22,60 +21,27 @@ window.alCanalReproductor = clave => {
   if (!Vivo.f && EN_APP && Nativo.panelPartido) Nativo.panelPartido(clave, "", "0");   // sin partido: sin botón
 };
 
+/**
+ * Lo que se enseña: arriba, los dos equipos y cómo van; debajo, en pestañas, lo que ha pasado, los onces, la clasificación (con los
+ * resultados de ahora) y los demás partidos. Con las mismas piezas que la ficha del partido (envivo.js y partido.js).
+ */
 function htmlPanelPartido() {
-  const f = Vivo.f, e = s => esc(String(s ?? ""));
-  const gris = t => `<font color="#9aa0a6">${t}</font>`, h = t => `<br><b><font color="#ffcc66">${t}</font></b><br>`;
-  let html = `<b>${e(f.local.n)} – ${e(f.visit.n)}</b><br>${gris(e(f.comp) + (textoRonda(f.ronda) ? ", " + e(textoRonda(f.ronda)) : ""))}<br>`;
-  const t = Vivo.tabla, futbol = esFutbol(f.liga);
-  if (t && futbol) {
-    html += h(Vivo.otros.length || Vivo.golesPropios() ? "Qué se juegan (en directo)" : "Qué se juegan");
-    for (const eq of [f.local, f.visit]) {
-      const r = t.find(x => x.id === eq.id);
-      if (r) html += `<b>${e(eq.n)}</b><br>${contextoEquipo(t, r).map(e).join("<br>")}<br>`;
-    }
+  const f = Vivo.f, m = Marcadores.se() && Vivo.m && Vivo.m.estado !== "pre" ? Vivo.m : null, t = Vivo.tabla, futbol = esFutbol(f.liga), R = Vivo.resumen || {}, ap = apartadosDelPartido(f, m, R.alineaciones || []);
+  const bloque = ([titulo, html]) => html ? `<section class="fp-bloque"><h2>${esc(titulo)}</h2><div>${html}</div></section>` : "", c1 = colorEquipo(f.local.co, f.local.co2);
+  const equipo = e => `<div class="pn-eq"><img src="${esc(logoEquipo(e))}" alt="" onerror="this.style.visibility='hidden'"><b>${esc(e.n)}</b></div>`;
+  // La clasificación: en fútbol, entera; en los demás, la de los grupos de los dos
+  let tabla = "";
+  if (t) {
+    const grupos = new Set([f.local, f.visit].map(e => t.find(r => r.id === e.id)?.grupo)), juegan = !futbol ? "" : [f.local, f.visit].map(e => { const r = t.find(x => x.id === e.id);
+      return r ? `<div class="fp-juega"><img src="${esc(logoEquipo(e))}" alt="" onerror="this.style.visibility='hidden'"><div><b>${esc(e.n)}</b>${contextoEquipo(t, r).map(x => `<span>${esc(x)}</span>`).join("")}</div></div>` : ""; }).join("");
+    tabla = bloque([Vivo.otros.length || Vivo.golesPropios() ? "Qué se juegan ahora mismo" : "Qué se juegan", juegan]) + bloque([futbol && Vivo.otros.length ? "Clasificación en directo" : "Clasificación", tablaHTML(futbol ? t : t.filter(r => grupos.has(r.grupo)), [f.local.id, f.visit.id], futbol)]);
   }
-  if (Vivo.otros.length) {
-    html += h("Otros partidos en juego");
-    html += Vivo.otros.map(x => `${e(x.local.n)} <b>${x.goles[0]}-${x.goles[1]}</b> ${e(x.visit.n)} ${gris(x.min ? x.min + "'" : "")}`).join("<br>") + "<br>";
-  }
-  if (t && !futbol) {                          // otros deportes: la(s) conferencia(s) de los dos, por victorias
-    const grupos = new Set([f.local, f.visit].map(eq => t.find(r => r.id === eq.id)?.grupo));
-    html += h("Clasificación");
-    html += "<tt>" + t.filter(r => grupos.has(r.grupo)).map(r => {
-      const fila = `${String(r.pos).padStart(2, " ")} ${r.n.slice(0, 14).padEnd(14, " ")} ${String(r.g).padStart(2, " ")}-${String(r.p).padEnd(2, " ")}`.replace(/ /g, "&nbsp;");
-      return r.id === f.local.id || r.id === f.visit.id ? `<b><font color="#ffffff">${fila}</font></b>` : gris(fila);
-    }).join("<br>") + "</tt><br>";
-  }
-  if (t && futbol) {
-    html += h("Clasificación" + (Vivo.otros.length ? " en directo" : ""));
-    const ancho = Math.min(16, Math.max(...t.map(r => r.n.length)));
-    html += "<tt>" + t.map(r => {
-      const flecha = r.pos < r.antes ? `<font color="#66bb6a">▲</font>` : r.pos > r.antes ? `<font color="#ef5350">▼</font>` : " ";
-      const nombre = e(r.n.slice(0, ancho).padEnd(ancho, " ")).replace(/ /g, "&nbsp;");
-      const fila = `${String(r.pos).padStart(2, " ").replace(/ /g, "&nbsp;")}${flecha}${nombre}&nbsp;${String(r.pj).padStart(2, " ").replace(/ /g, "&nbsp;")}&nbsp;<b>${String(r.pts).padStart(3, " ").replace(/ /g, "&nbsp;")}</b>`;
-      const color = { Champions: "#64b5f6", "Europa League": "#ffb74d", Conference: "#81c784", descenso: "#e57373",
-        "ascenso directo": "#64b5f6", "playoff de ascenso": "#ffb74d", octavos: "#64b5f6", "playoff de octavos": "#ffb74d" }[zonaCorta(r.zona)];
-      const marcado = r.id === f.local.id || r.id === f.visit.id;
-      return (color ? `<font color="${color}">▌</font>` : "&nbsp;") + (marcado ? `<b><font color="#ffffff">${fila}</font></b>` : gris(fila));
-    }).join("<br>") + "</tt><br>";
-  }
-  {
-    const rachas = Vivo.resumen?.racha || {};
-    const racha = [f.local, f.visit].filter(eq => rachas[eq.id]).map(eq => ({ n: eq.n, forma: rachas[eq.id] }));
-    if (racha.length) {
-      html += h("Racha (la más reciente, a la derecha)");
-      html += racha.map(r => `${e(r.n)}: ${[...r.forma].map(x => `<font color="${{ W: "#66bb6a", D: "#bdbdbd", L: "#ef5350" }[x] || "#fff"}"><b>${{ W: "V", D: "E", L: "D" }[x] || x}</b></font>`).join(" ")}`).join("<br>") + "<br>";
-    }
-  }
-  const alin = Vivo.resumen?.alineaciones;
-  if (alin && alin.length) {
-    html += h("Alineaciones");
-    for (const x of alin) html += `<b>${e(x.equipo === f.local.id ? f.local.n : f.visit.n)}</b> ${gris(e(x.formacion))}<br>${x.titulares.map(([n, nom]) => `${gris(n ?? "")} ${e(nom)}`).join("<br>")}<br>`;
-  }
-  if (!futbol) return html + `<br>${gris(`<small>Actualizado a las ${hora(Vivo.hora / 1000 || Date.now() / 1000)}.</small>`)}`;
-  const margen = Vivo.medido >= 0
-    ? `Tu emisión va ${Math.round(Vivo.medido / 1000)} s por detrás de la realidad (medido): el resultado de este partido entra en la tabla con ese retraso y 30 s más`
-    : `El resultado de este partido entra en la tabla con ${Vivo.RETRASO / 60e3} min de margen`;
-  html += `<br>${gris(`<small>Actualizado a las ${hora(Vivo.hora / 1000 || Date.now() / 1000)}. ${margen}, para no adelantarte nada.</small>`)}`;
-  return html;
+  const letras = futbol ? { W: "V", D: "E", L: "D" } : { W: "V", L: "D" }, racha = [f.local, f.visit].filter(e => R.racha?.[e.id]).map(e => `<div class="fp-racha"><span class="fp-mini"><img src="${esc(logoEquipo(e))}" alt=""><b>${esc(e.n)}</b></span><span>${[...R.racha[e.id]].map(x => `<i class="r-${x}">${letras[x] || x}</i>`).join("")}</span></div>`).join("");
+  const otros = Vivo.otros.map(x => `<div class="pn-otro"><span>${esc(x.local.n)}</span><img src="${esc(logoEquipo(x.local))}" alt=""><b>${x.goles[0]}–${x.goles[1]}<small>${esc(tiempoCorto({ tiempo: "", ...x }) || "")}</small></b><img src="${esc(logoEquipo(x.visit))}" alt=""><span>${esc(x.visit.n)}</span></div>`).join("");
+  const hojas = [["partido", "Partido", ["parciales", "sucesos", "ultimas", "datos", "mejores"].map(k => bloque(ap[k])).join("") + bloque(["Forma", racha])], ["alin", ap.alin[0], bloque(ap.alin)], ["tabla", "Tabla", tabla], ["otros", "Otros partidos", bloque(["Ahora mismo", otros])]].filter(x => x[2]);
+  const pie = `Actualizado a las ${new Date(Vivo.hora || Date.now()).toLocaleTimeString("es-ES")}.` + (Marcadores.se() ? " Puede ir por delante de tu emisión." : !futbol ? "" : Vivo.medido >= 0 ? ` Tu emisión va ${Math.round(Vivo.medido / 1000)} s por detrás de la realidad: el resultado de este partido entra en la tabla con ese retraso y 30 s más.` : ` El resultado de este partido entra en la tabla ${Vivo.RETRASO / 60e3} min después.`);
+  return `<div class="pn" style="--c1:${Color.tono(c1, .34)};--c2:${Color.tono(colorEquipo(f.visit.co, f.visit.co2, c1), .34)}"><header class="pn-cab"><p>${logoDe(f) ? `<img src="${esc(logoDe(f))}" alt="" onerror="this.remove()">` : ""}<span>${esc(f.comp)}${textoRonda(f.ronda) ? ", " + esc(textoRonda(f.ronda)) : ""}</span><button data-cerrar aria-label="Cerrar">${icono("cerrar")}</button></p>
+      <div class="pn-duelo">${equipo(f.local)}<div class="pn-marca ${m ? "con-marcador" : ""}">${m ? marcadorHTML(m, "ficha") : f.ini > Date.now() / 1000 ? `<b class="mk-goles">${horaDe(f)}</b>` : `<i class="directo">En directo</i>`}</div>${equipo(f.visit)}</div>
+      ${hojas.length > 1 ? `<nav class="pn-tabs" role="tablist">${hojas.map(([k, n]) => `<button role="tab" data-pestana="${k}">${esc(n)}</button>`).join("")}</nav>` : ""}</header>
+    <div class="pn-hojas">${hojas.map(([k, , h]) => `<div data-hoja="${k}">${h}</div>`).join("") || `<p class="fp-nota">Los datos de este partido salen al empezar.</p>`}<p class="fp-nota pn-pie">${esc(pie)}</p></div></div>`;
 }

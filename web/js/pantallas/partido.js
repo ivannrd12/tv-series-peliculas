@@ -321,7 +321,7 @@ function centrarEnTablas(zona) {
 
 /**
  * Tabla de clasificación con los equipos "marcar" resaltados y la zona en color.
- * Fútbol: PJ G E P DG Pts. Otros deportes (futbol = false): G P y % de victorias, por grupos.
+ * (con los resultados de ahora, una flecha si sube o baja). Fútbol: PJ G E P DG Pts. Otros deportes (futbol = false): G P y % de victorias, por grupos.
  */
 function tablaHTML(tabla, marcar = [], futbol = true) {
   let grupo = null;
@@ -334,7 +334,7 @@ function tablaHTML(tabla, marcar = [], futbol = true) {
       const datos = futbol ? `<td>${r.pj}</td><td>${r.g}</td><td>${r.e}</td><td>${r.p}</td><td class="ancha">${r.gf}</td><td class="ancha">${r.gc}</td><td>${r.dg > 0 ? "+" : ""}${r.dg}</td><td><b>${r.pts}</b></td>`
         : `<td><b>${r.g}</b></td><td>${r.p}</td><td>${(r.pct || 0).toFixed(3).replace(/^0/, "")}</td>`;
       return titulo + `<tr class="${marcar.includes(r.id) ? "marcado" : ""} zona-${(zonaCorta(r.zona) || "media").replace(/\s+/g, "-").toLowerCase()}">
-      <td class="pos">${r.pos}</td><td><img src="${esc(logoEquipo(r))}" alt="" loading="lazy" onerror="this.style.visibility='hidden'"></td>
+      <td class="pos">${r.pos}${r.antes && r.antes !== r.pos ? `<i class="${r.pos < r.antes ? "sube" : "baja"}"></i>` : ""}</td><td><img src="${esc(logoEquipo(r))}" alt="" loading="lazy" onerror="this.style.visibility='hidden'"></td>
       <td class="izq">${esc(r.n)}</td>${datos}</tr>`;
     }).join("")}</tbody>
   </table></div>`;

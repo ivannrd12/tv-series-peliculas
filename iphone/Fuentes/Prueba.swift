@@ -79,8 +79,16 @@ enum Prueba {
         for _ in 0..<6 { let c = rep?.e.clave ?? ""; await cerrar(); _ = await js("rep.abierto = -1e9; reproducir(\(c.js))"); await espera(0.7) }
         mira("abrir y cerrar seguido", await seVeVideo(25))
         mira("la web sabe el canal nuevo", await bien("Vivo.clave === __clave('Antena 3') || Conexion.queAqui.includes('Antena 3')"), await js("return [Vivo.clave, Conexion.queAqui].join()"))
-        Reproductor.panelPartido(rep?.e.clave ?? "", "<b>Barcelona – Real Madrid</b><br><font color=\"#9aa0a6\">LaLiga EA Sports, Jornada 17</font><br><br><b><font color=\"#ffcc66\">Qué se juegan</font></b><br>Si gana, líder con 41 puntos.<br><tt>&nbsp;1&nbsp;<b>Barcelona</b>&nbsp;&nbsp;17&nbsp;&nbsp;41</tt>")
-        controles("mostrar"); await foto("21-partido-boton"); controles("partido"); await foto("22-partido-panel"); controles("canales"); await foto("23-canales"); controles("cerrar")
+        let hoja = await js("""
+            const e = (id, n, co, co2) => ({ id, n, l: '', co, co2 }), f = { id: 1, liga: 'esp.1', deporte: 'soccer', comp: 'LaLiga', ronda: 'regular-season 17', ini: Date.now() / 1000 - 4000, estado: 'in', local: e(83, 'Barcelona', 'a50044', '004d98'), visit: e(86, 'Real Madrid', 'febe10', 'ffffff') };
+            const s = (t, min, eq, n, n2 = '') => ({ t, min, eq, n, n2, orden: parseInt(min) }), antes = { ...Vivo };
+            Object.assign(Vivo, { f, hora: Date.now(), otros: [], tabla: null, resumen: { racha: { 83: 'WWDWW', 86: 'WWWLW' }, alineaciones: [] }, m: { ...f, goles: [2, 1], tiempo: "67'", sucesos: [s('gol', "12'", 83, 'Delantero Uno', 'Medio Dos'), s('amarilla', "23'", 86, 'Central Tres'), s('gol', "38'", 86, 'Punta Cuatro'), s('cambio', "58'", 86, 'Entra Cinco', 'Sale Seis')],
+              datos: [{ n: 'Posesión', v: ['59 %', '41 %'], x: [59, 41] }, { n: 'Tiros', v: ['14', '9'], x: [14, 9] }], mejores: [] } });
+            const h = htmlPanelPartido(); Object.assign(Vivo, antes); return h
+            """) as? String ?? ""
+        mira("la web prepara los datos del partido", hoja.contains("Delantero Uno"), hoja.prefix(200))
+        Reproductor.panelPartido(rep?.e.clave ?? "", hoja)
+        controles("mostrar"); await foto("21-partido-boton"); controles("partido"); await espera(2); mira("y se ven en su panel", ((await rep?.controles.hojaDelPartido?.js("document.querySelector('.pn').innerText")) as? String ?? "").contains("Delantero Uno")); await foto("22-partido-panel"); controles("canales"); await foto("23-canales"); controles("cerrar")
         rep?.avisoPartido("⚽ <b>Gol del Betis</b><br>Betis 1-0 Sevilla"); await foto("24-gol")
         controles("diagnostico"); await espera(9); await foto("25-diagnostico"); controles("cerrar")
         rep?.pausa(); await espera(0.6); mira("pausa", rep?.e.pausaDesde != nil); rep?.pausa()

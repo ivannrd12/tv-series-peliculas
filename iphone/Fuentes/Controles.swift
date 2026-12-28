@@ -78,7 +78,7 @@ final class Controles: UIView, UITableViewDataSource, UITableViewDelegate {
     private let candado = UIButton(type: .system), pulso = UILabel(), nota = Relleno(), avisoArriba = Relleno()
     private var bDirecto, bGrabar, bCanales, bPartido, bSiguiente, bMas, bTele, bBloquear: UIButton!
     private var panel: UIView?, cualPanel = "", tabla: UITableView?, tarjeta: UIButton!
-    private var textoPanel: UITextView?
+    private var textoPanel: UITextView?, hoja: HojaPartido?
 
     init(_ r: Reproductor) {
         self.r = r
@@ -230,7 +230,7 @@ final class Controles: UIView, UITableViewDataSource, UITableViewDelegate {
     }
     func partido(_ html: String) {
         bPartido.isHidden = html.isEmpty || !esDirecto
-        if cualPanel == "partido" { if html.isEmpty { cerrarPanel() } else { textoPanel?.attributedText = Html.texto(html) } }
+        if cualPanel == "partido" { if html.isEmpty { cerrarPanel() } else { hoja?.poner(html) } }
     }
     func reproduciendo(_ si: Bool) {
         play.setImage(UIImage(systemName: si ? "pause.fill" : "play.fill"), for: .normal)
@@ -366,11 +366,12 @@ final class Controles: UIView, UITableViewDataSource, UITableViewDelegate {
         let x = icono("xmark", 17, "Cerrar") { [weak self] in self?.cerrarPanel() }
         for v in [t, x, dentro] as [UIView] { v.translatesAutoresizingMaskIntoConstraints = false; p.contentView.addSubview(v) }
         let g = p.contentView
-        NSLayoutConstraint.activate([
+        t.isHidden = titulo.isEmpty; x.isHidden = titulo.isEmpty
+        if titulo.isEmpty { NSLayoutConstraint.activate([dentro.leadingAnchor.constraint(equalTo: g.leadingAnchor), dentro.trailingAnchor.constraint(equalTo: g.trailingAnchor), dentro.topAnchor.constraint(equalTo: g.topAnchor), dentro.bottomAnchor.constraint(equalTo: g.bottomAnchor)]) } else { NSLayoutConstraint.activate([
             t.leadingAnchor.constraint(equalTo: g.leadingAnchor, constant: 18), t.topAnchor.constraint(equalTo: g.topAnchor, constant: 14),
             x.trailingAnchor.constraint(equalTo: g.safeAreaLayoutGuide.trailingAnchor, constant: -8), x.centerYAnchor.constraint(equalTo: t.centerYAnchor), x.widthAnchor.constraint(equalToConstant: 46), x.heightAnchor.constraint(equalToConstant: 46),
             dentro.leadingAnchor.constraint(equalTo: g.leadingAnchor), dentro.trailingAnchor.constraint(equalTo: g.safeAreaLayoutGuide.trailingAnchor), dentro.topAnchor.constraint(equalTo: t.bottomAnchor, constant: 10), dentro.bottomAnchor.constraint(equalTo: g.bottomAnchor),
-        ])
+        ]) }
         addSubview(p)
         panel = p; cualPanel = cual
         colocarPanel(); p.layoutIfNeeded()
@@ -385,7 +386,7 @@ final class Controles: UIView, UITableViewDataSource, UITableViewDelegate {
     }
     func cerrarPanel() {
         guard let p = panel else { return }
-        panel = nil; cualPanel = ""; tabla = nil; textoPanel = nil
+        panel = nil; cualPanel = ""; tabla = nil; textoPanel = nil; hoja = nil
         UIView.animate(withDuration: 0.18, animations: { p.transform = CGAffineTransform(translationX: p.bounds.width, y: 0) }) { _ in p.removeFromSuperview() }
     }
     private func texto(_ h: String) -> UITextView {
@@ -394,7 +395,13 @@ final class Controles: UIView, UITableViewDataSource, UITableViewDelegate {
         textoPanel = v
         return v
     }
-    private func abrirPartido() { if let h = r.panelDelPartido { let v = texto(h); abrirPanel("partido", "Datos del partido", v); textoPanel = v } }
+    /// El del partido es una página entera, con su cabecera y su ✕.
+    private func abrirPartido() {
+        guard let h = r.panelDelPartido else { return }
+        let v = HojaPartido(h)
+        v.alCerrar = { [weak self] in self?.cerrarPanel() }
+        abrirPanel("partido", "", v); hoja = v
+    }
     private func abrirDiagnostico() {
         let v = texto("Comprobando tu red, internet y el servidor del proveedor…")
         abrirPanel("diagnostico", "¿Por qué se corta?", v); textoPanel = v
@@ -412,6 +419,7 @@ final class Controles: UIView, UITableViewDataSource, UITableViewDelegate {
         if r.e.canales.indices.contains(r.e.actual) { t.scrollToRow(at: IndexPath(row: r.e.actual, section: 0), at: .middle, animated: false) }
     }
     #if DEBUG
+    var hojaDelPartido: HojaPartido? { hoja }
     func paraProbar(_ q: String) {
         switch q { case "mostrar": mostrar(); case "partido": abrirPartido(); case "canales": abrirCanales(); case "diagnostico": abrirDiagnostico(); default: cerrarPanel() }
     }
