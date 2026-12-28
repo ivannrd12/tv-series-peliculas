@@ -217,7 +217,7 @@ en las tres**:
 | Una película: lo guardado y qué se baja ahora | `Peli` | `Colchon.java`, `FuentePeli.java` | `Intermediario.swift` |
 
 - **Abrir**: siempre con `paso()`, que espera a que lo anterior esté cerrado (`cerrando` / `cerrada`) y a que el proveedor lo haya soltado. Cuánto tarda (`tarda`) se
-  aprende: el tiempo desde que se cierra hasta que acepta **lo mismo** que acababa de rechazar. Como mucho, 20 aperturas en 30 segundos.
+  aprende: el tiempo desde que se cierra hasta que acepta **lo mismo** que acababa de rechazar; de vez en cuando prueba con la mitad, por si ya no tarda tanto. Como mucho, 20 aperturas en 30 segundos.
 - **Si no abre** (`siguiente`): `no_esta` → otra dirección o decirlo; `rechazada` → repetir solo mientras pueda ser que cuente la de antes (nuestra, o `soltado`: la de otro
   aparato de casa, que lo dice la web), y si no, otra dirección que no sea lo mismo con la misma cuenta; `servidor` o `red` → otra dirección, una vuelta más a los 3 s y decirlo.
 - **Si se corta** (`trasCorte`): se vuelve a pedir desde el mismo sitio esperando cada vez más, unos tres minutos, y mientras se ve lo guardado. Si no queda nada

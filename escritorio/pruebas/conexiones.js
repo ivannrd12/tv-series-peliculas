@@ -25,7 +25,7 @@ module.exports = async (base, nativo) => {
 
   await caso("canal", { directo: true, urls: [canal(1001)] }, { abiertas: 1, negadas: 0, ms: 4000 });
   const dos = [{ c: "zapping", n: "Uno", u: [canal(1001)] }, { c: "z2", n: "Dos", u: [canal(1002)] }, { c: "z3", n: "Tres", u: [canal(1001)] }, { c: "z4", n: "Cuatro", u: [canal(1002)] }];
-  await caso("zapping", { directo: true, urls: [canal(1001)], canales: dos }, { abiertas: 2, negadas: 2 }, { mientras: async () => { for (let k = 0; k < 3; k++) { rep._pulsar("UP"); await espera(200); } return !!(await hasta(e => e.clave === "z4" && e.vistoDesde && e.pos > 0, 10)) && avanza(2); } });
+  await caso("zapping", { directo: true, urls: [canal(1001)], canales: dos }, { abiertas: 2, negadas: 5 }, { mientras: async () => { for (let k = 0; k < 3; k++) { rep._pulsar("UP"); await espera(200); } return !!(await hasta(e => e.clave === "z4" && e.vistoDesde && e.pos > 0, 10)) && avanza(2); } });
   await caso("canal que corta cada 5 s", { directo: true, urls: [canal(1003)] }, { abiertas: 5, negadas: 5 }, { suelta: .2, ver: 3, mientras: () => avanza(13) });
   await caso("canal que se queda mudo", { directo: true, urls: [canal(1011)] }, { abiertas: 2, negadas: 0 }, { suelta: .2, ver: 22 });
   await caso("no lo da, con emisión gratuita", { directo: true, urls: [canal(1004), canal(1004, "m3u8"), `${base}/libre/cadena.m3u8`], gi: 2 }, { abiertas: 0, negadas: 1, ms: 5000 }, { ver: 1 });
@@ -34,11 +34,11 @@ module.exports = async (base, nativo) => {
   await caso("no contesta, y por otra dirección sí", { directo: true, urls: [canal(1005), canal(1001)] }, { abiertas: 1, negadas: 0, ms: 11_000 });
   await caso("redirige", { directo: true, urls: [canal(1007)] }, { abiertas: 1, negadas: 0, ms: 4000 });
   await caso("HLS sin decirlo", { directo: true, urls: [canal(1008)] }, { abiertas: 0, negadas: 0 });
-  await caso("película", { urls: [peli(2001, "mp4")] }, { abiertas: 3, negadas: 6, ms: 4000 }, { mientras: async () => await saltar(150) && saltar(20) });
-  await caso("película con el índice al final", { urls: [peli(2002, "mp4")] }, { abiertas: 4, negadas: 3, ms: 9000 });
+  await caso("película", { urls: [peli(2001, "mp4")] }, { abiertas: 3, negadas: 8, ms: 4000 }, { mientras: async () => await saltar(150) && saltar(20) });
+  await caso("película con el índice al final", { urls: [peli(2002, "mp4")] }, { abiertas: 4, negadas: 6, ms: 9000 });
   await caso("película .mkv", { urls: [peli(2003, "mkv")] }, { abiertas: 4, negadas: 8, ms: 4000 }, { mientras: () => saltar(170) });
-  await caso("película .avi", { urls: [peli(2004, "avi")] }, { abiertas: 4, negadas: 5, ms: 9000 });
-  await caso("película con el sonido aparte", { urls: [peli(2005, "mp4")] }, { abiertas: 9, negadas: 8, ms: 12_000 }, { mientras: () => avanza(12) });
+  await caso("película .avi", { urls: [peli(2004, "avi")] }, { abiertas: 4, negadas: 8, ms: 9000 });
+  await caso("película con el sonido aparte", { urls: [peli(2005, "mp4")] }, { abiertas: 9, negadas: 12, ms: 12_000 }, { mientras: () => avanza(12) });
   await caso("película que corta cada 2 MB", { urls: [peli(2006, "mkv")] }, { abiertas: 60, negadas: 60 }, { suelta: 0, mientras: () => avanza(12) });
   await caso("película que redirige", { urls: [peli(2011, "mkv")] }, { abiertas: 1, negadas: 0, ms: 4000 });
   await caso("de una película a un canal", { urls: [peli(2001, "mp4")] }, { abiertas: 2, negadas: 4 }, { mientras: async () => { abrir({ clave: "luego", titulo: "luego", directo: true, urls: [canal(1001)] }); return !!(await hasta(e => e.clave === "luego" && e.vistoDesde && e.pos > 0, 10)); } });

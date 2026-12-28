@@ -235,9 +235,9 @@ enum Prueba {
                  ((i["sucesos"] as? [String] ?? []).suffix(30) + Registro.texto.components(separatedBy: "\n").suffix(14)).joined(separator: " | "))
         }
         let saltar = { (a: Double) in { () async -> Bool in rep?.irA(a); return await hasta(12) { let p = rep?.e.pos ?? 0; return p > a + 1.5 && p < a + 20 } } }
-        await caso("película", [peli(2001, "mp4")], 4, 6, saltar(150)); await caso("con el índice al final", [peli(2002, "mp4")], 5, 4); await caso(".mkv", [peli(2003, "mkv")], 6, 6, saltar(170))
-        await caso(".avi", [peli(2004, "avi")], 6, 6, tarda: 16); await caso("con el sonido aparte", [peli(2005, "mp4")], 10, 9, s: 25, tarda: 20, pierde: 6)          // (aquí hasta los primeros segundos hacen falta tres sitios del archivo)
-        await caso("que redirige", [peli(2011, "mkv")], 4, 4); await caso("que corta cada 2 MB", [peli(2006, "mkv")], 40, 5, suelta: 0)
+        await caso("película", [peli(2001, "mp4")], 4, 8, saltar(150)); await caso("con el índice al final", [peli(2002, "mp4")], 5, 7); await caso(".mkv", [peli(2003, "mkv")], 6, 9, saltar(170))
+        await caso(".avi", [peli(2004, "avi")], 6, 9, tarda: 16); await caso("con el sonido aparte", [peli(2005, "mp4")], 10, 13, s: 25, tarda: 20, pierde: 6)          // (aquí hasta los primeros segundos hacen falta tres sitios del archivo)
+        await caso("que redirige", [peli(2011, "mkv")], 4, 7); await caso("que corta cada 2 MB", [peli(2006, "mkv")], 40, 5, suelta: 0)
         await caso("que ya no está", [peli(2008, "mp4")], 0, 0, s: 8, fallo: "ya no tiene"); await caso("rechazada", [peli(2009, "mp4")], 0, 6, s: 14, fallo: "no deja verlo"); await caso("que falla", [peli(2010, "mp4")], 0, 0, s: 12, fallo: "está fallando")
         await caso("canal", [canal(1001, "ts")], 1, 0, s: 5, tarda: 5, directo: true); await caso("canal que corta cada 5 s", [canal(1003, "ts")], 6, 6, s: 18, suelta: 0.2, directo: true)
         await caso("canal que se queda mudo", [canal(1011, "ts")], 2, 0, s: 30, suelta: 0.2, directo: true, { rep?.e.visto != nil }); await caso("canal que redirige", [canal(1007, "ts")], 1, 0, s: 4, tarda: 5, directo: true)

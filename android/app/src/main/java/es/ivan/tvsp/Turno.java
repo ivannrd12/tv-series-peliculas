@@ -34,7 +34,7 @@ final class Turno {
     static synchronized Turno de(String cuenta) { return CUENTAS.computeIfAbsent(cuenta, k -> new Turno()); }
     static Turno mia() { return de("mia"); }
 
-    private int cerrandose, noes, noesTrasCierre;
+    private int cerrandose, noes, noesTrasCierre, confirmado, faltan;
     private final ArrayDeque<Long> aperturas = new ArrayDeque<>();
     private long ultimoNo, ultimoCierre, tarda;
     private Object noDe;
@@ -60,8 +60,11 @@ final class Turno {
         long muchas = 0;
         if (aperturas.size() >= MUCHAS) { int sobra = aperturas.size() - MUCHAS, k = 0; for (long t : aperturas) if (k++ == sobra) { muchas = t + 30_000 - ya; break; } }
         long no = noes >= 4 ? ultimoNo + Math.min(20_000, 1000L << (noes - 3)) - ya : 0;
-        return Math.max(0, Math.max(Math.max(muchas, no), noesTrasCierre > 0 ? 0 : ultimoCierre + tarda - ya));
+        return Math.max(0, Math.max(Math.max(muchas, no), noesTrasCierre > 0 ? 0 : ultimoCierre + pausa() - ya));
     }
+    /** Cuánto se espera tras un cierre: lo que tarda en soltar. De vez en cuando se prueba con la mitad, por si ya no tarda tanto: al
+     *  principio enseguida y, según se confirma, cada vez más de tarde en tarde. */
+    private long pausa() { return faltan > 0 ? tarda : tarda / 2; }
     /** Esperar turno para abrir (en un hilo aparte). sigue: false = ya no hace falta. Devuelve si se puede abrir. */
     boolean paso(BooleanSupplier sigue) throws InterruptedException {
         long tope = ya() + 3000;                                     // un cierre que no acaba no puede parar lo demás
@@ -77,9 +80,17 @@ final class Turno {
         if (!causa.isEmpty()) return;
         boolean eraEso = noesTrasCierre > 0 && de.equals(noDe) && ya() - ultimoNo < 6000;          // dijo que no a esto mismo y un momento después que sí: aún contaba lo de antes
         long hace = (aperturas.isEmpty() ? 0 : aperturas.peekLast()) - ultimoCierre;          // lo que ha pasado entre el cierre y la apertura buena
-        if (noesTrasCierre > 0) { if (eraEso && hace > 0 && hace < 20_000) { tarda = Math.min(10_000, hace); sabido = true; } }
-        else if (hace < 5000) sabido = true;
-        if (noesTrasCierre == 0 && hace < tarda + 300) tarda = tarda * 9 / 10;         // (de vez en cuando, un poco antes: puede que ya no tarde tanto)
+        if (noesTrasCierre > 0) {
+            if (eraEso && hace > 0 && hace < 20_000) {
+                if (tarda > 0 && faltan == 0) confirmado = Math.min(4, confirmado + 1);          // se ha probado con la mitad, y no
+                tarda = Math.min(10_000, hace); faltan = (2 << confirmado) - 1; sabido = true;
+            }
+        } else {
+            if (hace < 5000) sabido = true;
+            if (tarda > 0 && hace < pausa() + 300) {
+                if (faltan > 0) faltan--; else { tarda = tarda < 200 ? 0 : tarda / 2; confirmado = 0; }
+            }
+        }
         noes = 0; noesTrasCierre = 0;
     }
     synchronized long tarda() { return tarda; }

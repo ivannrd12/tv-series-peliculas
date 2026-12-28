@@ -65,7 +65,7 @@ public class ConexionesTest {
             lee(c, f, z / 2, 2_000_000, 8); lee(c, f, z / 2 + 300_000, 1_000_000, 8);                    // un salto lejos, y otro a algo que ya se tiene
             assertEquals(z, c.total()); c.cerrar(); Thread.sleep(300);
         }
-        cuenta("índice al final y saltos", 4, 6);
+        cuenta("índice al final y saltos", 4, 9);
     }
     /** El sonido guardado aparte: el reproductor va y viene cada poco entre dos sitios. */
     @Test public void yendoYViniendo() throws Exception {
@@ -76,7 +76,7 @@ public class ConexionesTest {
             c.cerrar(); Thread.sleep(300);
         }
         System.out.println("CONEXIONES (120 saltos en " + (Turno.ya() - t0) / 100 / 10.0 + " s)");
-        cuenta("va y viene entre dos sitios", 8, 8);
+        cuenta("va y viene entre dos sitios", 8, 12);
     }
     @Test public void cortaCadaDosMegas() throws Exception {
         cero(0); Turno t = new Turno();
@@ -114,7 +114,7 @@ public class ConexionesTest {
             }
             System.out.println("CONEXIONES canal " + k + " en " + (Turno.ya() - a) + " ms"); Thread.sleep(700);
         }
-        g.detener(); Thread.sleep(300); cuenta("pasando canales", 4, 4);
+        g.detener(); Thread.sleep(300); cuenta("pasando canales", 4, 7);
     }
     @Test public void canalQueCorta() throws Exception {
         cero(.2); Turno t = new Turno(); Grabador g = new Grabador(canal(1003), t, carpeta, 5); g.empezar(); Thread.sleep(17_000);

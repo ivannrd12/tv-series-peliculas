@@ -32,8 +32,14 @@ public class TurnoTest {
         t.paso(() -> true); t.dicho("", "a"); t.cerrando(true); t.cerrada();
         t.paso(() -> true); t.dicho(Turno.RECHAZADA, "a"); Thread.sleep(400); t.paso(() -> true); t.dicho("", "a");
         assertTrue(t.tarda() >= 390 && t.tarda() < 700);
-        t.cerrando(true); t.cerrada(); long a = Turno.ya(); t.paso(() -> true);
-        assertTrue("la próxima vez espera eso, sin preguntar", Turno.ya() - a >= 380);
+        long tarda = t.tarda(); t.cerrando(true); t.cerrada(); long c = Turno.ya(); t.paso(() -> true); assertTrue("la próxima vez espera eso, sin preguntar", Turno.ya() - c >= tarda - 5); t.dicho("", "a");
+        // Luego prueba con la mitad, por si ya no tarda tanto. Que no: otra vez lo de antes
+        t.cerrando(true); t.cerrada(); long a = Turno.ya(); t.paso(() -> true); long b = Turno.ya() - a; assertTrue("la mitad: " + b, b >= tarda / 2 - 5 && b < tarda);
+        t.dicho(Turno.RECHAZADA, "a"); Thread.sleep(250); t.paso(() -> true); t.dicho("", "a"); assertTrue(t.tarda() >= 390 && t.tarda() < 800);
+        tarda = t.tarda(); t.cerrando(true); t.cerrada(); a = Turno.ya(); t.paso(() -> true); assertTrue(Turno.ya() - a >= tarda - 5); t.dicho("", "a");
+        // Y si ya suelta antes, se nota enseguida
+        for (int i = 0; i < 7; i++) { t.cerrando(true); t.cerrada(); t.paso(() -> true); t.dicho("", "a"); }
+        assertTrue("" + t.tarda(), t.tarda() < 100); t.cerrando(true); t.cerrada(); t.paso(() -> true); t.dicho(Turno.RECHAZADA, "a"); Thread.sleep(400); t.paso(() -> true); t.dicho("", "a"); t.cerrando(true); t.cerrada();
         assertEquals("ya ha pasado de sobra: el «no» es por otra cosa", "REPETIR 400", paso(t, Turno.RECHAZADA, 0, 0, true, 0)); Thread.sleep(1700);
         assertEquals("OTRA 0", paso(t, Turno.RECHAZADA, 1, 0, true, 0)); assertEquals("sin otra dirección, algo más de paciencia", "REPETIR 600", paso(t, Turno.RECHAZADA, 1, 0, false, 0));
     }

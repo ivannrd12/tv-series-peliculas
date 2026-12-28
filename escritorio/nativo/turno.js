@@ -24,7 +24,7 @@ const espera = ms => new Promise(ok => setTimeout(ok, ms));
 
 /** El turno de una cuenta. (La de tu lista es "mia"; una lista o un servidor aparte tienen el suyo.) */
 class Turno {
-  cerrandose = new Set(); aperturas = []; noes = 0; ultimoNo = 0; ultimoCierre = 0; tarda = 0; sabido = false; noesTrasCierre = 0; noDe = null;
+  cerrandose = new Set(); aperturas = []; noes = 0; ultimoNo = 0; ultimoCierre = 0; tarda = 0; sabido = false; noesTrasCierre = 0; noDe = null; confirmado = 0; faltan = 0;
 
   /** Una conexión que se está cerrando (promesa). Lo siguiente espera por ella, como mucho 3 segundos. conDatos: ¿había llegado a dar vídeo? */
   cerrando(p, conDatos = true) {
@@ -37,8 +37,11 @@ class Turno {
   freno(ya = Date.now()) {
     const a = this.aperturas = this.aperturas.filter(t => ya - t < 30_000);
     const muchas = a.length >= MUCHAS ? a[a.length - MUCHAS] + 30_000 - ya : 0, no = this.noes >= 4 && !PRUEBA ? this.ultimoNo + Math.min(20_000, 1000 * 2 ** (this.noes - 3)) - ya : 0;
-    return Math.max(0, muchas, no, this.noesTrasCierre ? 0 : this.ultimoCierre + this.tarda - ya);
+    return Math.max(0, muchas, no, this.noesTrasCierre ? 0 : this.ultimoCierre + this.pausa() - ya);
   }
+  /** Cuánto se espera tras un cierre: lo que tarda en soltar. De vez en cuando se prueba con la mitad, por si ya no tarda tanto: al principio
+   *  enseguida y, según se confirma, cada vez más de tarde en tarde. */
+  pausa() { return this.faltan > 0 ? this.tarda : this.tarda / 2; }
   /** Esperar turno para abrir. sigue(): false = ya no hace falta. Devuelve si se puede abrir. */
   async paso(sigue = () => true) {
     while (this.cerrandose.size) await Promise.all([...this.cerrandose]);
@@ -53,9 +56,18 @@ class Turno {
     if (causa) return;
     const eraEso = this.noesTrasCierre && this.noDe === de && Date.now() - this.ultimoNo < 6000;          // dijo que no a esto mismo y un momento después que sí: aún contaba lo de antes
     const hace = (this.aperturas.at(-1) || 0) - this.ultimoCierre;         // lo que ha pasado entre el cierre y la apertura buena
-    if (this.noesTrasCierre) { if (eraEso && hace > 0 && hace < 20_000) { this.tarda = Math.min(10_000, hace); this.sabido = true; } }
-    else if (hace < 5000) this.sabido = true;
-    if (!this.noesTrasCierre && hace < this.tarda + 300) this.tarda = Math.round(this.tarda * .9);          // (de vez en cuando, un poco antes: puede que ya no tarde tanto)
+    if (this.noesTrasCierre) {
+      if (eraEso && hace > 0 && hace < 20_000) {
+        if (this.tarda && !this.faltan) this.confirmado = Math.min(4, this.confirmado + 1);          // se ha probado con la mitad, y no
+        this.tarda = Math.min(10_000, hace); this.faltan = 2 ** (this.confirmado + 1) - 1; this.sabido = true;
+      }
+    } else {
+      if (hace < 5000) this.sabido = true;
+      if (this.tarda && hace < this.pausa() + 300) {
+        if (this.faltan > 0) this.faltan--;
+        else { this.tarda = this.tarda < 200 ? 0 : Math.round(this.tarda / 2); this.confirmado = 0; }
+      }
+    }
     this.noes = 0; this.noesTrasCierre = 0;
   }
   /** ¿Se acaba de cerrar algo? Entonces un «no» puede ser solo que aún lo cuenta. */
@@ -82,4 +94,4 @@ const trasCorte = n => n < CORTES.length ? (PRUEBA ? Math.min(CORTES[n], 300) : 
 const cuentas = new Map();
 const de = (clave = "mia") => { if (!cuentas.has(clave)) cuentas.set(clave, new Turno()); return cuentas.get(clave); };
 
-module.exports = { de, mia: de(), Turno, trasNo, trasCorte, espera, _olvidar: () => { for (const t of cuentas.values()) Object.assign(t, { aperturas: [], noes: 0, ultimoNo: 0, ultimoCierre: 0, tarda: 0, sabido: false, noesTrasCierre: 0, noDe: null }); } };
+module.exports = { de, mia: de(), Turno, trasNo, trasCorte, espera, _olvidar: () => { for (const t of cuentas.values()) Object.assign(t, { aperturas: [], noes: 0, ultimoNo: 0, ultimoCierre: 0, tarda: 0, sabido: false, noesTrasCierre: 0, noDe: null, confirmado: 0, faltan: 0 }); } };

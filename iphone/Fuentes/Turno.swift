@@ -32,7 +32,7 @@ final class Turno {
     static let mia = de("mia")
 
     private let llave = NSLock()
-    private var cerrandose = 0, noes = 0, noesTrasCierre = 0, aperturas: [Date] = [], ultimoNo = Date.distantPast, ultimoCierre = Date.distantPast, _tarda = 0.0, sabido = false, noDe = ""
+    private var cerrandose = 0, noes = 0, noesTrasCierre = 0, aperturas: [Date] = [], ultimoNo = Date.distantPast, ultimoCierre = Date.distantPast, _tarda = 0.0, sabido = false, noDe = "", confirmado = 0, faltan = 0
     private func con<T>(_ f: () -> T) -> T { llave.lock(); defer { llave.unlock() }; return f() }
     var tarda: TimeInterval { con { _tarda } }
 
@@ -54,9 +54,12 @@ final class Turno {
             aperturas.removeAll { ya.timeIntervalSince($0) >= 30 }
             let muchas = aperturas.count >= Self.MUCHAS ? aperturas[aperturas.count - Self.MUCHAS].addingTimeInterval(30).timeIntervalSince(ya) : 0
             let no = noes >= 4 ? ultimoNo.addingTimeInterval(min(20, pow(2, Double(noes - 3)))).timeIntervalSince(ya) : 0
-            return max(0, muchas, no, noesTrasCierre > 0 ? 0 : ultimoCierre.addingTimeInterval(_tarda).timeIntervalSince(ya))
+            return max(0, muchas, no, noesTrasCierre > 0 ? 0 : ultimoCierre.addingTimeInterval(pausa).timeIntervalSince(ya))
         }
     }
+    /// Cuánto se espera tras un cierre: lo que tarda en soltar. De vez en cuando se prueba con la mitad, por si ya no tarda tanto: al principio
+    /// enseguida y, según se confirma, cada vez más de tarde en tarde.
+    private var pausa: TimeInterval { faltan > 0 ? _tarda : _tarda / 2 }
     /// Esperar turno para abrir. sigue: false = ya no hace falta (entonces no se llama a «ok»). Todo, en esa cola.
     func paso(en cola: DispatchQueue, _ sigue: @escaping () -> Bool, _ ok: @escaping () -> Void) {
         let tope = Date().addingTimeInterval(3)                                     // un cierre que no acaba no puede parar lo demás
@@ -82,8 +85,15 @@ final class Turno {
             guard causa.isEmpty else { return }
             let eraEso = noDe == de && Date().timeIntervalSince(ultimoNo) < 6          // dijo que no a esto mismo y un momento después que sí: aún contaba lo de antes
             let hace = (aperturas.last ?? .distantPast).timeIntervalSince(ultimoCierre)          // lo que ha pasado entre el cierre y la apertura buena
-            if noesTrasCierre > 0 { if eraEso && hace > 0 && hace < 20 { _tarda = min(10, hace); sabido = true } } else if hace < 5 { sabido = true }
-            if noesTrasCierre == 0 && hace < _tarda + 0.3 { _tarda *= 0.9 }          // (de vez en cuando, un poco antes: puede que ya no tarde tanto)
+            if noesTrasCierre > 0 {
+                if eraEso && hace > 0 && hace < 20 {
+                    if _tarda > 0 && faltan == 0 { confirmado = min(4, confirmado + 1) }          // se ha probado con la mitad, y no
+                    _tarda = min(10, hace); faltan = (2 << confirmado) - 1; sabido = true
+                }
+            } else {
+                if hace < 5 { sabido = true }
+                if _tarda > 0 && hace < pausa + 0.3 { if faltan > 0 { faltan -= 1 } else { _tarda = _tarda < 0.2 ? 0 : _tarda / 2; confirmado = 0 } }
+            }
             noes = 0; noesTrasCierre = 0
         }
     }
