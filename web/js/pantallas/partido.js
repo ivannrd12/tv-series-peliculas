@@ -1,8 +1,11 @@
 /* =============================================================================
    pantallas/partido.js — Ficha del partido (#/partido/<id>), fuera del reproductor.
 
-   Arriba: escudos, competición, jornada y hora (nunca el resultado: sin spoilers).
+   Arriba: escudos, competición, jornada y hora o, si ya ha empezado, cómo va (salvo que en Ajustes no
+   se quieran ver los resultados).
    Botones: ver en cada canal que lo echa y, si aún no ha empezado, avisar o grabar.
+   Mientras se juega (y al acabar), lo que está pasando: goles, tarjetas y cambios, por cuartos,
+   estadísticas, los mejores y los onces sobre el campo. Se pone al día solo (envivo.js y marcadores.js).
    Debajo, en dos o tres columnas en pantallas anchas (una en el móvil), lo que se carga de
    deportes.js (cada cosa por su lado, para que lo ya guardado salga al momento):
      · Qué se juegan   puesto, puntos y distancia a la zona de arriba / de abajo (fútbol)
@@ -12,10 +15,10 @@
      · Sus goleadores  los que más marcan de cada equipo (fútbol)
      · Cara a cara     comparativa de la temporada con barras (de la clasificación)
      · Clasificación   con los dos equipos marcados y las zonas de colores
-   La cabecera lleva los colores de los dos equipos y la cuenta atrás. Sin resultado
+   La cabecera lleva los colores de los dos equipos y la cuenta atrás.
    Los que solo salen en la guía (baloncesto español, balonmano: clubes.js) llevan la cabecera, sus
    canales, de qué va y qué más hay de ese deporte: no hay clasificación ni alineaciones que enseñar.
-   (sin spoilers). Todo es HTML y CSS: nada de imágenes nuevas ni animaciones caras.
+   Todo es HTML y CSS: nada de imágenes nuevas ni animaciones caras.
    ============================================================================= */
 
 async function mostrarPartido(id, pedido = false) {
@@ -39,14 +42,16 @@ async function mostrarPartido(id, pedido = false) {
       <small class="fp-puesto"></small><small class="fp-local">${lado === "izq" ? "Local" : "Visitante"}</small></button>`;
   // Colores de cada equipo (los da ESPN) para la cabecera y las barras de la comparativa
   const c1 = Color.tono(colorEquipo(f.local.co, f.local.co2), .34), c2 = Color.tono(colorEquipo(f.visit.co, f.visit.co2, colorEquipo(f.local.co, f.local.co2)), .34);
+  const bloque = (id, titulo, cargando = false) => `<section class="fp-bloque" tabindex="0" id="${id}" ${cargando ? "" : "hidden"}><h2>${titulo}</h2><div ${cargando ? `class="fp-cargando"` : ""}>${cargando ? "Cargando…" : ""}</div></section>`;
+  const directo = (...l) => l.map(k => `<section class="fp-bloque de-directo" tabindex="0" id="fp-v-${k}" hidden><h2></h2><div></div></section>`).join("");      // lo que está pasando (directoEnFicha)
   c.innerHTML = `<div class="ficha-partido" style="--c1:${c1};--c2:${c2}">
     <h1 class="leido">${esc(f.local.n)} – ${esc(f.visit.n)}</h1>
     <header class="fp-cabecera">
       ${escudo(f.local, "izq")}
       <div class="fp-centro">
-        <span class="fp-comp-fila">${logoLiga(f.liga) ? `<img class="fp-comp" src="${esc(logoLiga(f.liga))}" alt="" onerror="this.remove()">` : ""}
+        <span class="fp-comp-fila">${logoDe(f) ? `<img class="fp-comp" src="${esc(logoDe(f))}" alt="" onerror="this.remove()">` : ""}
           <span>${esc(f.comp)}${textoRonda(f.ronda) || (f.fase && f.fase !== f.comp) ? `<br><small>${esc(textoRonda(f.ronda) || f.fase)}</small>` : ""}</span></span>
-        <b class="fp-estado ${empezado && !terminado(f) ? "en-juego" : ""}">${estadoGrande(f)}</b>
+        <b class="fp-estado ${empezado && !terminado(f) ? "en-juego" : ""}" ${f.propio || f.raro ? "" : `data-marcador="${f.id}" data-forma="ficha"`}>${estadoGrande(f)}</b>
         <small class="fp-cuenta"></small>
       </div>
       ${escudo(f.visit, "der")}
@@ -58,20 +63,10 @@ async function mostrarPartido(id, pedido = false) {
       ${!canales.length ? `<p class="fp-nota">No sale en la guía de ningún canal de tu lista.</p>` : ""}
     </div>
     ${f.propio ? deLaGuiaHTML(f, canales) : `<div class="fp-rejilla">
-      <div class="fp-col">
-        <section class="fp-bloque" tabindex="0" id="fp-juegan" hidden><h2>Qué se juegan</h2><div></div></section>
-        <section class="fp-bloque" tabindex="0" id="fp-otras" hidden><h2>En sus otras competiciones</h2><div></div></section>
-        <section class="fp-bloque" tabindex="0" id="fp-racha" hidden><h2>Forma</h2><div></div></section>
-        <section class="fp-bloque" tabindex="0" id="fp-h2h"><h2>Últimos enfrentamientos</h2><div class="fp-cargando">Cargando…</div></section>
-      </div>
-      <div class="fp-col fp-medio">
-        <section class="fp-bloque" tabindex="0" id="fp-cara" hidden><h2>Cara a cara esta temporada</h2><div></div></section>
-        <section class="fp-bloque" tabindex="0" id="fp-mejores" hidden><h2>Sus goleadores</h2><div></div></section>
-        <section class="fp-bloque" tabindex="0" id="fp-alin"><h2>${futbol ? "Alineaciones" : "Quintetos"}</h2><div class="fp-cargando">Cargando…</div></section>
-      </div>
-      <aside class="fp-col fp-lado">
-        <section class="fp-bloque" tabindex="0" id="fp-tabla" hidden><h2>Clasificación</h2><div></div></section>
-      </aside>
+      <div class="fp-col">${directo("parciales", "sucesos", "ultimas")}
+        ${bloque("fp-juegan", "Qué se juegan")}${bloque("fp-otras", "En sus otras competiciones")}${bloque("fp-racha", "Forma")}${bloque("fp-h2h", "Últimos enfrentamientos", true)}</div>
+      <div class="fp-col">${directo("datos")}${bloque("fp-cara", "Cara a cara esta temporada")}${bloque("fp-mejores", "Sus goleadores")}</div>
+      <aside class="fp-col fp-lado">${directo("mejores")}${bloque("fp-alin", futbol ? "Alineaciones" : "Titulares", true)}${bloque("fp-tabla", "Clasificación")}</aside>
     </div>`}
   </div>`;
   c.querySelectorAll("[data-ver]").forEach(b => b.onclick = () => reproducir(b.dataset.ver, 0, canales.map(k => k.c)));
@@ -102,6 +97,7 @@ async function mostrarPartido(id, pedido = false) {
   };
   const reloj = setInterval(cuenta, 30_000); cuenta();
   if (f.propio) return void c.querySelectorAll("[data-px]").forEach(b => { b.onclick = () => ir("#/partido/" + b.dataset.px); });
+  Marcadores.alDia(); directoEnFicha(f, sigue);
 
   const comp = Deportes.competiciones()[f.liga] || { tabla: COMPETICIONES[f.liga]?.[2] };
   if (comp.tabla) Deportes.clasificacion(f.liga).then(tabla => {
@@ -164,13 +160,36 @@ async function mostrarPartido(id, pedido = false) {
 
   if (Baloncesto.tiene(f.liga)) poner("#fp-alin", "");              // sus fuentes no dan los quintetos
   else Deportes.alineaciones(f).then(l => {
+    if ($(".fp-rejilla.en-vivo") && l.length) return;                 // (ya están, con lo que ha hecho cada uno)
     if (!l.length && f.ini <= ahora) return poner("#fp-alin", `<p class="fp-nota">No están disponibles.</p>`);
     if (!l.length) return poner("#fp-alin", `<p class="fp-nota">Salen unos 40 minutos antes del partido${f.ini - ahora > 75 * 60 ? ` (sobre las ${hora(f.ini - 40 * 60)})` : ""}.</p>`);
-    const eq = x => x.equipo === f.local.id ? f.local : f.visit;
-    poner("#fp-alin", `<div class="fp-alineaciones">${l.map(x => `<div><h3><img src="${esc(logoEquipo(eq(x)))}" alt="" onerror="this.remove()">${esc(eq(x).n)} <small>${esc(x.formacion)}</small></h3>
-      <ol>${x.titulares.map(([n, nom, pos]) => `<li><i>${n ?? ""}</i>${esc(nom)}${pos ? ` <small>${esc(pos)}</small>` : ""}</li>`).join("")}</ol>
-      ${x.entrenador ? `<small>Entrenador: ${esc(x.entrenador)}</small>` : ""}</div>`).join("")}</div>`);
+    poner("#fp-alin", alineacionesHTML(l, f, null));
   }).catch(e => poner("#fp-alin", `<p class="fp-nota">No se pudieron cargar (${esc(e.message)}).</p>`));
+}
+
+/** Lo que está pasando en un partido que ha empezado, puesto al día mientras se mire la ficha. */
+async function directoEnFicha(f, sigue) {
+  let vez = 0;
+  const mirar = async () => {
+    if (!sigue()) return;
+    const ahora = Date.now() / 1000;
+    if (Marcadores.se() && f.ini <= ahora && !document.hidden && !reproductorAbierto()) {
+      const m = await Marcadores.detalle(f, { prisa: vez++ > 0 }).catch(() => null), al = m && !Baloncesto.tiene(f.liga) ? (await Deportes.resumen(f).catch(() => null))?.alineaciones || [] : [];
+      const zona = $(".fp-rejilla");
+      if (!sigue() || !zona) return;
+      Marcadores.pintar();
+      if (m && m.estado !== "pre") {
+        zona.classList.add("en-vivo");
+        for (const [k, [titulo, html]] of Object.entries(apartadosDelPartido(f, m, al))) {
+          const e = $(k === "alin" ? "#fp-alin" : "#fp-v-" + k);
+          if (k === "alin" && !html) continue;
+          e.hidden = !html; e.querySelector("h2").textContent = titulo; e.lastElementChild.className = ""; ponerSiCambia(e.lastElementChild, html);
+        }
+      }
+    }
+    if (f.ini > ahora ? f.ini - ahora < 3 * 3600 : Marcadores.enJuego(f)) setTimeout(mirar, f.ini > ahora ? Math.min(60e3, (f.ini - ahora) * 1000 + 2000) : Marcadores.CADA);
+  };
+  mirar();
 }
 
 /** La ficha de un partido que solo sale en la guía: lo que cuenta de él y qué más hay de ese deporte hoy y mañana. */

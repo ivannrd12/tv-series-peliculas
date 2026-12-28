@@ -125,7 +125,7 @@ function pintarBusqueda() {
   if (!q) return inicioBuscar(caja);
   const todo = Catalogo.porRelevancia(Catalogo.filtrar("Todo", q), q), aprox = Catalogo.aproximada;
   const palabras = normalizar(q).split(/\s+/).filter(Boolean);
-  const programas = programasCon(q), partidos = [...partidosConDatos()].filter(p => { const t = normalizar(p.equipos + " " + p.competicion); return palabras.every(x => t.includes(x)); });
+  const programas = programasCon(q), partidos = partidosConDatos(true).filter(p => { const t = normalizar(p.equipos + " " + p.competicion); return palabras.every(x => t.includes(x)); });
   const hay = { Canales: todo.filter(i => i.d), Películas: todo.filter(i => i.t === "Películas"), Series: todo.filter(i => i.t === "Series"), Programas: programas, Deportes: partidos };
   const con = TIPOS_BUSCAR.filter(([t]) => !t || hay[t].length || t === tipo), nombre = t => TIPOS_BUSCAR.find(x => x[0] === t)[1];
   const filtro = { id: "tipo", titulo: "Qué buscar", rotulo: "Todo", valor: tipo, texto: nombre(tipo), elegir: elegirTipo, opciones: () => con.map(([t, n]) => [t, n, t && hay[t].length]) };

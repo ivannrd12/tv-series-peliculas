@@ -21,11 +21,11 @@ function diaCorto(ini) {
   const d = new Date(ini * 1000), k = d.toDateString();
   return k === new Date().toDateString() ? "Hoy" : k === new Date(Date.now() + 864e5).toDateString() ? "Mañana" : d.toLocaleDateString("es-ES", { weekday: "short", day: "numeric" }).replace(/[.,]/g, "").replace(/^./, x => x.toUpperCase());
 }
-/** Lo que pone la tarjeta debajo del nombre: cuándo juega y contra quién (nunca cómo van). */
+/** Lo que pone la tarjeta debajo del nombre: cuándo juega (o cómo va) y contra quién. */
 function cuandoJuega(e, p) {
   if (!p) return `<small class="te-nada">Sin partidos a la vista</small>`;
   const ya = p.ini <= Date.now() / 1000, rival = p.local.id === e.id ? p.visit : p.local, canal = Deportes.canalesDe(p.id)[0]?.n;
-  return `<small class="te-cuando">${ya ? `<i class="directo">En directo</i>` : `${diaCorto(p.ini)}, ${horaDe(p)}`}</small><small class="te-rival">contra ${esc(rival.n)}${canal ? `<span>, ${esc(canal)}</span>` : ""}</small>`;
+  return `<small class="te-cuando">${ya ? `<span ${p.propio ? "" : `data-marcador="${p.id}" data-forma="linea"`}><i class="directo">En directo</i></span>` : `${diaCorto(p.ini)}, ${horaDe(p)}`}</small><small class="te-rival">contra ${esc(rival.n)}${canal ? `<span>, ${esc(canal)}</span>` : ""}</small>`;
 }
 const avisaDe = e => Deportes.esFavorito(e.id, e.dep) && Avisos.algoDeEquipos() && !Avisos.callado(e);
 function tarjetaEquipo(e) {
@@ -60,6 +60,7 @@ function completarEquipos(c) {
         if (i) color = colorDeEquipo(e, { local: { id: e.id, co: i.co, co2: i.co2 } });
       }
       if (color) t.style.setProperty("--c", color);
+      if (p && p.ini <= Date.now() / 1000) Marcadores.alDia();
     });
   });
 }

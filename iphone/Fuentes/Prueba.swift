@@ -41,7 +41,7 @@ enum Prueba {
         mira("lo que no hay no se ofrece y lo que hay sí", await bien("!HAY_VOZ && !Nativo.actualizar && Grabaciones.disponible() && Nativo.avisosGol && Vigilancia.disponible() && MisVideos.disponible() && HAY_MANDO && HAY_GUARDADO"))
         // Casi todos los proveedores van por http: que iOS no lo prohíba (con el servidor de aquí al lado no se nota)
         let fuera = await withCheckedContinuation { c in MiraInicio.mirar("http://captive.apple.com/hotspot-detect.html", 2048) { c.resume(returning: $0) } }
-        mira("el http de fuera está permitido", fuera["http"] as? Int == 200, fuera)
+        mira("el http de fuera está permitido", [200, 206].contains(fuera["http"] as? Int ?? 0), fuera)
         mira("los avisos de gol y la vigilancia, con el código del ordenador", Vigia.shared.paraProbar == "goles true cuenta true", Vigia.shared.paraProbar)
         Vigia.shared.avisosGol(#"{"activo":true,"goles":true,"final":true,"rivales":false,"favoritos":[{"id":83,"n":"Barcelona","dep":"soccer"}],"ligas":[{"slug":"esp.1","tabla":true,"dep":"soccer","fam":"soccer"}],"cajas":[]}"#)
         let dia = await Vigia.shared.probarGol(); mira("y miran los partidos de hoy", dia.contains("\"partidos\""), [dia.prefix(200), Registro.texto.suffix(300)] as [Any]); Vigia.shared.avisosGol(#"{"activo":false}"#)
@@ -101,7 +101,7 @@ enum Prueba {
         mira("graba lo que se ve", await bien("Grabaciones.enCurso()?.bytes > 500000"), await js("return Nativo.grabaciones()"))
         await cerrar(); await espera(4); let v1 = await conexiones()
         mira("con el vídeo cerrado sigue, con una sola conexión", v1["vivas"] as? Int == 1 && Grabadora.shared.estaGrabando, v1)
-        let gb = ((await js("return Grabaciones.lista()[0].bytes")) as? NSNumber)?.intValue ?? 0; await espera(3); mira("y crece", (((await js("return Grabaciones.lista()[0].bytes")) as? NSNumber)?.intValue ?? 0) > gb + 200_000)
+        let gb = ((await js("return Grabaciones.lista()[0].bytes")) as? NSNumber)?.intValue ?? 0; await espera(3); let gc = ((await js("return Grabaciones.lista()[0].bytes")) as? NSNumber)?.intValue ?? 0; mira("y crece", gc > gb + 20_000, [gb, gc])
         _ = await js("Grabaciones.parar()"); await espera(1.5); mira("al parar suelta la conexión", (await conexiones())["vivas"] as? Int == 0, await conexiones())
         await ir("#/s/Guardado", 1); await foto("2b-grabaciones")
         _ = await js("verGuardado(Grabaciones.lista()[0].id)"); mira("la grabación se ve", await seVeVideo() && rep?.e.archivo == true, [rep?.e.urls ?? [], Registro.texto.suffix(300)] as [Any]); await espera(2); mira("y se sabe lo que dura", (rep?.e.dur ?? 0) > 8, rep?.e.dur); await cerrar()

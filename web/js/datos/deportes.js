@@ -60,7 +60,15 @@ const deporteDe = slug => COMPETICIONES[slug]?.[3] || "soccer";
 /** Las de baloncesto.js van con los clubes de clubes.js ("club"). */
 const familiaDe = slug => Baloncesto.tiene(slug) ? "club" : ({ wnba: "wnba", "mens-college-basketball": "ncaa", "college-football": "ncaaf" })[slug] || deporteDe(slug);
 const esFutbol = slug => deporteDe(slug) === "soccer";
-const POR_DEFECTO = ["esp.1", "esp.2", "esp.copa_del_rey", "esp.super_cup", "uefa.champions", "uefa.europa", "uefa.europa.conf", "acb"];
+const POR_DEFECTO = ["esp.1", "esp.2", "esp.copa_del_rey", "esp.super_cup", "uefa.champions", "uefa.europa", "uefa.europa.conf", "eng.1", "acb", "euroliga", "nba"];
+/**
+ * Los deportes que salen en Inicio y en Deportes: [clave, nombre, icono, ¿de serie?]. De serie, los que sigue casi todo el mundo; los demás los
+ * añade cada uno (Deportes → «Elegir deportes»), y mientras tanto no quitan sitio: están en la Agenda.
+ */
+const DEPORTES_A_ELEGIR = [["futbol", "Fútbol", "⚽", 1], ["baloncesto", "Baloncesto", "🏀", 1], ["motor", "Motor", "🏎️", 1], ["tenis y padel", "Tenis y pádel", "🎾"], ["futbol americano", "Fútbol americano", "🏈"], ["ciclismo", "Ciclismo", "🚴"], ["balonmano", "Balonmano", "🤾"],
+  ["futbol sala", "Fútbol sala", "⚽"], ["rugby", "Rugby", "🏉"], ["boxeo y lucha", "Boxeo y lucha", "🥊"], ["hockey", "Hockey", "🏒"], ["beisbol", "Béisbol", "⚾"], ["golf", "Golf", "⛳"], ["nieve y hielo", "Nieve y hielo", "⛷️"], ["voleibol", "Voleibol", "🏐"], ["otros", "Todos los demás", "🏅"]];
+/** Torneos de niños y juveniles con los nombres de los equipos grandes: un «Real Madrid – Atlético» que no es el que parece. */
+const DE_CANTERA = /futures|promises|infantil|alevin|cadete|juvenil|\bsub ?-?1\d|\bu1\d\b|youth|minicopa|torneo internacional laliga/;
 /** Qué deporte es, como lo dice la guía (deporteGuia); "" si no hay con qué comparar. */
 const juegoDe = slug => esFutbol(slug) ? "futbol" : { basketball: "baloncesto", football: "futbol americano", hockey: "hockey" }[deporteDe(slug)] || "";
 /** El número de cada competición de fútbol en ESPN: en «todo el fútbol de un día» solo viene eso. Las que no están aquí salen con el nombre que les da ESPN. */
@@ -77,12 +85,23 @@ const DE_API_FOOTBALL = { 140: "esp.1", 141: "esp.2", 143: "esp.copa_del_rey", 5
 /** Escudo de un equipo: el que dio ESPN ({id, l}) o, en fútbol, el de siempre por su id. */
 const logoEquipo = e => (e && typeof e === "object" ? (/^club:/.test(e.l) ? Clubes.escudo(e.l) : e.l) || (e.id ? `https://a.espncdn.com/i/teamlogos/soccer/500/${e.id}.png` : "")
   : e ? `https://a.espncdn.com/i/teamlogos/soccer/500/${e}.png` : "");
-/** El logo de cada competición lo dice ESPN al pedir sus partidos; se recuerda aquí. */
-const logoLiga = slug => { if (Baloncesto.logo(slug)) return Baloncesto.logo(slug); try { return JSON.parse(localStorage.getItem("dep-logos") || "{}")[slug] || ""; } catch (e) { return ""; } };
-function recordarLogoLiga(slug, url) {
-  if (!url || logoLiga(slug) === url) return;
-  try { const l = JSON.parse(localStorage.getItem("dep-logos") || "{}"); l[slug] = url; localStorage.setItem("dep-logos", JSON.stringify(l)); } catch (e) { /* da igual */ }
+/** El logo de cada competición: su número (o su dirección) en ESPN o, si ESPN no lo tiene, el de Wikipedia. Así sale al momento, se siga o no. */
+const LOGOS_LIGA = { "esp.1": 15, "esp.2": 107, "esp.copa_del_rey": 80, "esp.super_cup": 431, "esp.w.1": "t:en/b/b3/Ligafwomen.svg", "esp.copa_de_la_reina": "t:en/4/46/Copa-De-La-Reina-RFEF.svg", "uefa.champions": 2, "uefa.europa": 2310, "uefa.europa.conf": 20296, "uefa.super_cup": 1272, "uefa.wchampions": 2408,
+  "eng.1": 23, "eng.2": 24, "eng.fa": 40, "eng.league_cup": 41, "ita.1": 12, "ita.coppa_italia": 2192, "ita.super_cup": "t:en/8/87/Supercoppa_Italiana_logo.svg", "ger.1": 10, "ger.dfb_pokal": 2061, "fra.1": 9, "fra.coupe_de_france": 182, "por.1": 14, "ned.1": 11, "bel.1": 6, "sco.1": 45, "tur.1": 18, "ksa.1": 2488,
+  "usa.1": 19, "mex.1": 22, "arg.1": 1, "bra.1": 85, "conmebol.libertadores": 58, "conmebol.sudamericana": 1208, "fifa.world": 4, "uefa.euro": 74, "uefa.nations": 2395, "fifa.cwc": 1932, "conmebol.america": 83, "caf.nations": 76, "fifa.wwc": 60, "uefa.weuro": 2381, "fifa.worldq.uefa": 67, "fifa.friendly": 53,
+  nba: "teamlogos/leagues/500/nba.png", wnba: "teamlogos/leagues/500/wnba.png", nfl: "teamlogos/leagues/500/nfl.png", nhl: "teamlogos/leagues/500/nhl.png", mlb: "teamlogos/leagues/500/mlb.png", "mens-college-basketball": "https://a.espncdn.com/redesign/assets/img/icons/NCAASports_MensBasketball.png", "college-football": "https://a.espncdn.com/redesign/assets/img/icons/NCAASports_Football.png",
+  acb: "t:commons/e/e7/Liga_Endesa_2019_logo.svg", "acb.copa": "w:en/f/fd/Copa_del_Rey_ACB.png", "acb.supercopa": "w:en/1/14/Supercopa_Endesa.png", eurocup: "w:en/c/c3/Eurocup_new_logo.png" };
+/** Las que solo dice la guía de la tele, por cómo las llama. */
+const LOGOS_GUIA = [[/primera federacion|primera rfef/, "t:commons/d/d2/Primera_Federaci%C3%B3n.svg"], [/segunda federacion|segunda rfef/, "t:commons/3/36/Segunda_Federaci%C3%B3n.svg"], [/asobal/, "w:en/0/0c/Liga_ASOBAL.png"], [/\blf endesa|liga femenina endesa/, "t:en/b/bd/Liga_Femenina_Endesa.svg"],
+  [/top 14/, "w:en/5/5d/Top_14_Logo.png"], [/prem rugby|premiership rugby/, "w:en/a/a8/Gallagher_prem_rugby_logo.png"], [/united rugby/, "t:en/0/07/United_Rugby_Championship_logo.svg"], [/champions cup/, "t:en/6/65/InvestecChampionsCupLogo.svg"], [/seis naciones|six nations/, "w:en/3/3c/Guinness_Men%27s_Six_Nations_logo.jpg"],
+  [/division de honor/, "w:en/f/f7/Divisi%C3%B3n_de_Honor_de_Rugby_Logo.jpg"], [/futbol sala|futsal/, "t:en/0/09/Primera_Divisi%C3%B3n_de_Futsal_Logo.png"], [/ok liga/, "t:en/8/8a/OK_Liga_logo.png"], [/ehf|liga de campeones.*balonmano/, "t:commons/c/cf/EHF_Champions_League_Logo_2020.svg"],
+  [/supercopa.*(femenin|\(f\))/, "t:en/f/fe/Supercopa-de-Espa%C3%B1a-Femenina-RFEF.svg"], [/youth league/, "t:commons/8/82/UEFA_Youth_League.svg"], [/kings league/, "t:en/c/c4/Kingsleaguelogo.png"]];
+function logoLiga(slug) {
+  const l = LOGOS_LIGA[slug];
+  return !l ? Baloncesto.logo(slug) : typeof l === "number" ? `https://a.espncdn.com/i/leaguelogos/soccer/500/${l}.png` : /^[tw]:/.test(l) ? Escudos.direccion(l) : /^https:/.test(l) ? l : "https://a.espncdn.com/i/" + l;
 }
+/** El de la competición de un partido (también si solo sale en la guía). */
+const logoDe = f => { if (COMPETICIONES[f.liga]) return logoLiga(f.liga); const c = normalizar(f.comp), l = LOGOS_GUIA.find(([re]) => re.test(c)); return l ? Escudos.direccion(l[1]) : logoLiga(ligaDeLaGuia(f.comp, f.juego || "")) || ""; };
 
 const Deportes = {
   ESPN: "https://site.api.espn.com/apis",
@@ -149,6 +168,23 @@ const Deportes = {
     Perfil.guardar();
   },
   sigue(id) { return !!this.competiciones()[id]; },
+
+  // ------------------------------------------------------------- deportes que se ven en Inicio y en Deportes
+  /** De qué deporte es un partido de la guía ({equipos, competicion, que, m}) o una prueba ({que}), con las claves de DEPORTES_A_ELEGIR. */
+  deporteDe(p) {
+    if (DE_CANTERA.test(normalizar(`${p.competicion || ""} ${p.m?.comp || ""}`))) return "otros";
+    const k = p.m ? p.m.juego || juegoDe(p.m.liga) || (deporteDe(p.m.liga) === "baseball" ? "beisbol" : "") : p.equipos ? deporteGuia(p.competicion, p.que) || normalizar(familiaDeporte(p.que || "", p.competicion || "")) : normalizar(p.que || "").replace(/ \/ /g, " ");
+    return DEPORTES_A_ELEGIR.some(([x]) => x === k) ? k : "otros";
+  },
+  /** ¿Sale ese deporte? Si no se ha dicho nada, los de serie y los de tus equipos y las competiciones que has elegido. */
+  sigueDeporte(k) {
+    const v = Perfil.D["d:" + k];
+    if (v) return !!v[0];
+    return !!DEPORTES_A_ELEGIR.find(([x]) => x === k)?.[3] || (k !== "otros" && Object.keys(this.competiciones()).some(s => !POR_DEFECTO.includes(s) && this.deporteDe({ m: { liga: s } }) === k));
+  },
+  alternarDeporte(k) { const on = !this.sigueDeporte(k); Perfil.D["d:" + k] = [on ? 1 : 0, null, Date.now()]; Perfil.guardar(); Eventos.lanzar("deportes"); return on; },
+  interesa(p) { return !!p.m?.fav || this.sigueDeporte(this.deporteDe(p)); },
+
   alternarCompeticion(id) {
     // La primera vez que se toca, se apuntan las de por defecto (para que no desaparezcan)
     if (!Object.keys(Perfil.D).some(k => k.startsWith("c:") && !/^c:\d+$/.test(k))) {
@@ -182,18 +218,19 @@ const Deportes = {
    * hacer() lo pide a ESPN y devuelve ya el dato simplificado (lo que se guarda). "vale" puede ser una función del dato.
    */
   async dato(nombre, vale, hacer) {
-    const fresco = x => x && Date.now() - x.t < (typeof vale === "function" ? vale(x.datos) : vale);
+    const fresco = x => x && Date.now() - x.t < (typeof vale === "function" ? vale(x.datos) : vale), directo = /^vivo:/.test(nombre);          // (lo que se está jugando cambia a cada momento: ni se guarda ni se pregunta en casa)
     let x = this._mem[nombre];
-    if (!fresco(x)) { try { x = JSON.parse(localStorage.getItem("dep:" + nombre) || "null"); } catch (e) { x = null; } }
+    if (!fresco(x) && !directo) { try { x = JSON.parse(localStorage.getItem("dep:" + nombre) || "null"); } catch (e) { x = null; } }
     if (fresco(x)) return (this._mem[nombre] = x).datos;
     if (this._pidiendo[nombre]) return this._pidiendo[nombre];
     return (this._pidiendo[nombre] = (async () => {
       try {
-        for (const c of Conexion.cajas()) {                      // ¿lo tiene ya la caja?
+        if (!directo) for (const c of Conexion.cajas()) {        // ¿lo tiene ya la caja?
           try { const y = await pedir(`${c}/deportes?k=${encodeURIComponent(nombre)}`, null, 1500); if (fresco(y)) return this.guardarDato(nombre, y).datos; break; }
           catch (e) { /* no hay o no responde: siguiente */ }
         }
         const y = { t: Date.now(), datos: await hacer() };
+        if (directo) return (this._mem[nombre] = y).datos;
         this.guardarDato(nombre, y);
         for (const c of Conexion.cajas()) pedir(`${c}/deportes`, { k: nombre, ...y }, 2000).catch(() => {});
         return y.datos;
@@ -228,7 +265,6 @@ const Deportes = {
     if (Baloncesto.tiene(slug)) return Baloncesto.partidosDia(slug, dia);
     return this.dato(`dia:${slug}:${dia}`, this.valeDia(dia), async () => {
       const j = await this.pedirJson(`/site/v2/sports/${deporteDe(slug)}/${slug}/scoreboard?dates=${dia.replace(/-/g, "")}`);
-      recordarLogoLiga(slug, j.leagues?.[0]?.logos?.[0]?.href);
       return deLaLista(j).map(e => espnPartido(e, slug));
     });
   },
@@ -265,15 +301,13 @@ const Deportes = {
   },
 
   /**
-   * Todo lo de un partido que no viene en la lista: racha de los dos, enfrentamientos
-   * anteriores y alineaciones. Con alineaciones vale un día; sin ellas, 10 minutos.
+   * Todo lo de un partido que no viene en la lista: racha de los dos, enfrentamientos anteriores, alineaciones y lo que
+   * está pasando (vivo: cambios, estadísticas…). Mientras se juega vale 50 s; con alineaciones o acabado, un día; si no, 10 minutos.
    */
   async resumen(f) {
     if (Baloncesto.tiene(f.liga)) return Baloncesto.resumen(f);
-    const nombre = "resumen:" + f.id;
-    const guardado = this._mem[nombre] || JSON.parse(localStorage.getItem("dep:" + nombre) || "null");
-    const vale = guardado && guardado.datos.alineaciones.length ? 864e5 : 10 * 60e3;
-    return this.dato(nombre, vale, async () => espnResumen(await this.pedirJson(`/site/v2/sports/${deporteDe(f.liga)}/${f.liga}/summary?event=${f.id}`), f));
+    const vale = x => x.vivo?.estado === "in" || Marcadores.enJuego(f) ? 50e3 : x.vivo?.estado === "post" || (x.alineaciones.length && f.ini > Date.now() / 1000) ? 864e5 : 10 * 60e3;
+    return this.dato("resumen:" + f.id, vale, async () => espnResumen(await this.pedirJson(`/site/v2/sports/${deporteDe(f.liga)}/${f.liga}/summary?event=${f.id}`), f));
   },
   async enfrentamientos(f) { return (await this.resumen(f)).h2h; },
   async alineaciones(f) {
@@ -416,37 +450,8 @@ const Deportes = {
     return [...res.values()].map(e => ({ ...e, liga: e.ligas.join(", ") })).sort((a, b) => a.n.localeCompare(b.n, "es"));
   },
 
-  /**
-   * Logos de las competiciones de la lista (para elegirlas): ESPN los da al pedir sus partidos.
-   * Las que ESPN no tenga se apuntan como "no existe" y se quitan de la lista. Una vez por semana.
-   */
-  async cargarLogos(alLlegar) {
-    let noHay = {};
-    try { noHay = JSON.parse(localStorage.getItem("dep-noexiste") || "{}"); } catch (e) { /* vacío */ }
-    const faltan = Object.keys(COMPETICIONES).filter(s => !Baloncesto.tiene(s) && !logoLiga(s) && !(noHay[s] && Date.now() - noHay[s] < 7 * 864e5));
-    await Promise.all(faltan.map(async slug => {
-      try {
-        const j = await this.pedirJson(`/site/v2/sports/${deporteDe(slug)}/${slug}/scoreboard`);
-        const url = j.leagues?.[0]?.logos?.[0]?.href;
-        if (url) recordarLogoLiga(slug, url); else if (!j.leagues?.length) noHay[slug] = Date.now();
-        alLlegar?.(slug);
-      } catch (e) { /* sin red: otra vez será */ }
-    }));
-    try { localStorage.setItem("dep-noexiste", JSON.stringify(noHay)); } catch (e) { /* da igual */ }
-  },
-  /** ¿ESPN no tiene esta competición? (se comprobó hace menos de una semana) */
-  noExiste(slug) {
-    try { const t = JSON.parse(localStorage.getItem("dep-noexiste") || "{}")[slug]; return !!t && Date.now() - t < 7 * 864e5; } catch (e) { return false; }
-  },
-
-  /** Partidos de hoy de una competición con su resultado al momento (vale 1 min). */
-  enVivo(slug) {
-    if (Baloncesto.tiene(slug)) return Baloncesto.enVivo(slug);
-    return this.dato("vivo:" + slug, 60e3, async () => {
-      const j = await this.pedirJson(`/site/v2/sports/${deporteDe(slug)}/${slug}/scoreboard`);
-      return (j.events || []).map(e => espnPartido(e, slug)).filter(p => p.estado === "in");
-    });
-  },
+  /** Los que se están jugando de una competición, con su resultado (marcadores.js). */
+  async enVivo(slug) { return (await Marcadores.pedir(slug)).filter(p => p.estado === "in"); },
 
   // ------------------------------------------------------------- emparejar con la guía
   partidos: [],                                  // hoy y mañana, de las competiciones que sigues
@@ -473,13 +478,32 @@ const Deportes = {
     for (const p of partidosDeLaGuia(ahora, ahora + 36 * 3600)) {
       const slug = ligaDeLaGuia(p.competicion, p.que);
       if (deporteGuia(p.competicion, p.que) === "futbol") { if (!sigo[slug]) futbol.add(diaDeESPN(p.ini)); continue; }
-      if (!slug || sigo[slug] || this.noExiste(slug)) continue;
+      if (!slug || sigo[slug]) continue;
       pedir.add(slug + "|" + diaDeESPN(p.ini));
     }
     const listas = await Promise.all([...[...futbol].map(d => this.futbolDia(d, 3 * 3600e3)), ...[...pedir].slice(0, 24).map(k => this.partidosDia(...k.split("|")))].map(l => l.catch(() => [])));
     const antes = this._prestados.length;
     this._prestados = sinRepetir(listas.flat()).filter(p => !sigo[p.liga]);
     if (this._prestados.length || antes) this.repartir();
+    this.buscarRepeticiones().catch(() => {});
+  },
+  /**
+   * La guía a veces dice «DIRECTO» de un partido que se jugó hace días (DAZN repone los de la Premier): saldría como si fuera de hoy y sin datos.
+   * Si es de una competición que ESPN tiene y ese día no está, se mira si esos dos equipos han jugado hace poco: si es así, es una repetición y no sale.
+   */
+  _repes: [],                                    // [[equipos, hora]…]
+  esRepeticion(equipos, ini) { return this._repes.some(([e, i]) => Math.abs(i - ini) < 7200 && e === normalizar(equipos)); },
+  async buscarRepeticiones() {
+    const ahora = Date.now() / 1000, antes = this._repes.length;
+    for (const p of partidosDeLaGuia(ahora, ahora + 36 * 3600)) {
+      const slug = ligaDeLaGuia(p.competicion, p.que);
+      if (!slug || Baloncesto.tiene(slug) || !this.emparejar(p)?.propio) continue;
+      const [a, b] = p.equipos.split(SEPARA_EQUIPOS), e = Clubes.deLiga(a, slug), rival = Clubes.deLiga(b || "", slug);
+      if (!e || !rival) continue;
+      const { partidos } = await this.jugados(slug, e.num).catch(() => ({ partidos: [] })), llave = Clubes_llave(rival.n);
+      if (partidos.some(x => x.ini > p.ini - 12 * 864e2 && x.ini < p.ini - 5400 && [x.local, x.visit].some(y => [y.n, ...(y.a || [])].some(n => Clubes_llave(n) === llave)))) this._repes.push([normalizar(p.equipos), p.ini]);
+    }
+    if (this._repes.length > antes) { deUnaVez.hecho.clear(); this.repartir(); }
   },
   /** Los partidos que solo salen en la guía (baloncesto español, balonmano…), hasta donde llegue: el directo de varios días. */
   propios() {
@@ -503,7 +527,7 @@ const Deportes = {
     const de = slug => dias.map(d => this.partidosDia(slug, d).then(l => { bien++; return l; }, () => { faltan.add(COMPETICIONES[slug]?.[0] || slug); return []; }));
     // El fútbol, todo de una vez; si eso falla, al menos lo que sigues, una a una
     const futbol = Promise.all(dias.map(d => this.futbolDia(d))).then(l => { bien++; return l; }, () => { faltan.add("otras ligas de fútbol"); return Promise.all(Object.keys(sigo).filter(esFutbol).flatMap(de)); });
-    const listas = !this.activo() ? [] : (await Promise.all([futbol, Promise.all(Object.keys(COMPETICIONES).filter(s => !esFutbol(s) && !this.noExiste(s)).flatMap(de))])).flat();
+    const listas = !this.activo() ? [] : (await Promise.all([futbol, Promise.all(Object.keys(COMPETICIONES).filter(s => !esFutbol(s)).flatMap(de))])).flat();
     const suyo = m => this.esFavorito(m.local.id, m.deporte) || this.esFavorito(m.visit.id, m.deporte);
     const suyos = sinRepetir(listas.flat()).filter(f => f.ini >= desde && f.ini < hasta && (f.raro ? sigo[f.liga] || suyo(f) : (f.estado !== "post" && (!esHoy || f.ini > ahora - (f.deporte === "soccer" ? 2.1 : 3) * 3600 * (f.estado === "in" ? 1.7 : 1)))));      // («en juego» en unos datos de hace horas, sin internet, ya no lo está)
     for (const f of suyos) this._otrosDias.set(f.id, f);
@@ -688,7 +712,7 @@ function espnTabla(j, slug = "") {
       return { pos: st.rank || st.playoffSeed || 0, id: +x.team?.id || 0, n: nombreEquipo(x.team),
         l: x.team?.logos?.[0]?.href || "", pts: futbol ? st.points || 0 : st.wins || 0,
         pj: st.gamesPlayed || (st.wins || 0) + (st.losses || 0) + (st.ties || 0), g: st.wins || 0, e: st.ties || 0, p: st.losses || 0,
-        dg: st.pointDifferential || 0, pct: st.winPercent || 0, grupo: futbol ? "" : gr.abbreviation || gr.name || "",
+        dg: st.pointDifferential || 0, pct: st.winPercent || 0, grupo: futbol ? "" : ({ East: "Este", West: "Oeste" })[gr.abbreviation] || gr.abbreviation || gr.name || "",
         zona: x.note?.description || "",
         gf: st.pointsFor || 0, gc: st.pointsAgainst || 0, ppg: st.avgPointsFor || 0, oppg: st.avgPointsAgainst || 0,
         casa: txt.home || "", fuera: txt.road || txt.away || "", l10: txt.lasttengames || txt.l10 || "", racha: txt.streak || "" };
@@ -707,7 +731,7 @@ function espnEquipos(j) {
     .map(t => ({ id: +t.id, n: nombreEquipo(t), l: t.logos?.[0]?.href || "" }));
 }
 
-/** Resumen de un partido de ESPN → { racha: {idEquipo: "VVEDV" (el más reciente al final)}, h2h, alineaciones } */
+/** Resumen de un partido de ESPN → { racha: {idEquipo: "VVEDV" (el más reciente al final)}, h2h, alineaciones, vivo } (los dos últimos, en marcadores.js) */
 function espnResumen(j, f) {
   const racha = {};
   for (const t of j.lastFiveGames || []) {
@@ -746,11 +770,7 @@ function espnResumen(j, f) {
   const vistos = new Set();
   const h2h = [...deSerie, ...deH2H].sort((a, b) => b.ini - a.ini)
     .filter(x => { const k = x.ini + ":" + x.local.id; return !vistos.has(k) && vistos.add(k); }).slice(0, 5);
-  const alineaciones = (j.rosters || []).filter(r => (r.roster || []).length).map(r => ({
-    equipo: +r.team?.id || 0, formacion: r.formation || "", entrenador: r.coach?.[0]?.displayName || "",
-    titulares: r.roster.filter(p => p.starter).map(p => [p.jersey || "", p.athlete?.displayName || "?", p.position?.abbreviation || ""]),
-    suplentes: r.roster.filter(p => !p.starter).map(p => [p.jersey || "", p.athlete?.displayName || "?", p.position?.abbreviation || ""]) }));
-  return { racha, h2h, alineaciones };
+  return { racha, h2h, alineaciones: espnAlineaciones(j), vivo: espnVivo(j, f) };
 }
 
 /** ¿Es el mismo partido, sacado de dos sitios? */

@@ -70,11 +70,33 @@ const Clubes = {
     if (c) return { ...c, id: OTRO_EQUIPO.test(normalizar(comp)) ? 0 : c.id, n: nombre.length <= 16 ? nombre : c.n };
     // Un equipo de fútbol que ESPN tiene en otra competición: su escudo de verdad
     if (deporte === "futbol") for (const p of [...Deportes.partidos, ...Deportes._prestados]) for (const e of [p.local, p.visit]) if (!e.juego && [e.n, ...(e.a || [])].some(x => Clubes_llave(x) === k)) return { id: 0, n: nombre, l: logoEquipo(e), co: e.co, co2: e.co2 };
+    // O de los que se saben de memoria, de esa competición (equipos-liga.js)
+    const suyo = this.deLiga(nombre, ligaDeLaGuia(comp, deporte));
+    if (suyo) return { id: 0, n: nombre.length <= 18 ? nombre : suyo.n, l: suyo.l, co: suyo.co, co2: suyo.co2 };
     const [co, co2] = COLORES_ESCUDO[numeroDe(k) % COLORES_ESCUDO.length];
     // La llave del final es para su escudo de verdad (escudos.js). En fútbol, el de las tablas solo si es de España: «Cartagena» también es de Colombia
     const llave = (deporte === "futbol" && !/federaci|rfef|copa del rey|copa de la reina/.test(normalizar(comp)) ? "futbol de fuera" : deporte) + "|" + k;
     if (!l.length) Escudos.buscar(llave, nombre);
     return { id: 0, n: nombre, sig: siglas(nombre), co, co2, l: `club:${siglas(nombre)}:${co}:${co2}${l.length ? "" : ":" + llave}` };
+  },
+  /** Un equipo por su nombre, de los que juegan en esa competición (también en las copas de su país): { num (de ESPN), n, l, co, co2 } o null. */
+  _deLiga: new Map(),
+  deLiga(nombre, slug) {
+    if (!slug || !nombre) return null;
+    const k = slug + "|" + Clubes_llave(nombre);
+    if (this._deLiga.has(k)) return this._deLiga.get(k);
+    const pais = slug.split(".")[0], mujeres = /\.w\.|reina|wchampions/.test(slug), l = this.tabla(mujeres ? /^uefa/.test(slug) ? [] : ["esp.w.1"] : EQUIPOS_LIGA[slug] && !/^(eng|esp)\./.test(slug) ? [slug]
+      : /^(uefa|fifa)$/.test(pais) ? ["esp.1", "eng.1", "ita.1", "ger.1", "fra.1", "por.1", "ned.1", "bel.1", "sco.1", "tur.1", "uefa"] : pais === "conmebol" ? ["arg.1", "bra.1"] : Object.keys(EQUIPOS_LIGA).filter(s => s.split(".")[0] === pais && !/\.w\./.test(s)));
+    const q = Clubes_llave(nombre).replace(/\butd\b/, "united"), exactos = l.filter(e => e.k === q), texto = normalizar(nombre).replace(/\butd\b\.?/, "united"), casi = exactos.length ? exactos : l.filter(e => equipoEnTexto(e.n, texto));
+    // («Real Sociedad B» no es la Real: un filial no lleva el escudo por parecerse)
+    const e = casi.length === 1 && (exactos.length || !/\b(b|ii|sub ?\d+|castilla|atletic|promesas)$/.test(q)) ? casi[0] : null;
+    this._deLiga.set(k, e);
+    return e;
+  },
+  _tablas: {},
+  tabla(ligas) {
+    return ligas.flatMap(s => this._tablas[s] ||= (EQUIPOS_LIGA[s] || "").split("|").filter(Boolean).map(x => { const [n, num, co, co2] = x.split(";"), otro = !/\./.test(s) && s !== "uefa";
+      return { n, num, co, co2, k: Clubes_llave(n), l: otro ? `https://a.espncdn.com/i/teamlogos/${s}/500/${num}.png` : `https://a.espncdn.com/i/teamlogos/soccer/500/${num}.png` }; }));
   },
   /** ¿Se llama así este equipo de un partido? (por cualquiera de sus nombres, enteros: «Barcelona Atlètic» no es el Barça) */
   esEste(eq, nombre) { const k = Clubes_llave(nombre); return this.nombresDe(eq).includes(k); },

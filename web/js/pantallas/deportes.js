@@ -9,7 +9,7 @@
 
 // ------------------------------------------------------------- la agenda
 /** A la derecha de una tarjeta pequeña: la hora (o «En directo», o «Aplazado») y, debajo, el canal u otra cosa. */
-const cuandoYDonde = (x, donde, vivo = false) => `<span class="px-cuando">${x.m?.raro ? `<b class="px-raro">${esc(x.m.raro)}</b>` : vivo ? `<i class="directo">En directo</i>` : x.m?.sinHora ? `<b class="px-raro">Sin hora</b>` : `<b>${hora(x.ini)}</b>`}${donde ? `<small class="${x.canales.length ? "en-canal" : ""}">${esc(donde)}</small>` : ""}</span>`;
+const cuandoYDonde = (x, donde, vivo = false) => `<span class="px-cuando">${x.m?.raro ? `<b class="px-raro">${esc(x.m.raro)}</b>` : `<span class="px-mk" ${x.m?.id && !x.m.propio ? `data-marcador="${x.m.id}" data-forma="linea"` : ""}>${vivo ? `<i class="directo">En directo</i>` : x.m?.sinHora ? `<b class="px-raro">Sin hora</b>` : `<b>${hora(x.ini)}</b>`}</span>`}${donde ? `<small class="${x.canales.length ? "en-canal" : ""}">${esc(donde)}</small>` : ""}</span>`;
 /** Un partido en pequeño: los dos equipos, la hora y el canal (o, si no se sabe, la competición). conDia: si no es hoy, con el día · vivo: se está jugando · sinComp: ya lo dice el título de encima. */
 const tarjetaProximo = (x, conDia = false, { vivo = false, sinComp = false } = {}) => { const m = x.m, eq = e => `<span class="px-eq">${Img.html(logoEquipo(e), "", `loading="lazy"`)}<b>${esc(e.n)}</b></span>`;
   const donde = (conDia && diaCorto(x.ini) !== "Hoy" ? diaCorto(x.ini) + ", " : "") + (x.canales[0]?.n || (!m.raro && !m.sinHora && x.ini <= Date.now() / 1000 ? "Jugándose" : sinComp ? "" : m.comp));
@@ -62,7 +62,7 @@ const Agenda = {
     if (!s.isConnected || this.dia !== dia) return null;
     caja.classList.remove("cargando-dia");
     b.classList.toggle("sin-nada", !d.fallo && !(d.partidos.length + d.otros.length));
-    this.datos = d; caja.innerHTML = this.html(d, dia); caja.scrollTop = 0;
+    this.datos = d; caja.innerHTML = this.html(d, dia); caja.scrollTop = 0; Marcadores.alDia();
     return d;
   },
 
@@ -109,7 +109,7 @@ const Agenda = {
       await cerrarDialogo(); ver();
     } else if (b.dataset.mas) {
       const id = b.dataset.mas, dentro = b.nextElementSibling, abrir = dentro.hidden;
-      if (abrir && !dentro.firstElementChild) dentro.innerHTML = this.pintarMas(id);
+      if (abrir && !dentro.firstElementChild) { dentro.innerHTML = this.pintarMas(id); Marcadores.alDia(); }
       dentro.hidden = !abrir; b.setAttribute("aria-expanded", abrir); this.abiertos[abrir ? "add" : "delete"](id);
       const g = b.closest(".plegados .ag-g"); if (g) { g.classList.toggle("de-3", abrir); g.classList.toggle("de-1", !abrir); }
       if (abrir) b.scrollIntoView({ block: "nearest" });

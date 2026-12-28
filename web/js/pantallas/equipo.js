@@ -77,7 +77,7 @@ async function mostrarEquipo(clave) {
     const f = Deportes.partido(p.id), canales = f ? Deportes.canalesDe(p.id) : [], falta = p.ini - Date.now() / 1000;
     const puesto = x => { const r = p.liga === liga.slug && liga.tabla?.find(y => y.id === x.id); return r ? (futbol ? `${r.pos}.º, ${r.pts} pts` : `${r.pos}.º, ${r.g}-${r.p}`) : ""; };
     const eq = x => `<div class="eq-px"><img src="${esc(logoEquipo(x))}" alt="" onerror="this.style.visibility='hidden'"><b>${esc(x.n)}</b><small>${puesto(x)}</small></div>`;
-    return `<div class="eq-cartel">${eq(p.local)}<div class="eq-cuando"><small>${esc(p.comp)}</small><b>${falta > 0 ? fecha(p).replace(/, (?=\d+:|sin hora)/, "<br>") : "● En directo"}</b>
+    return `<div class="eq-cartel">${eq(p.local)}<div class="eq-cuando"><small>${esc(p.comp)}</small><b ${f && !f.propio && falta <= 0 ? `data-marcador="${p.id}"` : ""}>${falta > 0 ? fecha(p).replace(/, (?=\d+:|sin hora)/, "<br>") : `<span class="directo">En directo</span>`}</b>
         ${!p.sinHora && falta > 0 && falta < 7 * 864e2 ? `<small>Empieza en ${duracionTexto(falta)}</small>` : ""}</div>${eq(p.visit)}</div>
       <div class="eq-acciones">${canales.slice(0, 2).map(k => `<button class="boton" data-ver="${esc(k.c)}">${icono("play")} ${falta > 0 ? "" : "Ver en "}${esc(k.n)}</button>`).join("")}
         ${f ? `<button class="boton" data-p="${p.id}">${icono("deportes")} Ficha del partido</button>` : ""}</div>

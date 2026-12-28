@@ -34,7 +34,7 @@ final class Estado {
     var actual = 0, intento = 0, inicio = 0.0, pos = 0.0, dur = 0.0, cortes = 0, seguidos = 0
     var visto: Date?, bien = Set<String>(), fallos = Set<String>(), va = -1, fallo = FalloPeli(), sinManera: [String: Any]?
     /// En un canal: cuánto se va por detrás del directo y cuánto se puede retroceder (segundos; 0: no se puede).
-    var atras = 0.0, ventana = 0.0
+    var atras = 0.0, ventana = 0.0, haIdoAtras = false          // (haIdoAtras: lo ha pedido, y diez segundos ya cuentan)
     var reconectando = false, terminado = false, siguiente = false, apuntado = Date(), pausaDesde: Date?
 
     init(_ d: [String: Any]) {
@@ -202,14 +202,14 @@ final class Reproductor: UIViewController, VLCMediaPlayerDelegate, UIGestureReco
     /// Pide lo que toca (con la posición de inicio, si es una peli o un capítulo).
     private func cargar() {
         espera?.cancel()
-        pedido += 1; acabado = false; pedidoDesde = Date(); avanzo = Date(); e.visto = nil; e.pausaDesde = nil; salto = nil; e.atras = 0; e.ventana = 0
+        pedido += 1; acabado = false; pedidoDesde = Date(); avanzo = Date(); e.visto = nil; e.pausaDesde = nil; salto = nil; e.atras = 0; e.ventana = 0; e.haIdoAtras = false
         let mio = pedido, dir = e.urls[min(e.intento, e.urls.count - 1)]
         if !e.reconectando && e.seguidos == 0 { controles.esperando(e.directo ? "Conectando…" : "Abriendo…") }
         soltar { [weak self] in
             guard let self, self.pedido == mio, !self.saliendo, !self.enSegundoPlano else { return }
             guard let u = dir.lowercased().hasPrefix("http") ? Red.url(dir) : (Carpeta.archivo(dir) ?? URL(fileURLWithPath: dir)) else { return self.seCorto("dirección rara") }
             let trozos = u.pathExtension.lowercased() == "m3u8"
-            if trozos && self.e.directo && !self.e.usaLaCuenta && !self.sinAV.contains(dir) { return self.ponerEnAV(u, dir) }
+            if trozos && self.e.directo && !self.sinAV.contains(dir) && (!self.e.usaLaCuenta || Cuenta.proteger(dir) == dir) { return self.ponerEnAV(u, dir) }
             if u.isFileURL || trozos || u.pathExtension.lowercased() == "mpd" { return self.ponerEnVLC(u) }
             if self.e.directo { return self.aPelo ? self.ponerEnVLC(u) : self.ponerDirecto(u, mio) }
             // Una película, por el intermediario: una sola conexión pase lo que pase
@@ -540,7 +540,7 @@ final class Reproductor: UIViewController, VLCMediaPlayerDelegate, UIGestureReco
     func irAtras(_ s: Double) {
         guard e.directo, e.ventana > 0 || s <= 0 else { return }
         let s = s < 5 ? 0 : min(s, max(0, e.ventana - 2)), mio = pedido
-        e.atras = s; e.pausaDesde = nil; avanzo = Date()
+        e.atras = s; e.haIdoAtras = s >= 5; e.pausaDesde = nil; avanzo = Date()
         controles.reproduciendo(true)
         if let m = av { m.irAtras(s); return controles.tiempo(e) }
         guard let d = directo else { return }

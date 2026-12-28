@@ -293,7 +293,7 @@ function juntarPartidos(desde, hasta) {
   const porPartido = new Map();
   for (const { it, ini, fin: acaba, titulo, que } of enDirectoEntre(desde, hasta)) {
     const x = acaba - ini >= 45 * 60 && leerPartido(titulo);
-    if (!x) continue;
+    if (!x || Deportes.esRepeticion(x.equipos, ini)) continue;
     const fin = Math.min(acaba, ini + (/football|\bnfl\b|americano|tenis|\batp\b|\bwta\b/i.test(x.competicion + que) ? TOPE_LARGO : TOPE_PARTIDO));
     if (fin <= desde) continue;
     const juego = deporteGuia(x.competicion, que);                   // (un Barcelona – Real Madrid de fútbol y otro de baloncesto el mismo día son dos)
@@ -381,7 +381,8 @@ function canalesDelPartido(p) {
 
 /**
  * Canales de la guía para un tipo (TV / Deportes) y una categoría, como en las secciones.
- * - En Deportes se quitan los "Generalistas" (La 1, Antena 3…: ya están en TV).
+ * - Los caídos no salen: ni los que han fallado aquí (Caidos) ni los que se ha visto que no van (Funciona). Si es solo uno de los de
+ *   una emisora («M+ LaLiga SD»), sale el siguiente.
  * - Un solo canal por emisora: "M+ LaLiga HD", "M+ LaLiga SD" y "M+ LaLiga 4K" tienen
  *   la misma programación, así que se queda solo el primero. "DAZN 1" y "DAZN 2" se parecen
  *   en el nombre pero echan cosas distintas: cuentan los dos.
@@ -399,8 +400,7 @@ function canalesGuia(tipo, cat) {
   const vistos = new Set();
   return Catalogo.items
     .filter(i => i.d && i.t === tipo && Catalogo.epg.canales[i.c] && (!cat || i.cat === cat)
-      && !(Ajustes.valores.ocultarCaidos && Caidos.es(i.c))
-      && !(tipo === "Deportes" && i.cat === "Generalistas"))
+      && !(Ajustes.valores.ocultarCaidos && (Caidos.es(i.c) || Funciona.caido(i.c))))
     .sort((a, b) => a.o - b.o)
     .filter(i => { const k = mismaEmisora(i); if (vistos.has(k)) return false; vistos.add(k); return true; });
 }

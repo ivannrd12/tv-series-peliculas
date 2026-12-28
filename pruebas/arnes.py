@@ -145,6 +145,7 @@ window.Nativo = {
     const liga = { leagues: [{ logos: [{ href: 'https://a.espncdn.com/i/leaguelogos/soccer/500/' + slug + '.png' }] }] };
     if (window.__espnFalla && new RegExp(window.__espnFalla).test(url)) return alRespuestaWeb(id, false, 'HTTP 500');      // (cada prueba: qué direcciones fallan)
     if (window.__espnMal && new RegExp(window.__espnMal).test(url)) return alRespuestaWeb(id, true, '{"code":400,"message":"Failed to get events endpoint."}');
+    for (const [k, v] of Object.entries(window.__crudo || {})) if (url.includes(k) && !/dates=/.test(url)) return alRespuestaWeb(id, true, JSON.stringify(v));      // (respuestas enteras, como las da ESPN: directos.py)
     if (slug === 'esp.w.1') return alRespuestaWeb(id, true, '{}');            // una que ESPN «no tiene»
     const ini = window.__iniPartido || Catalogo.epg.base + 200 * 60, d = new Date(ini * 1000);
     const dia = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;

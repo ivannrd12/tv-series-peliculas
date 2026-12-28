@@ -26,7 +26,8 @@ const Catalogo = {
     const mios = new Set();                             // los canales de tu lista: los gratuitos iguales no se repiten
     const paquete = { eps: Object.assign({}, ...todo.map(x => x[1].eps)), epg: this.principal?.epg };
     this.items = todo.flatMap(([fu, p]) => p.items.map(f => {
-      const [c, t, n, l, a, cat, g, u, o, gen, r, sin, mas] = f;
+      let [c, t, n, l, a, cat, g, u, o, gen, r, sin, mas] = f;
+      if ((t === "T" || t === "D") && fu !== "gratis") { t = clasificar(n, g, u || "x"); cat = categoriaDe(t, n, g); }          // (con las reglas de ahora, aunque la lista se leyera con una versión anterior)
       const tipo = TIPOS[t], d = tipo === "TV" || tipo === "Deportes";
       if (d && !fu && Fuentes.paquetes.has("gratis")) mios.add(canonCanal(n));
       if (fu === "gratis" && mios.has(canonCanal(n))) return null;
@@ -34,6 +35,7 @@ const Catalogo = {
       if (fu) { i.fu = fu; Object.assign(i, mas); }      // alt: otras direcciones · web: solo se ve fuera (YouTube, la web de la cadena)
       return i;
     }).filter(Boolean));
+    this.porCalidad();
     this.porClave = new Map(this.items.map(i => [i.c, i]));
     this.episodios = new Map();                         // clave de episodio -> {serie, ep}
     for (const [clave, eps] of Object.entries(paquete.eps)) {
@@ -47,6 +49,14 @@ const Catalogo = {
     }
     this.pares = null;
     if (paquete.epg?.base || !this.epg.base) this.epg = paquete.epg || { base: 0, canales: {} };
+  },
+
+  /** «M+ Estrenos 4K» viene en el grupo «4K»: su sitio es Cine, que es donde está «M+ Estrenos». */
+  porCalidad() {
+    const suelto = i => i.t === "TV" && GRUPO_DE_CALIDAD.test(normalizar(i.cat)), sitio = new Map(), malos = this.items.filter(suelto);
+    if (!malos.length) return;
+    for (const i of this.items) if (i.t === "TV" && !suelto(i)) { const k = Guia.claveCanal(i.n); if (!sitio.has(k)) sitio.set(k, i.cat); }
+    for (const i of malos) i.cat = sitio.get(Guia.claveCanal(i.n)) || (CANAL_GENERALISTA.test(normalizar(i.n)) ? "TDT" : i.cat);
   },
 
   /** La carátula, al tamaño bueno para esta pantalla. */

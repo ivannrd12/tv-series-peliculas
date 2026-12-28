@@ -248,7 +248,7 @@ final class Controles: UIView, UITableViewDataSource, UITableViewDelegate {
     }
     func tiempo(_ e: Estado) {
         if e.directo {
-            let hay = e.visto != nil || e.reconectando, puede = e.ventana > 0 && hay || arrastrando, vivo = e.atras < 12 && e.pausaDesde == nil
+            let hay = e.visto != nil || e.reconectando, puede = e.ventana > 0 && hay || arrastrando, vivo = e.atras < (e.haIdoAtras ? 6 : 14) && e.pausaDesde == nil
             menos.isHidden = !puede; mas.isHidden = !puede || vivo
             barra.isUserInteractionEnabled = puede; barra.isEnabled = true
             if !arrastrando { barra.value = vivo ? 1 : Float(max(0, 1 - e.atras / largo)) }

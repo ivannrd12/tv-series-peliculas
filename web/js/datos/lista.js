@@ -37,26 +37,28 @@ function clasificar(nombre, grupo, url) {
     if (u.includes("/series/") || RE_ES_EPISODIO.test(nombre) || CLAVES_SERIES.some(c => g.includes(c))) return "S";
     return "P";
   }
-  return CLAVES_DEPORTES.some(c => g.includes(c)) ? "D" : "T";
+  return deQueCanal(nombre, grupo, CLAVES_DEPORTES.some(c => g.includes(c)) ? "D" : "T");
 }
 
-// --- Subgrupos (igual que core/catalogo.py) -------------------------------------
+/** Los grupos «4K» y «Full HD» mezclan de todo, y en los de deportes se cuelan La 1 o un concurso: ahí manda el nombre del canal. */
+const GRUPO_DE_CALIDAD = /^(4k|uhd|full ?hd|fhd|hd|2160p?|1080p?)$/;
+const CANAL_DE_DEPORTE = /dazn|la ?liga|hypermotion|campeon|champions|eurosport|teledeporte|esport ?3|\bgol\b|vamos|deportes|golf|baloncesto|real ?madrid|bar[cç]a tv|\bufc\b|\bnba\b|\bnfl\b|federacion|rfef|moto ?gp|\bf1\b|red bull|tennis|\btenis\b/;
+const CANAL_GENERALISTA = /^(la ?[12]|antena ?3|a3|telecinco|cuatro|la ?sexta|neox|nova|mega|trece|tv ?3|canal sur|tele ?madrid|castilla|movistar ?plus)\b/;
+const PROGRAMA_COLADO = /got talent|operacion triunfo|la voz|masterchef|cocina|minime|mondo world|lethal crysis|clavero|^marco$/;
+const sinIdioma = grupo => grupo.replace(/^\s*[[(|]?\s*[A-Z]{2,3}\s*[\])|:]\s*/, "").trim();     // quita "[ES] "
+function deQueCanal(nombre, grupo, tipo) {
+  const n = normalizar(nombre).trim();
+  if (tipo === "D") return CANAL_GENERALISTA.test(n) || PROGRAMA_COLADO.test(n) ? "T" : "D";
+  return GRUPO_DE_CALIDAD.test(normalizar(sinIdioma(grupo))) && CANAL_DE_DEPORTE.test(n) ? "D" : tipo;
+}
+
+// --- Subgrupos -------------------------------------------------------------------
+/** De lo más concreto a lo más general: «DAZN LaLiga 2» es de LaLiga y «DAZN F1», de motor, antes que de DAZN. */
 const REGLAS_DEPORTES = [
-  ["Champions", ["lcampeon", "campeones", "champions", "uefa", "europa league"]],
-  ["Hypermotion", ["hypermotion", "laliga 2", "liga smartbank"]],
-  ["LaLiga", ["laliga", "la liga", "liga tv", "m+ liga"]],
-  ["DAZN", ["dazn"]],
-  ["M+ Deportes", ["m+ deportes", "m+deportes", "movistar deportes", "m+ vamos", "#vamos"]],
-  ["Motor", ["f1", "formula", "fórmula", "motogp", "moto gp", "motor", "rally", "top gear", "nascar"]],
-  ["Tenis y golf", ["tenis", "tennis", "golf", "wimbledon", "roland"]],
-  ["Baloncesto", ["acb", "nba", "baloncesto", "euroliga", "basket"]],
-  ["Lucha", ["ufc", "boxeo", "wwe", "lucha", "box", "mma"]],
-  ["Toros", ["toro", "las ventas"]],
-  ["Fútbol", ["gol", "futbol", "fútbol", "realmadrid", "real madrid", "barcelona", "barça",
-    "atletico", "atlético", "betis", "sevilla", "federacion", "federación", "rfef", "dia despues", "día después"]],
-  ["Multideporte", ["eurosport", "teledeporte", "multideporte", "red bull", "esport3", "sport"]],
-  ["Generalistas", ["la 1", "la 2", "antena 3", "telecinco", "cuatro", "lasexta", "la sexta",
-    "telemadrid", "tele madrid", "castilla", "movistar plus", "tv3", "canal sur"]],
+  ["Champions", /campeon|champions|uefa|europa league/], ["Hypermotion", /hypermotion|smartbank/], ["LaLiga", /la ?liga|\bliga tv\b/],
+  ["Motor", /\bf1\b|formula ?(1|e)\b|moto ?gp|motor|\brally|top gear|nascar/], ["Baloncesto", /baloncesto|\bacb\b|\bnba\b|euroliga|basket/], ["Tenis y golf", /\btenis\b|tennis|golf|wimbledon|roland/],
+  ["DAZN", /dazn/], ["M+ Deportes", /m(ovistar)? ?\+ ?(deportes|vamos)|movistar deportes|#?vamos/], ["Lucha", /\bufc\b|boxeo|\bwwe\b|\bmma\b|lucha/], ["Toros", /\btoros?\b|las ventas/],
+  ["Fútbol", /\bgol\b|futbol|real ?madrid|barcelona|barca|atletico|betis|sevilla|federacion|rfef|dia despues/], ["Multideporte", /eurosport|teledeporte|multideporte|red bull|esport ?3|sport/],
 ];
 
 const NOMBRES_GRUPO = { "tdt": "TDT", "cine": "Cine", "series": "Series", "ninos": "Infantil",
@@ -72,12 +74,11 @@ function idiomaDe(texto) {
 }
 
 function categoriaDe(tipo, nombre, grupo) {
-  if (tipo === "D") {
-    const n = nombre.toLowerCase();
-    for (const [cat, claves] of REGLAS_DEPORTES) if (claves.some(c => n.includes(c))) return cat;
-    return "Otros";
-  }
-  const limpio = grupo.replace(/^\s*[[(|]?\s*[A-Z]{2,3}\s*[\])|:]\s*/, "").trim();     // quita "[ES] "
+  const n = normalizar(nombre);
+  if (tipo === "D") return (REGLAS_DEPORTES.find(([, re]) => re.test(n)) || ["Otros"])[0];
+  const limpio = sinIdioma(grupo);
+  // Un canal que no es de deportes en un grupo que sí lo es
+  if (tipo === "T" && CLAVES_DEPORTES.some(c => grupo.toLowerCase().includes(c))) return CANAL_GENERALISTA.test(n.trim()) ? "TDT" : "Entretenimiento";
   const bonito = NOMBRES_GRUPO[limpio.toLowerCase()];
   if (bonito) return bonito;
   if (limpio && limpio === limpio.toUpperCase())                                   // "CINE ACCION" -> "Cine Accion"

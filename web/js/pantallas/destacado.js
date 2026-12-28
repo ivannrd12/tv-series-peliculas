@@ -55,7 +55,7 @@ const Destacado = {
   vertical: () => innerHeight > innerWidth && !modoTele(),
   bloque: d => d.tipo === "canal" || d.tipo === "partido" ? "bloque" : "",      // de color liso: la sombra para leer encima es otra
   fondo(d) {
-    if (d.tipo === "partido") return `<div class="d-fondo partido-d" style="${coloresDuelo(d.m)}">${Img.html(logoEquipo(d.m.local), "e1")}${Img.html(logoEquipo(d.m.visit), "e2")}<b class="d-hora">${d.vivo ? "VS" : d.hora}</b></div>`;
+    if (d.tipo === "partido") return `<div class="d-fondo partido-d" style="${coloresDuelo(d.m)}">${Img.html(logoEquipo(d.m.local), "e1")}${Img.html(logoEquipo(d.m.visit), "e2")}<b class="d-hora" ${d.m.id && !d.m.propio && !d.m.raro ? `data-marcador="${d.m.id}" data-forma="grande"` : ""}>${d.vivo ? "VS" : d.hora}</b></div>`;
     if (d.tipo === "canal") return `<div class="d-fondo canal-d" style="--c:${d.color}">${Img.logo(d.logo, d.foto ? "logo-d" : "logo-d solo")}${Img.html(d.foto, "foto-d")}</div>`;
     const [ancha, otra] = this.grandes(d);
     if (ancha) return `<div class="d-fondo">${Img.html(ancha, "llena", otra ? `data-otra-src="${esc(otra)}"` : "")}</div>`;
@@ -97,7 +97,7 @@ const Destacado = {
     const caja = s.querySelector(".d-fondos");
     caja.insertAdjacentHTML("beforeend", html);
     const nuevo = caja.lastElementChild;
-    nuevo.classList.add("entra");
+    nuevo.classList.add("entra"); Marcadores.pintar(nuevo);
     setTimeout(() => { while (caja.children.length > 1 && caja.firstElementChild !== nuevo && document.contains(nuevo)) caja.firstElementChild.remove(); }, 560);
   },
   /** La imagen ancha y el título dibujado de una peli o serie, si TMDB los tiene: llegan después y se funden. */

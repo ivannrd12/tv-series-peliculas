@@ -102,7 +102,8 @@ const Baloncesto = {
     const h2h = Object.keys(this.LIGAS).flatMap(s => { const t = this.guardada(s)?.datos; return !t ? [] : t.p.filter(p => p[2] === "post" && p[0] !== f.id && eq.includes(t.eq[p[4]].id) && eq.includes(t.eq[p[5]].id)).map(p => this.partido(s, t, p)); });
     return { racha, h2h: h2h.sort((a, b) => b.ini - a.ini).slice(0, 5).map(p => ({ ini: p.ini, comp: p.comp, local: p.local, visit: p.visit, goles: p.goles })), alineaciones: [] };
   },
-  async enVivo(slug) { const t = await this.temporada(slug, 110e3); return t.p.filter(p => p[2] === "in" && p[6] + p[7] > 0).map(p => this.partido(slug, t, p)); },
+  /** Los de hoy que se están jugando o ya han acabado, con su resultado (sus páginas lo renuevan cada minuto o dos). */
+  async conResultado(slug) { const ahora = Date.now() / 1000, t = await this.temporada(slug, 55e3); return t.p.filter(p => p[6] + p[7] > 0 && p[1] > ahora - 14 * 3600 && ["in", "post"].includes(p[2])).map(p => this.partido(slug, t, p)); },
   /** Un partido por su número, de lo guardado (sin pedir nada): así se abre la ficha de cualquiera de la temporada. */
   porNumero(id) { for (const s of Object.keys(this.LIGAS)) { const t = this.guardada(s)?.datos, p = t?.p.find(x => x[0] === id); if (p) return this.partido(s, t, p); } return null; },
   /** En cuáles de estas competiciones puede jugar un club: {slug: {n, tabla}} (la Copa y la Supercopa, en sus meses). */

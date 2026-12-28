@@ -90,7 +90,7 @@ const Abierto = {
     if (!libre) return { urls: cuenta, gratis: false };
     if (Ajustes.valores.abierto === "siempre") return { urls: [libre, ...cuenta], gratis: true };
     if (ocupada) return { urls: [libre], gratis: true };   // con la cuenta ocupada, no tocarla
-    return { urls: cuenta, gratis: false };
+    return { urls: EN_IPHONE || EN_ESCRITORIO ? [...cuenta, libre] : cuenta, gratis: false };       // (si el de la cuenta no va, el gratuito)
   },
 
   cuantos() { return this.canales ? Object.keys(this.canales).length : 0; },

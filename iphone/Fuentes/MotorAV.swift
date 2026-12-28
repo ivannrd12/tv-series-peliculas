@@ -56,12 +56,12 @@ final class MotorAV: NSObject, AVPictureInPictureControllerDelegate {
     var tiempo: Double { let t = av.currentTime().seconds; return t.isFinite ? t : 0 }
     var reproduciendo: Bool { av.rate > 0 }
     private var guardado: CMTimeRange? { av.currentItem?.seekableTimeRanges.last?.timeRangeValue }
-    /// Cuánto se puede retroceder (lo que la cadena guarda) y cuánto se va por detrás del directo.
-    var maximo: Double { guard let g = guardado, g.duration.seconds.isFinite else { return 0 }; return max(0, g.duration.seconds - 12) }
-    var atras: Double { guard let g = guardado, g.end.seconds.isFinite else { return 0 }; return max(0, g.end.seconds - tiempo - 12) }
+    /// Cuánto se puede retroceder (lo que la cadena guarda) y cuánto se va por detrás del directo. (El final de lo que da iOS ya es el directo, con su margen.)
+    var maximo: Double { guard let g = guardado, g.duration.seconds.isFinite else { return 0 }; return max(0, g.duration.seconds - 3) }
+    var atras: Double { guard let g = guardado, g.end.seconds.isFinite else { return 0 }; return min(maximo, max(0, g.end.seconds - tiempo - 3)) }
     func irAtras(_ s: Double) {
         guard let g = guardado else { return }
-        av.seek(to: CMTime(seconds: max(g.start.seconds + 1, g.end.seconds - 12 - s), preferredTimescale: 600), toleranceBefore: .init(seconds: 2, preferredTimescale: 600), toleranceAfter: .init(seconds: 2, preferredTimescale: 600))
+        av.seek(to: CMTime(seconds: max(g.start.seconds + 1, g.end.seconds - 1 - s), preferredTimescale: 600), toleranceBefore: .init(seconds: 2, preferredTimescale: 600), toleranceAfter: .init(seconds: 2, preferredTimescale: 600))
         av.play()
     }
 
