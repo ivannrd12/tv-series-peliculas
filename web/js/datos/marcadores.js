@@ -4,16 +4,16 @@
 
    Marcadores.de(id)      lo último que se sabe de un partido:
        { id, liga, estado "pre|in|post", goles: [1, 0], tiempo: "67'", parciales: [[1,0],[0,0]], sucesos, datos, mejores }
-   Marcadores.pedir(liga) los de hoy de una competición (ESPN; vale 12 s: ellos lo renuevan cada 1 a 10)
+   Marcadores.pedir(liga) los de hoy de una competición (ESPN; vale 9 s: ellos lo renuevan cada 1 a 10)
    Marcadores.detalle(f)  todo lo de un partido (cambios, estadísticas, once): es grande, se pide menos
 
    Lo que se está viendo en pantalla se pone al día solo: cualquier elemento con data-marcador="<id>" se
-   rellena cada 20 s mientras se juegue (y si no hay ninguno a la vista, no se pide nada).
+   rellena cada 15 s mientras se juegue (y si no hay ninguno a la vista, no se pide nada).
    Con Ajustes → Deportes → «Ver los resultados» apagado, no se enseña ningún resultado en ningún sitio.
    ============================================================================= */
 
 const Marcadores = {
-  CADA: 20e3, VALE: 12e3,
+  CADA: 15e3, VALE: 9e3,
   _de: new Map(),
   /** ¿Se enseñan los resultados? */
   se: () => Ajustes.valores.resultados !== false,

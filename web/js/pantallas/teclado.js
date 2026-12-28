@@ -279,6 +279,8 @@ document.addEventListener("keydown", e => {
       if (ya.closest(".aviso-dentro")) { ya.blur(); return restaurarFoco(); }      // de la tarjeta del aviso se vuelve a la pantalla
       if (!horizontal && zona !== ZONA.menu) destino = otraZona(zona, abajo, ya, lista);
     }
+    // La ficha de un partido o de un equipo, en columnas: al acabar una, sigue por la otra si llega más abajo
+    if (!destino && abajo && ya.matches("section")) { const fin = ya.getBoundingClientRect().bottom + 8, alto = e => e.getBoundingClientRect().top; destino = suyos().filter(e => e.matches("section") && e.getBoundingClientRect().bottom > fin).sort((p, q) => alto(p) - alto(q))[0]; }
     // Sin menú (la primera vez, los perfiles) no hay zonas: a la otra columna, aunque no esté a la misma altura; y al acabar una, sigue por la otra
     if (!destino && !enDialogo && !$(".lateral")) destino = horizontal ? vecino(ya, dir, lista) : lista[lista.indexOf(ya) + (abajo ? 1 : -1)];
     if (!destino) return;

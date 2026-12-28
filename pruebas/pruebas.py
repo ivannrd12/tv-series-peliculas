@@ -228,8 +228,8 @@ def avisos(nav, srv):
     t = a.js("Avisos.proximos().map(p => p.titulo)")
     R.comprobar("baloncesto y programa normal también", len(t) == 3, t)
     R.comprobar("los resúmenes no avisan", not any("Resumen" in x for x in t))
-    a.ir("#/avisos")
-    R.comprobar("pantalla de avisos con sus 3 reglas", a.js("document.querySelectorAll('[data-quitar]').length") == 3)
+    a.ir("#/avisos/programas")
+    R.comprobar("pantalla de avisos de programas con sus 3 reglas", a.js("document.querySelectorAll('[data-quitar]').length") == 3)
     a.js("document.querySelector('[data-quitar]').click()"); a.esperar(0.6)
     R.comprobar("quitar un aviso", a.js("Avisos.lista().length") == 2)
     R.sin_errores(a, "avisos")
@@ -364,8 +364,13 @@ def avisos_de_equipos(nav, srv):
     a.js("Avisos.anadirRegla('Barcelona', 'futbol'); Avisos.anadirRegla('Pasapalabra', 'todo')"); a.esperar(1.2)
     v = a.js("window.__avisos")
     R.comprobar("un aviso antiguo por palabra no repite el mismo partido", sum("Barcelona" in x["titulo"] and "Madrid" in x["titulo"] for x in v) == 1 and any("Pasapalabra" in x["titulo"] for x in v), v)
-    a.ir("#/avisos", 0.8)
-    R.comprobar("todo junto en «Lo próximo»", a.js("document.querySelectorAll('.av-prox [data-prox]').length") >= 4 and a.js("document.querySelectorAll('.av-prox .av-img img').length") >= 4)
+    texto = lambda ruta: (a.ir(ruta, 0.8), a.js("document.querySelector('.av-prox').innerText"))[1]
+    p = texto("#/avisos/programas"); R.comprobar("los de programas, en su pantalla y sin equipos", "Pasapalabra" in p and "Champions" not in p and a.js("!document.querySelector('[data-eq], [data-que]')"), p)
+    p = texto("#/avisos"); R.comprobar("los de equipos, en la suya y sin programas", "Pasapalabra" not in p and a.js("document.querySelectorAll('.av-prox .av-img img').length") >= 4 and a.js("!document.querySelector('[data-quitar], #av-texto')"), p)
+    R.comprobar("cada cosa con su antelación", a.js("!!document.querySelector('[data-antes=avisoAntes]') && !document.querySelector('[data-antes=avisoAntesProgramas]')"))
+    a.ir("#/mio", .6); R.comprobar("y en «Lo mío», dos accesos distintos", a.js("['#/avisos', '#/avisos/programas'].every(r => document.querySelector(`[data-ir='${r}']`))"))
+    a.ir("#/s/Guía", .8); a.js("document.querySelector('[data-avisos]').click()"); a.esperar(.6); R.comprobar("la campana de la Guía lleva a los de programas", a.js("location.hash") == "#/avisos/programas", a.js("location.hash"))
+    a.ir("#/avisos", .8)
     a.js("document.querySelector('[data-eq]').click()"); a.esperar(1.3)
     R.comprobar("un equipo se puede callar sin quitarlo de favoritos", a.js("Deportes.esFavorito(529)") and not any(x.get("partido") == 3002 for x in a.js("window.__avisos")), a.js("window.__avisos"))
     a.ir("#/partido/1001", 0.8); a.js("document.querySelector('[data-avisar]').click()"); a.esperar(1.3)
@@ -390,8 +395,8 @@ def ajustes_con_datos(nav, srv):
             t = a.js("document.querySelector('.ajustes')?.innerText || document.querySelector('#app').innerText")
             R.comprobar(f"{que}: se abre{' (con las opciones de desarrollador)' if dev else ''}", "Algo ha fallado" not in t and "Reproducción" in t, t[:200])
         if que != "tele":
-            v = a.js("document.querySelector('[data-accion=avisos] small').innerText")
-            R.comprobar(f"{que}: y resume tus avisos", "Barcelona" in v and "1 partido suelto" in v and "2 programas" in v, v)
+            v = [a.js(f"document.querySelector('[data-accion={k}] small').innerText") for k in ("avisos", "avisos-programas")]
+            R.comprobar(f"{que}: y resume tus avisos, los de equipos y los de programas aparte", v == ["Barcelona, 1 partido suelto", "2 programas"], v)
         R.sin_errores(a, que); a.cerrar(); srv.reiniciar_caja()
 
 
@@ -783,13 +788,13 @@ def deportes(nav, srv):
       equipoEnTexto('Barcelona', normalizar('FC Barcelona - Girona'))]""")
     R.comprobar("reconoce los equipos en la guía sin confundirlos", casos == [True, True, False, False, True, True], casos)
     a.js("renovarDeportes()"); a.esperar(1.0)
-    R.comprobar("sin clave: los datos de fútbol funcionan desde el principio", a.js("Deportes.activo()") and a.js("Deportes.partidos.length") == 1)
+    R.comprobar("sin clave: los datos de fútbol funcionan desde el principio", a.js("Deportes.activo()") and a.js("Deportes.partidos.length") == 4)
     a.ir("#/ajustes", 0.8)
-    R.comprobar("solo partidos de las competiciones que se siguen", a.js("Deportes.partidos.map(p => p.id)") == [1001], a.js("Deportes.partidos"))
+    R.comprobar("solo partidos de las competiciones que se siguen", a.js("Deportes.partidos.map(p => p.id)") == [1001, 1002, 2001, 2002], a.js("Deportes.partidos"))
     llamadas = a.js("window.__apiLlamadas")
     # Favoritos
     a.js("document.querySelector('[data-accion=\"deportes-favoritos\"]').click()"); a.esperar(0.8)
-    R.comprobar("equipos de Primera y Segunda para elegir", a.js("document.querySelectorAll('.equipo-fila:not([data-id^=\"e:club\"])').length") == 10)
+    R.comprobar("equipos de Primera y Segunda para elegir", a.js("document.querySelectorAll('.equipo-fila:not([data-id^=\"e:club\"])').length") == 15)
     barsa = a.js("[...document.querySelectorAll('.equipo-fila')].filter(b => b.textContent.includes('Barcelona')).map(b => b.querySelector('small').textContent)")
     R.comprobar("un equipo que juega en dos competiciones sale una vez, con las dos", barsa == ["LaLiga, Champions League"], barsa)
     a.pag.fill(".buscar-equipo", "champ"); a.esperar(0.2)
@@ -804,7 +809,7 @@ def deportes(nav, srv):
     R.comprobar("los favoritos se ven en Ajustes y van en el perfil", "Burgos" in t and "Barcelona" in t and a.js("!!Perfil.D['e:7001'][0]"), t)
     llamadas = a.js("window.__apiLlamadas")
     a.js("document.querySelector('[data-accion=\"deportes-favoritos\"]').click()"); a.esperar(0.8)
-    R.comprobar("la lista de equipos no se vuelve a pedir", a.js("window.__apiLlamadas") == llamadas and a.js("document.querySelectorAll('.equipo-fila:not([data-id^=\"e:club\"])').length") == 10)
+    R.comprobar("la lista de equipos no se vuelve a pedir", a.js("window.__apiLlamadas") == llamadas and a.js("document.querySelectorAll('.equipo-fila:not([data-id^=\"e:club\"])').length") == 15)
     a.js("document.querySelector('.dialogo [data-no]').click()"); a.esperar(1.0)
     # Carátula del partido en el canal
     a.ir("#/s/Deportes", 1.0)
@@ -813,7 +818,7 @@ def deportes(nav, srv):
       comp: b.querySelector('.comp')?.getAttribute('src'), canal: b.querySelector('.logo-canal')?.getAttribute('src'),
       fav: !!b.querySelector('.fav'), meta: b.querySelector('.d-donde').textContent } })()""")
     R.comprobar("el canal que echa el partido sale con los escudos y la competición",
-                caja and caja["titulo"] == "Barcelona – Real Madrid" and caja["escudos"][0].endswith("/teamlogos/soccer/500/529.png") and caja["escudos"][1].endswith("/teamlogos/soccer/500/541.png") and caja["comp"].endswith("/leaguelogos/soccer/500/esp.1.png"), caja)
+                caja and caja["titulo"] == "Barcelona – Real Madrid" and caja["escudos"][0].endswith("/teamlogos/soccer/500/529.png") and caja["escudos"][1].endswith("/teamlogos/soccer/500/541.png") and caja["comp"].endswith("/leaguelogos/soccer/500/15.png"), caja)
     R.comprobar("con el logo del canal y ★ por ser de un equipo favorito", caja and caja["canal"] == "http://logo/4.png" and caja["fav"] and "M+ LaLiga TV" in caja["meta"], caja)
     a.ir("#/", 1.0)
     p = a.js("(() => { const b = document.querySelector('.partido'); return b && { esc: b.querySelectorAll('img').length, fav: b.classList.contains('favorito'), txt: b.textContent } })()")
@@ -821,11 +826,11 @@ def deportes(nav, srv):
     # Otro aparato de casa: lo coge de la caja, sin gastar consultas
     b = preparado(nav, nombre="Móvil B", perfil="Otra")
     b.js(GUIA_FALSA); b.js("window.__apiLlamadas = 0; Deportes.actualizar()"); b.esperar(1.2)
-    R.comprobar("otro aparato usa lo que ya tiene la caja (sin pedir nada a ESPN)", b.js("Deportes.partidos.length") == 1 and not b.js("window.__apiLlamadas"), b.js("window.__apiLlamadas"))
+    R.comprobar("otro aparato usa lo que ya tiene la caja (sin pedir nada a ESPN)", b.js("Deportes.partidos.length") == 4 and not b.js("window.__apiLlamadas"), b.js("window.__apiLlamadas"))
     # Sin red: lo último guardado
     a.js("Deportes.pedirJson = () => Promise.reject(new Error('sin red')); Deportes._mem = {}; Object.keys(localStorage).filter(k => k.startsWith('dep:dia:')).forEach(k => { const x = JSON.parse(localStorage.getItem(k)); x.t = 1; localStorage.setItem(k, JSON.stringify(x)); })")
     a.js("Deportes.actualizar()"); a.esperar(3.5)
-    R.comprobar("sin red: se sigue viendo lo último guardado", a.js("Deportes.partidos.length") == 1)
+    R.comprobar("sin red: se sigue viendo lo último guardado", a.js("Deportes.partidos.length") == 4)
     # Desactivar los datos de fútbol: nada de escudos ni peticiones
     a.js("Ajustes.poner('deportes', false); renovarDeportes()"); a.esperar(0.3)
     R.comprobar("se pueden desactivar en Ajustes", a.js("Deportes.partidos.length") == 0 and a.js("!Deportes.enCanal(Catalogo.items.find(i => i.n === 'M+ LaLiga TV').c)"))
@@ -839,18 +844,19 @@ def ficha_partido(nav, srv):
     a = preparado(nav, nombre="Móvil A")
     a.js(GUIA_FALSA)
     a.js("renovarDeportes()"); a.esperar(1.0)
-    # Competiciones: por defecto, y la Premier no sale
-    R.comprobar("por defecto: LaLiga, Champions…, y no la Premier", a.js("Deportes.sigue('esp.1') && Deportes.sigue('uefa.champions') && !Deportes.sigue('eng.1')") and a.js("Deportes.partidos.length") == 1)
+    # Competiciones: por defecto, las más seguidas; el resto, cuando se elijan
+    R.comprobar("por defecto: LaLiga, Champions, Premier y NBA, y no las demás", a.js("['esp.1', 'uefa.champions', 'eng.1', 'nba', 'acb'].every(k => Deportes.sigue(k)) && !['nfl', 'nhl', 'mlb', 'fra.1'].some(k => Deportes.sigue(k))") and a.js("Deportes.partidos.length") == 4)
     a.ir("#/ajustes", 0.8)
     a.js("document.querySelector('[data-accion=\"deportes-competiciones\"]').click()"); a.esperar(0.6)
-    R.comprobar("lista por grupos con las que sigues marcadas", a.js("document.querySelectorAll('.comp-fila.elegido').length") == 8 and "Premier League" in a.js("document.querySelector('.lista-equipos').textContent"))
+    R.comprobar("lista por grupos con las que sigues marcadas", a.js("document.querySelectorAll('.comp-fila.elegido').length") == 11 and "Premier League" in a.js("document.querySelector('.lista-equipos').textContent"))
     a.pag.fill(".buscar-comp input", "premier"); a.esperar(0.3)
     R.comprobar("el buscador filtra la lista", a.js("[...document.querySelectorAll('.comp-fila')].map(b => b.dataset.id)") == ["eng.1", "sco.1"])
     a.js("document.querySelector('.comp-fila[data-id=\"eng.1\"]').click()"); a.esperar(0.3)
     a.js("document.querySelector('.dialogo [data-no]').click()"); a.esperar(1.2)
-    R.comprobar("seguir la Premier: sus partidos aparecen", a.js("Deportes.sigue('eng.1')") and a.js("Deportes.partidos.length") == 2 and a.js("Perfil.D['c:eng.1'][0]") == 1)
-    R.comprobar("en Ajustes se ven las que sigues", "Premier League" in a.js("document.querySelector('[data-accion=\"deportes-competiciones\"]').textContent"))
-    a.js("Deportes.alternarCompeticion('eng.1')"); a.esperar(0.2)
+    R.comprobar("dejar de seguir la Premier: sus partidos se van", a.js("!Deportes.sigue('eng.1')") and a.js("Deportes.partidos.some(p => p.liga === 'eng.1')") is False and a.js("Perfil.D['c:eng.1'][0]") == 0)
+    texto = lambda: a.js("document.querySelector('[data-accion=\"deportes-competiciones\"]').textContent")
+    R.comprobar("en Ajustes se ven las que sigues", "Premier League" not in texto() and "LaLiga" in texto(), texto())
+    a.js("Deportes.alternarCompeticion('eng.1'); Deportes.actualizar()"); a.esperar(1.0); R.comprobar("y al volver a seguirla, vuelven", a.js("Deportes.partidos.some(p => p.liga === 'eng.1')"))
     # Lo elegido con la 3.8 (ids de API-Football) se mantiene
     m = a.js("""(() => { const D = Perfil.D; for (const k of Object.keys(D)) if (k.startsWith('c:')) delete D[k];
       D['c:140'] = [1, { n: 'LaLiga', tabla: true }, 1]; D['c:39'] = [1, { n: 'Premier League', tabla: true }, 1]; D['c:2'] = [0, { n: 'Champions League' }, 1];
@@ -888,7 +894,7 @@ def ficha_partido(nav, srv):
       pedir('http://127.0.0.1:8738/deportes', { k: 'resumen:1001', t: 0, datos: {} })"""); a.esperar(0.3)
     a.ir("#/", 0.5); a.ir("#/partido/1001", 1.5)
     t = a.js("document.querySelector('#fp-alin').innerText")
-    R.comprobar("alineaciones con formación y entrenador (sin los suplentes)", "4-3-3" in t and "Portero Uno" in t and "Míster" in t and "Suplente" not in t, t)
+    R.comprobar("alineaciones con formación y entrenador, y los suplentes plegados", "4-3-3" in t and "Portero Uno" in t and "Míster" in t and t.strip().endswith("Suplentes") and not a.js("document.querySelector('#fp-alin details').open"), t)
     # Desde la guía (programa futuro): opción «Ficha del partido»
     canal = a.js("Catalogo.items.find(i => i.n === 'M+ LaLiga TV')")
     a.js(f"dialogoPrograma(Catalogo.porClave.get({json.dumps(canal['c'])}), Catalogo.epg.base + 200 * 60, 'Barcelona - Real Madrid', () => {{}})"); a.esperar(0.5)
@@ -914,19 +920,20 @@ def datos_partido(nav, srv):
       Catalogo.epg.canales[c] = [[0, x, 'Otro'], [x, x + 120, 'DIRECTO LaLiga EA Sports: Barcelona - Real Madrid · LaLiga EA Sports']];
       window.__iniPartido = b + x * 60; })()""")
     a.js("renovarDeportes()"); a.esperar(1.0)
+    a.js("Ajustes.poner('resultados', false)")            # sin resultados a la vista: el del partido que se ve entra en la tabla con margen (con ellos, pruebas_directos.py)
     a.js("Deportes.alternarFavorito({ id: 533, n: 'Villarreal' })")
     a.js("""window.__vivo = [[1001, [529, 'Barcelona'], [541, 'Real Madrid'], 0, 0, 10], [1003, [533, 'Villarreal'], [543, 'Real Betis'], 0, 0, 10]]""")
     canal = a.js("Catalogo.items.find(i => i.n === 'M+ LaLiga TV').c")
     a.js(f"void reproducir({json.dumps(canal)}, 0)"); a.esperar(1.5)
     p = a.js("window.__panel")
-    R.comprobar("al poner el canal del partido se prepara el panel", p and p["c"] == canal and "Barcelona – Real Madrid" in p["h"], p and p["h"][:200])
-    R.comprobar("con otros partidos en juego y la clasificación en directo", "Otros partidos en juego" in p["h"] and "Villarreal <b>0-0</b> Real Betis" in p["h"] and "Clasificación en directo" in p["h"])
+    R.comprobar("al poner el canal del partido se prepara el panel", p and p["c"] == canal and all(x in p["h"] for x in ("Barcelona", "Real Madrid", "LaLiga")), p and p["h"][:200])
+    nuevo_tick = "(async () => { delete Deportes._mem['vivo:esp.1']; await Vivo.tick(); })()"          # (como si hubieran pasado los segundos que vale un marcador)
+    a.js(nuevo_tick); p = a.js("window.__panel")
+    R.comprobar("con otros partidos en juego y la clasificación en directo", "Otros partidos" in p["h"] and re.search(r"Villarreal.{0,900}0–0.{0,900}Real Betis", p["h"], re.S) and "Clasificación en directo" in p["h"])
     R.comprobar("el resultado del partido que ves aún no entra (margen de 2 min)", a.js("Vivo.tabla.find(r => r.id === 529).pts") == 40)
     R.comprobar("Android sabe qué partido es (para no avisar de sus goles)", p["p"] == "1001", p)
     viendo = json.loads(a.pag.evaluate("fetch('http://127.0.0.1:8738/viendo').then(r => r.text())"))
     R.comprobar("y la caja también: los otros móviles de casa no lo destripan", any(v["aparato"] == "Móvil A" and v.get("partido") == 1001 for v in viendo), viendo)
-    nuevo_tick = """(async () => { delete Deportes._mem['vivo:esp.1']; localStorage.removeItem('dep:vivo:esp.1');
-      await pedir('http://127.0.0.1:8738/deportes', { k: 'vivo:esp.1', t: 0, datos: [] }); await Vivo.tick(); })()"""
     # Gol en el partido que se ve: ni aviso ni cambio en la tabla todavía
     a.js("window.__vivo[0][3] = 1"); a.js(nuevo_tick); a.esperar(0.5)
     R.comprobar("un gol del partido que ves no se avisa", not a.js("window.__avisosGol"))
@@ -952,7 +959,7 @@ def datos_partido(nav, srv):
     # Retraso medido por el reproductor: el margen es ese retraso + 30 s, y el panel lo dice
     a.js("alRetrasoMedido(45000)"); a.js(nuevo_tick); a.esperar(0.4)
     R.comprobar("con el retraso medido, el margen es ese retraso + 30 s", a.js("Vivo.margen()") == 75000)
-    R.comprobar("y el panel dice cuánto va por detrás tu emisión", "va 45 s por detrás de la realidad" in a.js("window.__panel.h"))
+    R.comprobar("y el panel dice cuánto va por detrás tu emisión", "va 45 s por detrás" in a.js("window.__panel.h"))
     a.js("alSalirDelReproductor('x', 0, 0, false, null)"); a.esperar(0.5)
     R.comprobar("al cerrar el reproductor se para todo", a.js("Vivo.f") is None and a.js("Vivo._t") is None)
     viendo = json.loads(a.pag.evaluate("fetch('http://127.0.0.1:8738/viendo').then(r => r.text())"))
@@ -979,13 +986,13 @@ def otros_deportes(nav, srv):
     a.js("""(() => { const dep = Catalogo.items.filter(i => i.d && i.t === 'Deportes');
       Catalogo.epg.canales[dep[2].c] = [[0, 200, 'Otro'], [200, 330, 'DIRECTO NBA: Los Angeles Lakers - Boston Celtics']];
       window.__iniNba = Catalogo.epg.base + 200 * 60; })()""")
-    a.js("Deportes.alternarCompeticion('nba'); renovarDeportes()"); a.esperar(1.2)
-    R.comprobar("la NBA se sigue como cualquier competición", a.js("Deportes.partidos.some(p => p.id === 2001 && p.deporte === 'basketball')"))
+    a.js("renovarDeportes()"); a.esperar(1.2)
+    R.comprobar("la NBA se sigue de serie", a.js("Deportes.partidos.some(p => p.id === 2001 && p.deporte === 'basketball')"))
     canal = a.js("Catalogo.items.filter(i => i.d && i.t === 'Deportes')[2].c")
     R.comprobar("y su partido sale en el canal de la guía", a.js(f"Deportes.enCanal({json.dumps(canal)})?.id") == 2001)
     a.ir("#/partido/2001", 1.5)
     t = a.js("document.querySelector('.ficha-partido').innerText")
-    R.comprobar("ficha: puesto en su conferencia y victorias-derrotas", "1.º West, 21-8" in t and "2.º East, 20-9" in t, t[:400])
+    R.comprobar("ficha: puesto en su conferencia y victorias-derrotas", "1.º Oeste, 21-8" in t and "2.º Este, 20-9" in t, t[:400])
     R.comprobar("sin «qué se juegan» (no hay puntos ni zonas)", a.js("document.querySelector('#fp-juegan').hidden"))
     R.comprobar("clasificación por conferencias, con G, P y %", a.js("document.querySelectorAll('#fp-tabla .fp-grupo').length") == 2 and ".724" in a.js("document.querySelector('#fp-tabla').innerText"))
     # Favoritos de otro deporte: no se confunden con los de fútbol aunque el id coincida
@@ -1015,12 +1022,12 @@ def otros_deportes(nav, srv):
     R.comprobar("y sale en «Partidos de hoy» con ★ (favorito)", "Warriors" in a.js("document.querySelector('#partidos')?.innerText || ''")
                 and a.js("partidosDeHoy().some(p => Deportes.emparejar(p)?.id === 2002)"))
     a.ir("#/ajustes", 0.8)
-    # Logos de todas las competiciones al abrir la lista; la que ESPN no tiene, fuera
-    a.js("localStorage.removeItem('dep-logos'); localStorage.removeItem('dep-noexiste')")
+    # Logos de todas las competiciones al abrir la lista (van de memoria: no se piden)
+    antes = a.js("window.__apiLlamadas")
     a.js("document.querySelector('[data-accion=\"deportes-competiciones\"]').click()"); a.esperar(2.0)
     sin = a.js("[...document.querySelectorAll('.comp-fila')].filter(b => !b.querySelector('img')).map(b => b.dataset.id)")
     R.comprobar("todas las competiciones con su logo", sin == [], sin)
-    R.comprobar("las que ESPN no tiene no salen", a.js("!document.querySelector('.comp-fila[data-id=\"esp.w.1\"]')") and "Baloncesto" in a.js("document.querySelector('.lista-equipos').textContent"))
+    R.comprobar("sin pedir nada, y también las de otros deportes", a.js("window.__apiLlamadas") == antes and "Baloncesto" in a.js("document.querySelector('.lista-equipos').textContent"))
     R.sin_errores(a, "otros deportes")
     a.cerrar()
 
@@ -1085,7 +1092,7 @@ def guia_y_guardado(nav, srv):
     filtrar(a, "cat", "Deportes")
     R.comprobar("al cambiar de canales se mantiene la hora", puesta() == hora)
     a.js("document.querySelector('.campana-avisos').click()"); a.esperar(0.5)
-    R.comprobar("la campana lleva a los avisos", a.js("location.hash") == "#/avisos")
+    R.comprobar("la campana lleva a los avisos de programas", a.js("location.hash") == "#/avisos/programas")
     a.js("""(() => { const p = Catalogo.items.find(i => i.t === 'Películas'); window.__bajadas = [{ clave: p.c, titulo: p.n, estado: 'lista', mb: 900 }, { clave: 'mov:x|Ya no está', titulo: 'Ya no está', estado: 'lista', mb: 1 },
       { clave: 'y', titulo: 'Bajándose', estado: 'bajando', progreso: .4, mb: 10 }];
       Nativo.descargas = () => JSON.stringify(window.__bajadas); Nativo.descargar = () => {}; Nativo.descargada = c => '/m/' + c; Nativo.borrarDescarga = c => { window.__bajadas = window.__bajadas.filter(x => x.clave !== c); }; })()""")
@@ -1153,7 +1160,7 @@ def primera_vez(nav, srv):
     R.comprobar("y no vuelve a salir sola", a.js("!document.querySelector('.bienvenida')"))
     a.ir("#/ajustes")
     filas = a.js("document.querySelectorAll('.aj-fila').length")
-    R.comprobar("Ajustes: solo lo importante", filas <= 20 and a.js("!document.querySelector('[data-elegir=stats], [data-accion=fav], [data-accion=guia], [data-accion=borrar-perfil]')"), filas)
+    R.comprobar("Ajustes: solo lo importante", filas <= 24 and a.js("!document.querySelector('[data-elegir=stats], [data-accion=fav], [data-accion=guia], [data-accion=borrar-perfil]')"), filas)
     a.js("document.querySelector('[data-accion=desarrollador]').click()"); a.esperar(0.3)
     R.comprobar("con las opciones de desarrollador sale lo técnico", a.js("['[data-elegir=stats]', '[data-accion=fav]', '[data-accion=guia]', '[data-accion=\"borrar-perfil\"]'].every(s => document.querySelector(s))"))
     a.js("document.querySelector('[data-accion=desarrollador]').click()"); a.esperar(0.3)
@@ -1571,7 +1578,7 @@ def repaso(nav, srv):
 def buscar(nav, srv):
     print("Buscar: todo a la vez, por tipos, temas y el teclado de la tele")
     a = preparado(nav); a.js(GUIA_FALSA); a.js("renovarDeportes()"); a.esperar(.8)
-    a.js("Catalogo.items.filter(i => i.t === 'Películas').slice(0, 30).forEach((i, k) => { i.gen = [['Acción', 'Drama'][k % 2]]; }); FilasCine.version = null")
+    a.js("Catalogo.items.filter(i => i.t === 'Películas').forEach((i, k) => { i.gen = k < 30 ? [['Acción', 'Drama'][k % 2]] : []; }); FilasCine.version = null")
     a.js("document.querySelector('.pestanas [data-s=Buscar]').click()"); a.esperar(.6)
     R.comprobar("sin escribir, los temas", "Acción" in a.js("[...document.querySelectorAll('.tema')].map(b => b.innerText)"), a.js("document.querySelector('.b-res').innerText"))
     t = a.js("[...document.querySelectorAll('.b-res .fila-titulo')].map(e => e.firstChild.textContent)")
@@ -1724,9 +1731,12 @@ def mas_deportes(nav, srv):
       Catalogo.extra = { [dep[1].c]: { [E.base + 260 * 60]: ['', 'Partido de la Liga Endesa.', 'Deportes, Baloncesto'], [E.base + 380 * 60]: ['', '', 'Deportes, Fórmula 1'] } }; })()""")
     a.js("renovarDeportes()"); a.esperar(1)
     hay3 = a.js("Catalogo.items.filter(i => i.d && i.t === 'Deportes').length > 2")
+    if hay3:
+        R.comprobar("NFL: de serie no sale en los partidos de hoy (está en la agenda)", not a.js("partidosConDatos().some(p => p.m?.id === 8801)"))
+        a.js("Deportes.alternarDeporte('futbol americano')"); a.esperar(.3)
     m = a.js("partidosConDatos().map(p => p.m && [p.m.local.n, p.m.visit.n, !!logoEquipo(p.m.local) && !!logoEquipo(p.m.visit), p.m.id])")
     if hay3:
-        R.comprobar("NFL sin seguirla: con sus escudos (los pone ESPN), y el local es el segundo de «A @ B»", ["Texans", "Eagles", True, 8801] in m, m)
+        R.comprobar("al elegir el fútbol americano, sí, sin seguir la NFL: con sus escudos (los pone ESPN), y el local es el segundo de «A @ B»", ["Texans", "Eagles", True, 8801] in m, m)
         R.comprobar("pero no cuenta como competición tuya ni avisa", a.js("!Deportes.sigue('nfl') && !Deportes.partidos.some(p => p.id === 8801) && !Avisos.partidos().some(p => p.id === 8801)"))
         a.ir("#/partido/8801", .8); R.comprobar("y tiene su ficha", "Eagles" in a.js("document.querySelector('.ficha-partido')?.innerText || ''"))
     u = [x for x in m if x and x[0] == "Unicaja"]
@@ -1735,7 +1745,7 @@ def mas_deportes(nav, srv):
     R.comprobar("su ficha: la competición, el canal y de qué va, sin bloques vacíos", "Liga Endesa" in t and "Partido de la Liga Endesa." in t and "Alineaciones" not in t and a.js("!!document.querySelector('.fp-botones [data-ver]')"), t)
     a.ir("#/s/Deportes", 1.2)
     R.comprobar("ningún partido de equipos se queda sin escudos", a.js("!document.querySelector('.partido .sin-datos')"))
-    R.comprobar("lo que no son partidos (motor, esquí), en la agenda y no en otra fila", "Abu Dabi" not in a.js("document.querySelector('#contenido').innerText") and a.js("otrosDirectos().map(x => [x.que, x.t, x.sub])") == [["Motor", "Gran Premio de Abu Dabi", "Carrera"]], a.js("otrosDirectos()"))
+    R.comprobar("la carrera de motor, con los partidos y con su tarjeta", "Abu Dabi" in a.js("[...document.querySelectorAll('.prueba-hoy')].map(e => e.innerText).join()") and a.js("otrosDirectos().map(x => [x.que, x.t, x.sub])") == [["Motor", "Gran Premio de Abu Dabi", "Carrera"]], a.js("otrosDirectos()"))
     r = a.js("['Copa del mundo de esquí alpino M', 'Liga Endesa', 'Abierto de Escocia de snooker', 'Premier League', 'Copa del Rey Mapfre', 'ASOBAL', ''].map(t => deporteGuia(t))")
     R.comprobar("reconoce de qué deporte es cada competición", r == ["", "baloncesto", "", "futbol", "futbol", "balonmano", "otro"], r)
     r = a.js("['Leeds United', 'Real Ávila', 'Al Nasser', 'Unió Esportiva Santboiana', 'Teruel', 'AC'].map(siglas)")

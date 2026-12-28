@@ -3,7 +3,7 @@
    del reproductor). Sin pantallas: lo pinta reproduccion/panel.js.
 
    Mientras el reproductor tiene puesto un canal con partido (Deportes.enCanal):
-     · cada 20 segundos mira cómo va ese partido y los demás de la competición (marcadores.js; ESPN
+     · cada 15 segundos mira cómo va ese partido y los demás de la competición (marcadores.js; ESPN
        renueva el marcador cada 1 a 10 s); lo grande (cambios, estadísticas, onces), cada minuto;
      · rehace la clasificación con esos resultados (tablaEnVivo);
      · si un gol de OTRO partido cambia el puesto o la zona de alguno de los
@@ -16,7 +16,7 @@
 const Vivo = {
   RETRASO: 120e3,                 // margen para el resultado del partido que ves si no se puede medir el retraso
   medido: -1,                     // retraso real de la emisión (ms), medido por el reproductor (-1 = no se sabe)
-  CADA: 20e3,
+  CADA: 15e3,
   clave: null, f: null, _t: null,
   vistos: new Map(),              // id → {local, visit, goles} de los partidos vistos en juego (los otros)
   propio: [],                     // [[hora en que se vio, goles]] del partido que se ve

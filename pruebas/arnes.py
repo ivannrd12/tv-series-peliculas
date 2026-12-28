@@ -251,7 +251,7 @@ window.Nativo = {
 class Aparato:
     """Un móvil o una tele con la app. Recoge los errores de JavaScript de la página."""
 
-    def __init__(self, navegador, tele=False, nombre="Móvil", sin_app=False, clave_aviso=False, bienvenida=False, escritorio=False, zona=None, hora=None):
+    def __init__(self, navegador, tele=False, nombre="Móvil", sin_app=False, clave_aviso=False, bienvenida=False, escritorio=False, zona=None, hora=None, iphone=False):
         """zona: la del aparato ("Asia/Tokyo") · hora: la que marca su reloj al abrir la app (segundos); luego corre como siempre."""
         tam = {"width": 1280, "height": 720} if tele else {"width": 390, "height": 844}
         self.ctx = navegador.new_context(viewport=tam, **({"timezone_id": zona} if zona else {}))
@@ -282,6 +282,8 @@ class Aparato:
                                                "nombre": json.dumps(nombre), "caja": PUERTO_CAJA})
         if escritorio:
             self.pag.add_init_script("window.Nativo.escritorio = true")
+        if iphone:
+            self.pag.add_init_script("window.Nativo.iphone = true; window.Nativo.miDireccion = () => ''; window.Nativo.abrirAjustesDelMovil = () => { window.__ajustes = true; }")
         # Volver a pedir los partidos como si fuera la primera vez. La app ya los pide sola al arrancar: si esa petición
         # llegaba antes de que la prueba preparase su partido, se quedaban los viejos (fallaba a veces en GitHub)
         self.pag.add_init_script("""window.renovarDeportes = async () => {

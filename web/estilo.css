@@ -593,7 +593,7 @@ html:not(.tele, .teclado) :is(.tarjeta, .partido, .tema, .acceso, .resultado, .c
   .duelo .lado b { font-size: 16.5px; } .duelo .vs { font-size: 38px; min-width: 76px; }
 }
 @media (min-width: 1000px) {
-  .fp-rejilla { grid-template-columns: repeat(2, minmax(0, 1fr)); } .fp-lado { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 14px; align-items: start; } html:not(.tele) .fp-tabla-caja { max-height: 960px; }
+  .fp-rejilla { grid-template-columns: repeat(2, minmax(0, 1fr)); } .fp-rejilla { grid-template-rows: auto 1fr; } .fp-rejilla > .fp-col { grid-column: 2; } .fp-rejilla > .fp-col:first-child { grid-area: 1 / 1 / span 2; } html:not(.tele) .fp-tabla-caja { max-height: 960px; }
   .eq-rejilla { grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr); grid-template-rows: auto 1fr auto; } .eq-b { grid-column: 2; grid-row: 1 / span 2; } .eq-c { grid-column: 1; } .eq-d { grid-column: 1 / -1; }
   html:not(.tele) #eq-plantilla > div { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 6px 28px; align-items: start; }
   .avisos { grid-template-columns: 1fr 1fr; align-items: start; } .av-prox { grid-column: 1 / -1; }
@@ -602,7 +602,7 @@ html:not(.tele, .teclado) :is(.tarjeta, .partido, .tema, .acceso, .resultado, .c
   .mio-arriba { display: grid; grid-template-columns: minmax(300px, auto) minmax(0, 1fr); gap: 40px; align-items: center; margin-bottom: 10px; } .mio-arriba .mio-cab { margin: 0; }
   .ajustes { columns: 2; column-gap: 28px; margin-top: 16px; } .aj-grupo { break-inside: avoid; padding: 2px 0 26px; } .aj-grupo h2 { margin-top: 0; } .aj-dev { column-span: all; }
 }
-@media (min-width: 1300px) { .fp-rejilla { grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr) minmax(0, 1fr); } .fp-lado { grid-column: auto; display: block; } }
+@media (min-width: 1300px) { .fp-rejilla { grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr) minmax(0, 1fr); } .fp-rejilla > .fp-col { grid-area: auto; } .fp-rejilla > .fp-col:first-child { grid-area: auto; } }
 @media (min-width: 1600px) {
   html.menu-oculto { --mx: 64px; }
   :root { --mx: 56px; --riel: 96px; --w-cartel: 204px; --w-bloque: 356px; --w-ancha: 372px; }
