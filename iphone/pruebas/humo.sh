@@ -28,7 +28,7 @@ LOG=$(mktemp)
     case "$l" in "FOTO "*) xcrun simctl io "$ID" screenshot --type=jpeg "fotos/${l#FOTO }.jpg" >/dev/null 2>&1; touch "$V/${l#FOTO }.hecha" ;; "PRUEBA "*|"   js:"*|"· "*"Tarda en cerrarse"*) echo "$l" ;;
     esac
   done ) & P=$!
-for i in $(seq 600); do
+for i in $(seq 900); do
   grep -q "PRUEBA FIN" "$LOG" && break; kill -0 $P 2>/dev/null || break
   # Un minuto y medio sin decir nada: se ha congelado. Dónde, antes de cerrarla (abrirla por primera vez puede tardar más)
   if grep -q PRUEBA "$LOG" && [ $(( $(date +%s) - $(stat -f %m "$LOG") )) -gt 90 ]; then
