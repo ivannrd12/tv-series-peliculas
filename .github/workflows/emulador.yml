@@ -13,7 +13,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { que: movil, api: 35, imagen: google_apis, arq: x86_64, modelo: pixel_6 }
+          - { que: movil, api: 34, imagen: google_apis, arq: x86_64, modelo: pixel_6 }
           - { que: tele, api: 34, imagen: android-tv, arq: x86, modelo: tv_1080p }
     steps:
       - uses: actions/checkout@v5
@@ -39,8 +39,11 @@ jobs:
           arch: ${{ matrix.arq }}
           profile: ${{ matrix.modelo }}
           disable-animations: false
+          cores: 4
+          ram-size: 4096M
+          heap-size: 512M
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
-          script: python3 android/pruebas/emulador.py android/app/build/outputs/apk/debug/app-debug.apk ${{ matrix.que }}
+          script: timeout 1200 python3 android/pruebas/emulador.py android/app/build/outputs/apk/debug/app-debug.apk ${{ matrix.que }}
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "fotos-${{ matrix.que }}", path: fotos }

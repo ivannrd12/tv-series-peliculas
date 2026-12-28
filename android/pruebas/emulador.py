@@ -19,7 +19,8 @@ os.makedirs(FOTOS, exist_ok=True)
 
 
 def adb(*a, bruto=False, espera=60):
-    r = subprocess.run(["adb", *a], capture_output=True, timeout=espera).stdout
+    try: r = subprocess.run(["adb", *a], capture_output=True, timeout=espera).stdout
+    except subprocess.TimeoutExpired: r = b""; print("   adb no contesta:", *a[:4], flush=True)
     return r if bruto else r.decode("utf8", "replace")
 
 
@@ -32,6 +33,7 @@ def mira(nombre, ok, detalle=""):
 
 
 def foto(n):
+    print("   foto", n, flush=True)
     with open(os.path.join(FOTOS, f"{QUE}-{n}.png"), "wb") as f: f.write(adb("exec-out", "screencap", "-p", bruto=True))
 
 
@@ -178,7 +180,7 @@ try:
 except Exception as e:
     mira("la prueba llega al final", False, repr(e)); foto("99-fallo"); print(adb("logcat", "-d", "-t", "200")[-6000:])
 finally:
-    c = caidas(); mira("la app no se ha cerrado sola ninguna vez", not c, "\n".join(c)[:3000])
+    vivo = "device" in adb("get-state", espera=10); mira("el emulador sigue en pie", vivo); c = caidas() if vivo else []; mira("la app no se ha cerrado sola ninguna vez", not c, "\n".join(c)[:3000])
     servidor.kill()
 if os.environ.get("FOTOS_EN_REGISTRO"):
     for f in sorted(glob.glob(FOTOS + "/*.png")):
