@@ -12,7 +12,7 @@ async function pantallaPerfiles() {
   app.querySelectorAll(".perfil[data-id]").forEach(b => b.onclick = () => entrarConPerfil(b.dataset.id));
   $("#nuevo").onclick = () => pedirTexto("Nuevo perfil", "Nombre", "", async nombre => {
     const p = await crearPerfil(nombre, COLORES[perfiles.length % COLORES.length]);
-    elegirAvatar(p, () => entrarConPerfil(p.id));               // después, elegir su avatar
+    elegirAvatar({ ...p, sugerido: avatarLibre(perfiles) }, () => entrarConPerfil(p.id));               // después, elegir su avatar
   });
   if (conTeclado()) seleccionar($(".perfil"));
 }
@@ -43,20 +43,25 @@ function elegirOtroPerfil() {
 }
 
 // ---------------------------------------------------------------------
-// Avatares: un icono (iconos.js, "av_…") sobre el color del perfil, o su inicial
+// Avatares: un dibujo (avatares.js, "x_…"), un icono (iconos.js, "av_…") o la inicial, sobre el color del perfil
 // ---------------------------------------------------------------------
-const AVATARES = ["", "balon", "silbato", "estrella", "corazon", "gato", "perro", "rayo", "musica",
-  "cohete", "corona", "luna", "sol", "hoja", "mando", "palomitas"];
+const AVATARES_ICONO = ["", "balon", "silbato", "estrella", "corazon", "rayo", "musica", "cohete", "corona", "luna", "sol", "hoja", "mando", "palomitas", "gato", "perro"];
+const COLORES_AVATAR = [...COLORES, "#e93d82", "#5b5bd6", "#ffc53d", "#46a758", "#0c1d3d", "#6e6a72"];
 
+const dibujoAvatar = (clave, nombre) => Avatares.svg(clave) || (clave && !clave.startsWith("x_") ? icono("av_" + clave) : esc((nombre || "?")[0].toUpperCase()));
 /** El avatar de un perfil. mini: el pequeño de la cabecera. */
 function avatarHTML(p, mini = false) {
-  const dentro = p?.avatar ? icono("av_" + p.avatar) : esc((p?.nombre || "?")[0].toUpperCase());
-  return `<div class="avatar ${mini ? "mini" : ""}" style="background:${esc(p?.color || COLORES[0])}">${dentro}</div>`;
+  return `<div class="avatar ${mini ? "mini" : ""}" style="background:${esc(p?.color || COLORES[0])}">${dibujoAvatar(p?.avatar, p?.nombre)}</div>`;
+}
+/** Para un perfil nuevo: un dibujo que no lleve ya otro. */
+function avatarLibre(perfiles) {
+  const usados = new Set(perfiles.map(p => p.avatar)), l = Avatares.claves.filter(k => !usados.has(k));
+  return l[Math.floor(Math.random() * l.length)] || "";
 }
 
 /** Ventanita para elegir avatar y color. alTerminar: después de elegir (o al cerrarla). */
 function elegirAvatar(p, alTerminar) {
-  let avatar = p.avatar || "", color = p.color || COLORES[0];
+  let avatar = p.avatar || p.sugerido || "", color = p.color || COLORES[0];
   const pintar = dlg => {
     const muestra = { ...p, avatar, color };
     dlg.querySelector(".av-muestra").innerHTML = avatarHTML(muestra);
@@ -65,9 +70,8 @@ function elegirAvatar(p, alTerminar) {
   };
   abrirDialogo(`<h3>Avatar de ${esc(p.nombre)}</h3>
     <div class="av-muestra"></div>
-    <div class="av-rejilla">${AVATARES.map(a => `<button class="av-op" data-av="${a}" title="${a || "Inicial"}">
-      ${a ? icono("av_" + a) : esc(p.nombre[0].toUpperCase())}</button>`).join("")}</div>
-    <div class="av-colores">${COLORES.map(c => `<button class="av-color" data-color="${c}" style="background:${c}" title="Color"></button>`).join("")}</div>
+    <div class="av-rejilla">${[...Avatares.claves, ...AVATARES_ICONO].map(a => `<button class="av-op" data-av="${a}" aria-label="${a.replace("x_", "") || "Tu inicial"}">${dibujoAvatar(a, p.nombre)}</button>`).join("")}</div>
+    <div class="av-colores">${COLORES_AVATAR.map(c => `<button class="av-color" data-color="${c}" style="background:${c}" aria-label="Color"></button>`).join("")}</div>
     <div class="dlg-botones"><button class="boton primario" data-si>Listo</button></div>`,
     dlg => {
       dlg.querySelectorAll("[data-av]").forEach(b => b.onclick = () => { avatar = b.dataset.av; pintar(dlg); });

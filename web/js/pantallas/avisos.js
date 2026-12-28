@@ -99,17 +99,16 @@ for (const e of ["deportes", "guia"]) Eventos.escuchar(e, () => {
   Avisos.traerEquipos().then(() => { if (aqui()) repintarSinMover(async () => mostrarAvisos()); });
 });
 
-/** «Avisarme siempre de…» (lo buscado en la guía): los partidos de ese equipo, si lo es, o el programa que se llame así. */
+/** «Avisarme siempre de…» (lo buscado en la guía): los programas que se llamen así. Si es un equipo, sus avisos están en su sitio. */
 async function elegirTipoAviso(texto) {
   const q = normalizar(texto).trim();
-  const equipos = !Deportes.activo() || q.length < 3 ? [] : (await Deportes.equipos().catch(() => [])).filter(e => normalizar(e.n).split(/\s+/).some(p => p.startsWith(q)) || normalizar(e.n).startsWith(q)).slice(0, 4);
+  const equipo = !Deportes.activo() || q.length < 3 ? null : (await Deportes.equipos().catch(() => [])).find(e => normalizar(e.n).split(/\s+/).some(p => p.startsWith(q)) || normalizar(e.n).startsWith(q));
   abrirDialogo(`<h3>Avisarme de «${esc(texto)}»</h3>
-    <div class="dlg-opciones">${equipos.map((e, i) => `<button class="dlg-opcion" data-eq="${i}"><img class="dlg-escudo" src="${esc(logoEquipo(e))}" alt="" onerror="this.remove()"><span class="crece">Los partidos: ${esc(e.n)}<small>${esc(e.liga)}</small></span></button>`).join("")}
-      ${TIPOS_AVISO.map(([v, t]) => `<button class="dlg-opcion" data-d="${v}">${icono("tv")}<span class="crece">Programas con ese nombre<small>${esc(t)}</small></span></button>`).join("")}</div>`,
+    <div class="dlg-opciones">${TIPOS_AVISO.map(([v, t]) => `<button class="dlg-opcion" data-d="${v}">${icono("tv")}<span class="crece">${esc(t)}<small>Programas con ese nombre</small></span></button>`).join("")}</div>
+    ${equipo ? `<p class="nota-menu">¿Buscas los partidos? Los avisos de los equipos van aparte.</p><div class="dlg-botones"><button class="boton" data-equipos>${icono("deportes")}Avisos de equipos</button></div>` : ""}`,
     dlg => {
-      const listo = () => { cerrarDialogo(); nota(`Te avisaré de «${texto}»`); if (estado.seccion === "Guía") mostrarGuia(); };
-      dlg.querySelectorAll("[data-eq]").forEach(b => b.onclick = () => { Avisos.seguirEquipo(equipos[+b.dataset.eq]); if (!Ajustes.valores.avisoPartido) { Ajustes.poner("avisoPartido", true); Avisos.cambiado(); } listo(); });
-      dlg.querySelectorAll("[data-d]").forEach(b => b.onclick = () => { Avisos.anadirRegla(texto, b.dataset.d); listo(); });
+      dlg.querySelector("[data-equipos]")?.addEventListener("click", async () => { await cerrarDialogo(); ir("#/avisos"); });
+      dlg.querySelectorAll("[data-d]").forEach(b => b.onclick = () => { Avisos.anadirRegla(texto, b.dataset.d); cerrarDialogo(); nota(`Te avisaré de «${texto}»`); if (estado.seccion === "Guía") mostrarGuia(); });
     });
 }
 

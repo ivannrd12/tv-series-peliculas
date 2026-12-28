@@ -42,7 +42,7 @@ import java.util.TimeZone;
  * Datos: los públicos de ESPN (sin clave ni límite), como la app (deportes.js):
  *   · cada día: partidos de hoy de las competiciones que sigues y la clasificación de las
  *     ligas de tus favoritos;
- *   · solo mientras hay algo que mirar: cada minuto si juega tu equipo, cada 2 si solo
+ *   · solo mientras hay algo que mirar: cada medio minuto si juega tu equipo, cada 2 si solo
  *     juegan rivales que le pueden mover (a 3 puntos o menos).
  * El bucle va en GolesServicio (servicio con notificación) mientras dura; fuera de esos ratos,
  * una alarma lo despierta a la hora del siguiente partido.
@@ -243,7 +243,7 @@ public class Goles extends BroadcastReceiver {
             }
         }
         comparar(c, enVentana, marc, minuto, terminados, viendo);
-        return favJugando ? 60_000L : 2 * 60_000L;
+        return favJugando ? 30_000L : 2 * 60_000L;                         // (el marcador de una competición son unos pocos KB)
     }
 
     /** Compara con lo de la vuelta anterior y avisa de lo que toca. */

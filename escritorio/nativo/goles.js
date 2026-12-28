@@ -172,7 +172,7 @@ async function vuelta() {
     } catch (e) { /* sin red: otra vez será */ }
   }
   comparar(enVentana, marc, minuto, terminados, vistos);
-  return enVentana.some(p => p.fav) ? 60_000 : 2 * 60_000;
+  return enVentana.some(p => p.fav) ? 30_000 : 2 * 60_000;
 }
 
 function comparar(partidos, marc, minuto, terminados, vistos) {

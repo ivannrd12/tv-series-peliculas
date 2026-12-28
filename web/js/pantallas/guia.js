@@ -23,18 +23,18 @@ async function mostrarGuia() {
   const momento = proximas.includes(elegido.hora) ? elegido.hora : 0;
   const pasos = [0, ...proximas], pos = pasos.indexOf(momento);
 
-  // En una línea, junto a las pestañas: qué canales, a qué hora, buscar y la campana de «Mis avisos». En el móvil no caben todos: buscar va debajo, a lo ancho
+  // En una línea, junto a las pestañas: qué canales, a qué hora, buscar y la campana de los avisos de programas. En el móvil no caben todos: buscar va debajo, a lo ancho
   const filtroCat = filtroCanales(cat, v => canales(v).length, v => guardar({ cat: v }));
   const filtroHora = { id: "hora", titulo: "A qué hora", rotulo: "Ahora", valor: momento, nada: 0, texto: horaCorta(momento), elegir: v => guardar({ hora: v }), pasos: [pasos[pos - 1], pasos[pos + 1]],
     opciones: () => [[0, "Ahora"], ...proximas.map(t => [t, horaCorta(t)])] };
-  const extra = [{ id: "buscar", icono: "buscar", rotulo: "Buscar en la guía", accion: () => ir("#/s/Guía/buscar") }], cuantos = ES_MOVIL ? Avisos.lista().length : 0, movil = innerWidth < 700;
-  const campana = ES_MOVIL ? `<button class="boton-icono campana-avisos" data-avisos title="Mis avisos" aria-label="Mis avisos">${icono("campana")}${cuantos ? `<i>${cuantos}</i>` : ""}</button>` : "";
+  const extra = [{ id: "buscar", icono: "buscar", rotulo: "Buscar en la guía", accion: () => ir("#/s/Guía/buscar") }], cuantos = ES_MOVIL ? Avisos.programas().length : 0, movil = innerWidth < 700;
+  const campana = ES_MOVIL ? `<button class="boton-icono campana-avisos" data-avisos title="Avisos de programas" aria-label="Avisos de programas">${icono("campana")}${cuantos ? `<i>${cuantos}</i>` : ""}</button>` : "";
   Filtros.poner($("#filtros"), [filtroCat, filtroHora, ...(movil ? [] : extra)].filter(Boolean));
   c.innerHTML = `${movil ? `<div class="guia-buscar"><span></span>${campana}</div>` : ""}
     ${lista.length ? `<div class="g-previa" id="g-previa"></div><div class="guia2" id="guia-filas"></div><div class="cargando" id="mas"></div>`
       : vacioHTML("guia", "No hay programación", "Tus canales no traen guía, o aún se está descargando.")}`;
   if (movil) Filtros.poner($(".guia-buscar > span"), extra); else $("#filtros").insertAdjacentHTML("beforeend", campana);
-  $("[data-avisos]")?.addEventListener("click", () => ir("#/avisos"));
+  $("[data-avisos]")?.addEventListener("click", () => ir("#/avisos/programas"));
   if (!lista.length) return;
 
   // Móvil: una línea por canal (lo de ahora, por dónde va y lo siguiente). Tele y ordenador: parrilla por horas.

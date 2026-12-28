@@ -102,7 +102,7 @@ const Perfil = {
 
 // ---------------------------------------------------------------------
 // Lista de perfiles de este aparato: [{ id, nombre, color, avatar, t }]
-// (avatar: nombre de un icono "av_…" de iconos.js, o "" para la inicial; t: hora del último cambio)
+// (avatar: un dibujo de avatares.js ("x_…"), un icono "av_…" de iconos.js sin el "av_", o "" para la inicial; t: hora del último cambio)
 // (los borrados se recuerdan en "perfiles-borrados" para borrarlos también en los demás)
 // ---------------------------------------------------------------------
 async function perfilesDisponibles() {

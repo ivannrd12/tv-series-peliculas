@@ -74,7 +74,7 @@ function avisosDeEquipo(e, alCerrar) {
     <div class="aj-lista">${inter("equipo", "Avisarme de este equipo", "", avisaDe(e))}</div>
     ${avisaDe(e) ? `<div class="dlg-de-que"><h4>De qué, para todos tus equipos</h4><div class="aj-lista">${Avisos.QUE.filter(([k]) => conGoles || k === "avisoPartido").map(([k, t, s]) => inter(k, t, s, V[k])).join("")}</div>
       ${propio ? `<p class="fp-nota">De este equipo se avisa de sus partidos, pero no de su resultado.</p>` : ""}</div>` : ""}
-    <div class="dlg-botones"><button class="boton" data-todos>Todos los avisos</button><button class="boton primario" data-listo>Listo</button></div>`;
+    <div class="dlg-botones"><button class="boton" data-todos>Avisos de tus equipos</button><button class="boton primario" data-listo>Listo</button></div>`;
   const activar = dlg => {
     dlg.querySelectorAll("[data-q]").forEach(b => b.onclick = () => {
       const k = b.dataset.q;
@@ -103,7 +103,7 @@ async function elegirEquiposFavoritos() {
   abrirDialogo(`<h3>Tus equipos</h3><p class="cargando-equipos">Cargando equipos…</p>
     <div class="dlg-botones"><button class="boton" data-no>Listo</button></div>`, dlg => {
     dlg.querySelector("[data-no]").onclick = () => cerrarDialogo();
-    dlg.parentElement.alCerrar = () => setTimeout(() => { if (location.hash === "#/ajustes") mostrarAjustes(); Eventos.lanzar("deportes"); if (location.hash === "#/avisos") mostrarAvisos(); }, 60);
+    dlg.parentElement.alCerrar = () => setTimeout(() => { if (location.hash === "#/ajustes") mostrarAjustes(); Eventos.lanzar("deportes"); if (location.hash.startsWith("#/avisos")) mostrarAvisos(); }, 60);
   }, "[data-no]", "quieta");
   let equipos, error = "";
   try { equipos = await Deportes.equipos(); }

@@ -22,7 +22,8 @@ import org.json.JSONObject;
  * la lista se guarda y AlEncender las vuelve a programar.
  */
 public class Avisos extends BroadcastReceiver {
-    private static final String CANAL = "avisos";
+    /** Cada clase, con su canal: así se pueden callar unos sin callar los otros en los ajustes del móvil. */
+    private static final String PARTIDOS = "avisos-partidos", PROGRAMAS = "avisos-programas";
     private static final int MAXIMO = 40;
 
     private static SharedPreferences prefs(Context c) { return c.getSharedPreferences("avisos", Context.MODE_PRIVATE); }
@@ -74,16 +75,20 @@ public class Avisos extends BroadcastReceiver {
         try {
             JSONObject a = new JSONObject(intent.getStringExtra("aviso"));
             NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
-            if (Build.VERSION.SDK_INT >= 26)
-                nm.createNotificationChannel(new NotificationChannel(CANAL, "Avisos de partidos y programas", NotificationManager.IMPORTANCE_HIGH));
+            boolean dePartido = a.optLong("partido") > 0;
+            String canal = dePartido ? PARTIDOS : PROGRAMAS;
+            if (Build.VERSION.SDK_INT >= 26) {
+                nm.createNotificationChannel(new NotificationChannel(canal, dePartido ? "Partidos de tus equipos" : "Programas que has marcado", NotificationManager.IMPORTANCE_HIGH));
+                nm.deleteNotificationChannel("avisos");                          // el de antes de la 3.26, que lo mezclaba todo
+            }
             Intent abrir = new Intent(c, MainActivity.class)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP)
                     .putExtra("inicio", 0.0);
-            if (a.optLong("partido") > 0) abrir.putExtra("partido", a.optLong("partido"));
+            if (dePartido) abrir.putExtra("partido", a.optLong("partido"));
             else if (!a.optString("clave").isEmpty()) abrir.putExtra("clave", a.optString("clave"));
             PendingIntent pi = PendingIntent.getActivity(c, a.optString("id").hashCode(), abrir,
                     PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-            Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(c, CANAL) : new Notification.Builder(c);
+            Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(c, canal) : new Notification.Builder(c);
             b.setSmallIcon(R.drawable.ic_telon)
                     .setContentTitle(a.optString("titulo"))
                     .setContentText(a.optString("texto"))

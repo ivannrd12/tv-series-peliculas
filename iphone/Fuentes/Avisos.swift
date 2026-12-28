@@ -30,7 +30,8 @@ final class Avisos: NSObject, UNUserNotificationCenterDelegate {
                     let c = UNMutableNotificationContent()
                     c.title = a["titulo"] as? String ?? "Telón"; c.body = a["texto"] as? String ?? ""; c.sound = .default
                     var u: [String: Any] = ["clave": a["clave"] as? String ?? ""]
-                    if let p = a["partido"], !(p is NSNull) { u["partido"] = p }
+                    c.threadIdentifier = "programas"
+                    if let p = a["partido"], !(p is NSNull) { u["partido"] = p; c.threadIdentifier = "equipos" }
                     c.userInfo = u
                     let cuando = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute, .second], from: Date(timeIntervalSince1970: ms / 1000))
                     self.centro.add(UNNotificationRequest(identifier: "aviso-\(a["id"] ?? UUID().uuidString)", content: c, trigger: UNCalendarNotificationTrigger(dateMatching: cuando, repeats: false)))

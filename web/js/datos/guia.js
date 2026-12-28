@@ -278,7 +278,7 @@ const conDespues = c => { const { canales, despues } = Catalogo.epg; return desp
 /** Todo lo que va en directo entre dos horas, sin previas ni tertulias: [{it, ini, fin, titulo, que}]. Primero, los canales de deportes. */
 const enDirectoEntre = (desde, hasta) => deUnaVez.de("d" + tramo(desde, hasta), () => {
   const res = [], base = Catalogo.epg?.base;
-  if (Catalogo.epg?.canales) for (const tipo of ["Deportes", "TV"]) for (const it of canalesGuia(tipo, "")) for (const [a, b, titulo] of conDespues(it.c)) {
+  if (Catalogo.epg?.canales) for (const tipo of ["Deportes", "TV"]) for (const it of canalesGuia(tipo, "", true)) for (const [a, b, titulo] of conDespues(it.c)) {
     const ini = base + a * 60, fin = base + b * 60;
     if (fin <= desde || ini >= hasta || !MARCA_DIRECTO.test(titulo) || NO_PARTIDO.test(titulo)) continue;
     const que = claseDe(it.c, ini);
