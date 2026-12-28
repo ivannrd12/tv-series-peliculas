@@ -115,7 +115,7 @@ x("-i", V + "/peli.mkv", "-c", "copy", V + "/final.mp4"); x("-i", V + "/canal1.t
 servidor = subprocess.Popen([sys.executable, os.path.join(RAIZ, "iphone", "pruebas", "servidor.py"), str(PUERTO), V])
 try:
     adb("reverse", f"tcp:{PUERTO}", f"tcp:{PUERTO}"); print(adb("install", "-r", "-g", APK, espera=300).strip()[-200:], flush=True)
-    adb("shell", "appops", "set", APP, "SYSTEM_ALERT_WINDOW", "allow"); adb("logcat", "-c"); adb("shell", "settings", "put", "global", "policy_control", "immersive.full=*")
+    adb("shell", "appops", "set", APP, "SYSTEM_ALERT_WINDOW", "allow"); adb("logcat", "-c"); adb("shell", "settings", "put", "global", "hide_error_dialogs", "1"); adb("shell", "am", "broadcast", "-a", "android.intent.action.CLOSE_SYSTEM_DIALOGS"); adb("shell", "settings", "put", "secure", "immersive_mode_confirmations", "confirmed")          # (el aviso de Android de «pantalla completa»)
     adb("shell", "monkey", "-p", APP, "-c", "android.intent.category." + ("LEANBACK_LAUNCHER" if TELE else "LAUNCHER"), "1")
     w = Pagina("/web/index.html")
     mira("la app se abre y la web carga", w.hasta("document.querySelector('#url-lista')", 40), w.js("return document.body.innerText.slice(0, 200)"))
@@ -165,10 +165,10 @@ try:
     mira("Atrás sale", not delante()); mira("y la conexión se suelta enseguida", hasta(lambda: conexiones()["vivas"] == 0, 4), conexiones()); foto("16-tras-salir")
     mira("la app no la da por ocupada", w.hasta("!Conexion.viendoAqui", 5))
     # --- Una película
-    w.js("reproducir(Catalogo.items.find(i => i.n.startsWith('Peli buena')).c)"); mira("una película se abre", hasta(delante) and hasta(lambda: conexiones()["vivas"] >= 1), conexiones()); time.sleep(6); foto("20-peli")
+    w.js("reproducir(Catalogo.items.find(i => i.n.startsWith('Peli buena')).c, 120)"); mira("una película se abre", hasta(delante) and hasta(lambda: conexiones()["vivas"] >= 1), conexiones()); time.sleep(6); foto("20-peli")
     tecla("BACK", s=1.5)
     if delante(): tecla("BACK", s=1.5)
-    mira("y al salir se guarda por dónde ibas", w.hasta("Perfil.progreso(Catalogo.items.find(i => i.n.startsWith('Peli buena')).c)?.pos > 0", 5), w.js("return JSON.stringify(Perfil.P)"))
+    mira("y al salir se guarda por dónde ibas", w.hasta("Perfil.progreso(Catalogo.items.find(i => i.n.startsWith('Peli buena')).c)?.pos > 100", 5), w.js("return JSON.stringify(Perfil.P)"))
     # --- Avisos: cada clase con su canal de notificación
     if not TELE:
         w.js("const t = Date.now() + 4000; Nativo.programarAvisos(JSON.stringify([{ id: 'a1', t, titulo: 'Barcelona – Real Madrid', texto: 'Empieza a las 21:00', clave: '', partido: 1001 }, { id: 'a2', t, titulo: 'Pasapalabra', texto: 'En Antena 3', clave: '' }]))")
