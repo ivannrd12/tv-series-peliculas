@@ -41,7 +41,7 @@ const Recomendar = {
   },
 
   filas(cuantosTemas = 4) {
-    const firma = [Perfil.id, Diez.dia(), Catalogo.items.length, Meta.datos.size >> 6, Gustos.idioma(), Gustos.generos().join(), Perfil.rec.slice(0, 12).join(), Perfil.fav.length, Ajustes.valores.ocultarCaidos, cuantosTemas].join("|");
+    const firma = [Perfil.id, Diez.dia(), Catalogo.items.length, Meta.datos.size >> 6, Gustos.idioma(), Gustos.generos().join(), Perfil.rec.filter(c => !Catalogo.porClave.get(c)?.d).slice(0, 12).join(), Perfil.fav.length, Ajustes.valores.ocultarCaidos, cuantosTemas].join("|");
     if (this._hecho?.firma === firma) return this._hecho.filas;
     const historia = this.historia(), pesos = this.pesos(historia), dia = Diez.dia(), todos = this.candidatos(historia), usados = new Set(), filas = [];
     const azar = i => { let h = dia * 7919; for (let k = 0; k < i.c.length; k++) h = Math.imul(h ^ i.c.charCodeAt(k), 16777619); return ((h ^ h >>> 15) >>> 0) % 1000 / 1000; }, anio = i => Math.max(-1, Math.min(1.2, ((+i.a || 2000) - 2008) / 14));
