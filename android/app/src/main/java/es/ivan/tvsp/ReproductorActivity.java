@@ -336,6 +336,8 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
                 .setMediaSourceFactory(new DefaultMediaSourceFactory(new DefaultDataSource.Factory(this, red)).setLoadErrorHandlingPolicy(new DefaultLoadErrorHandlingPolicy() {
                     // Una peli que no llega a abrirse: que no insista ExoPlayer por su cuenta (4 veces la misma dirección); lo lleva alFallar
                     @Override public long getRetryDelayMsFor(LoadErrorInfo fallo) {
+                        // Un canal que aún no se ha visto y el servidor dice que no: por otra dirección, ya (repetirlo eran 3 s más)
+                        if (directo && !listoAbierto && respuestaDe(fallo.exception) >= 400) return C.TIME_UNSET;
                         if (directo || listoAbierto) return super.getRetryDelayMsFor(fallo);
                         // (estaba llegando y se ha cortado: seguir por donde iba)
                         return fallo.errorCount <= 3 && fallo.loadEventInfo.bytesLoaded > 0 && respuestaDe(fallo.exception) == 0 && !(fallo.exception instanceof androidx.media3.common.ParserException) ? 1_000L : C.TIME_UNSET;
