@@ -5,6 +5,7 @@ import http.server
 import os
 import re
 import sys
+import time
 
 
 class Servidor(http.server.SimpleHTTPRequestHandler):
@@ -20,6 +21,8 @@ class Servidor(http.server.SimpleHTTPRequestHandler):
             self.wfile.write(b'{"user_info": {"auth": 1, "status": "Active", "active_cons": "0", "max_connections": "1"}}')
             return
         archivo = self.translate_path(self.path)
+        if re.fullmatch(r"/canal\d\.ts", self.path):
+            return self.directo(archivo)
         rango = re.match(r"bytes=(\d+)-", self.headers.get("Range") or "")
         if not rango or not os.path.isfile(archivo):
             return super().do_GET()
@@ -37,6 +40,25 @@ class Servidor(http.server.SimpleHTTPRequestHandler):
                 self.copyfile(f, self.wfile)
             except OSError:
                 pass
+
+    def directo(self, archivo):
+        """Un canal: no se acaba nunca y va llegando a su ritmo (los de prueba duran 30 s)."""
+        with open(archivo, "rb") as f:
+            d = f.read()
+        self.send_response(200)
+        self.send_header("Content-Type", "video/mp2t")
+        self.end_headers()
+        t0, enviado = time.time(), 0
+        try:
+            while True:
+                if enviado > (time.time() - t0 + 2) * len(d) / 30:
+                    time.sleep(.03)
+                    continue
+                i = enviado % len(d)
+                self.wfile.write(d[i:i + 188 * 40])
+                enviado += len(d[i:i + 188 * 40])
+        except OSError:
+            pass
 
     def log_message(self, *a):
         pass

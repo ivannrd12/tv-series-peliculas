@@ -103,3 +103,23 @@ print("✓ reproductor: todo bien" if not mal and r else "✗ reproductor: " + "
 if mal and d.get("registro"): print("Lo que fue pasando:\n" + d["registro"])
 sys.exit(1 if mal or not r else 0)
 PY
+
+# --- 3) Cuántas conexiones abre, con un proveedor de una sola conexión (pruebas/conexiones.js) ---
+PROV=$(mktemp -d); command -v cygpath >/dev/null && PROV=$(cygpath -m "$PROV")
+$PY ../pruebas/proveedor.py --videos "$PROV"
+$PY ../pruebas/proveedor.py 9557 "$PROV" >/dev/null 2>&1 &
+CUENTA=$!
+trap 'kill $SERVIDOR $VIDEO $CUENTA 2>/dev/null; sleep 1; rm -rf "$VIDEOS" "$PROV" 2>/dev/null || true' EXIT
+sleep 1
+TVSP_PRUEBA_ESPERA=1500 TVSP_PRUEBA_CUENTA=http://127.0.0.1:9557 TVSP_MPV_EXTRA="--vo=null --ao=null" \
+  timeout 480 $XVFB $ELECTRON . --no-sandbox > "$LOG" 2>&1 || true
+sed -n '/^TABLA/,/^FIN TABLA/p' "$LOG" | grep -v TABLA || true
+OUT=$(grep "^PRUEBA " "$LOG" | sed 's/^PRUEBA //' | tr -d '\r')
+[ -n "$OUT" ] || { echo "✗ conexiones: la app no contestó. Lo que dijo:"; tail -c 6000 "$LOG"; exit 1; }
+OUT="$OUT" $PY - <<'PY'
+import json, os, sys
+d = json.loads(os.environ["OUT"]); r = d["resultado"] or {}
+mal = [k for k, v in r.items() if not v] + (["errores: " + "; ".join(d["errores"])] if d["errores"] else [])
+print(f"✓ conexiones: todo bien ({len(r)})" if not mal and r else "✗ conexiones: " + ", ".join(mal or ["sin resultado"]))
+sys.exit(1 if mal or not r else 0)
+PY

@@ -5,6 +5,7 @@
    ============================================================================= */
 const http = require("http");
 const https = require("https");
+const turno = require("./turno");
 const AGENTE = "VLC/3.0.20 LibVLC/3.0.20";
 
 const servidor = u => `${u.protocol}//${u.hostname}:${u.port || (u.protocol === "https:" ? 443 : 80)}`;
@@ -38,6 +39,7 @@ function pedir(url, bytes, hasta) {
 
 /** { saltos: [{ http, a }], http, tipo, largo, rango, ms, b64, error } */
 async function mirar(url, bytes = 262144) {
+  await turno.mia.paso();
   const r = { saltos: [] }, t0 = Date.now();
   try {
     let u = new URL(url);
@@ -51,6 +53,7 @@ async function mirar(url, bytes = 262144) {
     }
     if (!r.http) r.error = "corta";                          // no paran de mandar a otro sitio
   } catch (e) { r.error = error(e); }
+  turno.mia.cerrando(turno.espera(100), r.http >= 200 && r.http < 300);
   r.ms = Date.now() - t0;
   return r;
 }

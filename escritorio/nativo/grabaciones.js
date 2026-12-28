@@ -17,6 +17,8 @@ const registro = require("./registro");
 const cuenta = require("./cuenta");
 const hls = require("./hls");
 const { AGENTE } = require("./red");
+const turno = require("./turno");
+const { causaHttp } = require("./fallopeli");
 
 const ANTES = 60_000, DESPUES = 180_000, MAXIMO = 4 * 3600_000, MINIMO_LIBRE = 300 * 1048576;
 
@@ -131,7 +133,9 @@ async function grabar(g) {
       const u = cuenta.completar(g.urls[url]);                            // aquí se ponen el usuario y la contraseña
       if (/\.m3u8(\?|$)/i.test(u)) await hls.bajar({ url: u, pedir, escribir: guarda, parar: () => !!yo.parado || Date.now() >= fin });
       else {
+        if (!(await turno.mia.paso(() => !yo.parado))) break;
         const r = await pedir(u);
+        turno.mia.dicho(r.ok ? "" : causaHttp(r.status));
         if (!r.ok) throw new Error("El servidor contestó " + r.status);
         for await (const trozo of r.body) await guarda(trozo);
       }
@@ -140,10 +144,10 @@ async function grabar(g) {
       if (yo.parado || Date.now() >= fin) break;
       reintentos++;
       registro.apuntar(`Grabación: ${e.name === "AbortError" ? "30 s sin recibir nada" : cuenta.ocultar(e.message)} (reintento ${reintentos})`);
-      if (reintentos > 6) { yo.parado = "fallo"; break; }
+      if (reintentos > 14) { yo.parado = "fallo"; break; }                    // (unos cinco minutos seguidos sin recibir nada)
       if (g.urls.length > 1 && (reintentos > 2 || /contestó 4/.test(e.message))) url = (url + 1) % g.urls.length;     // probar otra dirección
-      await new Promise(ok => { yo.despertar = ok; setTimeout(ok, Math.min(30_000, 2000 * reintentos)); });
-    } finally { clearInterval(vigila); }
+      await new Promise(ok => { yo.despertar = ok; setTimeout(ok, Math.min(30_000, 2500 * reintentos)); });
+    } finally { clearInterval(vigila); yo.ctrl.abort(); turno.mia.cerrando(turno.espera(150)); }
   }
   clearInterval(latido);
   clearTimeout(corte); clearInterval(espacio);
@@ -172,7 +176,7 @@ async function grabar(g) {
 function parar(motivo = "parada") {
   if (!enMarcha) return;
   enMarcha.parado = enMarcha.parado || motivo;
-  if (enMarcha.ctrl) enMarcha.ctrl.abort();
+  if (enMarcha.ctrl) { enMarcha.ctrl.abort(); turno.mia.cerrando(turno.espera(200)); }
   if (enMarcha.despertar) enMarcha.despertar();
 }
 

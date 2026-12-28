@@ -115,7 +115,7 @@ function crearVentana() {
 /** Prueba del reproductor (mpv sin imagen): fallos, cambiar de canal, panel y salir. */
 async function pruebaReproductor() {
   const rep = require("./nativo/reproductor");
-  const espera = ms => new Promise(ok => setTimeout(ok, ms));
+  const espera = ms => new Promise(ok => setTimeout(ok, ms)), turno = require("./nativo/turno");
   const b = process.env.TVSP_PRUEBA_REPRODUCTOR, r = {};
   await ventana.webContents.executeJavaScript("window.__salidas = []; window.__sitios = []; window.alGuardarSitio = (...a) => __sitios.push(a); window.alSalirDelReproductor = (...a) => __salidas.push(a); window.__vias = []; window.alVerseCanal = (c, i) => __vias.push([c, i]); window.__canales = []; window.alCanalReproductor = c => __canales.push(c); 1");
   // El móvil como mando, sin vídeo: flechas, OK (una sola pulsación, en un botón y en una tarjeta con menú) y lo que necesita vídeo
@@ -151,12 +151,13 @@ async function pruebaReproductor() {
   rep._pulsar("h"); await espera(600);
   r.ayuda = rep.panelActual()?.tipo === "ayuda" && rep.panelActual().lineas.length > 12;
   rep._pulsar("ESC"); await espera(300);
+  turno._olvidar();
   // Un canal que el proveedor no da (403): enseguida la emisión gratuita, y se sabe que ya no gasta la cuenta
   nativo.llamar("reproducir", [JSON.stringify({ clave: "c4", titulo: "La 2", directo: true, urls: [b + "/niega/4.ts", b + "/niega/4.m3u8", b + "/canal2.ts"], gi: 2, canales: [], ajustes: {} })]);
   const t4 = Date.now(); await hasta(x => x.bien.has("c4"), 12);
   r.gratuita_si_no_la_da = !!e && e.clave === "c4" && e.intento === 2 && Date.now() - t4 < 6000 && !rep.usaLaCuenta();
   // …y si no hay otra, se dice que es ese canal, no la cuenta, sin insistir
-  const antes = registro.texto().split("no va (").length;
+  const antes = registro.texto().split("no va (").length; turno._olvidar();
   nativo.llamar("reproducir", [JSON.stringify({ clave: "c5", titulo: "Antena 3", directo: true, urls: [b + "/niega/live/ivan/secreta/5.ts"], gi: -1, canales: [], ajustes: {} })]);
   await hasta(x => x.fallos.has("c5"), 12); await espera(300);
   r.sin_insistir = registro.texto().split("no va (").length - antes <= 2 && registro.texto().includes("el servidor contesta 403");
@@ -178,7 +179,7 @@ async function pruebaReproductor() {
   await espera(6500);
   r.reconecta = rep.abierto() && rep.estadoActual()?.clave === "c3" && rep.estadoActual().cortes >= 1 && !rep.estadoActual().fallos.has("c3");
   nativo.llamar("reproducir", [JSON.stringify({ clave: "c1", titulo: "Canal 1", directo: true, urls: [b + "/canal1.ts"], canales: [{ c: "c1", n: "Canal 1", u: [b + "/canal1.ts"] }, { c: "c2", n: "Canal 2", u: [b + "/canal2.ts"] }], ajustes: {} })]);
-  await espera(1500);
+  await espera(1500); turno._olvidar();
   // Abrir otra cosa justo cuando se está cerrando: no se pierde
   rep._pulsar("q"); for (let i = 0; i < 40 && rep.abierto(); i++) await espera(5);     // (en cuanto empieza a cerrarse)
   nativo.llamar("reproducir", [JSON.stringify({ clave: "p1", titulo: "Peli", directo: false, inicio: 5, urls: [b + "/peli.mp4"], canales: [], ajustes: {} })]);
@@ -186,6 +187,7 @@ async function pruebaReproductor() {
   if (process.env.TVSP_VERBOSO) console.log(registro.texto(), rep.estadoActual());
   r.abre_mientras_cierra = rep.abierto() && rep.estadoActual()?.clave === "p1" && rep.estadoActual().pos > 5;
   r.sin_salida_falsa = (await ventana.webContents.executeJavaScript("__salidas.length")) === 0;
+  turno._olvidar();
   // Grabar: un .ts con usuario y contraseña, y un canal en HLS
   const grab = require("./nativo/grabaciones");
   const graba = async (id, urls) => {
@@ -201,6 +203,7 @@ async function pruebaReproductor() {
   r.graba_con_cuenta = ga?.estado === "lista" && ga.bytes > 1e6 && !JSON.stringify(ga).includes("secreta");
   const gb = await graba("gb", [b + "/vivo.m3u8"]);
   r.graba_hls = gb?.estado === "lista" && gb.bytes > 1e6 && gb.bytes % 188 === 0;
+  turno._olvidar();
   // Descargar con cuenta: termina entera y no guarda la contraseña
   const des = require("./nativo/descargas");
   des.descargar(JSON.stringify({ clave: "d1", titulo: "Peli", url: b + "/{U}/{P}/largo.ts", ext: "ts" }));
@@ -259,12 +262,11 @@ async function pruebaReproductor() {
   const { mirar } = require("./nativo/mirainicio"), manda = require("http").createServer((q, x) => { x.writeHead(302, { Location: b + "/peli.mp4" }); x.end(); }); await new Promise(ok => manda.listen(0, "127.0.0.1", ok));
   const m1 = await mirar(`http://127.0.0.1:${manda.address().port}/movie/u/p/1.mp4`, 2000), m2 = await mirar(b + "/no-existe.mp4", 2000), m3 = await mirar("http://127.0.0.1:9/1.mp4", 2000); manda.close();
   r.mira_el_principio = m1.http === 206 && m1.saltos.length === 2 && m1.saltos[1].a === b && Buffer.from(m1.b64, "base64").length === 2000 && m1.largo > 2000 && m2.http === 404 && m3.error === "rechaza";
-  peli("p4", ["http://no.existe.invalid/movie/u/p/1.mp4", b + "/no-existe.mp4"]);
-  r.peli_sin_servidor = await hasta(x => x.clave === "p4" && x.fallo.causa === "red" && x.fallo.vueltas === 1, 12) && !e.fallos.size;
-  r.sin_curl = !registro.texto().includes("[curl]") && registro.texto().includes("HTTP error 404");         // con FFmpeg, que sabe reconectar
-  rep._pulsar("q"); await espera(1500);
-  const f1 = new FalloPeli(); f1.apuntar("[ffmpeg] http: HTTP error 403 Forbidden"); f1.apuntar("[ffmpeg] http: HTTP error 404 Not Found");
-  r.peli_ocupada = f1.http === 403 && f1.otraVuelta() === 3000 && !f1.delTitulo && f1.texto(true).includes("403");
+  turno._olvidar(); peli("p4", ["http://no.existe.invalid/movie/u/p/1.mp4", b + "/no-existe.mp4"]);
+  await web("__salidas = []; 1"); await espera(3500);
+  const y4 = ((await web("__salidas")).find(x => x[0] === "p4") || [])[4] || {}; r.peli_sin_servidor = y4.fallo?.causa === "red" && !y4.fallos?.length;
+  r.sin_curl = !registro.texto().includes("[curl]");
+  const f1 = new FalloPeli({ causa: "rechazada", http: 403 }); r.peli_ocupada = !f1.delTitulo && f1.texto(true).includes("403");
   const ass = rep.lineasAss('<b>a</b><br><font color="#ff0000">b</font>&nbsp;{c');
   r.ass = ass.length === 2 && ass[0].includes("\\b1") && ass[0].endsWith("}a") && ass[1].includes("&H0000ff&") && ass[1].endsWith("\\h\\{c");
   r.ass_parte_lineas = rep.lineasAss("palabra ".repeat(20)).length >= 4;
@@ -278,6 +280,7 @@ function pruebaDeHumo() {
     let r = null;
     try { r = await ventana.webContents.executeJavaScript(process.env.TVSP_PRUEBA_JS || "({ nativo: typeof Nativo, escritorio: EN_ESCRITORIO, titulo: document.title })"); }
     catch (e) { errores.push(String(e)); }
+    if (process.env.TVSP_PRUEBA_CUENTA) try { r = await require("./pruebas/conexiones")(process.env.TVSP_PRUEBA_CUENTA, nativo); } catch (e) { errores.push(String(e && e.stack || e)); }
     if (process.env.TVSP_PRUEBA_REPRODUCTOR) try { r = await pruebaReproductor(); } catch (e) { errores.push(String(e && e.stack || e)); }
     console.log("PRUEBA " + JSON.stringify({ resultado: r, errores, registro: registro.texto().split("\n").slice(-30).join("\n") }));
     saliendo = true; app.exit(errores.length ? 1 : 0);

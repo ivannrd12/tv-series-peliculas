@@ -12,6 +12,8 @@ const almacen = require("./almacen");
 const registro = require("./registro");
 const cuenta = require("./cuenta");
 const { AGENTE } = require("./red");
+const turno = require("./turno");
+const { causaHttp } = require("./fallopeli");
 
 let lista = almacen.leer("descargas", {});          // clave → {clave, titulo, sub, url, otras, ext, imagen, archivo, estado (cola | bajando | parada (a mano) | lista | error), motivo, hecho, total, t}
 const motivos = new Set();                          // por qué están en pausa: "ver" y/o "grabar"
@@ -97,9 +99,11 @@ async function siguiente() {
   const vigila = setInterval(() => { if (Date.now() - ultimoDato > 60_000) mio.abort(); }, 5000);
   try {
     const ya = fs.existsSync(d.archivo) ? fs.statSync(d.archivo).size : 0;
+    if (!(await turno.mia.paso(() => !mio.signal.aborted))) throw new Error("parada");
     const r = await net.fetch(cuenta.completar(d.url), { headers: { "user-agent": AGENTE, ...(ya ? { range: `bytes=${ya}-` } : {}) }, signal: mio.signal, cache: "no-store" });
     if (r.status === 416 && ya > 0) d.hecho = d.total = ya;                      // ya estaba entera
     else {
+      turno.mia.dicho(r.ok ? "" : causaHttp(r.status));
       if (!r.ok) throw new Error("El servidor contestó " + r.status);
       const sigue = r.status === 206;
       const largo = Number(r.headers.get("content-length") || 0);
@@ -140,7 +144,7 @@ async function siguiente() {
       }
     }
   } finally {
-    clearInterval(vigila);
+    clearInterval(vigila); mio.abort(); turno.mia.cerrando(turno.espera(150));
     bajando = null; ctrl = null; guardar();
     const proxima = Math.min(...Object.values(lista).filter(x => x.estado === "cola").map(x => x.esperar || 0));
     if (isFinite(proxima)) setTimeout(siguiente, Math.max(500, proxima - Date.now()));
@@ -151,7 +155,7 @@ function espacioLibre() { try { const s = fs.statfsSync(carpeta()); return s.bav
 
 /** Pausar mientras se graba ("grabar") o se ve algo con la cuenta ("ver"), y seguir al acabar. */
 function pausar(si, motivo = "grabar") {
-  if (si) { motivos.add(motivo); if (ctrl) ctrl.abort(); return; }
+  if (si) { motivos.add(motivo); if (ctrl) { ctrl.abort(); turno.mia.cerrando(turno.espera(200)); } return; }
   if (motivos.delete(motivo) && !motivos.size) setTimeout(siguiente, 1500);
 }
 
