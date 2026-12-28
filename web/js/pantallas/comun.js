@@ -291,7 +291,7 @@ function marco(titulo, conAtras = false, { cartel = false, buscar = "" } = {}) {
   $("#destino")?.classList.toggle("oculto", conAtras);
   $("#abrir-buscar").classList.toggle("oculto", conAtras || !["TV", "Películas", "Series"].includes(estado.seccion));      // (la guía tiene el suyo, junto a sus filtros)
   const buscando = estado.seccion === "Buscar" || !!buscar, q = $("#q");
-  q.placeholder = buscar || (innerWidth < 600 ? "Canales, pelis, equipos, actores" : "Canales, programas, equipos, películas, series, actores");
+  q.placeholder = buscar || (innerWidth < 600 ? "¿Qué quieres ver?" : "Canales, programas, equipos, películas, series, actores");
   $(".buscador").classList.toggle("oculto", !buscando);
   if (document.activeElement !== q) q.value = estado.q;
   const viejo = $("#contenido"), nuevo = viejo.cloneNode(false);   // contenido nuevo, sin restos
