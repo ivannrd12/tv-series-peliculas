@@ -140,6 +140,7 @@ public class MainActivity extends Activity {
 
     /** Crea la web (sin cargarla) y la pone en la pantalla. */
     private void montarWeb() {
+        if ((getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) WebView.setWebContentsDebuggingEnabled(true);      // (solo la de pruebas: android/pruebas/emulador.py)
         web = new WebView(this);
         web.setBackgroundColor(0xFF000000);          // mismo fondo oscuro que la web: sin destello blanco
         marco.addView(web);

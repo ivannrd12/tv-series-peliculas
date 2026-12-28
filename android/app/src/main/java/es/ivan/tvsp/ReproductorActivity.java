@@ -1050,7 +1050,7 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
             partidoActual = html.isEmpty() ? 0 : partido;
             if (r.enTele) ReceptorService.marcarPartido(ReceptorService.nombreTele(r), partidoActual);
         }
-        if (r != null) r.runOnUiThread(() -> { if (!clave.equals(r.clave)) return; r.panelPartido.poner(html); r.ponerBotonPartido(); });
+        if (r != null) r.runOnUiThread(() -> { if (!clave.equals(r.clave) || r.panelPartido == null) return; r.panelPartido.poner(html); r.ponerBotonPartido(); });
     }
 
     static void avisoPartido(String texto) {

@@ -1,0 +1,188 @@
+"""La app de Android de verdad en un aparato simulado (móvil o tele), usada como una persona contra un proveedor de mentira que cuenta las
+conexiones (iphone/pruebas/servidor.py, el mismo que el del iPhone).
+
+  pip install websocket-client; hace falta ffmpeg, adb y un emulador encendido
+  python3 emulador.py APK movil|tele [CARPETA_DE_FOTOS]
+
+La interfaz se maneja por dentro (depuración de WebView: por eso el APK tiene que ser el de depuración) y el reproductor, como se hace
+de verdad: con toques en la pantalla y con las teclas del mando."""
+import base64, glob, json, os, re, subprocess, sys, tempfile, time, urllib.request
+
+import websocket
+
+AQUI = os.path.dirname(os.path.abspath(__file__)); RAIZ = os.path.join(AQUI, "..", "..")
+APK, QUE, FOTOS = sys.argv[1], sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else "fotos"
+TELE, APP, PUERTO, bien, mal = QUE == "tele", "es.ivan.tvsp", 9566, 0, 0
+sys.path.insert(0, os.path.join(RAIZ, "pruebas"))
+import directos
+os.makedirs(FOTOS, exist_ok=True)
+
+
+def adb(*a, bruto=False, espera=60):
+    r = subprocess.run(["adb", *a], capture_output=True, timeout=espera).stdout
+    return r if bruto else r.decode("utf8", "replace")
+
+
+def mira(nombre, ok, detalle=""):
+    global bien, mal
+    if ok: bien += 1
+    else: mal += 1
+    print(f"PRUEBA {'✓' if ok else '✗'} {nombre}{'' if ok else '  → ' + str(detalle)[:700]}", flush=True)
+    return ok
+
+
+def foto(n):
+    with open(os.path.join(FOTOS, f"{QUE}-{n}.png"), "wb") as f: f.write(adb("exec-out", "screencap", "-p", bruto=True))
+
+
+def tecla(*k, s=.5):
+    for x in k: adb("shell", "input", "keyevent", x if x.isdigit() else "KEYCODE_" + x)
+    time.sleep(s)
+
+
+def pantalla():
+    """Lo que hay en la pantalla ahora: [(texto, x, y)], como lo ve Android."""
+    for _ in range(3):
+        adb("shell", "uiautomator", "dump", "/sdcard/v.xml"); t = adb("shell", "cat", "/sdcard/v.xml")
+        l = [((m[1] or m[2]), (int(m[3]) + int(m[5])) // 2, (int(m[4]) + int(m[6])) // 2) for m in re.finditer(r'<node[^>]*? text="([^"]*)"[^>]*? content-desc="([^"]*)"[^>]*? bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', t)]
+        if l: return [x for x in l if x[0]]
+        time.sleep(1)
+    return []
+
+
+def toca(texto):
+    x = next((p for p in pantalla() if p[0] == texto), None)
+    if x: adb("shell", "input", "tap", str(x[1]), str(x[2]))
+    return bool(x)
+
+
+class Pagina:
+    """Una de las páginas de la app (la interfaz o la hoja del partido), por dentro."""
+    n = 0
+    def __init__(self, trozo):
+        self.ws = None
+        for _ in range(60):
+            pid = adb("shell", "pidof", APP).strip()
+            if pid:
+                adb("forward", "tcp:9333", f"localabstract:webview_devtools_remote_{pid}")
+                try:
+                    l = json.load(urllib.request.urlopen("http://127.0.0.1:9333/json", timeout=5)); p = next((x for x in l if trozo in x["url"]), None)
+                    if p: self.ws = websocket.create_connection(p["webSocketDebuggerUrl"], timeout=60, suppress_origin=True); return
+                except OSError: pass
+            time.sleep(1)
+        raise RuntimeError("no se llega a la página " + trozo)
+
+    def js(self, c):
+        Pagina.n += 1
+        self.ws.send(json.dumps({"id": Pagina.n, "method": "Runtime.evaluate", "params": {"expression": f"(async () => {{ {c} }})()", "awaitPromise": True, "returnByValue": True}}))
+        while True:
+            r = json.loads(self.ws.recv())
+            if r.get("id") == Pagina.n:
+                x = r.get("result", {}).get("exceptionDetails")
+                if x: print("   js:", str(x.get("exception", {}).get("description"))[:300], flush=True)
+                return r.get("result", {}).get("result", {}).get("value")
+
+    def hasta(self, c, s=20):
+        fin = time.time() + s
+        while time.time() < fin:
+            if self.js("return !!(" + c + ")"): return True
+            time.sleep(.5)
+        return False
+
+
+conexiones = lambda: json.load(urllib.request.urlopen(f"http://127.0.0.1:{PUERTO}/conexiones", timeout=5))
+delante = lambda: "ReproductorActivity" in adb("shell", "dumpsys activity activities | grep -E 'topResumedActivity|mResumedActivity'")
+caidas = lambda: re.findall(r"FATAL EXCEPTION.*(?:\n.*){0,14}", adb("logcat", "-d", "-s", "AndroidRuntime:E"))
+
+
+def hasta(f, s=20):
+    fin = time.time() + s
+    while time.time() < fin:
+        if f(): return True
+        time.sleep(.5)
+    return False
+
+
+# ------------------------------------------------------------------- el proveedor
+V = tempfile.mkdtemp()
+def x(*a): subprocess.run(["ffmpeg", "-loglevel", "error", "-y", *a], check=True)
+x(*"-f lavfi -i testsrc2=size=1280x720:rate=25 -f lavfi -i sine=frequency=440 -t 60 -c:v libx264 -preset ultrafast -pix_fmt yuv420p -b:v 2M -g 25 -c:a aac -ac 2 -f mpegts".split(), V + "/canal1.ts")
+x(*"-f lavfi -i smptebars=size=1280x720:rate=25 -f lavfi -i sine=frequency=660 -t 60 -c:v libx264 -preset ultrafast -pix_fmt yuv420p -b:v 2M -g 25 -c:a aac -ac 2 -f mpegts".split(), V + "/canal2.ts")
+x(*"-f lavfi -i testsrc=size=1280x536:rate=24 -f lavfi -i sine=frequency=330 -t 400 -c:v libx264 -preset ultrafast -pix_fmt yuv420p -b:v 500k -g 48 -c:a aac -ac 2".split(), V + "/peli.mkv")
+x("-i", V + "/peli.mkv", "-c", "copy", V + "/final.mp4"); x("-i", V + "/canal1.ts", "-c", "copy", "-f", "hls", "-hls_time", "4", "-hls_list_size", "0", "-hls_segment_filename", V + "/trozo%d.ts", V + "/trozos.m3u8")
+servidor = subprocess.Popen([sys.executable, os.path.join(RAIZ, "iphone", "pruebas", "servidor.py"), str(PUERTO), V])
+try:
+    adb("reverse", f"tcp:{PUERTO}", f"tcp:{PUERTO}"); print(adb("install", "-r", "-g", APK, espera=300).strip()[-200:], flush=True)
+    adb("shell", "appops", "set", APP, "SYSTEM_ALERT_WINDOW", "allow"); adb("logcat", "-c"); adb("shell", "settings", "put", "global", "policy_control", "immersive.full=*")
+    adb("shell", "monkey", "-p", APP, "-c", "android.intent.category." + ("LEANBACK_LAUNCHER" if TELE else "LAUNCHER"), "1")
+    w = Pagina("/web/index.html")
+    mira("la app se abre y la web carga", w.hasta("document.querySelector('#url-lista')", 40), w.js("return document.body.innerText.slice(0, 200)"))
+    mira("sabe dónde está", w.js("return ES_TELE") is TELE); foto("01-primera-vez")
+    w.js(f"localStorage.setItem('bienvenida', '1'); localStorage.setItem('tmdbAviso', '1'); const u = document.querySelector('#url-lista'); u.readOnly = false; u.value = 'http://127.0.0.1:{PUERTO}/lista.m3u'; u.dispatchEvent(new Event('input')); document.querySelector('#cargar-url').click()")
+    mira("la lista se descarga y se lee", w.hasta("Catalogo.items.length > 40", 40), w.js("return document.body.innerText.slice(0, 300)")); time.sleep(1)
+    w.js("document.querySelector('#nuevo')?.click(); await new Promise(r => setTimeout(r, 500)); const t = document.querySelector('.dlg-texto'); if (t) { t.value = 'Iván'; t.dispatchEvent(new Event('input')); [...document.querySelectorAll('.dialogo .boton')].at(-1).click(); }"); time.sleep(1); foto("02-avatar")
+    w.js("document.querySelector('.dialogo [data-si]')?.click()"); mira("perfil abierto", w.hasta("Perfil.id && document.querySelector('.marco')"))
+    # Un partido en juego en M+ LaLiga TV, con lo que manda ESPN
+    w.js("const b = Math.floor(Date.now() / 1000 / 3600) * 3600 - 7200; Catalogo.epg = { base: b, canales: {} }; for (const i of Catalogo.items.filter(i => i.d)) Catalogo.epg.canales[i.c] = [[0, 180, 'Programa de ' + i.n], [180, 400, 'Cine: Una tarde cualquiera']];")
+    ini = w.js("const L = Catalogo.items.find(i => i.n.includes('LaLiga')), x = Math.floor((Date.now() / 1000 - Catalogo.epg.base) / 60) - 67; Catalogo.epg.canales[L.c] = [[0, x, 'Previa'], [x, x + 150, 'DIRECTO LaLiga EA Sports: Barcelona - Real Madrid · LaLiga EA Sports']]; return Catalogo.epg.base + x * 60")
+    w.js("window.__crudo = " + json.dumps(directos.futbol(ini)) + "; Deportes.pedirJson = async r => { const k = Object.keys(__crudo).find(x => r.includes(x)); return k ? __crudo[k] : { events: [] }; }; Deportes._mem = {}; Object.keys(localStorage).filter(k => k.startsWith('dep:')).forEach(k => localStorage.removeItem(k)); await Deportes.actualizar()"); time.sleep(1)
+    for r, n in (("#/inicio", "03-inicio"), ("#/s/Deportes", "04-deportes"), ("#/partido/1001", "05-partido"), ("#/cine", "06-cine"), ("#/mio", "07-mio"), ("#/ajustes", "08-ajustes")):
+        w.js(f"ir('{r}')"); time.sleep(1.8); foto(n)
+    w.js("ir('#/s/Deportes')"); time.sleep(1.2); mira("la tarjeta dice cómo va", w.js("return document.querySelector('.con-marcador')?.innerText.replace(/\\s+/g, '')") == "2–167'", w.js("return document.querySelector('.con-marcador')?.innerText"))
+
+    # --- Un canal con partido
+    w.js("reproducir(Catalogo.items.find(i => i.n.includes('LaLiga')).c)")
+    mira("el canal se abre", hasta(delante)); mira("y pide el vídeo", hasta(lambda: conexiones()["vivas"] == 1), conexiones()); time.sleep(6); foto("10-canal")
+    mira("la web prepara la hoja del partido", w.hasta("Vivo.f && Vivo.m && htmlPanelPartido().includes('Lamine Yamal')", 30), w.js("return [Vivo.f?.id, !!Vivo.m, Vivo.clave].join()"))
+    ancho, alto = sorted(map(int, re.search(r"(\d+)x(\d+)", adb("shell", "wm", "size")).groups()), reverse=True)
+    if TELE:
+        adb("shell", "input", "keyevent", "--longpress", "KEYCODE_DPAD_CENTER"); time.sleep(1.5); foto("11-menu"); mira("OK mantenido saca el menú, con «Datos del partido»", any("Datos del partido" in p[0] for p in pantalla()), [p[0] for p in pantalla()])
+        tecla("DPAD_CENTER", s=2.5)
+    else:
+        adb("shell", "input", "tap", str(ancho // 2), str(alto // 2)); time.sleep(1); foto("11-controles")
+        mira("en los controles hay un botón «Partido»", toca("Partido") or (adb("shell", "input", "tap", str(ancho // 2), str(alto // 2)), time.sleep(.6), toca("Partido"))[2], [p[0] for p in pantalla()]); time.sleep(2.5)
+    h = Pagina("/web/panel.html")
+    mira("se abre la hoja, con sus datos", h.hasta("document.querySelector('.pn')?.innerText.includes('Lamine Yamal')", 10), h.js("return document.body.innerText.slice(0, 300)")); foto("12-hoja")
+    mira("con las letras de la app", h.js("await document.fonts.ready; return getComputedStyle(document.querySelector('.mk-goles')).fontFamily + document.fonts.size") not in (None, ""), "")
+    mira("y los escudos", h.js("await new Promise(r => setTimeout(r, 1500)); return [...document.querySelectorAll('.pn-eq img')].filter(i => i.naturalWidth > 0).length") == 2)
+    if TELE:
+        tecla("DPAD_RIGHT", s=1); mira("▶ pasa a las alineaciones", h.js("return document.querySelector('.pn-tabs [aria-selected=true]')?.textContent") == "Alineaciones", h.js("return document.querySelector('.pn-tabs')?.outerHTML")); foto("13-alineaciones")
+        tecla("DPAD_DOWN", "DPAD_DOWN", s=1); mira("▼ la recorre, sin cambiar de canal", h.js("return document.scrollingElement.scrollTop + [...document.querySelectorAll('*')].reduce((s, e) => s + e.scrollTop, 0)") > 0)
+        tecla("DPAD_LEFT", "DPAD_LEFT", s=1.5)
+    else:
+        h.js("[...document.querySelectorAll('.pn-tabs button')].find(b => b.textContent === 'Alineaciones').click()"); time.sleep(.8); foto("13-alineaciones")
+        adb("shell", "input", "tap", str(ancho // 5), str(alto // 2)); time.sleep(1.5)
+    foto("14-cerrada"); mira("y se cierra sin parar el vídeo", delante() and conexiones()["vivas"] == 1, conexiones())
+    # --- Pasar canales y salir
+    for _ in range(8):
+        if TELE: tecla("DPAD_UP", s=.35)
+        else: adb("shell", "input", "swipe", str(ancho // 2), str(int(alto * .7)), str(ancho // 2), str(int(alto * .25)), "120"); time.sleep(.35)
+    time.sleep(6); foto("15-otro-canal"); c = conexiones(); mira("tras pasar ocho canales, una sola conexión", c["vivas"] <= 1, c)
+    tecla("BACK", s=1.5)
+    if delante(): tecla("BACK", s=1.5)
+    mira("Atrás sale", not delante()); mira("y la conexión se suelta enseguida", hasta(lambda: conexiones()["vivas"] == 0, 4), conexiones()); foto("16-tras-salir")
+    mira("la app no la da por ocupada", w.hasta("!Conexion.viendoAqui", 5))
+    # --- Una película
+    w.js("reproducir(Catalogo.items.find(i => i.n.startsWith('Peli buena')).c)"); mira("una película se abre", hasta(delante) and hasta(lambda: conexiones()["vivas"] >= 1), conexiones()); time.sleep(6); foto("20-peli")
+    tecla("BACK", s=1.5)
+    if delante(): tecla("BACK", s=1.5)
+    mira("y al salir se guarda por dónde ibas", w.hasta("Perfil.progreso(Catalogo.items.find(i => i.n.startsWith('Peli buena')).c)?.pos > 0", 5), w.js("return JSON.stringify(Perfil.P)"))
+    # --- Avisos: cada clase con su canal de notificación
+    if not TELE:
+        w.js("const t = Date.now() + 4000; Nativo.programarAvisos(JSON.stringify([{ id: 'a1', t, titulo: 'Barcelona – Real Madrid', texto: 'Empieza a las 21:00', clave: '', partido: 1001 }, { id: 'a2', t, titulo: 'Pasapalabra', texto: 'En Antena 3', clave: '' }]))")
+        mira("suenan los dos avisos", hasta(lambda: all(k in adb("shell", "dumpsys notification --noredact | grep -E 'channel=|android.title'") for k in ("avisos-partidos", "avisos-programas")), 45), adb("shell", "dumpsys notification --noredact | grep -E 'avisos|android.title'")[:400])
+        adb("shell", "cmd", "statusbar", "expand-notifications"); time.sleep(1.5); foto("30-avisos"); adb("shell", "cmd", "statusbar", "collapse")
+    mira("nunca dos conexiones a la vez", conexiones()["maximo"] <= 1, conexiones())
+    e = w.js("return Registro?.errores?.join?.(' · ') || ''") if w.js("return typeof Registro !== 'undefined'") else ""
+    mira("sin errores en la web", not e, e)
+except Exception as e:
+    mira("la prueba llega al final", False, repr(e)); foto("99-fallo"); print(adb("logcat", "-d", "-t", "200")[-6000:])
+finally:
+    c = caidas(); mira("la app no se ha cerrado sola ninguna vez", not c, "\n".join(c)[:3000])
+    servidor.kill()
+if os.environ.get("FOTOS_EN_REGISTRO"):
+    for f in sorted(glob.glob(FOTOS + "/*.png")):
+        r = subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", f, "-vf", "scale='if(gt(iw,ih),900,430)':-2", "-q:v", "6", V + "/mini.jpg"])
+        if not r.returncode: print("FOTO64", os.path.basename(f)[:-4], base64.b64encode(open(V + "/mini.jpg", "rb").read()).decode())
+print(f"PRUEBA FIN {mal}  ({bien} bien)")
+sys.exit(1 if mal else 0)

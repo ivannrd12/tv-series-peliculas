@@ -284,7 +284,7 @@ function marco(titulo, conAtras = false, { cartel = false, buscar = "" } = {}) {
   document.documentElement.dataset.pantalla = buscar ? "Buscar en " + estado.seccion : estado.seccion;
   zona.classList.toggle("con-cartel", cartel); zona.classList.toggle("dentro", conAtras); zona.classList.remove("bajado");
   requestAnimationFrame(() => moverRaya(sub));                     // (después de cambiar el contenido: medir antes obligaba a recolocar el viejo)
-  $("#titulo").textContent = titulo;
+  $("#titulo").textContent = titulo; $("#titulo").classList.toggle("largo", titulo.length > 14);
   $("#contador").textContent = "";
   $("#atras").classList.toggle("oculto", !conAtras);
   // «Dónde ver» (este aparato o una tele) solo en Inicio, las secciones y los resultados de buscar: en Ajustes, una ficha… no pinta nada

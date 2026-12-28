@@ -132,7 +132,7 @@ final class Controles: UIView, UITableViewDataSource, UITableViewDelegate {
         let linea = UIStackView(arrangedSubviews: [izq, barra, der]); linea.alignment = .center; linea.spacing = 12
         linea.heightAnchor.constraint(equalToConstant: 34).isActive = true
 
-        bDirecto = conNombre("forward.end.alt.fill", "Volver al directo") { [weak self] in self?.r.alDirecto() }
+        bDirecto = conNombre("forward.end.alt.fill", "Al directo") { [weak self] in self?.r.alDirecto() }
         bGrabar = conNombre("record.circle", "Grabar") { [weak self] in self?.r.grabar() }
         bSiguiente = conNombre("forward.end.fill", "Siguiente capítulo") { [weak self] in self?.r.siguiente() }
         bCanales = conNombre("list.bullet", "Canales") { [weak self] in self?.abrirCanales() }

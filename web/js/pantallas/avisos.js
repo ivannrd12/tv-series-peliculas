@@ -35,7 +35,7 @@ function mostrarAvisos() { return location.hash === "#/avisos/programas" || !Dep
 
 function mostrarAvisosDeEquipos() {
   estado.seccion = "";
-  const c = marco("Avisos de tus equipos", true), V = Ajustes.valores, equipos = Deportes.favoritos(), proximos = Avisos.proximos().filter(p => p.partido), conGoles = !!Nativo.avisosGol;
+  const c = marco("Avisos de equipos", true), V = Ajustes.valores, equipos = Deportes.favoritos(), proximos = Avisos.proximos().filter(p => p.partido), conGoles = !!Nativo.avisosGol;
   const inter = (k, t, s, si) => `<button class="aj-fila" data-que="${k}" role="switch" aria-checked="${!!si}"><span class="txt"><b>${t}</b><small>${s}</small></span><span class="interruptor ${si ? "si" : ""}"></span></button>`;
   c.innerHTML = `<div class="avisos">
     <section class="av-prox"><div class="fila-titulo">Próximos partidos</div>

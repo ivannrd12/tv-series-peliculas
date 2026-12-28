@@ -65,6 +65,7 @@ final class PanelPartido {
         if (!abierto) return;
         abierto = false;
         WebView w = web;
+        if (w == null) return;
         w.animate().translationX(w.getWidth()).setDuration(160).withEndAction(() -> { if (!abierto) w.setVisibility(View.GONE); });
         if (lista) w.evaluateJavascript("cerrarPanel()", null);
     }
@@ -80,7 +81,7 @@ final class PanelPartido {
         return true;
     }
 
-    void liberar() { if (web != null) { raiz.removeView(web); web.destroy(); web = null; lista = false; } }
+    void liberar() { abierto = false; if (web != null) { raiz.removeView(web); web.destroy(); web = null; lista = false; } }
 
     private void pintar() { if (lista && web != null) web.evaluateJavascript("ponerPanel(" + JSONObject.quote(html) + "," + enTele + ")", null); }
 
