@@ -86,7 +86,7 @@ class H(http.server.BaseHTTPRequestHandler):
         with candado:
             v = quedan() + 1; maximo = max(maximo, v); abiertas[self.connection] = r
             if v > 1: dobles.append(f"{r} {self.headers.get('Range')} con {[x for s, x in abiertas.items() if s is not self.connection]}")
-        try: self.directo(f) if n < 2000 else self.archivo(f, 700_000 if n == 2004 else 0, .043 if n == 2005 else .004)
+        try: self.directo(f) if n < 2000 else self.archivo(f, 700_000 if n == 2004 else 0, 1_500_000 if n == 2005 else 0)
         except OSError: pass
         finally:
             with candado: abiertas.pop(self.connection, None); libre = time.time() + 2 if n == 2005 else libre
@@ -101,7 +101,7 @@ class H(http.server.BaseHTTPRequestHandler):
             if enviado > (time.time() - t0 + 3) * len(d) / seg: time.sleep(.03); continue
             i = enviado % len(d); x = d[i:i + trozo]; self.wfile.write(x); enviado += len(x)
 
-    def archivo(self, f, corta=0, ritmo=.004):
+    def archivo(self, f, corta=0, ritmo=0):
         """Un archivo, desde donde se pida. corta: se cierra la conexión cada tantos bytes, como hacen algunos servidores."""
         largo = os.path.getsize(f); m = re.match(r"bytes=(\d+)-(\d*)", self.headers.get("Range") or ""); a = int(m[1]) if m else 0; b = int(m[2]) if m and m[2] else largo - 1
         if a >= largo: return self.corto(416)
@@ -109,11 +109,11 @@ class H(http.server.BaseHTTPRequestHandler):
         if m: self.send_header("Content-Range", f"bytes {a}-{b}/{largo}")
         self.send_header("Content-Length", str(b - a + 1)); self.end_headers()
         with open(f, "rb") as h:
-            h.seek(a); queda = min(b - a + 1, corta or 1 << 60)
+            h.seek(a); queda = todo = min(b - a + 1, corta or 1 << 60); t0 = time.time()          # (ritmo: bytes por segundo, por el reloj: en un Mac, sleep duerme de más)
             while queda > 0:
                 x = h.read(min(65536, queda))
                 if not x: break
-                self.wfile.write(x); queda -= len(x); time.sleep(ritmo)
+                self.wfile.write(x); queda -= len(x); time.sleep(max(.004, (todo - queda) / ritmo - (time.time() - t0)) if ritmo else .004)
 
 
 http.server.ThreadingHTTPServer.daemon_threads = True
