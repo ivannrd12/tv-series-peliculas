@@ -190,7 +190,7 @@ const Lateral = {
     t.onclick = () => getComputedStyle(l).display === "none" ? ir("#/inicio") : abrir(!l.classList.contains("abierto"));
     if (modoTele()) {                                     // una vez: que nadie se quede sin saber dónde está
       if (this.puede() && Ajustes.valores.menuOculto !== false && localStorage.getItem("bienvenida") && !localStorage.getItem("pista-menu"))
-        setTimeout(() => { localStorage.setItem("pista-menu", "1"); nota("El menú está escondido: pulsa ◀ para abrirlo", 6000); }, 1800);
+        setTimeout(function decir() { if ($(".dialogo-capa")) return setTimeout(decir, 3000); localStorage.setItem("pista-menu", "1"); nota("El menú está escondido: pulsa ◀ para abrirlo", 6000); }, 1800);
       return;
     }
     let espera = 0;                                      // que no salte solo por pasar por encima
@@ -249,7 +249,7 @@ function marco(titulo, conAtras = false, { cartel = false, buscar = "" } = {}) {
       <nav class="pestanas">${MENU_BOTONES.map(boton).join("")}</nav>`;
     app.querySelectorAll("[data-s]").forEach(b => b.onclick = () => {
       const r = rutaMenu(b.dataset.s), misma = mismaRuta(r);
-      if (misma && !modoTele() && $("#contenido").scrollTop > 40) return $("#contenido").scrollTo({ top: 0, behavior: "smooth" });      // ya se está ahí: arriba
+      if (misma && !modoTele() && !estado.q && $("#contenido").childElementCount) return $("#contenido").scrollTo({ top: 0, behavior: "smooth" });      // ya se está ahí: arriba (y si ya lo está, nada: volver a pintarlo todo daba un salto)
       if (b.closest(".lateral")) Lateral.cerrar();
       olvidarBusqueda(); ir(r);
       if (misma && conTeclado()) restaurarFoco();

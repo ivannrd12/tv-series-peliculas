@@ -164,6 +164,12 @@ enum Prueba {
         _ = await js("reproducir(__clave('Peli buena'), 0)"); let v = await seVeVideo(); mira("y se ve desde el iPhone", v && rep?.e.archivo == true, rep?.e.urls); await cerrar()
         _ = await js("Nativo.borrarDescarga(__clave('Peli buena'))"); mira("se borra", await bien("Nativo.descargas() === '[]'"), await js("return Nativo.descargas()"))
 
+        // --- Dos toques seguidos no amplían la pantalla
+        mira("la pantalla no se amplía", web.scrollView.maximumZoomScale <= 1.001 && abs(web.scrollView.zoomScale - 1) < 0.001, [web.scrollView.minimumZoomScale, web.scrollView.maximumZoomScale, web.scrollView.zoomScale])
+        // --- Encontrar la tele y el ordenador llamando a la puerta, sin que se anuncien
+        _ = await js("window.__teles = null; const v = window.alEncontrarTeles; window.alEncontrarTeles = l => { window.__teles = l; v(l); }; Nativo.buscarTeles()")
+        _ = await hasta(12) { await bien("window.__teles !== null") }
+        mira("busca por toda la red de casa", Registro.texto.contains("Aparatos de casa:"), Registro.texto.components(separatedBy: "\n").filter { $0.contains("Aparatos") })
         // --- Volver con el gesto
         await ir("#/inicio"); await ir("#/ajustes"); PantallaWeb.shared.volver(); await espera(1); mira("volver desde el borde", await bien("location.hash === '#/inicio'"), await js("return location.hash"))
         await espera(1.5)

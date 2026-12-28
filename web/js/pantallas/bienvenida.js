@@ -16,6 +16,7 @@ const Bienvenida = {
         "Cada persona de casa tiene su perfil. En tu avatar está <b>Lo mío</b>: favoritos, avisos y ajustes.",
         Lateral.puede() ? (tele ? `El <b>menú</b> está escondido a la izquierda: sale con ${k("◀")}.` : `El <b>menú</b> está escondido a la izquierda: sale al llevar allí el ratón o al pulsar la T.`) : "En <b>Inicio</b> sale lo que dejaste a medias, lo que echan ahora y los partidos de hoy.",
         "En <b>Buscar</b> encuentras cualquier cosa, aunque la escribas con alguna falta."]],
+      vod ? ["peliculas", claveTmdb() ? "Con carátulas y todo" : "Ponle carátulas", "Tu lista trae poco más que los nombres. Lo demás viene de <b>TMDB</b>, una base de datos de cine gratuita: solo hay que pedirle una clave.", null, "tmdb"] : null,
       dos ? ["voz", "¿En qué idioma lo ves?", "Las películas y series saldrán en el tuyo, sin tener que filtrar. Lo que esté en los dos lo cambias en su ficha.", null, "idioma"] : null,
       vod ? ["av_corazon", "¿Qué te gusta ver?", "Elige los géneros que quieras y te recomendaré qué ver.", null, "generos"] : null,
       Deportes.activo() ? ["deportes", "¿De qué equipos eres?", "Sus partidos saldrán los primeros" + (movil || pc ? ", y podrás pedir que te avise de ellos." : "."), null, "equipos"] : null,
@@ -46,7 +47,7 @@ const Bienvenida = {
         "Arriba a la derecha ves si tu conexión está <b>libre</b> o quién la está usando."]],
       ["ajustes", "Ya está", "En <b>Ajustes</b> cambias tus gustos, los subtítulos y lo demás.", [
         "Este repaso lo tienes siempre en <b>Ajustes → Cómo funciona la app</b>.",
-        claveTmdb() ? "" : "Para ver carátulas y sinopsis, pon tu clave gratuita de TMDB en Ajustes.",
+        claveTmdb() || !vod ? "" : "La clave de TMDB, para ver carátulas y sinopsis, también se pone allí.",
         "En <b>Ajustes → Listas y contenido</b> añades más listas, canales gratis, tus vídeos o tu Jellyfin.",
         "Los ajustes técnicos están en «Mostrar opciones de desarrollador»."]],
     ].filter(Boolean);
@@ -78,10 +79,11 @@ const Bienvenida = {
         antes.onclick = () => n ? poner(n - 1) : cerrarDialogo();
         let t; if (dedo) pista.addEventListener("scroll", () => { clearTimeout(t); t = setTimeout(() => { const k = Math.round(pista.scrollLeft / Math.max(1, pista.clientWidth)); if (k !== n) poner(k, false); }, 60); }, { passive: true });
         dlg.parentElement.alCerrar = () => {                       // también si se cierra tocando fuera o con Atrás
-          localStorage.setItem("bienvenida", "1");
+          localStorage.setItem("bienvenida", "1"); localStorage.setItem("tmdbAviso", "1");       // (la clave ya se ha explicado aquí)
           if (["Inicio", "Cine", "Deportes"].includes(estado.seccion)) setTimeout(() => { if (!$(".dialogo-capa")) repintarSinMover().then(() => conTeclado() && restaurarFoco()); }, 80);        // lo elegido, ya
         };
         poner(n, false);
+        if (dedo && n) requestAnimationFrame(() => { pista.scrollLeft = hojas[n].offsetLeft - hojas[0].offsetLeft; });
       }, "[data-sigue]", "bienvenida");
   },
 };
