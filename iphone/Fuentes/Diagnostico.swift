@@ -2,6 +2,8 @@
    Diagnostico.swift — «¿Por qué se corta?» (como DiagnosticoCortes.java).
    Mide de verdad cada tramo: internet (bajando 3 MB de Cloudflare), el servidor del proveedor
    y lo que llega del canal frente a lo que necesita. (La señal del Wi‑Fi iOS no la dice.)
+   Si el canal no ha llegado a abrirse, además, qué contestó el servidor y cómo está la cuenta: no es lo mismo
+   «la está usando otro aparato» que «tu proveedor no da este canal».
    ============================================================================= */
 import Foundation
 import Network
@@ -9,8 +11,20 @@ import Network
 enum Diagnostico {
     private static func mb(_ v: Double) -> String { String(format: v >= 10 ? "%.0f" : "%.1f", v).replacingOccurrences(of: ".", with: ",") }
 
-    static func analizar(url: String, recibe: Double, necesita: Double, reconexiones: Int, seVe: Bool, _ ok: @escaping (String, [String]) -> Void) {
+    /// canal: lo que contestó el servidor a un canal que no ha llegado a verse (FalloPeli.causa).
+    /// Un canal que no se abre, con la red bien: ¿es la cuenta o es ese canal? (Lo mismo en DiagnosticoCortes.java y diagnostico.js)
+    static func deEseCanal(_ c: (causa: String, http: Int), _ cuenta: (activa: Bool, usa: Int, maximo: Int)?) -> String? {
+        let error = c.http > 0 ? " (error \(c.http))" : ""
+        if c.causa == "no_esta" { return "Tu proveedor no tiene ahora este canal\(error). Actualiza la lista en Ajustes o prueba con otro." }
+        guard let k = cuenta else { return c.causa == "rechazada" ? "El servidor no deja ver este canal\(error). Puede que tu cuenta se esté usando en otro aparato, o que haya caducado." : nil }
+        if !k.activa { return "Tu cuenta no está activa: puede que haya caducado. Pregunta a tu proveedor." }
+        if k.maximo > 0 && k.usa >= k.maximo { return "Tu proveedor dice que la cuenta está en uso (\(k.usa) de \(k.maximo))\(error). Si acabas de cerrar algo, espera un minuto y prueba otra vez." }
+        return "Tu proveedor no está dando este canal ahora\(error). Tu cuenta y tu internet van bien: prueba con otro."
+    }
+
+    static func analizar(url: String, canal: (causa: String, http: Int)? = nil, recibe: Double, necesita: Double, reconexiones: Int, seVe: Bool, _ ok: @escaping (String, [String]) -> Void) {
         let u = Red.url(url), host = u?.host ?? "", grupo = DispatchGroup()
+        var cuenta: (activa: Bool, usa: Int, maximo: Int)?
         var mbps = -1.0, ms = -1, codigo = 0, tipo = "Conectado a la red"
 
         // Por dónde sale el iPhone
@@ -44,7 +58,14 @@ enum Diagnostico {
         let partes = (u?.path ?? "").split(separator: "/").map(String.init), sin = partes.first == "live" ? Array(partes.dropFirst()) : partes
         if let u, sin.count >= 3, Int(sin[2].split(separator: ".")[0]) != nil, var c = URLComponents(url: u, resolvingAgainstBaseURL: false) {
             c.path = "/player_api.php"; c.queryItems = [URLQueryItem(name: "username", value: sin[0]), URLQueryItem(name: "password", value: sin[1])]
-            if let d = c.string, let p = Red.peticion(d, espera: 6) { grupo.enter(); Red.sesion.dataTask(with: p) { _, x, _ in codigo = (x as? HTTPURLResponse)?.statusCode ?? 0; grupo.leave() }.resume() }
+            if let d = c.string, let p = Red.peticion(d, espera: 6) { grupo.enter(); Red.sesion.dataTask(with: p) { d, x, _ in
+                codigo = (x as? HTTPURLResponse)?.statusCode ?? 0
+                if let d, let u = (try? JSONSerialization.jsonObject(with: d) as? [String: Any])?["user_info"] as? [String: Any] {
+                    let n = { (k: String) in Int("\(u[k] ?? 0)") ?? 0 }
+                    cuenta = (u["status"] as? String == "Active" || u["status"] == nil && n("auth") == 1, n("active_cons"), n("max_connections"))
+                }
+                grupo.leave()
+            }.resume() }
         }
 
         grupo.notify(queue: .main) {
@@ -55,8 +76,10 @@ enum Diagnostico {
             if seVe && recibe > 0 { l.append("\(corto ? "✗" : "✓") Este canal llega a \(mb(recibe / 1e6)) Mb/s" + (necesita > 0 ? " · necesita \(mb(necesita / 1e6))" : "")) }
             if reconexiones > 0 { l.append("· Se ha tenido que reconectar \(reconexiones) \(reconexiones == 1 ? "vez" : "veces")") }
             // De lo más cercano a casa a lo más lejano
+            let deCanal: String = canal.flatMap { deEseCanal($0, cuenta) } ?? ""
             let c = !hayRed ? "El iPhone no tiene conexión. Revisa el Wi‑Fi o los datos."
                 : mbps < 0 && ms < 0 ? "No hay salida a internet. Revisa el router."
+                : !deCanal.isEmpty ? deCanal
                 : mbps >= 0 && mbps < 8 ? "Tu conexión a internet va lenta ahora mismo (\(mb(mbps)) Mb/s). Acércate al router, o puede que otro aparato de casa esté descargando."
                 : ms < 0 ? "Tu internet va bien, pero \(servidor) no responde. Es cosa del proveedor: espera unos minutos."
                 : [401, 403, 404].contains(codigo) ? "Tu internet va bien, pero \(servidor) rechaza la cuenta. Puede que otro aparato la esté usando o que haya caducado."

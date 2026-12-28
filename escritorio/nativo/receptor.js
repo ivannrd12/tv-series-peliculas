@@ -211,4 +211,4 @@ function url(){const u=document.getElementById('url').value.trim();if(!u)return 
 function archivo(){const f=document.getElementById('f').files[0];if(!f)return decir('Elige antes el archivo',1);mandar({method:'POST',headers:{'content-type':'text/plain','x-nombre':encodeURIComponent(f.name)},body:f})}
 </script></body></html>`;
 
-module.exports = { elegirIp, configurar, empezar, cerrar, buscarTeles, miDireccion, nombre, ponerPendiente, tomarPendiente, tomarListaPendiente };
+module.exports = { elegirIp, puerto: () => puerto, configurar, empezar, cerrar, buscarTeles, miDireccion, nombre, ponerPendiente, tomarPendiente, tomarListaPendiente };

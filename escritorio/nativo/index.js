@@ -129,14 +129,11 @@ function empezar(opciones) {
     alCerrarse: () => { partidoActual = 0; vigilancia.heCerrado(); descargas.pausar(false, "ver"); } });
   descargas.configurar({ notificar });
   grabaciones.configurar({ notificar, pausarDescargas: si => { descargas.pausar(si, "grabar"); vigilarSueno(); }, marcarViendo,
-    alEmpezar: g => { const e = reproductor.estadoActual(); if (e && !e.gratis) reproductor.avisoPartido(`<b>● Empieza a grabarse «${g.titulo.replace(/</g, "")}»</b><br>Si se corta lo que ves, es que tu cuenta solo admite una conexión.`); } });
+    alEmpezar: g => { if (reproductor.usaLaCuenta()) reproductor.avisoPartido(`<b>● Empieza a grabarse «${g.titulo.replace(/</g, "")}»</b><br>Si se corta lo que ves, es que tu cuenta solo admite una conexión.`); } });
   // Como en el móvil: al pulsar el aviso se abre ese canal
   avisos.configurar({ notificar, alPulsar: a => { if (a.partido) return web.llamar("alPulsarAviso", a); receptor.ponerPendiente(a.clave); web.ejecutar("window.revisarPendiente && revisarPendiente()"); } });
   goles.configurar({ notificar, partidoQueSeVe: () => (reproductor.abierto() ? partidoActual : 0) });
-  vigilancia.configurar({ notificar, usandoCuenta: () => {
-    const e = reproductor.estadoActual();
-    return (e && !e.gratis) || grabaciones.grabando();
-  } });
+  vigilancia.configurar({ notificar, usandoCuenta: () => reproductor.usaLaCuenta() || grabaciones.grabando() });
   receptor.configurar({ mostrar, ordenAlReproductor: o => reproductor.orden(o) });
   receptor.empezar();
   actualizar.limpiar();

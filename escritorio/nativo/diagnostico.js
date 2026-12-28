@@ -3,6 +3,8 @@
    Mide de verdad cada tramo del camino y dice en claro dónde está el problema:
      1. la red de casa (señal del Wi‑Fi)     2. internet (bajando 3 MB de Cloudflare)
      3. el servidor del proveedor            4. lo que llega del canal frente a lo que necesita
+   Si el canal no ha llegado a abrirse, además, qué contestó el servidor y cómo está la cuenta: no es lo mismo
+   «la está usando otro aparato» que «tu proveedor no da este canal».
    ============================================================================= */
 const { net: red } = require("electron");
 const net = require("net");
@@ -54,15 +56,26 @@ const conectar = (host, puerto) => new Promise(ok => {
   s.on("error", () => ok(-1));
 });
 
-/** canal: { url, recibe (bits/s, -1 = no se sabe), necesita (bits/s, 0 = no se sabe), reconexiones } → { conclusion, lineas } */
+/** Un canal que no se abre, con la red bien: ¿es la cuenta o es ese canal? (lo mismo en DiagnosticoCortes.java y Diagnostico.swift)
+ *  no: { causa, http } (fallopeli.js) · cuenta: el user_info del proveedor, o null si no lo dice. "" = no está claro. */
+function deEseCanal(no, cuenta) {
+  const error = no.http ? ` (error ${no.http})` : "", usa = +cuenta?.active_cons || 0, maximo = +cuenta?.max_connections || 0;
+  if (no.causa === "no_esta") return `Tu proveedor no tiene ahora este canal${error}. Actualiza la lista en Ajustes o prueba con otro.`;
+  if (!cuenta) return no.causa === "rechazada" ? `El servidor no deja ver este canal${error}. Puede que tu cuenta se esté usando en otro aparato, o que haya caducado.` : "";
+  if (cuenta.status ? cuenta.status !== "Active" : +cuenta.auth !== 1) return "Tu cuenta no está activa: puede que haya caducado. Pregunta a tu proveedor.";
+  if (maximo > 0 && usa >= maximo) return `Tu proveedor dice que la cuenta está en uso (${usa} de ${maximo})${error}. Si acabas de cerrar algo, espera un minuto y prueba otra vez.`;
+  return `Tu proveedor no está dando este canal ahora${error}. Tu cuenta y tu internet van bien: prueba con otro.`;
+}
+
+/** canal: { url, recibe (bits/s, -1 = no se sabe), necesita (bits/s, 0 = no se sabe), reconexiones, no: lo que contestó si no ha llegado a verse } → { conclusion, lineas } */
 async function analizar(canal) {
   const lineas = [];
   const hayRed = Object.values(os.networkInterfaces()).flat().some(a => a && !a.internal);
-  let host = "", puerto = 80, codigo = 0;
+  let host = "", puerto = 80, codigo = 0, cuenta = null;
   try { const u = new URL(canal.url); host = u.hostname; puerto = +u.port || (u.protocol === "https:" ? 443 : 80); } catch (e) { /* rara */ }
   const [senal, mbps, ms] = await Promise.all([wifi(), internet(), host ? conectar(host, puerto) : -1]);
   const m = /^(https?:\/\/[^/]+)\/(?:live\/)?([^/]+)\/([^/]+)\/\d+/.exec(canal.url || "");
-  if (m && ms >= 0) try { codigo = await pedir(`${m[1]}/player_api.php?username=${m[2]}&password=${m[3]}`, 6000, async r => r.status); } catch (e) { /* no contesta */ }
+  if (m && ms >= 0) try { codigo = await pedir(`${m[1]}/player_api.php?username=${m[2]}&password=${m[3]}`, 6000, async r => { try { cuenta = JSON.parse(await r.text()).user_info || null; } catch (e) { /* no es de los que lo dicen */ } return r.status; }); } catch (e) { /* no contesta */ }
 
   const debil = senal !== null && senal < 40;
   if (!hayRed) lineas.push("✗ Sin conexión a ninguna red");
@@ -77,9 +90,11 @@ async function analizar(canal) {
   if (canal.reconexiones > 0) lineas.push(`· Se ha tenido que reconectar ${canal.reconexiones} ${canal.reconexiones === 1 ? "vez" : "veces"}`);
 
   // De lo más cercano a casa a lo más lejano
+  const delCanal = canal.no ? deEseCanal(canal.no, cuenta) : "";
   const conclusion = !hayRed ? "El ordenador no tiene conexión a la red. Revisa el Wi‑Fi o el cable."
     : debil ? `El problema está en tu casa: la señal Wi‑Fi de este ordenador es débil (${senal} %). Acércalo al router o conéctalo por cable.`
     : mbps < 0 && ms < 0 ? "No hay salida a internet. Revisa el router."
+    : delCanal && ms >= 0 && ![401, 403, 404].includes(codigo) ? delCanal
     : mbps >= 0 && mbps < 8 ? `Tu conexión a internet va lenta ahora mismo (${mb(mbps)} Mb/s). Puede que otro aparato de casa esté descargando.`
     : ms < 0 ? `Tu internet va bien, pero ${servidor} no responde. Es cosa del proveedor: espera unos minutos.`
     : [401, 403, 404].includes(codigo) ? `Tu internet va bien, pero ${servidor} rechaza la cuenta. Puede que otro aparato la esté usando o que haya caducado.`
@@ -91,4 +106,4 @@ async function analizar(canal) {
   return { conclusion, lineas };
 }
 
-module.exports = { analizar };
+module.exports = { analizar, deEseCanal };

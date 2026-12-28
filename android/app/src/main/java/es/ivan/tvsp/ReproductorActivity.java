@@ -85,7 +85,7 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
 
     // gratis: la primera dirección es la emisión oficial gratuita (canal en abierto): no gasta la cuenta
     // libre: es de otra fuente (otra lista, tu servidor): ninguna de sus direcciones gasta la cuenta
-    private static class Canal { String clave, nombre, ahora, programa, luego; long ini, fin, iniLuego; boolean gratis, libre; List<String> urls = new ArrayList<>(); }
+    private static class Canal { String clave, nombre, ahora, programa, luego; long ini, fin, iniLuego; boolean gratis, libre; int gi = -1; List<String> urls = new ArrayList<>(); }
     private static class Tele { String nombre, ip, dlna; int puerto; }   // dlna: tele sin nuestra app (Samsung)
 
     private ExoPlayer player;
@@ -127,7 +127,12 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
     private List<String> urls = new ArrayList<>();
     private boolean libre;                      // de otra fuente: nunca gasta la cuenta
     private final List<JSONObject> subtitulos = new ArrayList<>();       // archivos .srt/.vtt aparte: {u, n}
-    private boolean gratis;                     // urls.get(0) es la emisión gratuita oficial
+    private boolean gratis;                     // lo primero que se abre es gratuito
+    private int gi = -1;                        // cuál de las direcciones es la emisión gratuita oficial de la cadena (-1: ninguna)
+    /** Un canal que aún no se ha visto: lo que contestó el servidor a la primera dirección, si alguna ha dicho que no, y si ya va por la segunda vuelta. */
+    private int primerHttp = -1;
+    private boolean negado, segundaVuelta, seVeia;
+    private String vistoPor = "";
     /** Este móvil está viendo algo con la cuenta ahora (lo consulta VigilaCuenta). */
     static volatile boolean usandoCuenta;
     /** Cuándo dejó de usarla (el proveedor tarda en enterarse). */
@@ -181,7 +186,7 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
             }
             inicioMs = (long) (d.optDouble("inicio", 0) * 1000);
             urls = lista(d.getJSONArray("urls"));
-            gratis = d.optBoolean("gratis"); libre = d.optBoolean("libre");
+            gratis = d.optBoolean("gratis"); libre = d.optBoolean("libre"); gi = d.optInt("gi", -1);
             JSONArray ss = d.optJSONArray("subtitulos");
             for (int i = 0; ss != null && i < ss.length(); i++) subtitulos.add(ss.getJSONObject(i));
             JSONArray cs = d.optJSONArray("canales");
@@ -189,7 +194,7 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
                 JSONObject c = cs.getJSONObject(i);
                 Canal k = new Canal();
                 k.clave = c.getString("c"); k.nombre = c.getString("n");
-                k.urls = lista(c.getJSONArray("u")); k.ahora = c.optString("a"); k.gratis = c.optBoolean("g"); k.libre = c.optBoolean("l");
+                k.urls = lista(c.getJSONArray("u")); k.ahora = c.optString("a"); k.gratis = c.optBoolean("g"); k.libre = c.optBoolean("l"); k.gi = c.optInt("gi", -1);
                 k.programa = c.optString("pt"); k.ini = c.optLong("pi") * 1000; k.fin = c.optLong("pf") * 1000; k.luego = c.optString("ps"); k.iniLuego = c.optLong("psi") * 1000;
                 if (k.clave.equals(clave)) canalActual = canales.size();
                 canales.add(k);
@@ -208,7 +213,7 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
         // Si este móvil estaba grabando y se pone otra cosa de internet, la grabación se para
         // (la cuenta solo admite una conexión; la web ya avisó antes de abrir esto)
         // Ver algo de la cuenta en el móvil para la grabación (una sola conexión). Lo gratuito no.
-        if (!enTele && !gratis && !urls.isEmpty() && urls.get(0).startsWith("http")) GrabacionServicio.parar(this, "video");
+        if (!enTele && !urls.isEmpty() && conCuenta(0)) GrabacionServicio.parar(this, "video");
         // (lo descargado se ve del propio móvil: no estorba a lo que se esté bajando)
         if (!urls.isEmpty() && urls.get(0).startsWith("http")) DescargaServicio.pausarPorVideo(this, true);
         construirPantalla();
@@ -381,6 +386,7 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
                     reloj.postDelayed(() -> { if (player != null && !modoGrabado) abrirNormal(intento, 0); }, 1500);
                 }
                 if (s == Player.STATE_READY) {
+                    if (directo) decirPorDonde();
                     fallosGrabado = 0; listoAbierto = true; bien.add(claveActual()); fallos.remove(claveActual());
                     if (!directo) { falloPeli.olvidar(true); vaPor = intento; }
                 }
@@ -493,7 +499,7 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
         listoAbierto = false; esHls = false;
         intento = i;
         apuntarViendo(true);
-        if (gratis && !libre && i == 0) Diagnostico.apuntar("Abriendo " + titulo + " (emisión gratuita oficial: no gasta la cuenta)");
+        if (i == gi) Diagnostico.apuntar("Abriendo " + titulo + " (emisión gratuita oficial: no gasta la cuenta)");
         player.setMediaItem(pieza(i), posMs);
         player.prepare();
         player.play();
@@ -546,14 +552,53 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
             player.seekToDefaultPosition(); player.prepare(); return;
         }
         if (!directo) { alFallarPeli(error); return; }
-        if (intento + 1 < urls.size()) {
-            abrirNormal(intento + 1, 0);
-        } else {
-            reloj.removeCallbacks(ocultarTodo);
-            if (!bien.contains(claveActual())) fallos.add(claveActual());
-            decirFallo("No se puede reproducir. Comprobando por qué…");
-            DiagnosticoCortes.analizar(this, datosCanal(), r -> runOnUiThread(() -> decirFallo(r.conclusion)));
+        if (seVeia && fallosSeguidos <= 4) {                   // ya se veía: se ha cortado. La misma, dándole un respiro
+            avisar(titulo, "Reconectando…");
+            reloj.postDelayed(() -> { if (player != null && !modoGrabado) abrirNormal(intento, 0); }, 1500L * fallosSeguidos);
+            return;
         }
+        seVeia = false;
+        noAbreCanal(respuestaDe(error), error.getErrorCodeName());
+    }
+
+    /**
+     * Un canal que no se ha llegado a ver por esta dirección: la siguiente (las pone en orden la web: la primera es la que fue la última
+     * vez). Si no queda ninguna y el servidor no ha dicho claramente que no, otra vuelta; y si tampoco, se dice por qué.
+     */
+    private void noAbreCanal(int http, String razon) {
+        Diagnostico.apuntar(titulo + ": la dirección " + (intento + 1) + " de " + urls.size() + " no va (" + (http > 0 ? "el servidor contesta " + http : razon) + ")");
+        if (primerHttp < 0) primerHttp = http;
+        if (http >= 400) negado = true;
+        if (intento + 1 < urls.size()) { abrirNormal(intento + 1, 0); avisar(titulo, "Probando de otra forma…"); return; }
+        if (!negado && !segundaVuelta) {
+            segundaVuelta = true;
+            avisar(titulo, "Reconectando…");
+            reloj.postDelayed(() -> { if (player != null && !soltado) abrirPorOrden(); }, 2000);
+            return;
+        }
+        reloj.removeCallbacks(ocultarTodo);
+        if (!bien.contains(claveActual())) fallos.add(claveActual());
+        decirFallo("No se puede reproducir. Comprobando por qué…");
+        DiagnosticoCortes.Canal c = datosCanal();
+        c.http = Math.max(0, primerHttp); c.nunca = true;
+        for (int i = 0; i < urls.size(); i++) if (i != gi) { c.url = urls.get(i); break; }
+        DiagnosticoCortes.analizar(this, c, r -> runOnUiThread(() -> decirFallo(r.conclusion)));
+    }
+
+    /** Ya hay imagen: la web apunta por qué dirección (la próxima vez se abre directamente por ella). */
+    private void decirPorDonde() {
+        primerHttp = -1; negado = false; segundaVuelta = false; seVeia = true;
+        String c = claveActual(), y = c + "|" + intento;
+        if (y.equals(vistoPor)) return;
+        vistoPor = y;
+        Diagnostico.apuntar("Se ve: " + titulo + " (dirección " + (intento + 1) + " de " + urls.size() + ")");
+        MainActivity.ejecutarEnWeb("window.alVerseCanal && alVerseCanal(" + JSONObject.quote(c) + ", " + intento + ")");
+        if (intento > 0 && intento == gi) avisar(titulo, "En tu lista ahora no va: es la emisión gratuita de la cadena");
+    }
+
+    /** ¿Esa dirección gasta la conexión de la cuenta? (la emisión gratuita, otras fuentes y lo guardado en el aparato, no) */
+    private boolean conCuenta(int i) {
+        return !(gratis && gi < 0) && i != gi && i >= 0 && i < urls.size() && urls.get(i).startsWith("http");
     }
 
     /**
@@ -616,7 +661,7 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
 
     /** Tele: apuntar en su receptor qué se está viendo (lo consultan los móviles de casa). */
     private void apuntarViendo(boolean viendoAlgo) {
-        boolean conCuenta = viendoAlgo && !(gratis && (libre || intento == 0));   // lo gratuito no ocupa la cuenta
+        boolean conCuenta = viendoAlgo && conCuenta(intento);                     // lo gratuito no ocupa la cuenta
         if (usandoCuenta && !conCuenta) dejoDeUsar = System.currentTimeMillis();
         usandoCuenta = conCuenta && !enTele;
         if (enTele) ReceptorService.ponerViendo(ReceptorService.nombreTele(this), conCuenta ? titulo : "");
@@ -624,6 +669,10 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
     }
 
     private void abrirDirecto() {
+        primerHttp = -1; negado = false; segundaVuelta = false; seVeia = false; vistoPor = "";
+        abrirPorOrden();
+    }
+    private void abrirPorOrden() {
         intento = 0;
         decirCanalAWeb();
         if (!canales.isEmpty() && canalAbierto != canalActual) {     // apuntar de dónde se viene
@@ -641,14 +690,6 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
         listoAbierto = false;
         pararGrabador();
         fallosSeguidos = 0;
-        // En directo, primero el enlace original (.ts) y luego las variantes HLS: cada enlace
-        // que falla es una conexión más a la cuenta, así que se empieza por el que más funciona
-        String ultimo = urls.get(urls.size() - 1);
-        if (!ultimo.contains(".m3u8") && urls.size() > 1 && urls.get(0).contains(".m3u8")) {
-            urls = new ArrayList<>(urls);
-            urls.remove(urls.size() - 1);
-            urls.add(0, ultimo);
-        }
         String original = urls.get(0);
         avisar(titulo, "Conectando…");
         if (panel != null) ponerTituloPanel();
@@ -660,13 +701,17 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
         }
         Diagnostico.apuntar("Abriendo " + titulo);
         grabador = new Grabador(original, AGENTE, new File(getCacheDir(), "directo"), minutosDirecto);
+        grabador.hayOtra = urls.size() > 1 && !segundaVuelta;
         grabador.empezar();
         final Grabador este = grabador;
         final long limite = System.currentTimeMillis() + 45_000;   // da tiempo a los reintentos del grabador
         reloj.post(new Runnable() {
             @Override public void run() {
                 if (este != grabador) return;
-                if (grabador.fallo() || System.currentTimeMillis() > limite) {
+                if (grabador.fallo() && (grabador.http() > 0 || grabador.hayOtra && !grabador.noEsTs())) {      // no lo da, o no contesta: por otro lado
+                    int http = grabador.http();
+                    pararGrabador(); noAbreCanal(http, "no contesta");
+                } else if (grabador.fallo() || System.currentTimeMillis() > limite) {
                     Diagnostico.apuntar("No se pudo abrir con pausa/retroceso: probando sin ella");
                     pararGrabador(); abrirNormal(0, 0);
                 } else if (grabador.bytesGrabados() >= 188 * 600) {
@@ -868,7 +913,7 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
     private void cambiarCanal(int paso) {
         canalActual = (canalActual + paso + canales.size()) % canales.size();
         Canal c = canales.get(canalActual);
-        clave = c.clave; titulo = c.nombre; urls = c.urls; ahora = c.ahora; gratis = c.gratis; libre = c.libre;
+        clave = c.clave; titulo = c.nombre; urls = c.urls; ahora = c.ahora; gratis = c.gratis; libre = c.libre; gi = c.gi;
         pararGrabador();
         player.stop();
         avisar(titulo, "Conectando…");

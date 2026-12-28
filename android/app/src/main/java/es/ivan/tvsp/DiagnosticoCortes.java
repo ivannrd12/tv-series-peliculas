@@ -37,6 +37,8 @@ final class DiagnosticoCortes {
         long recibe = -1;             // bits/s que envía el proveedor (media de los últimos 30 s), -1 = no se sabe
         long necesita = 0;            // bits/s que necesita el canal, 0 = no se sabe
         int reconexiones = 0;         // veces que se ha tenido que reconectar en esta sesión
+        boolean nunca;                // no ha llegado a verse
+        int http;                     // y lo que contestó entonces el servidor (0 = nada claro)
     }
 
     static final class Resultado {
@@ -100,6 +102,7 @@ final class DiagnosticoCortes {
         int puerto = 80;
         long ms = -1;
         int codigo = 0;
+        org.json.JSONObject cuenta = null;
         try {
             URL u = new URL(canal.url);
             host = u.getHost();
@@ -113,6 +116,12 @@ final class DiagnosticoCortes {
             if (m.find()) {
                 HttpURLConnection h = abrir(m.group(1) + "/player_api.php?username=" + m.group(2) + "&password=" + m.group(3), 4000, 6000);
                 codigo = h.getResponseCode();
+                if (canal.nunca && codigo == 200) try (InputStream in = h.getInputStream()) {
+                    java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream();
+                    byte[] b = new byte[4096]; int n;
+                    while (o.size() < 200_000 && (n = in.read(b)) > 0) o.write(b, 0, n);
+                    cuenta = new org.json.JSONObject(o.toString("UTF-8")).optJSONObject("user_info");
+                } catch (Exception ignorado) { }                    // no es de los que lo dicen
                 h.disconnect();
             }
         } catch (Exception ignorado) { }
@@ -131,10 +140,12 @@ final class DiagnosticoCortes {
         if (canal.reconexiones > 0) r.lineas.add("· Se ha tenido que reconectar " + canal.reconexiones + " " + (canal.reconexiones == 1 ? "vez" : "veces"));
 
         // Conclusión: de lo más cercano a casa a lo más lejano
+        String deEse = canal.nunca ? deEseCanal(canal.http, cuenta) : "";
         boolean canalCorto = canal.recibe >= 0 && (canal.necesita > 0 ? canal.recibe < canal.necesita * 1.1 : canal.recibe < 1_500_000);
         if (!hayRed) r.conclusion = "El aparato no tiene conexión a la red. Revisa el Wi‑Fi o el cable.";
         else if (wifiDebil) r.conclusion = "El problema está en tu casa: la señal Wi‑Fi de este aparato es débil ("
                 + dbm + " dBm). Acerca el router, quita obstáculos o conéctalo por cable.";
+        else if (!deEse.isEmpty() && ms >= 0 && codigo != 401 && codigo != 403 && codigo != 404) r.conclusion = deEse;
         else if (mbps >= 0 && mbps < 8) r.conclusion = "Tu conexión a internet va lenta ahora mismo (" + mb(mbps)
                 + " Mb/s). Puede que otro aparato de casa esté descargando, o que sea cosa de tu operador.";
         else if (mbps < 0 && ms < 0) r.conclusion = "No hay salida a internet. Revisa el router.";
@@ -148,7 +159,19 @@ final class DiagnosticoCortes {
                 + " ms). Es cosa del proveedor: está saturado.";
         else if (canal.reconexiones >= 3) r.conclusion = "Tu red y el proveedor van bien, pero este canal se ha cortado "
                 + canal.reconexiones + " veces. Parece cosa de este canal en concreto: prueba otro y vuelve más tarde.";
-        else r.conclusion = "Ahora mismo todo va bien (red, internet y proveedor). El corte fue momentáneo.";
+        else r.conclusion = "Ahora mismo todo va bien (red, internet y proveedor). El corte fue momentáneo o es cosa de este canal.";
+    }
+
+    /** Un canal que no se abre, con la red bien: ¿es la cuenta o es ese canal? (lo mismo en diagnostico.js y Diagnostico.swift). "" = no está claro. */
+    static String deEseCanal(int http, org.json.JSONObject cuenta) {
+        String error = http > 0 ? " (error " + http + ")" : "";
+        if (http == 404 || http == 410) return "Tu proveedor no tiene ahora este canal" + error + ". Actualiza la lista en Ajustes o prueba con otro.";
+        if (cuenta == null) return http >= 400 ? "El servidor no deja ver este canal" + error + ". Puede que tu cuenta se esté usando en otro aparato, o que haya caducado." : "";
+        String estado = cuenta.optString("status");
+        if (estado.isEmpty() ? cuenta.optInt("auth") != 1 : !estado.equals("Active")) return "Tu cuenta no está activa: puede que haya caducado. Pregunta a tu proveedor.";
+        int usa = cuenta.optInt("active_cons"), maximo = cuenta.optInt("max_connections");
+        if (maximo > 0 && usa >= maximo) return "Tu proveedor dice que la cuenta está en uso (" + usa + " de " + maximo + ")" + error + ". Si acabas de cerrar algo, espera un minuto y prueba otra vez.";
+        return "Tu proveedor no está dando este canal ahora" + error + ". Tu cuenta y tu internet van bien: prueba con otro.";
     }
 
     private static HttpURLConnection abrir(String url, int conectar, int leer) throws Exception {

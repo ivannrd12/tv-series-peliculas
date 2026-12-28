@@ -67,6 +67,13 @@ public class Grabador {
     private int numTrozo;                                    // nombre del siguiente trozo (nunca se repite)
     /** El grabador anterior (al cambiar de canal): hay que esperar a que suelte su conexión. */
     private static Grabador anterior;
+    /** Cuándo se cerró lo último de la cuenta: durante unos segundos el proveedor puede seguir contándolo y decir que no a lo siguiente. */
+    static volatile long ultimoCierre;
+    /** ¿Hay otra dirección donde probar? Entonces no se espera tanto a esta. */
+    boolean hayOtra;
+    /** Lo que contestó el servidor si no quiso dar el canal (403, 404…), o 0. */
+    private volatile int http;
+    int http() { return http; }
 
     public Grabador(String url, String agente, File carpeta, int minutos) {
         this.url = url; this.agente = agente;
@@ -94,6 +101,7 @@ public class Grabador {
 
     public void detener() {
         parar = true;
+        ultimoCierre = System.currentTimeMillis();
         HttpURLConnection c = conexion;
         if (c != null) new Thread(c::disconnect).start();     // soltar la conexión YA, sin esperar a que llegue otro dato
         if (hilo != null) hilo.interrupt();
@@ -118,6 +126,7 @@ public class Grabador {
     private void grabar() {
         byte[] buf = new byte[64 * 1024];
         int intentos = 0;
+        final boolean recienCerrado = System.currentTimeMillis() - ultimoCierre < 12_000;
         while (!parar) {
             HttpURLConnection c = null;
             try {
@@ -147,13 +156,18 @@ public class Grabador {
                 if (parar) return;
                 String m = String.valueOf(e.getMessage());
                 intentos++;
-                Diagnostico.apuntar(m.startsWith("HTTP 4") || m.startsWith("HTTP 5")
-                        ? "El servidor IPTV rechaza la conexión (" + m + "). Suele ser el límite de conexiones de la cuenta: reintentando"
+                boolean dice = m.startsWith("HTTP ");
+                Diagnostico.apuntar(dice ? "El servidor IPTV no da el canal: contesta " + m.substring(5)
                         : (m.contains("timed out") || m.contains("timeout") ? "El canal no mandó datos en 60 s: reconectando"
                         : "Conexión cortada (" + m + "): reconectando"));
-                // Al empezar, hasta ~20 s de reintentos: si se acaba de cerrar otro canal, el
-                // servidor tarda unos segundos en liberar la conexión anterior
-                if (total == 0 && intentos >= 7) { error = m; return; }
+                // Al empezar, si el servidor dice que no, es que no: el reproductor probará por otro lado. Solo si se acaba de cerrar
+                // otro canal se le pregunta otra vez al momento (puede tardar unos segundos en dar por cerrada la conexión de antes)
+                if (total == 0 && dice) {
+                    http = Integer.parseInt(m.substring(5).trim());
+                    if (intentos > (recienCerrado && http != 404 && http != 410 ? 1 : 0)) { error = m; return; }
+                    try { Thread.sleep(1200); } catch (InterruptedException x) { return; }
+                }
+                if (total == 0 && !dice && intentos >= (hayOtra ? 1 : 3)) { error = m; return; }
                 // Ya estaba viendo y el servidor no deja reconectar: no insistir sin fin
                 // (insistir es lo que hace que algunos servidores bloqueen la cuenta)
                 if (intentos >= 8) {
@@ -311,11 +325,12 @@ public class Grabador {
             // eso hace que el servidor lo mande a trompicones y más lento. VLC y ExoPlayer
             // lo piden sin comprimir ("identity"): igual aquí.
             c.setRequestProperty("Accept-Encoding", "identity");
-            c.setConnectTimeout(15000);
+            c.setConnectTimeout(hayOtra && total == 0 ? 7000 : 15000);
             // Esperar mucho antes de dar la conexión por muerta: cada reconexión deja en el
             // servidor una sesión "fantasma" que ocupa la conexión de la cuenta un rato
-            c.setReadTimeout(60000);
+            c.setReadTimeout(hayOtra && total == 0 ? 8000 : 60000);
             int codigo = c.getResponseCode();
+            if (codigo == 200) c.setReadTimeout(60000);
             if (codigo / 100 == 3) {
                 direccion = new URL(new URL(direccion), c.getHeaderField("Location")).toString();
                 c.disconnect();
@@ -377,6 +392,8 @@ public class Grabador {
     // ------------------------------------------------------------------
 
     public boolean fallo() { return error != null || !esTs; }
+    /** Lo que manda no es un .ts (es una lista HLS sin decirlo, o un vídeo de otra clase): lo abre el reproductor directamente. */
+    boolean noEsTs() { return !esTs; }
 
     public synchronized long bytesGrabados() { return total; }
 

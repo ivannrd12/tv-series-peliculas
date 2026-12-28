@@ -25,7 +25,7 @@ const cuenta = require("./cuenta");
 const almacen = require("./almacen");
 const diagnostico = require("./diagnostico");
 const { AGENTE } = require("./red");
-const { FalloPeli } = require("./fallopeli");
+const { FalloPeli, causaDe } = require("./fallopeli");
 const hoja = require("./hojapartido");
 
 const WIN = process.platform === "win32";
@@ -79,12 +79,13 @@ const telon = (orden, ...x) => { if (conTelon) mpv("script-message-to", "telon",
 const texto = (t, ms = 3000) => { if (!telon("aviso", t, ms)) mpv("show-text", t, ms); };
 
 /**
- * Nativo.reproducir(json): {clave, titulo, sub, directo, gratis, urls[], inicio, canales[{c,n,u,a,g}], ahora, ajustes}
+ * Nativo.reproducir(json): {clave, titulo, sub, directo, gratis, urls[], gi, inicio, canales[{c,n,u,gi,a,g}], ahora, ajustes}
  * Si mpv ya está abierto se reutiliza la misma ventana; si se está cerrando, se abre en cuanto acabe.
  */
 function abrir(datosJson) {
   if (proceso && cerrandose) { porAbrir = datosJson; return; }
   guardarSitio();                                    // si había otra cosa puesta, por dónde iba
+  if (estado && conLaCuenta(estado)) ultimoCierre = Date.now();
   const d = JSON.parse(cuenta.completar(datosJson));
   const canales = (d.canales || []).filter(c => c.u && c.u.length);
   estado = {
@@ -93,6 +94,7 @@ function abrir(datosJson) {
     previo: -1, pos: 0, dur: 0, terminado: false, bien: new Set(), fallos: new Set(), inicio: d.inicio || 0,
     entrada: null, cortes: 0, seguidos: 0, vistoDesde: 0, recibe: [], necesita: 0,
     fallo: new FalloPeli(), dicho: "", va: -1,        // pelis: por qué no se abre, lo que dice mpv y la dirección por la que se ha visto
+    gi: d.gi ?? -1, respuestas: [], insistido: false,        // canales: cuál es la emisión gratuita y lo que ha contestado cada dirección hasta verse
   };
   quitarPanel();
   if (!estado.urls.length) return;
@@ -135,8 +137,11 @@ function abrir(datosJson) {
   conectar(p, tuberia, 0);
 }
 
-/** Ver algo de la cuenta (no lo gratuito ni un archivo del disco): la grabación en curso se para y las descargas esperan. */
-function usaLaCuenta() { if (estado && !estado.gratis && /^https?:/.test(estado.urls[0] || "")) alAbrirCanal(); }
+/** ¿Lo que se abre ahora gasta la conexión de la cuenta? (la emisión gratuita, otras fuentes y los archivos del disco, no) */
+const conLaCuenta = e => !(e.gratis && e.gi < 0) && e.intento !== e.gi && /^https?:/.test(e.urls[e.intento] || "");
+/** Ver algo de la cuenta: la grabación en curso se para y las descargas esperan. */
+function usaLaCuenta() { if (estado && conLaCuenta(estado)) alAbrirCanal(); }
+let ultimoCierre = 0;           // cuándo se dejó lo último de la cuenta: unos segundos después el proveedor puede seguir contándolo y decir que no a lo siguiente
 
 /** Cuánto se guarda para retroceder en directo (Ajustes): va en memoria, así que nunca más de un cuarto de la que hay. */
 function bytesParaRetroceder() {
@@ -218,7 +223,9 @@ function cargar() {
   // Al abrir, mpv espera a conocer todas las pistas que anuncia el canal. Muchos anuncian alguna que no llega nunca
   // (un segundo audio, teletexto…) y se perdían 5–7 s por eso: en directo, como mucho 1 s (0 = lo de siempre).
   mpv("set_property", "demuxer-lavf-analyzeduration", e.directo ? 1 : 0);
-  mpv("set_property", "network-timeout", e.directo ? 20 : 10);          // (una peli tiene otros servidores donde probar)
+  // Una peli tiene otros servidores donde probar, y un canal a veces otra dirección: mientras queden, no se espera tanto
+  const primera = e.directo && !e.cortes && !e.seguidos && e.intento + 1 < e.urls.length;
+  mpv("set_property", "network-timeout", primera ? 7 : e.directo ? 20 : 10);
   mpv("set_property", "force-media-title", e.titulo);
   mpv("loadfile", e.urls[e.intento], "replace");
   mpv("set_property", "title", e.titulo + " — Telón");
@@ -241,6 +248,11 @@ function evento(m) {
     e.entrada = m.playlist_entry_id ?? 0;
   } else if (m.event === "file-loaded") {
     e.bien.add(e.clave); e.fallos.delete(e.clave);
+    if (e.directo) {
+      registro.apuntar(`Se ve: ${e.titulo} (dirección ${e.intento + 1} de ${e.urls.length})`);
+      web.llamar("alVerseCanal", e.clave, e.intento);            // la próxima vez se abre directamente por aquí
+      e.respuestas = []; e.insistido = false;
+    }
     e.inicio = 0; e.vistoDesde = Date.now(); e.va = e.intento; e.fallo.olvidar(true);
     texto("", 1);
     if (e.directo && !e.reconectando) infoCanal(); else if (!e.reconectando) telon("controles");
@@ -279,8 +291,8 @@ function guardarSitio() {
 /**
  * Se ha cortado o no se ha podido abrir:
  *   · si ya se estaba viendo, se vuelve a pedir lo mismo (el directo, tal cual; una peli, por donde iba);
- *   · si no llegó a abrirse, la siguiente dirección y, en directo, otra vuelta (al cambiar de canal el
- *     proveedor puede tardar unos segundos en soltar la conexión anterior y rechazar la nueva);
+ *   · si no llegó a abrirse, la siguiente dirección (noAbreCanal; las pone en orden la web, la primera es la que fue la
+ *     última vez). Si dice que no justo tras cerrar otro canal, se le da un momento: puede que aún lo cuente;
  *   · si no hay manera, se dice y se mira por qué. (Pelis y capítulos: noSeAbre.)
  */
 function seCorto(razon) {
@@ -291,16 +303,34 @@ function seCorto(razon) {
     if (Date.now() - e.vistoDesde > 30_000) e.seguidos = 0;
     e.cortes++;
     if (!e.directo) e.inicio = Math.max(e.inicio, e.pos);
-  } else if (e.intento + 1 < e.urls.length) {
-    e.intento++; registro.apuntar(`Probando otra dirección de ${e.titulo}`);
-    return cargar();
+  } else if (!e.cortes) {
+    e.reintento = setTimeout(() => { if (estado === e && !cerrandose) noAbreCanal(e); }, 150);          // (lo que dice mpv llega un poco después)
+    return;
   }
+  otraVez(e, seVeia, razon);
+}
+/** Un canal que no ha llegado a verse por esta dirección: la siguiente. */
+function noAbreCanal(e) {
+  const c = causaDe(e.dicho);
+  registro.apuntar(`${e.titulo}: la dirección ${e.intento + 1} de ${e.urls.length} no va (${c.http ? `el servidor contesta ${c.http}` : c.causa})`);
+  // Un «no» justo después de cerrar otro canal: puede ser solo que el proveedor aún lo cuente. Se le da un momento, una vez
+  if (c.causa === "rechazada" && !e.insistido && conLaCuenta(e) && Date.now() - ultimoCierre < 12_000) {
+    e.insistido = true;
+    e.reintento = setTimeout(() => { if (estado === e && !cerrandose) cargar(); }, process.env.TVSP_PRUEBA ? 200 : 1500);
+    return;
+  }
+  e.respuestas.push(c);
+  if (e.intento + 1 < e.urls.length) { e.intento++; usaLaCuenta(); return cargar(); }
+  otraVez(e, false, "no abre");
+}
+function otraVez(e, seVeia, razon) {
   e.vistoDesde = 0;
-  const vueltas = seVeia || e.cortes ? ESPERAS.length : e.directo ? 2 : 0;
+  // Otra vuelta a todas, solo si el servidor no ha dicho claramente que no
+  const vueltas = seVeia || e.cortes ? ESPERAS.length : e.directo && !e.respuestas.some(r => r.causa === "no_esta" || r.causa === "rechazada") ? 1 : 0;
   if (e.seguidos < vueltas) {
     const espera = seVeia || e.cortes ? ESPERAS[e.seguidos] : ESPERAS[Math.min(2, ESPERAS.length - 1)];
     e.seguidos++; e.reconectando = e.cortes > 0;
-    if (!seVeia) e.intento = 0;
+    if (!seVeia) { if (!e.cortes) e.intento = 0; else if (e.seguidos % 3 === 0) e.intento = (e.intento + 1) % e.urls.length; }       // (se veía y no vuelve: la misma un par de veces y luego las otras)
     registro.apuntar(seVeia ? `El servidor cortó «${e.titulo}» (${razon}): se vuelve a pedir` : `«${e.titulo}» no abre: otro intento (${e.seguidos})`);
     texto("Reconectando…", espera + 4000);
     e.reintento = setTimeout(() => { if (estado === e && !cerrandose) cargar(); }, espera);
@@ -339,9 +369,10 @@ function noSeAbre(e) {
 function infoCanal() {
   const e = estado, c = e.canales[e.actual];
   decirDatos();
-  if (telon("canal")) return e.gratis && !e.libre ? texto("Emisión gratuita: no gasta tu cuenta", 4000) : undefined;
+  const gratuita = e.intento === e.gi ? (e.intento ? "En tu lista ahora no va: es la emisión gratuita de la cadena" : "Emisión gratuita: no gasta tu cuenta") : "";
+  if (telon("canal")) return gratuita ? texto(gratuita, 4000) : undefined;
   const n = c ? `${e.actual + 1}. ` : "";
-  texto(`${n}${c ? c.n : e.titulo}${e.gratis && !e.libre ? "  ·  emisión gratuita" : ""}${c && c.a ? "\n" + c.a : ""}`, 4000);
+  texto(`${n}${c ? c.n : e.titulo}${gratuita ? "  ·  emisión gratuita" : ""}${c && c.a ? "\n" + c.a : ""}`, 4000);
 }
 
 function irACanal(i) {
@@ -349,8 +380,9 @@ function irACanal(i) {
   if (!e || !e.canales.length) return;
   i = ((i % e.canales.length) + e.canales.length) % e.canales.length;
   if (i !== e.actual) e.previo = e.actual;
+  if (conLaCuenta(e)) ultimoCierre = Date.now();
   const c = e.canales[i];
-  Object.assign(e, { actual: i, clave: c.c, titulo: c.n, urls: c.u, intento: 0, gratis: !!c.g, libre: !!c.l,
+  Object.assign(e, { actual: i, clave: c.c, titulo: c.n, urls: c.u, intento: 0, gratis: !!c.g, libre: !!c.l, gi: c.gi ?? -1, respuestas: [], insistido: false,
     cortes: 0, seguidos: 0, vistoDesde: 0, reconectando: false, recibe: [], necesita: 0 });
   quitarPanel();
   usaLaCuenta();
@@ -509,7 +541,8 @@ async function porQueSeCorta(solo = false) {
   if (!/^https?:/.test(e.urls[0] || "")) { texto("Esto está guardado en el ordenador: no depende de la red"); return; }
   if (!solo) abrirPanel("diagnostico", "<b>¿Por qué se corta?</b><br><br>Comprobando tu red, internet y el servidor del proveedor…");
   const media = l => l.length ? l.reduce((a, b) => a + b, 0) / l.length : -1;
-  const r = await diagnostico.analizar({ url: e.urls[e.intento] || e.urls[0], recibe: media(e.recibe.slice(-30)), necesita: e.necesita, reconexiones: e.cortes });
+  const nunca = e.directo && !e.vistoDesde && !e.cortes, suya = e.urls.find((u, i) => i !== e.gi) || e.urls[0];
+  const r = await diagnostico.analizar({ url: nunca ? suya : e.urls[e.intento] || e.urls[0], no: nunca ? e.respuestas[0] : null, recibe: media(e.recibe.slice(-30)), necesita: e.necesita, reconexiones: e.cortes });
   if (estado !== e) return;
   const esc = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
   if (solo) texto(`No se puede reproducir «${e.titulo}».\n${r.conclusion}`, 12_000);
@@ -531,7 +564,7 @@ function avisoPartido(t) {
 
 function terminar() {
   const e = estado, otra = porAbrir;
-  if (e) clearTimeout(e.reintento);
+  if (e) { clearTimeout(e.reintento); if (conLaCuenta(e)) ultimoCierre = Date.now(); }
   if (otra) guardarSitio();
   hoja.cerrar();
   proceso = null; tubo = null; conTelon = false; buffer = ""; panel = null; cerrandose = false; porAbrir = null; estado = null;
@@ -584,5 +617,5 @@ function orden(o) {
   return true;
 }
 
-module.exports = { configurar, abrir, abierto, panelPartido, avisoPartido, cerrar, orden, rutaMpv, estadoActual: () => estado, lineasAss,
+module.exports = { configurar, abrir, abierto, panelPartido, avisoPartido, cerrar, orden, rutaMpv, estadoActual: () => estado, usaLaCuenta: () => !!estado && conLaCuenta(estado), lineasAss,
   _pulsar: tecla => mpv("keypress", tecla), panelVisible: () => !!panel, panelActual: () => panel };

@@ -112,6 +112,8 @@ final class Directo: NSObject, URLSessionDataDelegate {
 
     /// Lo que contestó si no quiso darlo, con la forma de MiraInicio, y cuánto aguantó la última conexión (segundos).
     private(set) var fallo: [String: Any]?, duro = 0.0
+    /// ¿Ha mandado ya algo del canal?
+    private(set) var llega = false
     private var desdeCuando: Date?
 
     func urlSession(_ s: URLSession, dataTask x: URLSessionDataTask, didReceive r: URLResponse, completionHandler ok: @escaping (URLSession.ResponseDisposition) -> Void) {
@@ -127,7 +129,7 @@ final class Directo: NSObject, URLSessionDataDelegate {
     }
     func urlSession(_ s: URLSession, dataTask x: URLSessionDataTask, didReceive d: Data) {
         guard x === tarea, !cerrado else { return }
-        bytes += d.count
+        bytes += d.count; llega = true
         if bytes > 40_000_000 { bytes = 0; desde = Date() }
         let ahora = Date().timeIntervalSince1970
         for b in ts.mirar(d, total) { marcas.append((b, ahora)) }

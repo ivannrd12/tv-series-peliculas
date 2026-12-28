@@ -117,7 +117,7 @@ async function pruebaReproductor() {
   const rep = require("./nativo/reproductor");
   const espera = ms => new Promise(ok => setTimeout(ok, ms));
   const b = process.env.TVSP_PRUEBA_REPRODUCTOR, r = {};
-  await ventana.webContents.executeJavaScript("window.__salidas = []; window.__sitios = []; window.alGuardarSitio = (...a) => __sitios.push(a); window.alSalirDelReproductor = (...a) => __salidas.push(a); window.__canales = []; window.alCanalReproductor = c => __canales.push(c); 1");
+  await ventana.webContents.executeJavaScript("window.__salidas = []; window.__sitios = []; window.alGuardarSitio = (...a) => __sitios.push(a); window.alSalirDelReproductor = (...a) => __salidas.push(a); window.__vias = []; window.alVerseCanal = (c, i) => __vias.push([c, i]); window.__canales = []; window.alCanalReproductor = c => __canales.push(c); 1");
   // El móvil como mando, sin vídeo: flechas, OK (una sola pulsación, en un botón y en una tarjeta con menú) y lo que necesita vídeo
   const web = c => ventana.webContents.executeJavaScript(c);
   const mando = async o => (await fetch("http://127.0.0.1:8738/mando", { method: "POST", body: JSON.stringify({ o }) })).json();
@@ -136,6 +136,7 @@ async function pruebaReproductor() {
   await hasta(x => x.bien.has("c1"), 20); await espera(300);        // (la primera vez, mpv puede tardar en abrirse)
   r.abre_mpv = rep.abierto();
   r.prueba_otra_direccion = !!e && e.intento === 1 && e.bien.has("c1");
+  r.dice_por_donde = JSON.stringify(await ventana.webContents.executeJavaScript("__vias")) === '[["c1",1]]';
   rep._pulsar("UP"); await hasta(x => x.bien.has("c2"), 10); await espera(300);
   r.cambia_de_canal = !!e && e.clave === "c2" && e.bien.has("c2");
   r.avisa_a_la_web = (await ventana.webContents.executeJavaScript("__canales")).join() === "c2";
@@ -150,6 +151,21 @@ async function pruebaReproductor() {
   rep._pulsar("h"); await espera(600);
   r.ayuda = rep.panelActual()?.tipo === "ayuda" && rep.panelActual().lineas.length > 12;
   rep._pulsar("ESC"); await espera(300);
+  // Un canal que el proveedor no da (403): enseguida la emisión gratuita, y se sabe que ya no gasta la cuenta
+  nativo.llamar("reproducir", [JSON.stringify({ clave: "c4", titulo: "La 2", directo: true, urls: [b + "/niega/4.ts", b + "/niega/4.m3u8", b + "/canal2.ts"], gi: 2, canales: [], ajustes: {} })]);
+  const t4 = Date.now(); await hasta(x => x.bien.has("c4"), 12);
+  r.gratuita_si_no_la_da = !!e && e.clave === "c4" && e.intento === 2 && Date.now() - t4 < 6000 && !rep.usaLaCuenta();
+  // …y si no hay otra, se dice que es ese canal, no la cuenta, sin insistir
+  const antes = registro.texto().split("no va (").length;
+  nativo.llamar("reproducir", [JSON.stringify({ clave: "c5", titulo: "Antena 3", directo: true, urls: [b + "/niega/live/ivan/secreta/5.ts"], gi: -1, canales: [], ajustes: {} })]);
+  await hasta(x => x.fallos.has("c5"), 12); await espera(300);
+  r.sin_insistir = registro.texto().split("no va (").length - antes <= 2 && registro.texto().includes("el servidor contesta 403");
+  const { deEseCanal } = require("./nativo/diagnostico"), cta = (u, m) => ({ auth: 1, status: "Active", active_cons: String(u), max_connections: String(m) }), no = { causa: "rechazada", http: 403 };
+  r.dice_que_es_el_canal = deEseCanal(no, cta(0, 1)).includes("no está dando este canal") && deEseCanal(no, cta(1, 1)).includes("en uso (1 de 1)") && deEseCanal({ causa: "no_esta", http: 404 }, null).includes("no tiene ahora");
+  // Los móviles le dicen qué se ve en casa, y al cerrar se sabe al momento
+  const casa = async (x) => (await fetch(`http://127.0.0.1:${require("./nativo/receptor").puerto()}/viendo`, x ? { method: "POST", body: JSON.stringify(x) } : {})).json();
+  await casa({ aparato: "iPhone", que: "DAZN 1", latido: true }); const c1 = await casa(); await casa({ aparato: "iPhone", que: "", latido: true }); const c2 = await casa();
+  r.sabe_lo_de_casa = c1.length === 1 && c1[0].que === "DAZN 1" && c1[0].edad < 2000 && c2.length === 1 && c2[0].que === "" && c2[0].hace < 2000;
   // El servidor corta el directo: se vuelve a pedir solo y se sigue viendo
   nativo.llamar("reproducir", [JSON.stringify({ clave: "c3", titulo: "Canal corto", directo: true, urls: [b + "/corto.ts"], canales: [], ajustes: {} })]);
   await espera(6500);
