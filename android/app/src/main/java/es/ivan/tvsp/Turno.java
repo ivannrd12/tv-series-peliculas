@@ -13,17 +13,19 @@ import java.util.function.BooleanSupplier;
  *
  *   1. No se abre nada hasta que lo anterior está cerrado de verdad, y hasta que el proveedor lo ha soltado: cuánto tarda el tuyo
  *      se aprende solo (tarda). Así no hace falta preguntarle una y otra vez.
- *   2. Freno: como mucho 12 aperturas en 30 segundos, y si dice que no varias veces seguidas, cada vez se espera más.
+ *   2. Freno: como mucho 20 aperturas en 30 segundos, y si dice que no varias veces seguidas, cada vez se espera más.
  *   3. Qué hacer si no abre (siguiente), siempre con pocos intentos:
  *        no está (404)        otra dirección; si no hay, se dice
- *        dice que no (403…)   si se acaba de cerrar algo, puede que aún lo cuente: se espera y se repite, hasta 10 s. Si no, otra
- *                             dirección que no sea lo mismo con la misma cuenta; si no hay, se dice
+ *        dice que no (403…)   si se acaba de cerrar algo, puede que aún lo cuente: se espera y se repite mientras pueda ser eso (lo que
+ *                             suele tardar en soltar, y algo más; si aún no se sabe, hasta 10 s). Si no, otra dirección que no sea
+ *                             lo mismo con la misma cuenta; si no hay, se dice
  *        falla o no contesta  otra dirección; si no hay, una vuelta más al cabo de 3 s; si tampoco, se dice
  *   4. Si se corta lo que ya se veía: se vuelve a pedir esperando cada vez más (trasCorte), y mientras se ve lo guardado.
  */
 final class Turno {
     static final String NO_ESTA = "no_esta", RECHAZADA = "rechazada", SERVIDOR = "servidor", RED = "red", NO_ES_VIDEO = "no_es_video", OTRA = "otra";
     private static final long RECIENTE = 15_000;                     // lo que tarda un proveedor normal en soltar lo que se cierra
+    private static final int MUCHAS = 20;
     private static final long[] NO = { 400, 600, 1000, 1500, 2500, 4000 };
     private static final long[] CORTES = { 300, 700, 1500, 3000, 5000, 5000, 8000, 8000, 10_000, 15_000, 15_000, 20_000, 30_000, 30_000, 30_000 };       // unos tres minutos
 
@@ -35,6 +37,7 @@ final class Turno {
     private int cerrandose, noes, noesTrasCierre;
     private final ArrayDeque<Long> aperturas = new ArrayDeque<>();
     private long ultimoNo, ultimoCierre, tarda;
+    private boolean sabido;                                          // (lo que tarda en soltar)
 
     static long ya() { return System.currentTimeMillis(); }
 
@@ -54,7 +57,7 @@ final class Turno {
         long ya = ya();
         while (!aperturas.isEmpty() && ya - aperturas.peekFirst() >= 30_000) aperturas.pollFirst();
         long muchas = 0;
-        if (aperturas.size() >= 12) { int sobra = aperturas.size() - 12, k = 0; for (long t : aperturas) if (k++ == sobra) { muchas = t + 30_000 - ya; break; } }
+        if (aperturas.size() >= MUCHAS) { int sobra = aperturas.size() - MUCHAS, k = 0; for (long t : aperturas) if (k++ == sobra) { muchas = t + 30_000 - ya; break; } }
         long no = noes >= 4 ? ultimoNo + Math.min(20_000, 1000L << (noes - 3)) - ya : 0;
         return Math.max(0, Math.max(Math.max(muchas, no), noesTrasCierre > 0 ? 0 : ultimoCierre + tarda - ya));
     }
@@ -72,8 +75,9 @@ final class Turno {
         if (RECHAZADA.equals(causa)) { noes++; noesTrasCierre++; ultimoNo = ya(); return; }
         if (!causa.isEmpty()) return;
         long hace = (aperturas.isEmpty() ? 0 : aperturas.peekLast()) - ultimoCierre;          // lo que ha pasado entre el cierre y la apertura buena
-        if (noesTrasCierre > 0) { if (hace > 0 && hace < 20_000) tarda = Math.min(10_000, hace); }
-        else if (hace < tarda + 300) tarda = tarda * 9 / 10;         // (de vez en cuando, un poco antes: puede que ya no tarde tanto)
+        if (noesTrasCierre > 0) { if (hace > 0 && hace < 20_000) { tarda = Math.min(10_000, hace); sabido = true; } }
+        else if (hace < 5000) sabido = true;
+        if (noesTrasCierre == 0 && hace < tarda + 300) tarda = tarda * 9 / 10;         // (de vez en cuando, un poco antes: puede que ya no tarde tanto)
         noes = 0; noesTrasCierre = 0;
     }
     synchronized long tarda() { return tarda; }
@@ -82,12 +86,14 @@ final class Turno {
 
     enum Que { REPETIR, OTRA, VUELTA, DEJAR }
     static final class Paso { final Que que; final long ms; Paso(Que q, long m) { que = q; ms = m; } }
+    /** Cuánto después de un cierre puede ser aún eso un «no». Si se sabe lo que tarda este proveedor en soltar, poco más; menos, si hay otra dirección donde probar. */
+    private long paciencia(int repetidas, boolean otra) { return !sabido ? RECIENTE + (repetidas > 0 ? 10_000 : 0) : otra ? tarda * 3 / 2 + 1000 : tarda * 2 + 4000; }
     /**
      * No ha abierto por esta dirección. repetidas: cuántas veces se ha repetido ya esta; vuelta: por cuál se va;
      * otra: ¿queda otra dirección donde probar?; soltado: cuándo se cerró lo último en otro aparato de casa.
      */
-    Paso siguiente(String causa, int repetidas, int vuelta, boolean otra, long soltado) {
-        if (RECHAZADA.equals(causa) && repetidas < NO.length && reciente(soltado, repetidas > 0 ? 10_000 : 0)) return new Paso(Que.REPETIR, NO[repetidas]);
+    synchronized Paso siguiente(String causa, int repetidas, int vuelta, boolean otra, long soltado) {
+        if (RECHAZADA.equals(causa) && repetidas < NO.length && ya() - Math.max(ultimoCierre, soltado) < paciencia(repetidas, otra)) return new Paso(Que.REPETIR, NO[repetidas]);
         if (otra) return new Paso(Que.OTRA, 0);
         if ((SERVIDOR.equals(causa) || RED.equals(causa)) && vuelta < 1) return new Paso(Que.VUELTA, 3000);
         return new Paso(Que.DEJAR, 0);

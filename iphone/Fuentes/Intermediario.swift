@@ -169,7 +169,13 @@ final class Intermediario: Conducto {
     /// El que manda: lo último que ha pedido VLC.
     private var principal: Lector? { utiles.last }
     /// Por dónde hay que pedir para que tenga lo que le falta (los bloques se llenan desde su principio).
-    private func inicio(_ l: Lector) -> Int { if !rangos { return 0 }; let b = falta(l.pos) / Self.BLOQUE; return b * Self.BLOQUE + (bloques[b]?.n ?? 0) }
+    private func inicio(_ l: Lector) -> Int {
+        if !rangos { return 0 }
+        var b = falta(l.pos) / Self.BLOQUE
+        let x = bloques[b]
+        if x == nil, l.trozos == 0, !l.muerto { for _ in 0..<2 where b > 0 && bloques[b - 1] == nil { b -= 1 } }          // en un salto a un sitio nuevo, un poco antes: VLC suele volver un paso atrás
+        return b * Self.BLOQUE + (x?.n ?? 0)
+    }
 
     /// Se llama cada vez que algo cambia: llega algo, VLC lee, pide o cierra, o se corta.
     private func decidir() {

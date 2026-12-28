@@ -290,7 +290,13 @@ class Peli extends Conducto {
   delante(l) { const f = this.falta(l.pos); return this.largo !== null && f >= this.largo ? Infinity : f - l.pos; }
   utiles() { const ya = Date.now(); this.antes = this.antes.filter(l => ya - l.t < 120_000); return [...this.antes, ...this.vivos].filter(l => this.largo === null || l.pos < this.largo); }
   principal() { return this.utiles().at(-1); }                             // el que manda: lo último que ha pedido mpv
-  inicio(l) { if (!this.rangos) return 0; const b = Math.floor(this.falta(l.pos) / BLOQUE); return b * BLOQUE + (this.bloques.get(b)?.n || 0); }
+  /** Por dónde hay que pedir para que tenga lo que le falta. En un salto a un sitio nuevo, un poco antes: el reproductor suele volver un paso atrás. */
+  inicio(l) {
+    if (!this.rangos) return 0;
+    let b = Math.floor(this.falta(l.pos) / BLOQUE); const x = this.bloques.get(b);
+    if (!x && !l.n && !l.muerto) for (let k = 0; k < 2 && b > 0 && !this.bloques.has(b - 1); k++) b--;
+    return b * BLOQUE + (x?.n || 0);
+  }
   /** De quién es lo que se está bajando: lo último que se ha pedido a lo que le viene bien. */
   deQuien(todos) { const b = Math.floor(this.va / BLOQUE) * BLOQUE; return todos.filter(l => l.pos <= this.va && this.falta(l.pos) >= b).at(-1); }
   decidir() {

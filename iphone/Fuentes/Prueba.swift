@@ -219,7 +219,7 @@ enum Prueba {
     private static func unoEstricto() async {
         let B = "http://127.0.0.1:9567", peli = { (n: Int, x: String) in "\(B)/movie/ivan/secreta/\(n).\(x)" }, canal = { (n: Int, x: String) in "\(B)/live/ivan/secreta/\(n).\(x)" }
         func pide(_ r: String) async -> [String: Any] { guard let (d, _) = try? await Red.sesion.data(from: URL(string: B + r)!) else { return [:] }; return (try? JSONSerialization.jsonObject(with: d) as? [String: Any]) ?? [:] }
-        func caso(_ nombre: String, _ urls: [String], _ abiertas: Int, _ negadas: Int, s: Double = 12, tarda: Double = 12, fallo: String? = nil, suelta: Double = 1, directo: Bool = false, gi: Int = -1, inicio: Double = 0, _ mientras: (() async -> Bool)? = nil) async {
+        func caso(_ nombre: String, _ urls: [String], _ abiertas: Int, _ negadas: Int, s: Double = 12, tarda: Double = 12, fallo: String? = nil, pierde: Double = 2.5, suelta: Double = 1, directo: Bool = false, gi: Int = -1, inicio: Double = 0, _ mientras: (() async -> Bool)? = nil) async {
             _ = await pide("/cero?suelta=\(suelta)")
             let t0 = Date(); Reproductor.abrir(["clave": "x", "titulo": nombre, "directo": directo, "urls": urls, "gi": gi, "inicio": inicio, "canales": [] as [Any], "ajustes": [:] as [String: Any]])
             let r = rep; var ok = false, dice = ""
@@ -227,7 +227,7 @@ enum Prueba {
             else {
                 let v = await hasta(tarda) { r?.e.visto != nil }, en = Date().timeIntervalSince(t0), p0 = r?.e.pos ?? 0, a = Date(); await espera(s)
                 let va = (r?.e.pos ?? 0) - p0, deberia = Date().timeIntervalSince(a), sigue = await mientras?() ?? true
-                ok = v && sigue && (directo || va > deberia - 2.5); dice = String(format: "se ve en %.1f s", en) + (directo ? "" : String(format: ", avanza %.0f de %.0f", va, deberia)) + (sigue ? "" : ", lo de en medio mal")
+                ok = v && sigue && (directo || va > deberia - pierde); dice = String(format: "se ve en %.1f s", en) + (directo ? "" : String(format: ", avanza %.0f de %.0f", va, deberia)) + (sigue ? "" : ", lo de en medio mal")
             }
             rep?.salir(); await espera(0.5); let i = await pide("/informe"); _ = await hasta(5) { rep == nil }; await espera(0.8)
             let n = { (k: String) in i[k] as? Int ?? 99 }
@@ -235,14 +235,14 @@ enum Prueba {
                  ((i["sucesos"] as? [String] ?? []).suffix(30) + Registro.texto.components(separatedBy: "\n").suffix(14)).joined(separator: " | "))
         }
         let saltar = { (a: Double) in { () async -> Bool in rep?.irA(a); return await hasta(12) { let p = rep?.e.pos ?? 0; return p > a + 1.5 && p < a + 20 } } }
-        await caso("película", [peli(2001, "mp4")], 4, 6, saltar(150)); await caso("con el índice al final", [peli(2002, "mp4")], 5, 4); await caso(".mkv", [peli(2003, "mkv")], 5, 6, saltar(170))
-        await caso(".avi", [peli(2004, "avi")], 6, 6, tarda: 16); await caso("con el sonido aparte", [peli(2005, "mp4")], 10, 9, s: 25, tarda: 20)
-        await caso("que corta cada 2 MB", [peli(2006, "mkv")], 40, 5, suelta: 0); await caso("que redirige", [peli(2011, "mkv")], 4, 4)
-        await caso("que ya no está", [peli(2008, "mp4")], 0, 0, s: 8, fallo: "ya no tiene"); await caso("rechazada", [peli(2009, "mp4")], 0, 1, s: 8, fallo: "no deja verlo"); await caso("que falla", [peli(2010, "mp4")], 0, 0, s: 12, fallo: "está fallando")
+        await caso("película", [peli(2001, "mp4")], 4, 6, saltar(150)); await caso("con el índice al final", [peli(2002, "mp4")], 5, 4); await caso(".mkv", [peli(2003, "mkv")], 6, 6, saltar(170))
+        await caso(".avi", [peli(2004, "avi")], 6, 6, tarda: 16); await caso("con el sonido aparte", [peli(2005, "mp4")], 10, 9, s: 25, tarda: 20, pierde: 6)          // (aquí hasta los primeros segundos hacen falta tres sitios del archivo)
+        await caso("que redirige", [peli(2011, "mkv")], 4, 4); await caso("que corta cada 2 MB", [peli(2006, "mkv")], 40, 5, suelta: 0)
+        await caso("que ya no está", [peli(2008, "mp4")], 0, 0, s: 8, fallo: "ya no tiene"); await caso("rechazada", [peli(2009, "mp4")], 0, 6, s: 14, fallo: "no deja verlo"); await caso("que falla", [peli(2010, "mp4")], 0, 0, s: 12, fallo: "está fallando")
         await caso("canal", [canal(1001, "ts")], 1, 0, s: 5, tarda: 5, directo: true); await caso("canal que corta cada 5 s", [canal(1003, "ts")], 6, 6, s: 18, suelta: 0.2, directo: true)
         await caso("canal que se queda mudo", [canal(1011, "ts")], 2, 0, s: 30, suelta: 0.2, directo: true, { rep?.e.visto != nil }); await caso("canal que redirige", [canal(1007, "ts")], 1, 0, s: 4, tarda: 5, directo: true)
         await caso("HLS sin decirlo", [canal(1008, "ts")], 0, 0, s: 4, directo: true); await caso("no contesta, y por otra dirección sí", [canal(1005, "ts"), canal(1001, "ts")], 1, 0, s: 4, directo: true)
-        await caso("no lo da, con emisión gratuita", [canal(1004, "ts"), canal(1004, "m3u8"), B + "/libre/cadena.m3u8"], 0, 1, s: 4, tarda: 6, directo: true, gi: 2)
+        await caso("no lo da, con emisión gratuita", [canal(1004, "ts"), canal(1004, "m3u8"), B + "/libre/cadena.m3u8"], 0, 3, s: 4, tarda: 6, directo: true, gi: 2)
         // Otro aparato de casa acaba de cerrar, y el proveedor aún cuenta la suya cuatro segundos
         _ = await pide("/cero?suelta=4"); do { let x = Red.sesion.dataTask(with: URL(string: canal(1001, "ts"))!) { _, _, _ in }; x.resume(); await espera(0.5); x.cancel(); await espera(0.3) }
         Reproductor.abrir(["clave": "x", "titulo": "Otro", "directo": true, "urls": [canal(1002, "ts")], "gi": -1, "canales": [] as [Any], "ajustes": [:] as [String: Any], "soltado": Date().timeIntervalSince1970 * 1000])

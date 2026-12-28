@@ -128,7 +128,13 @@ final class Colchon {
     }
     private long delante(Sitio s) { long h = falta(s.pos); return total >= 0 && h >= total ? Long.MAX_VALUE : h - s.pos; }
     /** Por dónde hay que pedir para que «s» tenga lo que le falta. */
-    private long inicio(Sitio s) { if (visto && !rangos) return 0; long b = falta(s.pos) / BLOQUE; int[] x = bloques.get(b); return b * BLOQUE + (x == null ? 0 : x[1]); }
+    private long inicio(Sitio s) {
+        if (visto && !rangos) return 0;
+        long b = falta(s.pos) / BLOQUE; int[] x = bloques.get(b);
+        // En un salto a un sitio nuevo, un poco antes: el reproductor suele volver un paso atrás
+        if (x == null && s.pos == s.ini && !s.muerto) for (int k = 0; k < 2 && b > 0 && !bloques.containsKey(b - 1); k++) b--;
+        return b * BLOQUE + (x == null ? 0 : x[1]);
+    }
     private void guardar(byte[] b, int n) throws IOException {
         for (int i = 0; i < n; ) {
             long q = va / BLOQUE; int o = (int) (va % BLOQUE), k = Math.min(BLOQUE - o, n - i);

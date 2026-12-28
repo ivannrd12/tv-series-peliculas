@@ -6,11 +6,12 @@
 
      1. No se abre nada hasta que lo anterior está cerrado de verdad, y hasta que el proveedor lo ha soltado: cuánto tarda el tuyo
         se aprende solo (tarda). Así no hace falta preguntarle una y otra vez.
-     2. Freno: como mucho 12 aperturas en 30 segundos, y si dice que no varias veces seguidas, cada vez se espera más.
+     2. Freno: como mucho 20 aperturas en 30 segundos, y si dice que no varias veces seguidas, cada vez se espera más.
      3. Qué hacer si no abre (siguiente), siempre con pocos intentos:
           no está (404)        otra dirección; si no hay, se dice
-          dice que no (403…)   si se acaba de cerrar algo, puede que aún lo cuente: se espera y se repite, hasta 10 s. Si no, otra
-                               dirección que no sea lo mismo con la misma cuenta; si no hay, se dice
+          dice que no (403…)   si se acaba de cerrar algo, puede que aún lo cuente: se espera y se repite mientras pueda ser eso (lo que
+                               suele tardar en soltar, y algo más; si aún no se sabe, hasta 10 s). Si no, otra dirección que no sea
+                               lo mismo con la misma cuenta; si no hay, se dice
           falla o no contesta  otra dirección; si no hay, una vuelta más al cabo de 3 s; si tampoco, se dice
      4. Si se corta lo que ya se veía: se vuelve a pedir esperando cada vez más (trasCorte), y mientras se ve lo guardado.
    ============================================================================= */
@@ -21,6 +22,7 @@ typealias Porque = (causa: String, http: Int)
 
 final class Turno {
     private static let RECIENTE = 15.0                                              // lo que tarda un proveedor normal en soltar lo que se cierra
+    private static let MUCHAS = 20
     private static let NO: [TimeInterval] = [0.4, 0.6, 1, 1.5, 2.5, 4]
     private static let CORTES: [TimeInterval] = [0.3, 0.7, 1.5, 3, 5, 5, 8, 8, 10, 15, 15, 20, 30, 30, 30]          // unos tres minutos
 
@@ -30,7 +32,7 @@ final class Turno {
     static let mia = de("mia")
 
     private let llave = NSLock()
-    private var cerrandose = 0, noes = 0, noesTrasCierre = 0, aperturas: [Date] = [], ultimoNo = Date.distantPast, ultimoCierre = Date.distantPast, _tarda = 0.0
+    private var cerrandose = 0, noes = 0, noesTrasCierre = 0, aperturas: [Date] = [], ultimoNo = Date.distantPast, ultimoCierre = Date.distantPast, _tarda = 0.0, sabido = false
     private func con<T>(_ f: () -> T) -> T { llave.lock(); defer { llave.unlock() }; return f() }
     var tarda: TimeInterval { con { _tarda } }
 
@@ -50,7 +52,7 @@ final class Turno {
         con {
             let ya = Date()
             aperturas.removeAll { ya.timeIntervalSince($0) >= 30 }
-            let muchas = aperturas.count >= 12 ? aperturas[aperturas.count - 12].addingTimeInterval(30).timeIntervalSince(ya) : 0
+            let muchas = aperturas.count >= Self.MUCHAS ? aperturas[aperturas.count - Self.MUCHAS].addingTimeInterval(30).timeIntervalSince(ya) : 0
             let no = noes >= 4 ? ultimoNo.addingTimeInterval(min(20, pow(2, Double(noes - 3)))).timeIntervalSince(ya) : 0
             return max(0, muchas, no, noesTrasCierre > 0 ? 0 : ultimoCierre.addingTimeInterval(_tarda).timeIntervalSince(ya))
         }
@@ -79,7 +81,8 @@ final class Turno {
             if causa == "rechazada" { noes += 1; noesTrasCierre += 1; ultimoNo = Date(); return }
             guard causa.isEmpty else { return }
             let hace = (aperturas.last ?? .distantPast).timeIntervalSince(ultimoCierre)          // lo que ha pasado entre el cierre y la apertura buena
-            if noesTrasCierre > 0 { if hace > 0 && hace < 20 { _tarda = min(10, hace) } } else if hace < _tarda + 0.3 { _tarda *= 0.9 }          // (de vez en cuando, un poco antes: puede que ya no tarde tanto)
+            if noesTrasCierre > 0 { if hace > 0 && hace < 20 { _tarda = min(10, hace); sabido = true } } else if hace < 5 { sabido = true }
+            if noesTrasCierre == 0 && hace < _tarda + 0.3 { _tarda *= 0.9 }          // (de vez en cuando, un poco antes: puede que ya no tarde tanto)
             noes = 0; noesTrasCierre = 0
         }
     }
@@ -87,10 +90,13 @@ final class Turno {
     func reciente(_ soltado: Date = .distantPast, margen: TimeInterval = 0) -> Bool { con { Date().timeIntervalSince(max(ultimoCierre, soltado)) < Self.RECIENTE + margen } }
 
     enum Que: Equatable { case repetir(TimeInterval), otra, vuelta(TimeInterval), dejar }
+    /// Cuánto después de un cierre puede ser aún eso un «no». Si se sabe lo que tarda este proveedor en soltar, poco más; menos, si hay otra dirección donde probar.
+    private func paciencia(_ repetidas: Int, _ otra: Bool) -> TimeInterval { con { !sabido ? Self.RECIENTE + (repetidas > 0 ? 10 : 0) : otra ? _tarda * 1.5 + 1 : _tarda * 2 + 4 } }
     /// No ha abierto por esta dirección. repetidas: cuántas veces se ha repetido ya esta; vuelta: por cuál se va;
     /// otra: ¿queda otra dirección donde probar?; soltado: cuándo se cerró lo último en otro aparato de casa.
     func siguiente(_ causa: String, repetidas: Int, vuelta: Int, otra: Bool, soltado: Date) -> Que {
-        if causa == "rechazada", repetidas < Self.NO.count, reciente(soltado, margen: repetidas > 0 ? 10 : 0) { return .repetir(Self.NO[repetidas]) }
+        let hace = con { Date().timeIntervalSince(max(ultimoCierre, soltado)) }
+        if causa == "rechazada", repetidas < Self.NO.count, hace < paciencia(repetidas, otra) { return .repetir(Self.NO[repetidas]) }
         if otra { return .otra }
         if (causa == "servidor" || causa == "red") && vuelta < 1 { return .vuelta(3) }
         return .dejar

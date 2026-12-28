@@ -577,7 +577,9 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
         if (n != null && Colchon.ES_HLS.equals(n.causa) && !comoHls) { comoHls = true; abrirNormal(intento, posPedida); return; }
         if (n == null) {
             int http = respuestaDe(error);
-            n = new Enlace.NoDa("certificado".equals(MiraInicio.error(error)) ? "certificado" : FalloPeli.de(error.errorCode, http).name().toLowerCase(Locale.ROOT), http, error.getErrorCodeName());
+            // El índice de la película está más allá de donde acaba el archivo: le falta el final
+            if (colchon != null && error.errorCode == PlaybackException.ERROR_CODE_IO_READ_POSITION_OUT_OF_RANGE) n = new Enlace.NoDa(INCOMPLETA, 0, "le falta el final");
+            else n = new Enlace.NoDa("certificado".equals(MiraInicio.error(error)) ? "certificado" : FalloPeli.de(error.errorCode, http).name().toLowerCase(Locale.ROOT), http, error.getErrorCodeName());
         }
         if (!listoAbierto && !(directo && seVeia)) { noAbre(n); return; }
         posPedida = directo ? 0 : player.getCurrentPosition();
@@ -656,7 +658,8 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
         boolean archivo = !urls.get(0).startsWith("http");
         falloPeli.apuntar(FalloPeli.deNombre(n.causa), n.http);
         long minuto = Math.max(posPedida, player.getCurrentPosition()) / 60_000;
-        String porque = n.causa.equals(INCOMPLETA) ? "El archivo de tu proveedor está incompleto: acaba en el minuto " + minuto + "."
+        String porque = n.causa.equals(INCOMPLETA) && !seHaVisto ? "El archivo de tu proveedor está incompleto: le falta el final, y así no se puede abrir. Prueba con otra versión."
+                : n.causa.equals(INCOMPLETA) ? "El archivo de tu proveedor está incompleto: acaba en el minuto " + minuto + "."
                 : n.causa.equals(DANADA) ? "El archivo de tu proveedor está estropeado a partir del minuto " + minuto + "."
                 : seHaVisto && !falloPeli.delTitulo() && !archivo
                 ? "Se ha cortado en el minuto " + minuto + " y el servidor no deja seguir" + (n.http > 0 ? " (error " + n.http + ")" : "") + "." + (Turno.RECHAZADA.equals(n.causa) && !libre ? " Suele ser porque tu cuenta se está usando en otro aparato." : "") + " Se ha guardado por dónde ibas: prueba dentro de un rato."

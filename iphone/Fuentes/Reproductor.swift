@@ -420,7 +420,7 @@ final class Reproductor: UIViewController, VLCMediaPlayerDelegate, UIGestureReco
                 else if c.visto && Date().timeIntervalSince(pedidoDesde) > (e.directo ? 15 : 30) { acabado = true; if e.reconectando { otraVez() } else { noAbre(("otra", 0)) } }
             } else if Date().timeIntervalSince(pedidoDesde) > (e.otraDireccion() == nil ? 15 : 12) { acabado = true; if e.reconectando { otraVez() } else { noAbre(("red", 0)) } }
         } else if e.pausaDesde == nil {
-            if corte == nil && quieto > (conducto != nil ? 20 : e.directo ? 14 : 25) { acabado = true; otraVez() }
+            if corte == nil && quieto > (conducto != nil ? 26 : e.directo ? 14 : 25) { acabado = true; otraVez() }
             else if quieto > (e.directo ? 2 : 3) { if corte != nil && !notado { notado = true; e.cortes += 1 }; controles.esperando(corte.map(Self.texto) ?? "") } else { controles.esperando(nil) }
         }
         controles.tiempo(e)
