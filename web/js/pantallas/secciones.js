@@ -17,9 +17,14 @@ async function mostrarSeccion(nombre) {
   if (nombre === "Deportes") return mostrarDeportes();
   estado.seccion = estado.tipo = nombre;
   const c = marco(nombre);
-  c.innerHTML = rejillaHTML(nombre);
+  const vod = ["Películas", "Series"].includes(nombre), rejilla = rejillaHTML(nombre), suyas = vod ? Recomendar.de(nombre) : [], filas = suyas.length ? [{ titulo: nombre === "Series" ? "Series para ti" : "Películas para ti", items: suyas.map(i => vista(i)) }] : [];
+  c.innerHTML = `${filas.length ? `<div class="para-ti">${filaHTML(filas[0], 0)}<div class="fila-titulo">Todas</div></div>` : ""}${rejilla}`;
+  if (filas.length) { const caja = c.querySelector(".para-ti"); activarFilas(caja, filas); flechasEnFilas(caja); }
+  verParaTi();
   await activarRejilla(c, nombre);
 }
+/** Las recomendadas de arriba, solo mientras no se está buscando algo concreto con los filtros. */
+function verParaTi() { const c = $(".para-ti"), f = estado.filtros; if (c) c.hidden = !!(f.cat || f.genero || f.idioma || f.orden); }
 
 /** Lo que se dice cuando una sección no tiene nada. */
 function nadaEn(tipo) {
@@ -60,12 +65,15 @@ const porNombre = l => l.length > 15 ? [...l].sort((a, b) => a[0].localeCompare(
 /** Los canales de Directo: sin elegir nada, todos (los de deportes, detrás). */
 const canalesDe = (cat, q = "") => cat === "Deportes" ? Catalogo.filtrar("Canales", q).filter(deDeportes) : cat === SOLO_TV ? Catalogo.filtrar("TV", q) : cat ? Catalogo.filtrar("TV", q, cat) : [...Catalogo.filtrar("TV", q), ...Catalogo.filtrar("Deportes", q)];
 
+/** El filtro de idioma de Películas o Series, para Catalogo.filtrar: sin tocarlo, el tuyo. */
+const idiomaElegido = (tipo, v) => v === "todos" ? "" : v || (Gustos.de(tipo) ? "tuyo" : "");
+
 /** Los filtros de una sección: solo los que de verdad dan a elegir. */
 function filtrosDe(nombre) {
   const f = estado.filtros, vod = ["Películas", "Series"].includes(nombre), res = [];
   const elegir = campo => v => { f[campo] = v; recordarFiltros(nombre); trasFiltrar(nombre); };
   // Cuántos quedarían con cada opción, contando los demás filtros puestos: las que no dejarían nada no salen
-  const contar = (campo, de) => { const x = { ...f, [campo]: "" }, l = Catalogo.filtrar(nombre, "", x.cat, x.genero, x.idioma), n = new Map(); for (const i of l) for (const k of de(i)) if (k) n.set(k, (n.get(k) || 0) + 1); return [n, l.length]; };
+  const contar = (campo, de) => { const x = { ...f, [campo]: "" }, l = Catalogo.filtrar(nombre, "", x.cat, x.genero, campo === "idioma" ? "" : idiomaElegido(nombre, x.idioma)), n = new Map(); for (const i of l) for (const k of de(i)) if (k) n.set(k, (n.get(k) || 0) + 1); return [n, l.length]; };
   const poner = (campo, titulo, todos, nombres, de, rotulo = titulo) => res.push({ id: campo, titulo, rotulo, corto: rotulo === titulo ? "" : "Todos", valor: f[campo], texto: f[campo], elegir: elegir(campo),
     opciones: () => { const [n, total] = contar(campo, de); return [["", todos, total], null, ...porNombre(nombres.map(k => [k, k, n.get(k) || 0]).filter(([k, , c]) => c || k === f[campo]))]; } });
   if (nombre === "TV") { const canales = filtroCanales(f.cat, v => canalesDe(v).length, elegir("cat")); if (canales) res.push(canales); else f.cat = ""; }
@@ -73,8 +81,12 @@ function filtrosDe(nombre) {
     const cats = Catalogo.categorias(nombre).map(([n]) => n).filter(n => !vod || !IDIOMAS.includes(n)), generos = vod ? Catalogo.generos(nombre) : [];
     if (vod) {
       const idi = Catalogo.idiomas(nombre), total = Catalogo.items.filter(i => i.t === nombre).length, hay = IDIOMAS.filter(k => idi[k] && idi[k] < total);
-      if (!hay.includes(f.idioma)) f.idioma = "";
-      if (hay.length) poner("idioma", "Idioma", "Todos los idiomas", hay, i => [Catalogo.idioma(i)]);
+      const mio = Gustos.de(nombre);
+      if (!hay.includes(f.idioma) && !(mio && f.idioma === "todos")) f.idioma = "";
+      // Con un idioma preferido, lo normal es ver ese: aquí se elige ver también lo demás
+      if (mio) res.push({ id: "idioma", titulo: "Idioma", rotulo: mio, valor: f.idioma, texto: f.idioma === "todos" ? "Los dos idiomas" : f.idioma, elegir: elegir("idioma"),
+        opciones: () => { const [n, t] = contar("idioma", i => [Catalogo.idioma(i)]), otro = hay.find(k => k !== mio); return [["", `${mio}, tu idioma`, t - (n.get(otro) || 0)], [otro, otro, n.get(otro) || 0], ["todos", "Los dos idiomas", t]].filter(([v, , c]) => c || v === f.idioma); } });
+      else if (hay.length) poner("idioma", "Idioma", "Todos los idiomas", hay, i => [Catalogo.idioma(i)]);
     }
     if (cats.length > 1) vod ? poner("cat", "Categoría", "Todas las categorías", cats, i => [i.cat]) : poner("cat", "Qué canales ver", "Todos los canales", cats, i => [i.cat], "Todos los canales");
     if (generos.length > 1) poner("genero", "Género", "Todos los géneros", generos, i => i.gen);
@@ -87,7 +99,7 @@ function filtrosDe(nombre) {
 }
 /** La línea de los filtros: junto a las pestañas; si no cabe (o en Deportes, donde los canales van al final), al principio del contenido. */
 const cajaFiltros = () => $("#contenido .filtros") || $("#filtros");
-function trasFiltrar(nombre) { Filtros.poner(cajaFiltros(), filtrosDe(nombre)); return cargarItems(true); }
+function trasFiltrar(nombre) { verParaTi(); Filtros.poner(cajaFiltros(), filtrosDe(nombre)); return cargarItems(true); }
 
 /** El hueco de los filtros, si van en el contenido, y la rejilla vacía (la llena cargarItems). */
 function rejillaHTML(nombre) {
@@ -146,7 +158,7 @@ async function cargarItems(reiniciar, quieta = false) {
       lista = [...new Set([...Perfil.seguirViendo().map(([c]) => suya(c)), ...Perfil.rec.map(suya)].filter(Boolean))].sort((a, b) => b.d - a.d);
       if (estado.q) { const ok = new Set(Catalogo.filtrar("Todo", estado.q).map(i => i.c)); lista = lista.filter(i => ok.has(i.c)); }
     } else {
-      lista = estado.tipo === "TV" ? canalesDe(estado.filtros.cat, estado.q) : Catalogo.filtrar(estado.tipo, estado.q, estado.filtros.cat, estado.filtros.genero, estado.filtros.idioma);
+      lista = estado.tipo === "TV" ? canalesDe(estado.filtros.cat, estado.q) : Catalogo.filtrar(estado.tipo, estado.q, estado.filtros.cat, estado.filtros.genero, estado.q ? estado.filtros.idioma : idiomaElegido(estado.tipo, estado.filtros.idioma));
       lista = Catalogo.ordenar(lista, estado.filtros.orden || (["TV", "Deportes"].includes(estado.tipo) ? "lista" : "recientes"));
       // Al buscar, primero lo que se llama justo así o empieza así ("peli 1" antes que "peli 31")
       if (estado.q && !estado.filtros.orden) lista = Catalogo.porRelevancia(lista, estado.q);

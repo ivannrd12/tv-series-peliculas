@@ -69,7 +69,7 @@ function pantallaDeBuscar(c) {
 /** Bloques de color para ojear: los géneros de tus pelis y los tipos de canal, cada uno con una imagen suya. */
 function temas() {
   const res = [], imagen = l => { const i = l.find(x => x.l && x.r >= 6) || l.find(x => x.l); return i ? Catalogo.imagen(i.l) : ""; };
-  const pelis = Catalogo.filtrar("Películas"), usadas = new Set();
+  const pelis = Gustos.mios(Catalogo.filtrar("Películas")), usadas = new Set();
   for (const g of Catalogo.generos("Películas").slice(0, 12)) {
     const l = pelis.filter(i => i.gen.includes(g) && !usadas.has(i.c)).slice(-60).reverse(), img = imagen(l), de = l.find(x => Catalogo.imagen(x.l) === img); if (de) usadas.add(de.c);
     res.push({ n: g, img, ir: () => { FILTROS["Películas"] = { cat: "", genero: g, idioma: "" }; sessionStorage.setItem("filtros", JSON.stringify(FILTROS)); ir("#/s/Películas"); } });
@@ -123,7 +123,7 @@ function pintarBusqueda() {
   $(".zona").classList.toggle("buscando", !!q);
   if (estado.seccion === "Guía") return pintarBusquedaEnGuia(caja, q);
   if (!q) return inicioBuscar(caja);
-  const todo = Catalogo.porRelevancia(Catalogo.filtrar("Todo", q), q), aprox = Catalogo.aproximada;
+  const todo = Catalogo.sinRepetir(Catalogo.porRelevancia(Catalogo.filtrar("Todo", q), q)), aprox = Catalogo.aproximada;       // (también lo que no está en tu idioma: se busca con intención)
   const palabras = normalizar(q).split(/\s+/).filter(Boolean);
   const programas = programasCon(q), partidos = partidosConDatos(true).filter(p => { const t = normalizar(p.equipos + " " + p.competicion); return palabras.every(x => t.includes(x)); });
   const hay = { Canales: todo.filter(i => i.d), Películas: todo.filter(i => i.t === "Películas"), Series: todo.filter(i => i.t === "Series"), Programas: programas, Deportes: partidos };

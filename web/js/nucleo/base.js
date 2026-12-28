@@ -221,7 +221,8 @@ const Ajustes = {
     audio: "es", subs: "no", siguiente: true,                  // reproducción
     retroceso: true, minutos: 10, stats: false,                 // directo
     ocultarCaidos: true, caratulas: true,                       // contenido
-    avisoAntes: 10,                                             // avisos (móvil)
+    avisoAntes: 10, avisoAntesProgramas: 10,                    // avisos: minutos antes de un partido y de un programa (móvil y ordenador)
+    resultados: true,                                           // ver cómo van los partidos (marcadores.js)
     abierto: "ocupada",                                         // canales en abierto: emisión gratuita (datos/abierto.js)
     vigilarCuenta: false,                                       // avisar si usan la cuenta fuera de casa (móvil)
     deportes: true,                                             // datos de fútbol (deportes.js, ESPN)

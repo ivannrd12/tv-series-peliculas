@@ -31,7 +31,7 @@ const Catalogo = {
       const tipo = TIPOS[t], d = tipo === "TV" || tipo === "Deportes";
       if (d && !fu && Fuentes.paquetes.has("gratis")) mios.add(canonCanal(n));
       if (fu === "gratis" && mios.has(canonCanal(n))) return null;
-      const i = { c, t: tipo, n, l, a, cat, g, u, o, gen: gen ? gen.split(",") : [], r, sin, d, b: normalizar(`${n} ${a} ${g}`) };
+      const i = { c, t: tipo, n, l, a, cat, g, u, o, gen: (l => l.length ? l : generosDe([g]))(generosDe(gen ? gen.split(",") : [])), r, sin, d, b: normalizar(`${n} ${a} ${g}`) };
       if (fu) { i.fu = fu; Object.assign(i, mas); }      // alt: otras direcciones · web: solo se ve fuera (YouTube, la web de la cadena)
       return i;
     }).filter(Boolean));
@@ -81,11 +81,12 @@ const Catalogo = {
     return [lista[i], lista.slice(i + 1).find(p => p[0] >= lista[i][1] - 1) || null];
   },
 
+  /** idioma: "" cualquiera · "tuyo" el que se ha elegido, y lo que no dice en cuál está (gustos.js) · "Castellano" o "Latino". */
   filtrar(tipo = "Todo", q = "", cat = "", genero = "", idioma = "") {
     const palabras = normalizar(q.trim()).split(/\s+/).filter(Boolean);        // tipo: "Todo", "Canales" (TV y deportes) o uno de TIPOS
     const ocultar = typeof Ajustes !== "undefined" && Ajustes.valores.ocultarCaidos;
     const base = i => (tipo === "Todo" || i.t === tipo || (tipo === "Canales" && i.d)) && (!cat || i.cat === cat) && !(ocultar && Caidos.es(i.c)) &&
-      (!genero || i.gen.includes(genero)) && (!idioma || this.idioma(i) === idioma);
+      (!genero || i.gen.includes(genero)) && (!idioma || (idioma === "tuyo" ? Gustos.vale(i) : this.idioma(i) === idioma));
     this.aproximada = false;
     const exactos = this.items.filter(i => base(i) && palabras.every(p => i.b.includes(p)));
     // Casi nada con lo escrito tal cual: probar con faltas ("piratas del caribre", "barselona")
@@ -165,13 +166,13 @@ const Catalogo = {
       }
     return pares;
   },
-  /** Una película que está en los dos idiomas, una sola vez: la castellana (si no está caída), donde saliera la primera. En su ficha se elige. */
+  /** Una película que está en los dos idiomas, una sola vez: la del tuyo (si no está caída), donde saliera la primera. En su ficha se elige. */
   sinRepetir(items) {
     const estan = new Set(items.map(i => i.c)), puestas = new Set(), l = [];
     for (const i of items) {
       const o = this.otroIdioma(i);
       if (!o || !estan.has(o.c)) { l.push(i); continue; }
-      const [cast, lat] = this.idioma(i) === "Castellano" ? [i, o] : [o, i], buena = Caidos.es(cast.c) && !Caidos.es(lat.c) ? lat : cast;
+      const [mia, otra] = this.idioma(i) === (Gustos.idioma() === "Latino" ? "Latino" : "Castellano") ? [i, o] : [o, i], buena = Caidos.es(mia.c) && !Caidos.es(otra.c) ? otra : mia;
       if (!puestas.has(buena.c)) { puestas.add(buena.c); l.push(buena); }
     }
     return l;

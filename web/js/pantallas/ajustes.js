@@ -15,6 +15,8 @@ const OPCIONES_AJUSTES = {
   subs: [["no", "Desactivados"], ["es", "Español"], ["en", "Inglés"]],
   retroceso: [[true, "Activado"], [false, "Desactivado (como VLC)"]],
   avisoAntes: [[0, "A la hora justa"], [5, "5 minutos antes"], [10, "10 minutos antes"], [15, "15 minutos antes"], [30, "30 minutos antes"]],
+  avisoAntesProgramas: [[0, "A la hora justa"], [5, "5 minutos antes"], [10, "10 minutos antes"], [15, "15 minutos antes"], [30, "30 minutos antes"]],
+  resultados: [[true, "Verlos"], [false, "Ocultarlos"]],
   minutos: [[5, "5 minutos"], [10, "10 minutos"], [20, "20 minutos"], [30, "30 minutos"]],
   stats: [[true, "Mostrar"], [false, "Ocultar"]],
   siguiente: [[true, "Activado"], [false, "Desactivado"]],
@@ -60,18 +62,25 @@ function mostrarAjustes() {
   // Primero, lo que usa cualquiera. Lo técnico y lo que borra datos, detrás de «Opciones de desarrollador».
   c.innerHTML = `<div class="ajustes">
     ${grupo("Reproducción", [
-      elegir("audio", "Idioma del audio", "Si el vídeo trae varios"),
+      elegir("audio", "Audio preferido", "Si el vídeo trae varios idiomas"),
       elegir("subs", "Subtítulos", "Se ponen solos si el vídeo los trae"),
       elegir("siguiente", "Siguiente capítulo automático", "Al acabar uno, se pone el que viene"),
       EN_APP && !EN_IPHONE ? elegir("retroceso", "Pausa y retroceso en directo", "Para parar un canal o volver atrás") : "",
       EN_ESCRITORIO ? elegir("pantallaCompleta", "Abrir el vídeo a pantalla completa", "Con F o doble clic se cambia mientras lo ves") : "",
     ])}
+    ${grupo("Tus gustos", [
+      Catalogo.items.some(i => !i.d) ? accion("gustos-idioma", "Idioma de películas y series", esc(Gustos.OPCIONES.find(x => x[0] === Gustos.idioma())?.[1] || "")) : "",
+      Catalogo.items.some(i => !i.d) ? accion("gustos-generos", "Géneros favoritos", esc(Gustos.generos().join(", ")) || "Ninguno todavía: elígelos para recibir mejores recomendaciones") : "",
+    ])}
     ${Deportes.activo() ? grupo("Deportes", [
       accion("deportes-competiciones", "Competiciones que sigues", esc(Object.values(Deportes.competiciones()).map(c => c.n).join(", ")) || "Ninguna"),
+      accion("deportes-elegir", "Deportes que ves", esc(DEPORTES_A_ELEGIR.filter(([k]) => Deportes.sigueDeporte(k)).map(x => x[1]).join(", "))),
+      elegir("resultados", "Resultados", "Cómo van los partidos, en las tarjetas y en su ficha"),
       accion("deportes-favoritos", "Equipos favoritos", esc(Deportes.favoritos().map(e => e.n).join(", ")) || "Ninguno todavía"),
     ]) : ""}
     ${ES_MOVIL ? grupo("Avisos", [
-      accion("avisos", "Avisos de equipos y programas", resumenAvisos()),
+      Deportes.activo() ? accion("avisos", "De tus equipos", resumenAvisosEquipos()) : "",
+      accion("avisos-programas", "De programas", resumenAvisosProgramas()),
     ]) : ""}
     ${grupo("Perfil", [
       accion("avatar", "Avatar y color", Perfil.ficha ? esc(Perfil.ficha.nombre) : ""),
@@ -140,12 +149,12 @@ function mostrarAjustes() {
   c.querySelectorAll("[data-accion]").forEach(b => b.onclick = () => accionAjuste(b.dataset.accion, b.querySelector("b").textContent));
 }
 
-/** «Burgos, Real Betis · 2 programas» (o qué se puede hacer, si no hay ninguno). */
-function resumenAvisos() {
-  const eq = Avisos.algoDeEquipos() ? Avisos.equipos().map(e => e.n) : [], n = Avisos.lista().length - Avisos.programas().length, p = Avisos.programas().length;
-  return [esc(eq.join(", ")), n ? cuenta(n, "partido suelto", "partidos sueltos") : "", p ? cuenta(p, "programa", "programas") : ""].filter(Boolean).join(", ")
-    || `Partidos, ${EN_APP && Nativo.avisosGol ? "goles, " : ""}tus programas… Ahora, ninguno`;
+/** «Burgos, Real Betis, 1 partido suelto» (o qué se puede hacer, si no hay ninguno). */
+function resumenAvisosEquipos() {
+  const eq = Avisos.algoDeEquipos() ? Avisos.equipos().map(e => e.n) : [], n = Avisos.lista().length - Avisos.programas().length;
+  return [esc(eq.join(", ")), n ? cuenta(n, "partido suelto", "partidos sueltos") : ""].filter(Boolean).join(", ") || (EN_APP && Nativo.avisosGol ? "Partidos, goles y resultados. Ahora, ninguno" : "Sus partidos. Ahora, ninguno");
 }
+const resumenAvisosProgramas = () => (p => p ? cuenta(p, "programa", "programas") : "Cuando echen lo que te gusta. Ahora, ninguno")(Avisos.programas().length);
 
 /** Ventanita con las opciones de un ajuste (la elegida, marcada). */
 function elegirAjuste(k, titulo) {
@@ -157,13 +166,14 @@ function elegirAjuste(k, titulo) {
       const val = b.dataset.v;
       Ajustes.poner(k, val === "true" ? true : val === "false" ? false : /^\d+$/.test(val) ? +val : val);
       if (k === "tamano") aplicarTamano();
-      if (k === "avisoAntes") Avisos.programar();
+      if (k.startsWith("avisoAntes")) Avisos.programar();
+      if (k === "resultados") Eventos.lanzar("deportes");
       if (k === "caratulas" && Ajustes.valores.caratulas) Meta.empezar();
       if (k === "abierto") { Abierto._porClave.clear(); if (Ajustes.valores.abierto !== "nunca" && !Abierto.cuantos()) Abierto.actualizar().catch(() => {}); }
       if (k === "vigilarCuenta") Vigilancia.configurar();
       if (k === "deportes") { Deportes.actualizar().catch(() => {}); Deportes.configurarAvisosGol(); }
       cerrarDialogo(true);
-      if (location.hash === "#/avisos") mostrarAvisos();
+      if (location.hash.startsWith("#/avisos")) mostrarAvisos();
     }), ".activa");
 }
 
@@ -201,6 +211,10 @@ const ACCIONES_AJUSTES = {
   }),
   mando: () => ir("#/mando"),
   avisos: () => ir("#/avisos"),
+  "avisos-programas": () => ir("#/avisos/programas"),
+  "deportes-elegir": () => elegirDeportes(),
+  "gustos-idioma": () => elegirIdioma(),
+  "gustos-generos": () => elegirGeneros(),
   bienvenida: () => Bienvenida.abrir(),
   menuOculto: () => { Ajustes.poner("menuOculto", Ajustes.valores.menuOculto === false); Lateral.aplicar(); mostrarAjustes(); },
   desarrollador: () => { Ajustes.poner("desarrollador", !Ajustes.valores.desarrollador); mostrarAjustes(); },

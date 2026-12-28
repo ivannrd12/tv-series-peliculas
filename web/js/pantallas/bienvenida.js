@@ -1,10 +1,14 @@
 /* =============================================================================
-   pantallas/bienvenida.js — La primera vez que se abre la app: unas ventanitas que
-   explican qué hay y cómo se usa. Se puede saltar, y volver a ver en
-   Ajustes → «Cómo funciona la app». Cada paso cuenta solo lo que tiene este aparato.
+   pantallas/bienvenida.js — La primera vez que se abre la app: primero se elige lo tuyo (el idioma,
+   los géneros y los equipos; las piezas de gustos.js) y luego se explica en pocas palabras qué hay y cómo
+   se usa. Cada paso cuenta solo lo que tiene este aparato.
+   En el móvil los pasos están uno al lado de otro y se pasan con el dedo; con el mando, con los botones.
+   Se puede saltar, y volver a ver en Ajustes → «Cómo funciona la app».
    ============================================================================= */
 const Bienvenida = {
+  /** [icono, título, texto, puntos] o, si se elige algo, [icono, título, texto, null, pieza]. */
   pasos() {
+    const vod = Catalogo.items.some(i => i.t === "Películas" || i.t === "Series"), dos = ["Películas", "Series"].some(t => { const n = Catalogo.idiomas(t); return n.Castellano >= 10 && n.Latino >= 10; });
     const tele = ES_TELE, pc = EN_ESCRITORIO, movil = ES_MOVIL && !pc, graba = Grabaciones.disponible(), goles = ES_MOVIL && !!Nativo.avisosGol;
     const k = t => `<kbd>${t}</kbd>`;
     return [
@@ -12,13 +16,16 @@ const Bienvenida = {
         "Cada persona de casa tiene su perfil. En tu avatar está <b>Lo mío</b>: favoritos, avisos y ajustes.",
         Lateral.puede() ? (tele ? `El <b>menú</b> está escondido a la izquierda: sale con ${k("◀")}.` : `El <b>menú</b> está escondido a la izquierda: sale al llevar allí el ratón o al pulsar la T.`) : "En <b>Inicio</b> sale lo que dejaste a medias, lo que echan ahora y los partidos de hoy.",
         "En <b>Buscar</b> encuentras cualquier cosa, aunque la escribas con alguna falta."]],
+      dos ? ["voz", "¿En qué idioma lo ves?", "Las películas y series saldrán en el tuyo, sin tener que filtrar. Lo que esté en los dos lo cambias en su ficha.", null, "idioma"] : null,
+      vod ? ["av_corazon", "¿Qué te gusta ver?", "Elige los géneros que quieras y te recomendaré qué ver.", null, "generos"] : null,
+      Deportes.activo() ? ["deportes", "¿De qué equipos eres?", "Sus partidos saldrán los primeros" + (movil || pc ? ", y podrás pedir que te avise de ellos." : "."), null, "equipos"] : null,
       ["play", "Ver un canal", "Entra en Directo y elige un canal. Mientras lo ves:", [
         tele ? `${k("▲")} ${k("▼")} cambian de canal y los números van directos a uno.` : pc ? `${k("▲")} ${k("▼")} cambian de canal, ${k("Espacio")} para y ${k("F")} pone la pantalla completa.` : "Desliza hacia arriba o hacia abajo para cambiar de canal.",
         tele ? `${k("◀")} ${k("▶")} retroceden y avanzan, también en directo.` : pc ? `${k("◀")} ${k("▶")} retroceden y avanzan, también en directo. Con ${k("H")} ves todas las teclas.` : EN_IPHONE ? "Pellizca la imagen para que llene la pantalla. En una peli, toca dos veces a un lado para retroceder o avanzar 10 segundos." : "Toca dos veces a un lado para retroceder o avanzar 10 segundos, también en directo.",
         tele ? `Mantén ${k("OK")} para elegir audio, subtítulos e imagen.` : pc ? `${k("A")} cambia el audio y ${k("S")} los subtítulos.` : "Con el botón de ajustes eliges audio, subtítulos e imagen."]],
       ["peliculas", "Películas y series", "Al tocar una se abre su ficha, con la sinopsis, el reparto y el tráiler.", [
         "Se guarda por dónde vas: sigue en cualquier momento desde Inicio.",
-        "Filtra por idioma o género y ordena por fecha, nota o nombre.",
+        "Lo que está en castellano y en latino sale una vez, en tu idioma: dentro de su ficha lo cambias.",
         `${tele ? `Mantén ${k("OK")}` : pc ? "Clic derecho" : "Deja el dedo puesto"} sobre una peli, una serie o un canal para guardarlo en <b>Lo mío</b> y mucho más.`]],
       ["lista", "La guía", "Está en <b>Directo → Guía</b>: qué echan ahora y después en cada canal.", [
         "Elige la hora para ver qué habrá más tarde.",
@@ -29,15 +36,15 @@ const Bienvenida = {
         "Las <b>películas y capítulos</b> que descargues desde su ficha.",
         graba ? "Mientras se graba no se puede ver otro canal con tu cuenta: la app te avisa antes." : "Siguen bajando aunque cierres la app. Mientras ves algo de tu lista, esperan."]] : null,
       ["deportes", "Deportes", "Partidos de hoy, clasificaciones y todo sobre tus equipos.", [
-        "Añade <b>tus equipos</b> desde la propia sección. Las competiciones que sigues, en <b>Ajustes → Deportes</b>.",
-        "Toca un partido para ver qué se juegan, cómo llegan y en qué canal lo echan.",
+        "Salen los más seguidos: fútbol, baloncesto y motor. ¿Te gusta otro? En la propia sección, <b>Elegir deportes</b>.",
+        "En cada partido ves cómo va, los goles, las estadísticas y las alineaciones, y en qué canal lo echan.",
         movil || pc ? "Con la <b>campana</b> de cada equipo te aviso antes de sus partidos" + (goles ? " y, si quieres, de los goles." : ".") : "",
-        "Nunca se enseña el resultado sin que lo pidas."]],
+        "¿Prefieres no ver resultados? En <b>Ajustes → Deportes</b> se ocultan todos."]],
       ["perfil", "En todos tus aparatos", "Si tienes la app en la tele, el móvil y el ordenador, van a la par.", [
         "En la misma Wi‑Fi, favoritos y capítulos vistos se <b>sincronizan solos</b>.",
         tele ? "Desde el móvil puedes mandar un vídeo a esta tele o usarlo de mando." : "Con el botón de la tele (arriba) eliges <b>dónde verlo</b>: aquí o en la tele." + (movil ? " Y puedes usar el móvil de <b>mando</b>." : ""),
         "Arriba a la derecha ves si tu conexión está <b>libre</b> o quién la está usando."]],
-      ["ajustes", "Ya está", "En <b>Ajustes</b> cambias el idioma, los subtítulos y lo demás.", [
+      ["ajustes", "Ya está", "En <b>Ajustes</b> cambias tus gustos, los subtítulos y lo demás.", [
         "Este repaso lo tienes siempre en <b>Ajustes → Cómo funciona la app</b>.",
         claveTmdb() ? "" : "Para ver carátulas y sinopsis, pon tu clave gratuita de TMDB en Ajustes.",
         "En <b>Ajustes → Listas y contenido</b> añades más listas, canales gratis, tus vídeos o tu Jellyfin.",
@@ -52,19 +59,29 @@ const Bienvenida = {
   },
 
   abrir(n = 0) {
-    const pasos = this.pasos(), [ic, titulo, texto, puntos] = pasos[n], ultimo = n === pasos.length - 1;
-    abrirDialogo(`<div class="bv-icono">${icono(ic)}</div><h3>${titulo}</h3><p>${texto}</p>
-      <ul class="bv-puntos">${puntos.filter(Boolean).map(t => `<li>${t}</li>`).join("")}</ul>
-      <div class="bv-paso" aria-label="Paso ${n + 1} de ${pasos.length}">${pasos.map((_, i) => `<i class="${i === n ? "activo" : ""}"></i>`).join("")}</div>
-      <div class="dlg-botones">${n ? `<button class="boton" data-antes>Atrás</button>` : `<button class="boton" data-saltar>Saltar</button>`}
-        <button class="boton primario" data-sigue>${ultimo ? "Empezar" : "Siguiente"}</button></div>`,
+    const pasos = this.pasos(), dedo = !conTeclado() && !ES_TELE;                                    // con el dedo (o el ratón), una tira que se arrastra; con el mando, de uno en uno
+    abrirDialogo(`<div class="bv-pista">${pasos.map(([ic, titulo, texto, puntos, pieza], i) => `<section class="bv-hoja ${pieza ? "elige" : ""}" data-n="${i}"><div class="bv-icono">${icono(ic)}</div><h3>${titulo}</h3><p>${texto}</p>
+        ${pieza ? `<div class="bv-pieza">${PIEZAS[pieza].html()}</div>` : `<ul class="bv-puntos">${puntos.filter(Boolean).map(t => `<li>${t}</li>`).join("")}</ul>`}</section>`).join("")}</div>
+      <div class="bv-pie"><div class="bv-paso">${pasos.map(() => `<i></i>`).join("")}</div>
+      <div class="dlg-botones"><button class="boton" data-antes></button><button class="boton primario" data-sigue></button></div></div>`,
       dlg => {
-        const visto = () => localStorage.setItem("bienvenida", "1");
-        dlg.parentElement.alCerrar = visto;                        // también si se cierra tocando fuera o con Atrás
-        dlg.querySelector("[data-sigue]").onclick = () => ultimo ? cerrarDialogo() : this.abrir(n + 1);
-        const antes = dlg.querySelector("[data-antes]"), saltar = dlg.querySelector("[data-saltar]");
-        if (antes) antes.onclick = () => this.abrir(n - 1);
-        if (saltar) saltar.onclick = () => cerrarDialogo();
+        const pista = dlg.querySelector(".bv-pista"), hojas = [...pista.children], sigue = dlg.querySelector("[data-sigue]"), antes = dlg.querySelector("[data-antes]");
+        hojas.forEach((h, i) => { if (pasos[i][4]) PIEZAS[pasos[i][4]].activar(h.querySelector(".bv-pieza")); });
+        const poner = (k, mover = true) => {
+          n = Math.max(0, Math.min(pasos.length - 1, k));
+          hojas.forEach((h, i) => { if (!dedo) h.hidden = i !== n; });
+          dlg.querySelectorAll(".bv-paso i").forEach((x, i) => x.classList.toggle("activo", i === n)); dlg.querySelector(".bv-paso").setAttribute("aria-label", `Paso ${n + 1} de ${pasos.length}`);
+          sigue.textContent = n === pasos.length - 1 ? "Empezar" : "Siguiente"; antes.textContent = n ? "Atrás" : "Saltar"; antes.toggleAttribute("data-saltar", !n);
+          if (dedo && mover) pista.scrollTo({ left: hojas[n].offsetLeft - hojas[0].offsetLeft, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+        };
+        sigue.onclick = () => n === pasos.length - 1 ? cerrarDialogo() : poner(n + 1);
+        antes.onclick = () => n ? poner(n - 1) : cerrarDialogo();
+        let t; if (dedo) pista.addEventListener("scroll", () => { clearTimeout(t); t = setTimeout(() => { const k = Math.round(pista.scrollLeft / Math.max(1, pista.clientWidth)); if (k !== n) poner(k, false); }, 60); }, { passive: true });
+        dlg.parentElement.alCerrar = () => {                       // también si se cierra tocando fuera o con Atrás
+          localStorage.setItem("bienvenida", "1");
+          if (["Inicio", "Cine", "Deportes"].includes(estado.seccion)) setTimeout(() => { if (!$(".dialogo-capa")) repintarSinMover().then(() => conTeclado() && restaurarFoco()); }, 80);        // lo elegido, ya
+        };
+        poner(n, false);
       }, "[data-sigue]", "bienvenida");
   },
 };

@@ -10,7 +10,7 @@
 //
 // Lo del perfil (se sincroniza): Perfil.A = "x:<equipo>" callado · "m:<id>" partido suelto ·
 // "r:<palabra>|<tipo>" palabra · "p:<canal>|<hora>" programa. Lo de este aparato: Ajustes
-// (avisoPartido, avisosGol, avisoFinal, avisoRivales, avisoAntes).
+// (avisoPartido, avisosGol, avisoFinal, avisoRivales, avisoAntes; avisoAntesProgramas).
 // Cada vez que cambia algo se calcula lo que viene y se programa en el sistema (suena con la
 // app cerrada). Con la app abierta, además, sale una tarjeta con un botón para verlo.
 // =============================================================================
@@ -177,6 +177,8 @@ const Avisos = {
   },
 
   // ---------------------------------------------------------------- programar
+  /** Con cuántos segundos de antelación se avisa de un partido (true) o de un programa (false). */
+  antes: partido => (Ajustes.valores[partido ? "avisoAntes" : "avisoAntesProgramas"] ?? 10) * 60,
   /** Pasa al sistema los avisos de los próximos días (sustituye a los anteriores). */
   programar() {
     if (!ES_MOVIL) return;                     // en la tele no hay avisos
@@ -185,10 +187,9 @@ const Avisos = {
       const perfil = Perfil.id;
       await this.traerEquipos();
       if (perfil !== Perfil.id) return;
-      const antes = (Ajustes.valores.avisoAntes ?? 10) * 60;
       const sin = p => p.partido ? "" : ": " + p.titulo;
       this.cola = this.proximos().map(p => {
-        const aTiempo = p.ini - antes > Date.now() / 1000, donde = p.canales.map(c => c.n).slice(0, 3).join(", ");
+        const antes = this.antes(!!p.partido), aTiempo = p.ini - antes > Date.now() / 1000, donde = p.canales.map(c => c.n).slice(0, 3).join(", ");
         const cuandoEs = aTiempo ? `Empieza a las ${hora(p.ini)}` : "Ya ha empezado";
         return { id: String(p.id).slice(0, 80), t: Math.round((p.ini - antes) * 1000), ini: p.ini,
           titulo: p.partido ? p.titulo : cuandoEs + sin(p),

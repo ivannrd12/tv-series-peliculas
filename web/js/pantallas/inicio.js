@@ -21,6 +21,9 @@ Eventos.escuchar("guia", () => { if (enPortada()) repintarSinMover(() => mostrar
 function tarjetaPartido(p, i) {
   const m = p.m, enJuego = p.ini <= Date.now() / 1000 && !m?.raro, mas = p.canales.length > 1 ? ` y ${p.canales.length - 1} más` : "", canal = p.canales[0]?.n || "";
   if (m) return `<button class="partido ${enJuego ? "en-juego" : ""} ${m.fav ? "favorito" : ""}" data-p="${i}" data-clave="partido:${m.id}" data-suyo="${m.id}" aria-label="${esc(`${m.local.n} – ${m.visit.n}, ${m.raro || (enJuego ? "en directo" : hora(p.ini))}${canal ? ", " + canal : ""}`)}">${duelo({ ...m, ini: p.ini, enJuego }, { canal, mas })}</button>`;
+  if (p.prueba) return `<button class="partido prueba-hoy ${enJuego ? "en-juego" : ""}" data-p="${i}" data-clave="prueba:${esc(p.equipos)}"><div class="caja duelo" style="--c1:${Color.deNombre(p.que)};--c2:${Color.deNombre(p.que)}">
+    <span class="pr-que">${esc(p.que)}</span><b class="pr-t l${p.equipos.length < 22 ? 1 : 2}">${esc(p.equipos)}</b>${p.competicion ? `<small class="pr-sub">${esc(p.competicion)}</small>` : ""}<span class="vs">${enJuego ? `<i class="directo">En directo</i>` : hora(p.ini)}</span>
+    <span class="d-pie"><small class="d-donde">${esc([diaSiNoHoy(p.ini), canal].filter(Boolean).join(", "))}${mas}</small></span></div></button>`;
   const [a, b] = p.equipos.split(SEPARA_EQUIPOS), color = Color.deNombre(p.competicion || p.equipos);
   return `<button class="partido ${enJuego ? "en-juego" : ""}" data-p="${i}" data-clave="partido:${esc(p.equipos)}"><div class="caja duelo sin-datos" style="--c1:${color};--c2:${Color.deNombre(b || a)}">
     <span class="lado izq"><b>${esc(a)}</b></span><span class="vs">${enJuego ? `<i class="directo">En directo</i>` : hora(p.ini)}</span><span class="lado der"><b>${esc(b || "")}</b></span>
@@ -134,18 +137,21 @@ function activarFilas(c, filas) {
 async function mostrarInicio(suave = false) {
   estado.seccion = "Inicio";
   const P = Catalogo.porClave, item = c => P.get(c), hay = t => Catalogo.items.some(i => i.t === t);
-  const primeros = (tipo, orden) => Catalogo.ordenar(Catalogo.sinRepetir(Catalogo.filtrar(tipo)), orden).slice(0, 24).map(i => vista(i));
+  const primeros = (tipo, orden) => Catalogo.ordenar(tipo === "TV" ? Catalogo.filtrar(tipo) : Gustos.mios(Catalogo.filtrar(tipo)), orden).slice(0, 24).map(i => vista(i));
   const novedades = Novedades.delPerfil().map(([c, { n }]) => P.has(c)
     ? vista(P.get(c), { nov: n === 1 ? "1 capítulo nuevo" : `${n} capítulos nuevos` }) : null).filter(Boolean);
   const seguir = aMedias(), partidos = partidosConDatos().slice(0, 24), noche = estaNoche();
   // Cada cosa, una sola vez: el canal que da un partido sale en «Partidos de hoy», y tus canales van los primeros de «Ahora en directo»
   const conPartido = new Set(partidos.flatMap(p => p.canales.map(k => k.c))), todosAhora = canalesAhora(16).map(i => vista(i)), ahora = todosAhora.filter(i => !(i.m && conPartido.has(i.c)));
+  // Lo que se recomienda (recomendar.js): «Para ti», lo parecido a lo último que viste y dos o tres ideas para hoy
+  const reco = Recomendar.filas(), paraTi = reco.find(f => f.clave === "para-ti"), como = reco.find(f => f.clave.startsWith("como:")), otras = reco.filter(f => f !== paraTi && f !== como).slice(0, 3);
   const favoritos = Perfil.fav.map(item).filter(Boolean).slice(0, 40), yaSale = new Set(todosAhora.map(i => i.c));
   const filas = [
     ahora.length ? { titulo: "Ahora en directo", items: ahora, ver: "#/s/TV" } : { titulo: "Canales", items: hay("TV") ? primeros("TV", "lista") : [], ver: "#/s/TV" },
     { titulo: "Seguir viendo", items: seguir },
     { titulo: "Esta noche", items: noche, ver: "#/s/Guía" },
     { titulo: "Capítulos nuevos", items: novedades },
+    paraTi && { ...paraTi, items: paraTi.items.map(i => vista(i)), ver: "#/cine" },
     { titulo: "Descargas", ver: "#/s/Guardado", items: Object.values(bajadas()).map(b => {
       if (P.has(b.clave)) return vista(P.get(b.clave));
       const x = Catalogo.episodios.get(b.clave);
@@ -153,10 +159,12 @@ async function mostrarInicio(suave = false) {
     }).filter(Boolean) },
     { titulo: ahora.length ? "Más canales tuyos" : "Tus canales", items: favoritos.filter(i => i.d && !yaSale.has(i.c)).map(i => vista(i)), ver: "#/s/Favoritos" },
     { titulo: "Películas recién añadidas", items: hay("Películas") ? primeros("Películas", "recientes") : [], ver: "#/s/Películas" },
+    como && { ...como, items: como.items.map(i => vista(i)) },
     { titulo: "Tu lista de pelis y series", items: favoritos.filter(i => !i.d).map(i => vista(i)), ver: "#/s/Favoritos" },
     { titulo: "Series", items: hay("Series") ? primeros("Series", "recientes") : [], ver: "#/s/Series" },
+    ...otras.map(f => ({ ...f, items: f.items.map(i => vista(i)) })),
     { titulo: "Vistos hace poco", items: Perfil.rec.map(item).filter(i => i && !(i.d && yaSale.has(i.c))).slice(0, 20).sort((a, b) => a.d - b.d).map(i => vista(i)), ver: "#/s/Vistos" },
-  ].filter(f => f.items.length);
+  ].filter(f => f?.items.length);
   const destacados = Destacado.elegir({ partidos, seguir, ahora: todosAhora, nuevo: paraDestacar() }), nueva = Actualizar.nueva();
   const firma = JSON.stringify([Deportes.activo() ? Deportes.favoritos().map(e => [e.dep + e.id, Deportes.siguienteDe(e)?.id]) : [], nueva?.version, destacados.map(d => [d.clave, d.titulo, d.vivo, d.foto]),
     partidos.map(p => [p.equipos, p.ini <= Date.now() / 1000, p.m ? p.m.id : 0, !!p.m?.fav]),
@@ -176,8 +184,9 @@ async function mostrarInicio(suave = false) {
   setTimeout(() => Bienvenida.siToca(), 600);                       // la primera vez: cómo funciona la app
 }
 
-/** De lo nuevo de tu lista, lo que tiene buena nota y sinopsis: dos cada día. */
-function paraDestacar(cuantas = 2) {
-  const l = filasCine().filter(f => f.nuevas).flatMap(f => f.items).filter(i => i.sin && i.l && i.r >= 6.3), dia = Math.floor(Date.now() / 864e5);
-  return [...new Set(Array.from({ length: cuantas }, (_, k) => l[(dia * 3 + k * 5) % l.length]).filter(Boolean))].map(i => vista(i));
+/** Para la cartelera: de lo nuevo, lo que tiene buena nota y sinopsis (cada día, otras). tuyas: y, entre medias, de lo que se te recomienda. */
+function paraDestacar(cuantas = 2, tuyas = false) {
+  const bien = i => i.sin && i.l && i.r >= 6.3, l = filasCine().filter(f => f.nuevas).flatMap(f => f.items).filter(bien), dia = Math.floor(Date.now() / 864e5);
+  const nuevas = Array.from({ length: cuantas }, (_, k) => l[(dia * 3 + k * 5) % l.length]), mias = tuyas ? (Recomendar.filas()[0]?.items || []).filter(bien).slice(0, 3) : [];
+  return [...new Set([mias[0], nuevas[0], mias[1], ...nuevas.slice(1), mias[2]].filter(Boolean))].slice(0, cuantas).map(i => vista(i));
 }

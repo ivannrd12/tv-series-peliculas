@@ -1,6 +1,7 @@
 /* =============================================================================
-   pantallas/deportes.js — Deportes, de arriba abajo: la portada, UNA fila de partidos (lo que
-   se está jugando y lo de hoy), tus equipos y los canales. Nada más por encima de los canales.
+   pantallas/deportes.js — Deportes, de arriba abajo: la portada, UNA fila con lo de hoy (partidos y pruebas
+   de los deportes que se siguen), tus equipos y los canales. Nada más por encima de los canales.
+   De serie se siguen los deportes que ve casi todo el mundo; debajo de la fila se dice cuáles son y se cambian.
    Todo lo demás está en la «Agenda», una ventana que se abre desde el título de esa fila (y al
    final de ella): los partidos de hoy y de los siete días siguientes, los echen tus canales o
    no, y las demás pruebas en directo (motor, esquí, ciclismo, tenis…).
@@ -119,20 +120,32 @@ const Agenda = {
 Eventos.escuchar("perfil", () => { Agenda.hechos.clear(); Agenda.abiertos.clear(); Agenda.dia = ""; });
 for (const e of ["guia", "deportes"]) Eventos.escuchar(e, () => Agenda.hechos.clear());
 
+/** Las pruebas de hoy que no son partidos (una carrera, una etapa, un torneo) de los deportes que se siguen, para la misma fila. */
+const pruebasDeHoy = () => otrosDirectos().map(x => ({ ...x, prueba: true, equipos: x.t, competicion: x.sub }));
+/** Qué deportes se ven y qué más hay hoy: un renglón que lleva a elegirlos. */
+function renglonDeportes(fuera) {
+  const nombre = k => DEPORTES_A_ELEGIR.find(x => x[0] === k)[1].toLowerCase(), junta = l => l.length < 2 ? l.join("") : l.slice(0, -1).join(", ") + " y " + l.at(-1);
+  const sigo = DEPORTES_A_ELEGIR.map(x => x[0]).filter(k => k !== "otros" && Deportes.sigueDeporte(k)).map(nombre), mas = [...new Set(fuera.map(p => Deportes.deporteDe(p)))].filter(k => k !== "otros").map(nombre);
+  const hoy = mas.length > 3 ? [...mas.slice(0, 3), `${mas.length - 3} más`] : mas;
+  return `<button class="elige-dep" data-elegir-deportes data-clave="elegir-deportes">${icono("filtro")}<span><b>${sigo.length ? `Ves ${junta(sigo.length > 4 ? [...sigo.slice(0, 4), `${sigo.length - 4} más`] : sigo)}` : "No sigues ningún deporte"}</b><small>${hoy.length ? `Hoy también hay ${junta(hoy)}. ` : ""}Elegir deportes</small></span>${icono("flecha_der")}</button>`;
+}
+
 async function mostrarDeportes() {
   estado.seccion = "Deportes"; estado.tipo = "Deportes";
-  const hoy = partidosConDatos(), ya = Date.now() / 1000, peso = p => p.m?.fav ? 0 : p.m && Deportes.sigue(p.m.liga) ? 1 : p.m ? 2 : 3;
+  const enteros = [...partidosConDatos(true), ...pruebasDeHoy()], fuera = enteros.filter(p => !Deportes.interesa(p)), hoy = enteros.filter(p => Deportes.interesa(p)).sort((a, b) => !!b.m?.fav - !!a.m?.fav || a.ini - b.ini), ya = Date.now() / 1000, peso = p => p.m?.fav ? 0 : p.m && Deportes.sigue(p.m.liga) ? 1 : p.m ? 2 : p.prueba ? 2.5 : 3;
   // Una sola fila: primero lo que se está jugando y luego lo de hoy, por hora. Si no caben, se quedan los que más te tocan (los demás, en la agenda)
   const caben = new Set([...hoy].sort((a, b) => peso(a) - peso(b)).slice(0, 24)), vivos = hoy.filter(p => p.ini <= ya && caben.has(p)).sort((a, b) => peso(a) - peso(b)), luego = hoy.filter(p => p.ini > ya && caben.has(p)), todos = [...vivos, ...luego];
   // Arriba: el de tu equipo; luego los de lo que sigues (primero lo que se está jugando) y, si faltan, los demás
   const destacados = todos.filter(p => p.m && !p.m.raro).sort((a, b) => peso(a) - peso(b)).slice(0, 5).map(p => Destacado.dePartido(p));
   const c = marco("Deportes", false, { cartel: destacados.length > 0 });
   c.innerHTML = `${Destacado.html(destacados)}<div class="debajo">
-    ${filaPartidos(todos, "Partidos de hoy", "partidos", "", true) || `<div class="hoy-nada"><span>Hoy no hay más partidos en tus canales</span><button class="boton" data-agenda data-clave="agenda">${icono("calendario")}Agenda</button></div>`}
+    ${filaPartidos(todos, todos.some(p => p.prueba) ? "Hoy" : "Partidos de hoy", "partidos", "", true) || `<div class="hoy-nada"><span>Hoy no hay más partidos en tus canales</span><button class="boton" data-agenda data-clave="agenda">${icono("calendario")}Agenda</button></div>`}
+    ${renglonDeportes(fuera)}
     ${filaEquipos() || (Deportes.activo() ? `<button class="invita" data-anadir-equipo>${icono("estrella")}<span><b>Elige tus equipos</b><small>Sus partidos saldrán los primeros, con su ficha y sus avisos</small></span></button>` : "")}
     <div class="fila-titulo">Canales de deportes</div>${rejillaHTML("Deportes")}</div>`;
   activarPartidos(c, todos);
   c.querySelectorAll("[data-agenda]").forEach(b => { b.onclick = () => Agenda.abrir(); });
+  c.querySelector("[data-elegir-deportes]").onclick = () => elegirDeportes();
   Destacado.activar(c, destacados);
   flechasEnFilas(c);
   await activarRejilla(c, "Deportes");

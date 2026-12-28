@@ -32,7 +32,8 @@ const Meta = {
     const m = this.datos.get(i.c);
     if (!m) return;
     const [, gen, anio, nota, sin, poster, votos] = m;
-    if (gen && !i.gen.length) i.gen = gen.split(",");
+    const generos = !i.fu && gen ? generosDe(gen.split(",")) : [];
+    if (generos.length) i.gen = generos;                                // (los de TMDB, antes que lo que diga el nombre del grupo)
     if (anio && !i.a) { i.a = anio; i.b = normalizar(`${i.n} ${i.a} ${i.g}`); }
     if (votos < 20) i.r = 0; else if (nota) i.r = nota;                 // (un 10 de tres votos no dice nada: mejor sin nota)
     if (sin && !i.sin) i.sin = sin;
