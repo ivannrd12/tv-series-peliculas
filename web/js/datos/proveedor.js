@@ -47,6 +47,7 @@ const Proveedor = {
       this._estado = {
         activa: u.status === "Active" || u.auth === 1,
         caduca: +u.exp_date ? new Date(+u.exp_date * 1000) : null,
+        formatos: Array.isArray(u.allowed_output_formats) ? u.allowed_output_formats : [],       // en qué da los canales: "ts", "m3u8"…
         enUso: +u.active_cons || 0, maximo: +u.max_connections || 1, prueba: u.is_trial === "1",
       };
       this._hora = Date.now();

@@ -143,7 +143,7 @@ const Deportes = {
       goles: !!Ajustes.valores.avisosGol, final: !!Ajustes.valores.avisoFinal, rivales: !!Ajustes.valores.avisoRivales,
       favoritos: Avisos.equipos().filter(e => e.dep !== "club").map(e => ({ id: e.id, n: e.n, dep: e.dep })),
       ligas: Object.entries(this.competiciones()).filter(([slug]) => !Baloncesto.tiene(slug)).map(([slug, c]) => ({ slug, tabla: !!c.tabla, dep: deporteDe(slug), fam: familiaDe(slug) })),
-      cajas: Conexion.cajas(), nombre: Conexion.miNombre(),
+      cajas: Conexion.puntos(), nombre: Conexion.miNombre(),
     }));
   },
 

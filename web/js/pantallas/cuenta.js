@@ -2,7 +2,7 @@
    pantallas/cuenta.js — Estado de la cuenta IPTV en pantalla.
 
    · Arriba a la derecha, siempre en el mismo sitio, en todas las pantallas:
-     "Conexión libre" / "En uso: Tele salón · DAZN 1" / "En uso: fuera de casa".
+     "Conexión libre" / "En uso: Tele salón · DAZN 1" / "En uso: fuera de casa". Si no se sabe seguro, nada.
      En el móvil, en corto («Libre», «En uso»), y dentro de una ficha o buscando, solo el punto. Al tocarlo, los detalles.
    · Ajustes → Tu cuenta: conexiones y caducidad.
    · Antes de ver algo: si la conexión está ocupada, se avisa (permitirConexion).
@@ -27,7 +27,7 @@ function textoCaducidad(c) {
 function pintarEstadoCuenta(c = Conexion.yaSabido()) {
   const caja = $("#estado-cuenta");
   if (!caja) return;
-  if (!c || Proveedor.disponible === false) { caja.innerHTML = ""; return; }
+  if (!c || c.dudoso || Proveedor.disponible === false) { caja.innerHTML = ""; return; }
   caja.className = "estado-cuenta " + (c.libre ? "libre" : "ocupada");
   caja.innerHTML = `<span class="punto"></span><span class="texto">${esc(textoConexion(c))}</span>`;
   caja.dataset.corto = c.libre ? "Libre" : "En uso";              // (en el móvil, que no quite sitio al título)
@@ -37,8 +37,8 @@ function pintarEstadoCuenta(c = Conexion.yaSabido()) {
 function verConexion() {
   const c = Conexion.yaSabido(), caduca = textoCaducidad(Proveedor._estado);
   Conexion.refrescarLuego();
-  abrirDialogo(`<h3>${c?.libre ? "Conexión libre" : "Conexión en uso"}</h3>
-    <p>${!c ? "Comprobando…" : c.libre ? "Puedes ver lo que quieras: nadie está usando tu lista ahora mismo." : c.quien === "fuera de casa" ? "Alguien la está usando <b>fuera de casa</b>." : c.quien ? `Ahora mismo: <b>${esc(c.quien)}</b>.` : "Se está usando en otro sitio."}
+  abrirDialogo(`<h3>${!c || c.dudoso ? "Tu conexión" : c.libre ? "Conexión libre" : "Conexión en uso"}</h3>
+    <p>${!c ? "Comprobando…" : c.dudoso ? "Tu proveedor cuenta una conexión abierta que no es de ningún aparato de casa. Puede ser algo recién cerrado, que tarda un rato en soltar." : c.libre ? "Puedes ver lo que quieras: nadie está usando tu lista ahora mismo." :  c.quien === "fuera de casa" ? "En casa nadie ve nada, pero tu proveedor cuenta una conexión abierta: alguien la está usando <b>fuera de casa</b>." : c.quien ? `Ahora mismo: <b>${esc(c.quien)}</b>.` : "Se está usando en otro sitio."}
       ${c?.maximo > 1 ? `<br>${c.enUso} de ${c.maximo} conexiones en uso.` : ""}${caduca ? `<br>Tu suscripción: ${esc(caduca)}.` : ""}</p>
     <div class="dlg-botones"><button class="boton primario" data-cerrar>Vale</button></div>`,
     dlg => { dlg.querySelector("[data-cerrar]").onclick = () => cerrarDialogo(); }, "[data-cerrar]");

@@ -3,11 +3,13 @@
 
    La cuenta solo admite una conexión a la vez: si alguien ve algo y otro aparato
    abre otro canal, el proveedor corta a uno de los dos. Aquí se junta:
-     · lo que dice el proveedor (Proveedor.estado: conexiones en uso / máximo).
-       Funciona estés donde estés, porque se pregunta al proveedor por internet;
-     · en casa, qué se ve en cada aparato: cada uno lo apunta en la caja
-       (ReceptorService /viendo). Fuera de casa la caja no se alcanza y solo se
-       sabe "en uso", no qué.
+     · en casa, qué se ve en cada aparato: cada uno se lo dice a las teles y los ordenadores
+       con Telón (/viendo). Es exacto y al momento, también al cerrar;
+     · lo que dice el proveedor (Proveedor.estado: conexiones en uso / máximo). Funciona estés
+       donde estés, pero NO es exacto: sigue contando un rato lo que ya se ha cerrado.
+   Regla: solo se dice «en uso» cuando se sabe. Si el proveedor cuenta algo que nadie de casa explica,
+   puede ser alguien de fuera o algo recién cerrado que aún no ha soltado: hasta que dura más de lo que
+   ese proveedor tarda en soltar (se aprende de lo que se cierra aquí: tardanzas) no se enseña nada.
    ============================================================================= */
 
 const Conexion = {
@@ -22,11 +24,21 @@ const Conexion = {
 
   /** Las cajas de casa a las que preguntar (la tele, a sí misma). */
   cajas: () => ES_TELE ? ["http://127.0.0.1:8738"] : Teles.cajas.map(t => `http://${t.ip}:${t.puerto || 8738}`),
+  /** A quién decirle qué se ve aquí, y a quién preguntarle qué se ve en los demás: las teles y también los ordenadores (con la tele
+   *  apagada, uno encendido basta). Un ordenador, además, a sí mismo: es a él a quien se lo dicen los móviles. */
+  puntos() {
+    if (ES_TELE) return this.cajas();
+    const p = EN_ESCRITORIO && /:(\d+)\/?$/.exec(Nativo.miDireccion?.() || "");
+    return [...new Set([...this.cajas(), ...(p ? [`http://127.0.0.1:${p[1]}`] : []), ...Teles.app.map(t => `http://${t.ip}:${t.puerto || 8738}`)])];      // (primero las teles: es a quien preguntan los avisos)
+  },
   miNombre: () => (EN_APP && Nativo.nombre ? Nativo.nombre() : "Este aparato"),
 
   /** Apuntar en la caja qué se ve en este aparato ("" = nada). La tele lo hace sola desde Android. */
   avisarViendo(que) {
     if (que && que !== this.queAqui) this.heAbierto();
+    if (que && !this.viendoAqui) { this._desde = Date.now(); this._suelta = null; }
+    // Al cerrar se mira cuánto tarda el proveedor en enterarse (si se ha visto un rato: al abrir y cerrar deprisa ni lo cuenta)
+    if (!que && this.viendoAqui && Date.now() - this._desde > 15_000) this._suelta = { t: Date.now() };
     this.viendoAqui = !!que;
     this.queAqui = que || "";
     if (!que) { this.ultimoMio = Date.now(); setTimeout(() => this.refrescar(), 8000); }
@@ -41,7 +53,7 @@ const Conexion = {
   /** Cuántas de las que cuenta el proveedor pueden ser de aquí. */
   mias() { return Math.max(1, this.misAperturas.filter(x => Date.now() - x < this.SOLTAR && x > this.ultimoCero - 20_000).length); },
   mandarViendo(extra = {}) {
-    for (const c of this.cajas())
+    for (const c of this.puntos())
       pedir(c + "/viendo", { aparato: this.miNombre(), que: this.queAqui, latido: true, ...extra }, 2000).catch(() => {});
   },
 
@@ -58,17 +70,19 @@ const Conexion = {
    *  De paso apunta si otro aparato de casa acaba de dejar de ver algo (soltadoHace, en ms). */
   soltadoHace: null,
   async enCasa() {
-    for (const c of this.cajas()) {
-      try {
-        const l = await pedir(c + "/viendo", null, 1500);
-        const otros = l.filter(v => v.aparato !== this.miNombre());
-        const hace = otros.filter(v => typeof v.hace === "number").map(v => v.hace);
-        this.soltadoHace = hace.length ? Math.min(...hace) : null;
-        return otros.filter(v => v.que);                                 // (que "" = ve un partido gratis o lo acaba de dejar: no ocupa)
-      } catch (e) { /* esta caja no responde: la siguiente */ }
+    const puntos = this.puntos(), listas = (await Promise.all(puntos.map(c => pedir(c + "/viendo", null, 1500).catch(() => null)))).filter(Array.isArray);
+    if (listas.length < puntos.length || !puntos.length) Teles.buscarSiToca();        // alguno no contesta (¿ha cambiado de dirección?)
+    if (!listas.length) return null;
+    // Lo que dice cada uno, junto: de cada aparato, lo más reciente (a uno le puede haber llegado el «he cerrado» y a otro no)
+    const de = new Map();
+    for (const v of listas.flat()) {
+      if (!v || v.aparato === this.miNombre()) continue;
+      const hace = typeof v.hace === "number" ? v.hace : typeof v.edad === "number" ? v.edad : v.que ? 60_000 : Infinity, y = de.get(v.aparato);
+      if (!y || hace < y.cuando) de.set(v.aparato, { ...v, cuando: hace });
     }
-    Teles.buscarSiToca();
-    return null;
+    const otros = [...de.values()], hace = otros.filter(v => !v.que && typeof v.hace === "number").map(v => v.hace);
+    this.soltadoHace = hace.length ? Math.min(...hace) : null;
+    return otros.filter(v => v.que);                                     // (que "" = ve un partido gratis o lo acaba de dejar: no ocupa)
   },
 
   /**
@@ -97,7 +111,7 @@ const Conexion = {
     const x = { t: this.horaMedido, proveedor: `${estado.enUso}/${estado.maximo}`, casa: casa ? casa.map(v => `${v.aparato}: ${v.que}`) : null,
       aqui: this.viendoAqui ? "viendo" : this.ultimoMio ? `cerró hace ${Math.round((Date.now() - this.ultimoMio) / 1000)} s` : "nada",
       otro: this.soltadoHace != null ? `otro aparato cerró hace ${Math.round(this.soltadoHace / 1000)} s` : "",
-      sale: r.libre ? "libre" : `en uso${r.quien ? ": " + r.quien : ""}` };
+      sale: r.dudoso ? "no se sabe: puede ser algo recién cerrado" : r.libre ? "libre" : `en uso${r.quien ? ": " + r.quien : ""}` };
     const u = this.historial[0];
     if (!u || u.proveedor !== x.proveedor || u.sale !== x.sale || JSON.stringify(u.casa) !== JSON.stringify(x.casa)) this.cambioEn = x.t;
     if (!u || x.t - u.t > 28_000 || u.proveedor !== x.proveedor || u.sale !== x.sale || JSON.stringify(u.casa) !== JSON.stringify(x.casa))
@@ -116,6 +130,28 @@ const Conexion = {
     if (estado.enUso === 0) { this.ceroDesde = this.ceroDesde || t; this.ultimoCero = Proveedor._hora || t; } else this.ceroDesde = 0;
     this.casaDesde = casa && casa.length ? this.casaDesde || t : 0;
     this.soltadoEn = this.soltadoHace != null ? t - this.soltadoHace : 0;
+    this.medirSuelta(estado, casa);
+  },
+
+  tardanzas: (() => { try { return JSON.parse(localStorage.getItem("conexion-tarda") || "[]"); } catch (e) { return []; } })(),      // segundos que ha tardado el proveedor en soltar las últimas cerradas aquí
+  _suelta: null, _desde: 0,
+  /** Se cerró algo aquí: ¿ha dejado de contarlo ya? (con otro de casa viendo algo no se puede saber) */
+  medirSuelta(estado, casa) {
+    const s = this._suelta;
+    if (!s) return;
+    const seg = Math.round((Date.now() - s.t) / 1000);
+    if (this.viendoAqui || casa?.length) { this._suelta = null; return; }
+    if (estado.enUso > 0 && seg < 900) return;
+    this._suelta = null;
+    if (seg > 1800) return;                                            // (la app ha estado cerrada: no se sabe cuándo fue)
+    this.tardanzas = [...this.tardanzas, seg].slice(-5);
+    localStorage.setItem("conexion-tarda", JSON.stringify(this.tardanzas));
+  },
+  /** Cuánto tiene que durar un uso que nadie explica para darlo por bueno (ms): más de lo que ese proveedor tarda en soltar
+   *  lo cerrado. Mientras no se sepa, cinco minutos; si tarda muchísimo, nunca: lo que cuenta no dice nada. */
+  esperaFantasma() {
+    const l = [...this.tardanzas].sort((a, b) => a - b), m = l.length ? l[l.length >> 1] : null;
+    return m == null ? this.SOLTAR : m > 300 ? Infinity : Math.max(this.CONFIRMAR, m * 2000 + 20_000);
   },
   /** ¿Puede ser que el proveedor siga contando algo cerrado en "cuando"? No si han pasado 5 min, ni si después
    *  de cerrarlo ya ha dicho 0 (lo soltó): lo que cuente desde entonces es otra cosa. Se le dan 20 s porque al
@@ -123,7 +159,7 @@ const Conexion = {
   sinSoltar(cuando) { return !!cuando && Date.now() - cuando < this.SOLTAR && !(this.ultimoCero > cuando + 20_000); },
   historial: [],                    // las últimas mediciones (Ajustes → Conexión), para ver qué pasa
   sinExplicarDesde: 0,              // desde cuándo el proveedor cuenta un uso que nadie de casa explica
-  CONFIRMAR: 40_000,                // ese uso cuenta si dura esto: los proveedores a veces cuentan de más un momento
+  CONFIRMAR: 40_000,                // lo mínimo que tiene que durar para contarlo (ver esperaFantasma)
 
   /** Lo último medido, al instante (o null si es viejo o no hay). Es lo que se usa antes de reproducir. */
   yaSabido(maxSegundos = 120) {
@@ -176,8 +212,8 @@ const Conexion = {
    *     (hasta que el proveedor dice 0: ya la ha soltado, y lo que cuente después es otra cosa)
    *   · Alguien de casa viendo algo: en uso ya, aunque el proveedor tarde en contarlo. Si pasado un minuto
    *     sigue diciendo 0, manda él (ese aparato se quedó colgado sin avisar).
-   *   · Un uso que nadie de casa explica solo sale si dura más de CONFIRMAR (los proveedores a veces
-   *     cuentan una conexión de más un momento: al bajar la lista, al abrir un canal…).
+   *   · Un uso que nadie de casa explica solo sale si dura más de lo que tarda el proveedor en soltar lo cerrado
+   *     (esperaFantasma). Hasta entonces, «dudoso»: ni «en uso» ni «libre», y no se pregunta nada antes de reproducir.
    *   · Pasando canales deprisa, el proveedor puede contar dos o tres de aquí a la vez: se restan tantas como se hayan abierto (mias).
    */
   calcular({ estado, casa }, confirmar = true) {
@@ -190,10 +226,11 @@ const Conexion = {
     const colgado = this.ceroDesde && this.casaDesde && this.horaMedido - Math.max(this.ceroDesde, this.casaDesde) > 60_000;
     if (otros && !colgado) enUso = Math.max(enUso, otros);
     // Uso sin explicar (nadie de casa ve nada): solo si se mantiene CONFIRMAR ms seguidos
-    if (confirmar && enUso > 0 && !otros && (!this.sinExplicarDesde || this.horaMedido - this.sinExplicarDesde < this.CONFIRMAR)) enUso = 0;
+    const dudoso = confirmar && enUso > 0 && !otros && (!this.sinExplicarDesde || this.horaMedido - this.sinExplicarDesde < this.esperaFantasma());
+    if (dudoso) enUso = 0;
     let quien = "";
     if (otros) quien = casa.map(v => `${v.aparato} · ${v.que}`).join(", ");
     else if (enUso > 0 && casa) quien = "fuera de casa";      // en casa nadie ve nada, pero está en uso
-    return { ...estado, enUso, libre: enUso < estado.maximo, quien };
+    return { ...estado, enUso, libre: enUso < estado.maximo, quien, dudoso: dudoso && estado.enUso >= estado.maximo };
   },
 };

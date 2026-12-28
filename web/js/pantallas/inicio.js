@@ -49,7 +49,7 @@ function abrirPartido(p) {
 const filaPartidos = (partidos, titulo = "Partidos de hoy", id = "partidos", ver = "", agenda = false) => partidos.length ? `<div class="fila-titulo">${titulo}${botonVer({ ver })}</div>
     <div class="carril"><div class="fila partidos" id="${id}">${partidos.map(tarjetaPartido).join("")}${agenda ? Agenda.boton(true) : botonVer({ ver }, true)}</div>${agenda ? Agenda.boton() : ""}</div>` : "";
 function activarPartidos(c, partidos) {
-  activarEquipos(c); Marcadores.alDia(); Funciona.luego();
+  activarEquipos(c); Marcadores.alDia();
   c.querySelectorAll(".partido").forEach(b => { b.partido = partidos[+b.dataset.p]; b.onclick = () => abrirPartido(b.partido); });
 }
 

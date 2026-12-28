@@ -244,7 +244,7 @@ public class ReceptorService extends Service {
             }
             long[] p = partidos.get(v.optString("aparato"));
             JSONObject copia;
-            try { copia = new JSONObject(v.toString()); if (p != null) { copia.put("partido", p[0]); conPartido.add(v.optString("aparato")); } }
+            try { copia = new JSONObject(v.toString()); copia.put("edad", ahoraMs - v.optLong("t")); if (p != null) { copia.put("partido", p[0]); conPartido.add(v.optString("aparato")); } }
             catch (Exception e) { copia = v; }
             l.put(copia);
         }
@@ -254,7 +254,8 @@ public class ReceptorService extends Service {
             java.util.Map.Entry<String, long[]> e = ip.next();
             if (e.getValue()[1] < limite) { ip.remove(); continue; }
             if (conPartido.contains(e.getKey())) continue;
-            try { l.put(new JSONObject().put("aparato", e.getKey()).put("que", "").put("partido", e.getValue()[0])); } catch (Exception ignorado) { }
+            Long solto = soltados.get(e.getKey());                // (si antes lo veía con la cuenta: el proveedor aún puede contarla)
+            try { l.put(new JSONObject().put("aparato", e.getKey()).put("que", "").put("partido", e.getValue()[0]).putOpt("hace", solto == null ? null : ahoraMs - solto)); } catch (Exception ignorado) { }
         }
         // Los que acaban de dejar de ver algo (5 min): "hace" = milisegundos desde entonces
         long ahora = System.currentTimeMillis();

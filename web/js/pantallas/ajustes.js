@@ -77,6 +77,7 @@ function mostrarAjustes() {
       accion("deportes-elegir", "Deportes que ves", esc(DEPORTES_A_ELEGIR.filter(([k]) => Deportes.sigueDeporte(k)).map(x => x[1]).join(", "))),
       elegir("resultados", "Resultados", "Cómo van los partidos, en las tarjetas y en su ficha"),
       accion("deportes-favoritos", "Equipos favoritos", esc(Deportes.favoritos().map(e => e.n).join(", ")) || "Ninguno todavía"),
+      Comprobar.puede() && Lista.fuente ? accion("canales-partidos", "Comprobar los canales de los partidos", "Los que no van dejan de salir en ellos un rato") : "",
     ]) : ""}
     ${ES_MOVIL ? grupo("Avisos", [
       Deportes.activo() ? accion("avisos", "De tus equipos", resumenAvisosEquipos()) : "",
@@ -201,6 +202,7 @@ const ACCIONES_AJUSTES = {
     async () => { await borrarPerfil(estado.perfil); await cerrarDialogo(); salirDelPerfil(); }),
   bajadas: t => confirmar(t, `Se borrarán de ${ESTE_APARATO} todas las pelis y capítulos descargados.`, "Borrar todo",
     () => { for (const k of Object.keys(bajadas())) Nativo.borrarDescarga(k); }),
+  "canales-partidos": () => NoSeVe.canales(),
   caidos: () => hechoEnAjustes(() => Caidos.olvidar(), "Se vuelve a mostrar todo"),
   teles: () => hechoEnAjustes(() => { Teles.ocultas = []; localStorage.setItem("teles_ocultas", "[]"); }, "Teles visibles otra vez"),
   perfil: () => elegirOtroPerfil(),

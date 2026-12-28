@@ -40,12 +40,19 @@ async function reproducir(clave, inicio = 0, canales = null) {
 }
 
 /**
- * Direcciones a probar para un canal. Android: primero las HLS (.m3u8), luego la original.
- * Ordenador (mpv) y iPhone (VLC): primero la original (.ts): es una sola conexión que se cierra al momento al salir,
- * mientras que con HLS el proveedor sigue contando la conexión un buen rato después de cerrar.
+ * Direcciones de un canal en tu cuenta: primero la de la lista (.ts), que es una sola conexión y se cierra al momento al salir; con HLS el
+ * proveedor sigue contándola un buen rato después de cerrar. La segunda es la misma en HLS, por si el proveedor no da la primera.
+ * Si él dice en qué formatos los da (Proveedor.estado), solo en esos. En un navegador, al revés: casi ninguno abre un .ts.
  */
-const urlsDe = (url, directo) => !directo ? Servidores.para(url)      // (pelis y capítulos: también en los otros servidores de la cuenta)
-  : EN_ESCRITORIO || EN_IPHONE ? [url, ...Catalogo.candidatosHLS(url).filter(u => u !== url)] : [...Catalogo.candidatosHLS(url), url];
+function urlsDe(url, directo) {
+  if (!directo) return Servidores.para(url);                    // (pelis y capítulos: también en los otros servidores de la cuenta)
+  const hls = Catalogo.candidatosHLS(url).filter(u => u !== url);
+  if (!EN_APP) return [...hls, url];
+  const f = url.includes("{U}") ? Proveedor._estado?.formatos || [] : [], esHls = extension(url) === "m3u8";
+  if (!hls.length || esHls) return [url];
+  if (f.length && !f.includes("ts") && f.includes("m3u8")) return [hls[0]];
+  return f.length && !f.includes("m3u8") ? [url] : [url, hls[0]];
+}
 
 /**
  * Los canales por los que se va con ▲ ▼: los que se dicen o, si solo se sabe el que se abre (desde su programación, un partido que da
@@ -73,23 +80,23 @@ function reproducirNativo(clave, inicio = 0, canales = null, ocupada = false) {
   const lista = d.directo ? canales.map(c => {
     const it = Catalogo.porClave.get(c);
     if (!it || !it.u) return null;
-    const { urls, gratis, libre } = Abierto.urlsCanal(c, it.u, ocupada);
+    const { urls, gratis, libre, gi } = Abierto.urlsCanal(c, it.u, ocupada);
     if (ocupada && !gratis && c !== clave) return null;
-    return { c, n: it.n, u: urls, a: textoAhora(c), g: gratis, l: !!libre, ...programaAhora(c) };
+    return { c, n: it.n, u: urls, gi, a: textoAhora(c), g: gratis, l: !!libre, ...programaAhora(c) };
   }).filter(Boolean) : [];
   if (canales) rep.canales = canales;
   rep.enviados = lista;                                         // lo que se le ha pasado al reproductor (ver alCanalReproductor)
   const bajada = enElAparato(clave);                            // del propio aparato: no gasta la cuenta (ni sale «en uso» en los demás)
-  const { urls, gratis, libre } = bajada ? { urls: [bajada], gratis: true, libre: true }
+  const { urls, gratis, libre, gi = -1 } = bajada ? { urls: [bajada], gratis: true, libre: true }
     : d.directo ? Abierto.urlsCanal(clave, d.url, ocupada) : { urls: urlsDe(d.url, false), gratis: Fuentes.aparte(clave), libre: Fuentes.aparte(clave) };
-  d.urls = urls; d.bajada = !!bajada;
+  d.urls = urls; d.bajada = !!bajada; d.gi = gi; d.libre = !!libre;
   if (bajada && d.siguiente && !navigator.onLine && !enElAparato(d.siguiente)) d.siguiente = null, d.sig = "";      // sin internet, el siguiente solo si también está bajado
   // Lo gratuito no ocupa la cuenta: no se apunta como «viendo» (no cuenta para la conexión)
   if (!gratis) Conexion.avisarViendo(d.sub && !d.directo ? `${d.titulo} · ${d.sub.split(", ")[0]}` : d.titulo);
   abrirEnLaApp({
     clave, titulo: d.titulo, sub: capituloCorto(d.sub || ""), directo: d.directo, gratis, libre: !!libre, subtitulos: d.subtitulos || [],
     sig: capituloCorto(d.sig || ""),             // el capítulo que viene, para la tarjeta del final
-    urls,
+    urls, gi,                                    // gi: cuál de ellas es la emisión gratuita (-1: ninguna)
     inicio, canales: lista, ahora: d.directo ? textoAhora(clave) : "",
     teles: ES_MOVIL ? Teles.lista : [],          // móvil: botón "mandar a la tele" en el reproductor
     ajustes: Ajustes.valores,                    // idioma de audio, subtítulos, minutos de directo
@@ -164,6 +171,17 @@ window.alGuardarSitio = (clave, pos, dur) => Perfil.guardarProgreso(clave, pos, 
 window.alSoltarConexion = soltada => {
   if (soltada && Conexion.viendoAqui) { rep.enPausa = Conexion.queAqui; Conexion.avisarViendo(""); }
   else if (!soltada && rep.enPausa) { Conexion.avisarViendo(rep.enPausa); rep.enPausa = ""; }
+};
+
+/** El reproductor avisa: en este canal ya hay imagen, por la dirección i. La próxima vez se abre directamente por ella, y en casa solo
+ *  sale «en uso» si de verdad gasta la cuenta (puede haber acabado en la emisión gratuita, o al revés). */
+window.alVerseCanal = (clave, i) => {
+  const c = (rep.enviados || []).find(x => x.c === clave), d = rep.datos?.clave === clave ? rep.datos : null;
+  const urls = d?.urls || c?.u, gi = d ? d.gi : c?.gi ?? -1, it = Catalogo.porClave.get(clave);
+  if (!urls || !it?.d || it.fu) return;
+  const via = Abierto.viaDe(urls, i, gi);
+  Funciona.seVe(clave, via);
+  Conexion.cambiarViendo(via === "g" ? "" : c?.n || it.n);
 };
 
 /** Android avisa al cerrar el vídeo: se guarda por dónde ibas, se apunta qué funcionó

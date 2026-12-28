@@ -587,8 +587,8 @@ def conexion(nav, srv):
     R.comprobar("«En uso: fuera de casa» si en casa nadie ve nada", "fuera de casa" in linea(), linea())
     a.js("Conexion.SOLTAR = 300000; Conexion.CONFIRMAR = 90000")
     # Un uso que nadie explica (el proveedor cuenta de más un momento) no sale enseguida: tiene que durar
-    a.js("Conexion.SOLTAR = 0; Conexion.sinExplicarDesde = 0; Conexion.refrescar()"); a.esperar(0.3)
-    R.comprobar("un uso sin explicar no sale «en uso» hasta que dura un rato", "Conexión libre" in linea(), linea())
+    a.js("Conexion.SOLTAR = 0; Conexion.tardanzas = [10]; Conexion.sinExplicarDesde = 0; Conexion.refrescar()"); a.esperar(0.3)
+    R.comprobar("un uso sin explicar no sale «en uso» hasta que dura un rato (ni «libre»: no se sabe)", linea() == "", linea())
     a.js("Conexion.sinExplicarDesde = Date.now() - 120000; Conexion.refrescar()"); a.esperar(0.3)
     R.comprobar("si sigue ahí, sí", "fuera de casa" in linea(), linea())
     a.js("Conexion.SOLTAR = 300000")

@@ -6,6 +6,7 @@
      NoSeVe.tras(clave, fallo)     lo que ha pasado, y mientras se lee se le pregunta al proveedor si la tiene en otro
                                    sitio (Proveedor.otraCopia): si es así, se corrige la lista y se abre sola
      NoSeVe.comprobar(clave)       «Comprobar por qué no se ve» (datos/comprobar.js), también desde Ajustes
+     NoSeVe.canales()              «Comprobar los canales de los partidos» (datos/funciona.js), solo desde Ajustes
    ============================================================================= */
 
 const NoSeVe = {
@@ -89,6 +90,34 @@ const NoSeVe = {
     en("[data-compartir]", () => Nativo.compartirTexto(texto));
     en("[data-qr]", () => this.enQr(texto));
   },
+  // --- Los canales de los partidos (Ajustes) ------------------------------------------------------
+  /** De uno en uno, solo cuando se pide: se abre la cuenta un momento por cada uno (datos/funciona.js). */
+  async canales(igual = false) {
+    if (reproductorAbierto()) return;
+    let vivo = true;
+    const marco = (html, botones) => { abrirDialogo(`<h3>Canales de los partidos</h3>${html}<div class="dlg-botones nv-botones">${botones}</div>`, dlg => { dlg.querySelector("[data-no]").onclick = () => cerrarDialogo(); }, "[data-si], [data-no]", "nv-dialogo");
+      const capa = $(".dialogo-capa"); capa.alCerrar = () => { vivo = false; }; return capa.querySelector(".dialogo"); };
+    let dlg = marco(`<p class="nv-estado"><i class="girando"></i><span>Mirando si tu cuenta está libre…</span></p>`, `<button class="boton" data-no>Cerrar</button>`);
+    const ocupada = igual ? "" : await Comprobar.ocupada();
+    if (!vivo || !document.contains(dlg)) return;
+    if (ocupada) {
+      dlg = marco(`<p>Ahora no se puede: ${esc(ocupada)}. Se cortaría lo que se está viendo.</p>`, `<button class="boton" data-si>Probar igualmente</button><button class="boton primario" data-no>Cerrar</button>`);
+      dlg.querySelector("[data-si]").onclick = () => this.canales(true);
+      return;
+    }
+    dlg = marco(`<p>Se abre un momento cada canal que da un partido en las próximas horas. Mientras dura, los demás aparatos verán tu cuenta en uso.</p><div class="nv-barra"><i></i></div><p class="nv-estado" role="status"><i class="girando"></i><span></span></p><ul class="nv-filas" tabindex="0"></ul>`, `<button class="boton" data-no>Parar</button>`);
+    const linea = dlg.querySelector(".nv-estado span"), lista = dlg.querySelector(".nv-filas");
+    const filas = await Funciona.comprobar(({ hechos, total, i, fila }) => {
+      dlg.querySelector(".nv-barra i").style.transform = `scaleX(${hechos / total})`;
+      if (i) linea.textContent = `${hechos + 1} de ${total}: ${i.n}`;
+      if (fila) lista.insertAdjacentHTML("afterbegin", `<li class="${fila.va ? "si" : "no"}"><b>${icono(fila.va ? "visto" : "cerrar")}${esc(fila.i.n)}</b><span>${fila.va ? "Funciona" : Comprobar.COMO[fila.como].replace("verla", "verlo")}${fila.http >= 300 ? ` (${fila.http})` : ""}</span></li>`);
+    }, () => vivo && document.contains(dlg));
+    if (!vivo || !document.contains(dlg)) return;
+    const mal = filas.filter(f => !f.va).length;
+    dlg.querySelector(".nv-estado").innerHTML = !filas.length ? "Ahora no hay partidos en tus canales de pago ni en los de tu lista." : !mal ? "Van todos." : `No van ${mal} de ${filas.length}. ${mal === filas.length ? "Puede ser cosa de tu proveedor: prueba más tarde." : "No saldrán en los partidos durante un rato."}`;
+    dlg.querySelector("[data-no]").textContent = "Cerrar";
+  },
+
   /** Tele: no hay con quién compartir; un QR con el texto dentro, que lee la cámara de cualquier móvil. */
   async enQr(texto) {
     abrirDialogo(`<h3>Pasar el informe al móvil</h3><p>Apunta con la cámara del móvil: sale el texto, para copiarlo o mandarlo.</p><div class="nv-qr"></div><div class="dlg-botones"><button class="boton primario" data-no>Cerrar</button></div>`, dlg => { dlg.querySelector("[data-no]").onclick = () => cerrarDialogo(); }, "[data-no]");

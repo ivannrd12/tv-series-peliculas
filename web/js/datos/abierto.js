@@ -79,19 +79,24 @@ const Abierto = {
   },
 
   /**
-   * Direcciones para abrir un canal en directo, contando con la emisión gratuita.
+   * Direcciones para abrir un canal en directo, contando con la emisión gratuita y con por dónde se vio la última vez (Funciona).
+   * Casi siempre va solo una: la primera es la que ha funcionado; las demás, por si ese día no va.
    * ocupada: la cuenta está en uso en otro aparato.
-   * Devuelve { urls, gratis } (gratis: se abre primero la emisión gratuita).
+   * Devuelve { urls, gratis, gi } (gratis: se abre primero la emisión gratuita; gi: cuál de ellas es, o -1).
    */
   urlsCanal(clave, url, ocupada) {
     const it = Catalogo.porClave.get(clave);
-    if (it?.fu) return { urls: [...urlsDe(url, true), ...(it.alt || [])], gratis: true, libre: it.fu !== "gratis" };   // no gasta tu cuenta
-    const libre = this.urlDe(clave), cuenta = urlsDe(url, true);
-    if (!libre) return { urls: cuenta, gratis: false };
-    if (Ajustes.valores.abierto === "siempre") return { urls: [libre, ...cuenta], gratis: true };
-    if (ocupada) return { urls: [libre], gratis: true };   // con la cuenta ocupada, no tocarla
-    return { urls: EN_IPHONE || EN_ESCRITORIO ? [...cuenta, libre] : cuenta, gratis: false };       // (si el de la cuenta no va, el gratuito)
+    if (it?.fu) return { urls: [...urlsDe(url, true), ...(it.alt || [])], gratis: true, libre: it.fu !== "gratis", gi: -1 };   // no gasta tu cuenta
+    const libre = this.urlDe(clave), via = Funciona.via(clave);
+    let cuenta = urlsDe(url, true);
+    if (via === "h") cuenta = [...cuenta.filter(u => extension(u) === "m3u8"), ...cuenta.filter(u => extension(u) !== "m3u8")];
+    if (!libre) return { urls: cuenta, gratis: false, gi: -1 };
+    if (ocupada) return { urls: [libre], gratis: true, gi: 0 };   // con la cuenta ocupada, no tocarla
+    if (Ajustes.valores.abierto === "siempre" || via === "g") return { urls: [libre, ...cuenta], gratis: true, gi: 0 };
+    return { urls: [...cuenta, libre], gratis: false, gi: cuenta.length };       // (si el de la cuenta no va, el gratuito)
   },
+  /** De qué clase es la dirección por la que se ha visto (ver Funciona): "g" la gratuita, "h" HLS, "o" la de la lista. */
+  viaDe: (urls, i, gi) => i === gi ? "g" : extension(urls[i] || "") === "m3u8" ? "h" : "o",
 
   cuantos() { return this.canales ? Object.keys(this.canales).length : 0; },
 };

@@ -38,7 +38,7 @@ class Caja(http.server.BaseHTTPRequestHandler):
             return
         self.cabeceras(200)
         if self.path.startswith("/viendo"):
-            l = [dict(v, **({"partido": partidos[a]} if a in partidos else {})) for a, v in viendo.items()]
+            l = [dict(v, edad=int((time.time() - v["t"]) * 1000), **({"partido": partidos[a]} if a in partidos else {})) for a, v in viendo.items()]
             l += [{"aparato": a, "que": "", "partido": p} for a, p in partidos.items() if a not in viendo]
             ahora = time.time()
             l += [{"aparato": a, "que": "", "hace": int((ahora - t) * 1000)} for a, t in soltados.items()
@@ -51,7 +51,7 @@ class Caja(http.server.BaseHTTPRequestHandler):
         cuerpo = json.loads(self.rfile.read(int(self.headers["content-length"])))
         if self.path.startswith("/viendo"):
             if cuerpo.get("que"):
-                viendo[cuerpo["aparato"]] = {"aparato": cuerpo["aparato"], "que": cuerpo["que"], "latido": bool(cuerpo.get("latido"))}
+                viendo[cuerpo["aparato"]] = {"aparato": cuerpo["aparato"], "que": cuerpo["que"], "latido": bool(cuerpo.get("latido")), "t": time.time()}
                 soltados.pop(cuerpo["aparato"], None)
             elif viendo.pop(cuerpo.get("aparato"), None):
                 soltados[cuerpo["aparato"]] = time.time()

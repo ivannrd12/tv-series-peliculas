@@ -3,8 +3,10 @@
      · se anuncia en la Wi‑Fi (_tvsp._tcp, con rol=pc) para que los móviles lo vean;
      · el móvil puede usarlo de mando (/mando), mandarle un vídeo (/ver) o su lista (/lista);
      · página para mandarle la lista desde el navegador de cualquier móvil (/).
-   No hace de "punto de encuentro" (sincronizar perfiles, conexión en uso…): eso sigue
-   siendo cosa de la caja de la tele, para que haya uno solo en casa.
+     · los demás aparatos le dicen qué se ve en cada uno (/viendo), como a la tele: así se sabe si la cuenta
+       está en uso, y cuándo deja de estarlo, también con la tele apagada (viendo.js).
+   No hace de "punto de encuentro" para sincronizar los perfiles: eso sigue siendo cosa de la caja de la
+   tele, para que haya uno solo en casa.
    También busca las teles de casa (Nativo.buscarTeles) para mandarles vídeos y sincronizar.
    ============================================================================= */
 const http = require("http");
@@ -16,6 +18,7 @@ const web = require("./web");
 const registro = require("./registro");
 const red = require("./red");
 const dlna = require("./dlna");
+const viendo = require("./viendo");
 
 const PUERTO = 8738;
 let servidor = null, bonjour = null, puerto = PUERTO;
@@ -103,6 +106,13 @@ async function atender(pet, res) {
   if (pet.headers.origin) res.origen = pet.headers.origin;
   try {
     if (pet.method === "OPTIONS") return responder(res, 204, "");
+    if (ruta === "/viendo") {
+      if (pet.method !== "POST") return responder(res, 200, JSON.stringify(viendo.lista()));
+      const d = JSON.parse(await leerCuerpo(pet, 100_000));
+      viendo.poner(d.aparato, d.que, !!d.latido);
+      if ("partido" in d) viendo.partido(d.aparato, +d.partido || 0);
+      return responder(res, 200, '{"ok":true}');
+    }
     if (ruta === "/hola") return responder(res, 200, JSON.stringify({ nombre: nombre(), rol: "pc" }));
     if (pet.method === "GET" && (ruta === "/" || ruta.startsWith("/subir"))) return responder(res, 200, PAGINA_SUBIR.replace("__NOMBRE__", nombre().replace(/</g, "")), "text/html");
     if (pet.method === "POST" && ruta === "/mando") {
