@@ -103,7 +103,7 @@ def agenda_mismos_equipos(nav, srv):
 def almacen_lleno(nav, srv):
     print("Con el almacén de la app lleno, los ajustes y lo demás se siguen guardando")
     a = preparado(nav, escritorio=True); a.js = lambda c, *x: a.pag.evaluate(c, *x)
-    a.js("""() => { localStorage.setItem('dep:temp:acb', '{"t":1,"datos":{"eq":[],"p":[]}}');
+    a.js("""() => { localStorage.setItem('dep:temp:acb', '{"t":' + Date.now() + ',"datos":{"eq":[],"p":[]}}');
       for (let largo = 200000, n = 0; largo >= 1; largo = Math.floor(largo / 4)) try { for (;; n++) localStorage.setItem('dep:todo:' + n, 'x'.repeat(largo)); } catch (e) { /* lleno */ } }""")
     r = a.js("""() => { const mal = [], ver = (n, f) => { try { if (!f()) mal.push(n); } catch (e) { mal.push(n + ': ' + e.name); } };
       ver('un ajuste', () => { Ajustes.poner('ocultarCaidos', true); return JSON.parse(localStorage.getItem('ajustes')).ocultarCaidos; });
