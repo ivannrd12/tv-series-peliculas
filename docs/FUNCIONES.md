@@ -152,7 +152,7 @@ Todo junto en **Lo mío → Guardado**. 📱 💻
 | Ver directos, pelis y series, guía, deportes | ✓ | ✓ | ✓ | ✓ |
 | Pausa y retroceso del directo | ✓ | ✓ | ✓ | ✓ (en memoria: como mucho un cuarto de la del equipo) |
 | Datos del partido mientras lo ves | ✓ | ✓ | ✓ | ✓ |
-| Actualizar desde la app | ✓ | — (por cable, o con AltStore) | ✓ | ✓ |
+| Actualizar desde la app | ✓ | la interfaz, sí; el resto, por cable o con AltStore | ✓ | ✓ |
 | Tus vídeos (una carpeta) | ✓ | ✓ | — | ✓ |
 | Grabar lo que se está emitiendo | ✓ | ✓ | — (para no llenarla) | ✓ |
 | Grabar a una hora | ✓ | con la app abierta, o tocando el aviso | — | ✓ |
