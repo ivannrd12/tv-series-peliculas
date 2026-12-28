@@ -76,6 +76,7 @@ def partidos_con_canal(nav, srv):
     R.comprobar("si se ha visto que ese canal no va, el partido no se ofrece ahí", a.js("!partidosDeHoy().some(p => p.canales.some(c => c.c === __dep[0]))"))
     R.comprobar("en los canales sí sigue (por si vuelve)", a.js("canalesGuia('Deportes', '').some(c => c.c === __dep[0])"))
     a.js("Funciona.bien(__dep[0]); deUnaVez.hecho.clear()"); R.comprobar("y al ver que va, vuelve", a.js("partidosDeHoy().some(p => p.canales.some(c => c.c === __dep[0]))"))
+    a.js("Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => true })")       # (donde se prueba puede no haber red: sin ella no se le echa la culpa al canal)
     a.js("reproducirNativo(__dep[0])"); a.esperar(.3); a.js("alSalirDelReproductor(__dep[0], 0, 0, false, { bien: [], fallos: [__dep[0]], va: -1 })"); a.esperar(.6)
     R.comprobar("abrirlo y que no se vea también lo quita del partido", a.js("Funciona.caido(__dep[0])"))
     # Mirar los canales no puede quitarle la conexión a nadie
