@@ -82,7 +82,7 @@ final class Reproductor: UIViewController, VLCMediaPlayerDelegate, UIGestureReco
     private static let cierres = DispatchQueue(label: "vlc.cierres", qos: .userInitiated, attributes: .concurrent), cerrando = DispatchGroup()
 
     private(set) var e: Estado
-    private var vlc: VLCMediaPlayer?, lienzo: UIView?, medio: Intermediario?, av: MotorAV?
+    private var vlc: VLCMediaPlayer?, lienzo: UIView?, congelada: UIView?, medio: Intermediario?, av: MotorAV?
     /// El canal que se está descargando (Directo.swift), por qué byte se ha abierto en VLC y a qué hora llegó.
     private(set) var directo: Directo?
     private var abiertoEn = 0, abiertoHora = 0.0, moviendo: DispatchWorkItem?, haciaAtras: Double?, sinAV = Set<String>()
@@ -177,13 +177,21 @@ final class Reproductor: UIViewController, VLCMediaPlayerDelegate, UIGestureReco
         if let luego { Self.cerrando.notify(queue: .main, execute: luego) }
     }
 
-    private func quitarVLC() {
+    /// congelando: se va a abrir otra vez lo mismo. Mientras, se queda la última imagen en vez de la pantalla en negro.
+    private func quitarVLC(congelando: Bool = false) {
+        if !congelando { descongelar() }
         guard let viejo = vlc else { return }
         let tela = lienzo, t = porVLC
+        if congelando, congelada == nil, e.visto != nil || e.reconectando, let tela, let foto = tela.snapshotView(afterScreenUpdates: false) {
+            foto.frame = tela.frame; foto.autoresizingMask = [.flexibleWidth, .flexibleHeight]; foto.isUserInteractionEnabled = false
+            view.insertSubview(foto, aboveSubview: tela); congelada = foto
+        }
         vlc = nil; lienzo = nil; porVLC = nil; viejo.delegate = nil
         t?.cerrando(true)
         Self.parar(viejo, tela, t == nil ? 1.5 : 3) { t?.cerrada() }
     }
+
+    private func descongelar() { congelada?.removeFromSuperview(); congelada = nil }
 
     /// Una cosa más que esperar antes de abrir otro vídeo. Devuelve a qué llamar cuando acabe (si en «tope» segundos no ha acabado, se sigue sin ella)
     private static func esperarA(_ que: String, _ tope: TimeInterval) -> () -> Void {
@@ -291,7 +299,7 @@ final class Reproductor: UIViewController, VLCMediaPlayerDelegate, UIGestureReco
     private func seguirTrasElCorte(_ d: Directo) {
         let mio = pedido
         controles.esperando(corte.map(Self.texto) ?? "")
-        quitarVLC()
+        quitarVLC(congelando: true)
         d.siguienteCorte(abiertoEn) { [weak self, weak d] b in
             guard let self, let d, self.pedido == mio, self.directo === d, !self.saliendo else { return }
             d.direccion(byte: b) { v, t in self.abrirOtraVez(d, mio, v, t) }
@@ -385,6 +393,7 @@ final class Reproductor: UIViewController, VLCMediaPlayerDelegate, UIGestureReco
 
     /// Ya hay imagen.
     private func empiezaAVerse(_ p: VLCMediaPlayer?) {
+        descongelar()
         e.visto = Date(); e.bien.insert(e.clave); e.fallos.remove(e.clave); e.va = e.intento; e.inicio = 0; e.repetidas = 0; e.vuelta = 0; e.respuesta = nil
         porVLC?.dicho("", e.urls[e.intento])
         if e.directo { Web.llamar("alVerseCanal", e.clave, e.intento) }          // la próxima vez se abre directamente por aquí
@@ -486,7 +495,7 @@ final class Reproductor: UIViewController, VLCMediaPlayerDelegate, UIGestureReco
         e.visto = nil; e.reconectando = true
         controles.esperando(conducto != nil ? "" : "El servidor ha cortado. Reconectando…")
         guard let c = conducto else { soltar(); return despues(t) { [weak self] in self?.cargar() } }
-        quitarVLC()
+        quitarVLC(congelando: true)
         let mio = pedido, atras = max(2.5, e.atras)
         cuandoSePueda(mio) { [weak self] in
             guard let self, self.conducto === c else { return }
@@ -595,7 +604,7 @@ final class Reproductor: UIViewController, VLCMediaPlayerDelegate, UIGestureReco
             self.pedido += 1
             let este = self.pedido
             self.acabado = true
-            self.quitarVLC()
+            self.quitarVLC(congelando: true)
             Self.cerrando.notify(queue: .main) {
                 guard self.directo === d, self.pedido == este, !self.saliendo, !self.enSegundoPlano else { return }
                 d.direccion(atras: max(2.5, s)) { v, t in
