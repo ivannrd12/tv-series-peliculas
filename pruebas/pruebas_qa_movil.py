@@ -58,7 +58,10 @@ def zonas_de_toque(nav, srv):
     a.ir("#/s/TV", 1.0); mirar("Directo", "#sub button", "[data-f]")
     a.ir("#/s/Películas", 1.0); mirar("Películas", "#sub button", "[data-f]")
     serie = a.js("Catalogo.items.find(i => i.t === 'Series').c"); a.ir("#/ficha/" + serie, 1.0); a.js("document.querySelector('#temp')?.scrollIntoView({ block: 'center' })"); a.esperar(0.3); mirar("Serie", "#temp")
-    a.js("Avisos.anadirRegla('Pasapalabra', 'todo')"); a.ir("#/avisos", 1.0); a.js("document.querySelector('.quitar').scrollIntoView({ block: 'center' })"); a.esperar(0.3); mirar("Avisos", ".quitar", ".av-equipo", ".aviso-form .chip, .chip[data-d]")
+    a.js("Avisos.anadirRegla('Pasapalabra', 'todo')"); a.ir("#/avisos/programas", 1.0); a.js("document.querySelector('.quitar').scrollIntoView({ block: 'center' })"); a.esperar(0.3); mirar("Avisos de programas", ".quitar", ".aviso-form .chip, .chip[data-d]")
+    a.js("Deportes.alternarFavorito({ id: 529, n: 'Barcelona', dep: 'soccer' })"); a.ir("#/avisos", 1.0); mirar("Avisos de equipos", ".av-equipo", ".aj-fila")
+    for abre, sel in (("elegirIdioma()", ".gu-idioma"), ("elegirGeneros()", ".gu-genero"), ("elegirDeportes()", ".gu-deportes .aj-fila"), ("elegirAvatar(Perfil.ficha, () => {})", ".av-op")):
+        a.js(abre); a.esperar(0.5); mirar(abre, sel); a.js("cerrarDialogo()"); a.esperar(0.5)
     a.ir("#/s/Deportes", 1.0); a.js("elegirEquiposFavoritos()"); a.esperar(0.6); mirar("Añadir equipo", ".dialogo .chip")
     R.sin_errores(a, "zonas de toque"); a.cerrar()
 
