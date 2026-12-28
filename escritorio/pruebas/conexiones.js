@@ -6,7 +6,7 @@ module.exports = async (base, nativo) => {
   const pide = async x => (await fetch(base + x)).json(), canal = (n, x = "ts") => `${base}/live/ivan/secreta/${n}.${x}`, peli = (n, x) => `${base}/movie/ivan/secreta/${n}.${x}`;
   const abrir = d => { nativo.llamar("reproducir", [JSON.stringify({ canales: [], gi: -1, ajustes: { pantallaCompleta: false }, ...d })]); return Date.now(); };
   const hasta = async (f, s) => { const t = Date.now(); while (Date.now() - t < s * 1000) { const e = rep.estadoActual(); if (e && f(e)) return Date.now() - t; await espera(30); } return 0; };
-  const cerrar = async () => { rep._pulsar("q"); await espera(450); const i = await pide("/informe"); for (let k = 0; k < 60 && rep.estadoActual(); k++) await espera(50); return i; };
+  const cerrar = async (ya = false) => { if (ya) rep._salir(); else rep._pulsar("q"); await espera(450); const i = await pide("/informe"); for (let k = 0; k < 60 && rep.estadoActual(); k++) await espera(50); return i; };
   /** Una prueba: abre, espera a que se vea, hace «mientras» y cierra. lim: { abiertas, negadas, ms (lo que tarda en verse) } */
   const caso = async (nombre, d, lim, { mientras = async () => {}, ver = 4, suelta = 1, seVe = true, limpio = true } = {}) => {
     if (limpio) turno._olvidar();
@@ -47,9 +47,10 @@ module.exports = async (base, nativo) => {
   const t = abrir({ clave: "otro", titulo: "otro", directo: true, urls: [canal(1002)], soltado: Date.now() }), ms = await hasta(e => e.vistoDesde > 0 && e.clave === "otro", 15), io = await cerrar();
   r["conexiones: otro aparato acaba de cerrar"] = !!ms && io.negadas <= 5 && io.max <= 1 && io.vivas === 0; tabla.push(`${r["conexiones: otro aparato acaba de cerrar"] ? "✓" : "✗"} otro aparato acaba de cerrar (4 s): se ve en ${Date.now() - t > 0 ? ms : 0} ms, negadas ${io.negadas}`);
   // Se cierra antes de que conteste: tampoco queda nada
-  await fetch(`${base}/cero`); abrir({ clave: "x", titulo: "x", directo: true, urls: [canal(1005)] }); await espera(700); await cerrar();
-  await fetch(`${base}/cero`); abrir({ clave: "y", titulo: "y", urls: [peli(2003, "mkv")] }); await espera(60); const iy = await cerrar(); await espera(300); const iz = await pide("/informe");
+  await fetch(`${base}/cero`); abrir({ clave: "x", titulo: "x", directo: true, urls: [canal(1005)] }); await espera(700); await cerrar(true);
+  await fetch(`${base}/cero`); abrir({ clave: "y", titulo: "y", urls: [peli(2003, "mkv")] }); await espera(60); const iy = await cerrar(true); await espera(300); const iz = await pide("/informe");
   r["conexiones: cerrar mientras abre"] = iy.vivas === 0 && iz.vivas === 0 && iz.abiertas <= 1;
+  if (!r["conexiones: cerrar mientras abre"]) tabla.push("✗ cerrar mientras abre", ...iz.sucesos.map(x => "      " + x), ...registro.texto().split("\n").slice(-6).map(x => "      | " + x), "      " + JSON.stringify([iy.vivas, iz.vivas, iz.abiertas]));
   console.log("TABLA\n" + tabla.join("\n") + "\nFIN TABLA");
   return r;
 };

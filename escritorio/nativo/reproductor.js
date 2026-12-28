@@ -431,7 +431,7 @@ function irACanal(i) {
   if (i !== e.actual) e.previo = e.actual;
   mpv("stop"); soltarFuente(e);
   const c = e.canales[i];
-  Object.assign(e, { actual: i, clave: c.c, titulo: c.n, urls: c.u, intento: 0, gratis: !!c.g, libre: !!c.l, gi: c.gi ?? -1, va: -1, cortes: 0, vistoDesde: 0, recibe: [], necesita: 0, ...DE_CERO() });
+  Object.assign(e, { actual: i, clave: c.c, titulo: c.n, urls: c.u, intento: 0, pos: 0, gratis: !!c.g, libre: !!c.l, gi: c.gi ?? -1, va: -1, cortes: 0, vistoDesde: 0, recibe: [], necesita: 0, ...DE_CERO() });
   quitarPanel();
   usaLaCuenta();
   // Como en la tele: el nombre sale al momento, pero no se conecta hasta dejar de pulsar (si no, al pasar
@@ -665,4 +665,4 @@ function orden(o) {
 }
 
 module.exports = { configurar, abrir, abierto, panelPartido, avisoPartido, cerrar, orden, rutaMpv, estadoActual: () => estado, usaLaCuenta: () => !!estado && conLaCuenta(estado), lineasAss,
-  _pulsar: tecla => mpv("keypress", tecla), _mpv: mpv, panelVisible: () => !!panel, panelActual: () => panel };
+  _pulsar: tecla => mpv("keypress", tecla), _mpv: mpv, _salir: salir, panelVisible: () => !!panel, panelActual: () => panel };
