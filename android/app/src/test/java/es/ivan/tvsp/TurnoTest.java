@@ -48,6 +48,13 @@ public class TurnoTest {
         t.cerrando(true); t.cerrada(); t.paso(() -> true); t.dicho(Turno.RECHAZADA, "el que no da nunca"); Thread.sleep(300);
         t.paso(() -> true); t.dicho("", "otro"); assertEquals("que otro sí se dé no dice cuánto tarda en soltar", 0, t.tarda());
     }
+    /** Se cierra la tele y se abre aquí: que el proveedor tarde en soltar la de la tele no enseña nada de las nuestras. */
+    @Test public void loDeOtroAparatoTampoco() throws Exception {
+        Turno t = new Turno();
+        t.cerrando(true); t.cerrada(); Thread.sleep(200); long tele = Turno.ya();
+        t.paso(() -> true); t.dicho(Turno.RECHAZADA, "a"); assertEquals(Turno.Que.REPETIR, t.siguiente(Turno.RECHAZADA, 0, 0, true, tele).que);
+        Thread.sleep(300); t.paso(() -> true); t.dicho("", "a"); assertEquals(0, t.tarda());
+    }
     @Test public void noSeAbreHastaQueLoAnteriorEstaCerrado() throws Exception {
         Turno t = new Turno(); t.cerrando(true);
         new Thread(() -> { try { Thread.sleep(300); } catch (InterruptedException e) { } t.cerrada(); }).start();

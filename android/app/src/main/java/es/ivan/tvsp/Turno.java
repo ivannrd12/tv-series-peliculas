@@ -36,7 +36,7 @@ final class Turno {
 
     private int cerrandose, noes, noesTrasCierre, confirmado, faltan;
     private final ArrayDeque<Long> aperturas = new ArrayDeque<>();
-    private long ultimoNo, ultimoCierre, tarda;
+    private long ultimoNo, primerNo, ultimoCierre, tarda;
     private Object noDe;
     private boolean sabido;                                          // (lo que tarda en soltar)
 
@@ -76,9 +76,10 @@ final class Turno {
     }
     /** Lo que ha contestado al pedirle «de» ("" = ha dado el vídeo): con esto se sabe si hay que frenar, y cuánto tarda en soltar. */
     synchronized void dicho(String causa, String de) {
-        if (RECHAZADA.equals(causa)) { noes++; noesTrasCierre++; ultimoNo = ya(); noDe = de; return; }
+        if (RECHAZADA.equals(causa)) { if (noesTrasCierre == 0) primerNo = ya(); noes++; noesTrasCierre++; ultimoNo = ya(); noDe = de; return; }
         if (!causa.isEmpty()) return;
-        boolean eraEso = noesTrasCierre > 0 && de.equals(noDe) && ya() - ultimoNo < 6000;          // dijo que no a esto mismo y un momento después que sí: aún contaba lo de antes
+        // Dijo que no a esto mismo, nada más cerrar nosotros lo anterior, y un momento después que sí: aún lo contaba. (Si no fue nada más cerrar, pudo ser por otro aparato.)
+        boolean eraEso = de.equals(noDe) && ya() - ultimoNo < 6000 && primerNo - ultimoCierre < 5000;
         long hace = (aperturas.isEmpty() ? 0 : aperturas.peekLast()) - ultimoCierre;          // lo que ha pasado entre el cierre y la apertura buena
         if (noesTrasCierre > 0) {
             if (eraEso && hace > 0 && hace < 20_000) {
@@ -106,6 +107,7 @@ final class Turno {
      * otra: ¿queda otra dirección donde probar?; soltado: cuándo se cerró lo último en otro aparato de casa.
      */
     synchronized Paso siguiente(String causa, int repetidas, int vuelta, boolean otra, long soltado) {
+        if (soltado > ultimoCierre) noDe = null;                     // el «no» es por lo de otro aparato: no dice lo que tarda en soltar lo nuestro
         if (RECHAZADA.equals(causa) && repetidas < NO.length && ya() - Math.max(ultimoCierre, soltado) < paciencia(repetidas, otra)) return new Paso(Que.REPETIR, NO[repetidas]);
         if (otra) return new Paso(Que.OTRA, 0);
         if ((SERVIDOR.equals(causa) || RED.equals(causa)) && vuelta < 1) return new Paso(Que.VUELTA, 3000);

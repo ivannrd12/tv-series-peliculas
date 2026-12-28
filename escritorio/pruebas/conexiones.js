@@ -46,6 +46,7 @@ module.exports = async (base, nativo) => {
   await fetch(`${base}/cero?suelta=4`); turno._olvidar(); const c = new AbortController(); await fetch(canal(1001), { signal: c.signal }); await espera(300); c.abort(); await espera(100);
   const t = abrir({ clave: "otro", titulo: "otro", directo: true, urls: [canal(1002)], soltado: Date.now() }), ms = await hasta(e => e.vistoDesde > 0 && e.clave === "otro", 15), io = await cerrar();
   r["conexiones: otro aparato acaba de cerrar"] = !!ms && io.negadas <= 5 && io.max <= 1 && io.vivas === 0; tabla.push(`${r["conexiones: otro aparato acaba de cerrar"] ? "✓" : "✗"} otro aparato acaba de cerrar (4 s): se ve en ${Date.now() - t > 0 ? ms : 0} ms, negadas ${io.negadas}`);
+  r["conexiones: lo que tarda otro aparato no cuenta como nuestro"] = turno.mia.tarda < 1000;
   // Se cierra antes de que conteste: tampoco queda nada
   await fetch(`${base}/cero`); abrir({ clave: "x", titulo: "x", directo: true, urls: [canal(1005)] }); await espera(700); await cerrar(true);
   await fetch(`${base}/cero`); abrir({ clave: "y", titulo: "y", urls: [peli(2003, "mkv")] }); await espera(60); const iy = await cerrar(true); await espera(300); const iz = await pide("/informe");

@@ -24,7 +24,7 @@ const espera = ms => new Promise(ok => setTimeout(ok, ms));
 
 /** El turno de una cuenta. (La de tu lista es "mia"; una lista o un servidor aparte tienen el suyo.) */
 class Turno {
-  cerrandose = new Set(); aperturas = []; noes = 0; ultimoNo = 0; ultimoCierre = 0; tarda = 0; sabido = false; noesTrasCierre = 0; noDe = null; confirmado = 0; faltan = 0;
+  cerrandose = new Set(); aperturas = []; noes = 0; ultimoNo = 0; ultimoCierre = 0; tarda = 0; sabido = false; noesTrasCierre = 0; noDe = null; primerNo = 0; confirmado = 0; faltan = 0;
 
   /** Una conexión que se está cerrando (promesa). Lo siguiente espera por ella, como mucho 3 segundos. conDatos: ¿había llegado a dar vídeo? */
   cerrando(p, conDatos = true) {
@@ -52,9 +52,10 @@ class Turno {
   }
   /** Lo que ha contestado al pedirle «de» ("" = ha dado el vídeo): con esto se sabe si hay que frenar, y cuánto tarda en soltar. */
   dicho(causa, de) {
-    if (causa === "rechazada") { this.noes++; this.noesTrasCierre++; this.ultimoNo = Date.now(); this.noDe = de; return; }
+    if (causa === "rechazada") { if (!this.noesTrasCierre) this.primerNo = Date.now(); this.noes++; this.noesTrasCierre++; this.ultimoNo = Date.now(); this.noDe = de; return; }
     if (causa) return;
-    const eraEso = this.noesTrasCierre && this.noDe === de && Date.now() - this.ultimoNo < 6000;          // dijo que no a esto mismo y un momento después que sí: aún contaba lo de antes
+    // Dijo que no a esto mismo, nada más cerrar nosotros lo anterior, y un momento después que sí: aún lo contaba. (Si no fue nada más cerrar, pudo ser por otro aparato.)
+    const eraEso = this.noDe === de && Date.now() - this.ultimoNo < 6000 && this.primerNo - this.ultimoCierre < 5000;
     const hace = (this.aperturas.at(-1) || 0) - this.ultimoCierre;         // lo que ha pasado entre el cierre y la apertura buena
     if (this.noesTrasCierre) {
       if (eraEso && hace > 0 && hace < 20_000) {
@@ -80,6 +81,7 @@ class Turno {
    * → { que: "repetir" | "otra" | "vuelta" | "dejar", ms }
    */
   siguiente({ causa, repetidas = 0, vuelta = 0, otra = false, soltado = 0 }, ya = Date.now()) {
+    if (soltado > this.ultimoCierre) this.noDe = null;                    // el «no» es por lo de otro aparato: no dice lo que tarda en soltar lo nuestro
     if (causa === "rechazada" && repetidas < NO.length && ya - Math.max(this.ultimoCierre, soltado) < this.paciencia(repetidas, otra)) return { que: "repetir", ms: PRUEBA ? 200 : NO[repetidas] };
     if (otra) return { que: "otra", ms: 0 };
     if ((causa === "servidor" || causa === "red") && vuelta < 1) return { que: "vuelta", ms: PRUEBA ? 300 : 3000 };
@@ -94,4 +96,4 @@ const trasCorte = n => n < CORTES.length ? (PRUEBA ? Math.min(CORTES[n], 300) : 
 const cuentas = new Map();
 const de = (clave = "mia") => { if (!cuentas.has(clave)) cuentas.set(clave, new Turno()); return cuentas.get(clave); };
 
-module.exports = { de, mia: de(), Turno, trasNo, trasCorte, espera, _olvidar: () => { for (const t of cuentas.values()) Object.assign(t, { aperturas: [], noes: 0, ultimoNo: 0, ultimoCierre: 0, tarda: 0, sabido: false, noesTrasCierre: 0, noDe: null, confirmado: 0, faltan: 0 }); } };
+module.exports = { de, mia: de(), Turno, trasNo, trasCorte, espera, _olvidar: () => { for (const t of cuentas.values()) Object.assign(t, { aperturas: [], noes: 0, ultimoNo: 0, ultimoCierre: 0, tarda: 0, sabido: false, noesTrasCierre: 0, noDe: null, primerNo: 0, confirmado: 0, faltan: 0 }); } };

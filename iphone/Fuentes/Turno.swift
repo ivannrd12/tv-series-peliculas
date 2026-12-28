@@ -32,7 +32,7 @@ final class Turno {
     static let mia = de("mia")
 
     private let llave = NSLock()
-    private var cerrandose = 0, noes = 0, noesTrasCierre = 0, aperturas: [Date] = [], ultimoNo = Date.distantPast, ultimoCierre = Date.distantPast, _tarda = 0.0, sabido = false, noDe = "", confirmado = 0, faltan = 0
+    private var cerrandose = 0, noes = 0, noesTrasCierre = 0, aperturas: [Date] = [], ultimoNo = Date.distantPast, primerNo = Date.distantPast, ultimoCierre = Date.distantPast, _tarda = 0.0, sabido = false, noDe = "", confirmado = 0, faltan = 0
     private func con<T>(_ f: () -> T) -> T { llave.lock(); defer { llave.unlock() }; return f() }
     var tarda: TimeInterval { con { _tarda } }
 
@@ -81,9 +81,10 @@ final class Turno {
     /// Lo que ha contestado al pedirle «de» ("" = ha dado el vídeo): con esto se sabe si hay que frenar, y cuánto tarda en soltar.
     func dicho(_ causa: String, _ de: String) {
         con {
-            if causa == "rechazada" { noes += 1; noesTrasCierre += 1; ultimoNo = Date(); noDe = de; return }
+            if causa == "rechazada" { if noesTrasCierre == 0 { primerNo = Date() }; noes += 1; noesTrasCierre += 1; ultimoNo = Date(); noDe = de; return }
             guard causa.isEmpty else { return }
-            let eraEso = noDe == de && Date().timeIntervalSince(ultimoNo) < 6          // dijo que no a esto mismo y un momento después que sí: aún contaba lo de antes
+            // Dijo que no a esto mismo, nada más cerrar nosotros lo anterior, y un momento después que sí: aún lo contaba. (Si no fue nada más cerrar, pudo ser por otro aparato.)
+            let eraEso = noDe == de && Date().timeIntervalSince(ultimoNo) < 6 && primerNo.timeIntervalSince(ultimoCierre) < 5
             let hace = (aperturas.last ?? .distantPast).timeIntervalSince(ultimoCierre)          // lo que ha pasado entre el cierre y la apertura buena
             if noesTrasCierre > 0 {
                 if eraEso && hace > 0 && hace < 20 {
@@ -106,7 +107,10 @@ final class Turno {
     /// No ha abierto por esta dirección. repetidas: cuántas veces se ha repetido ya esta; vuelta: por cuál se va;
     /// otra: ¿queda otra dirección donde probar?; soltado: cuándo se cerró lo último en otro aparato de casa.
     func siguiente(_ causa: String, repetidas: Int, vuelta: Int, otra: Bool, soltado: Date) -> Que {
-        let hace = con { Date().timeIntervalSince(max(ultimoCierre, soltado)) }
+        let hace = con { () -> TimeInterval in
+            if soltado > ultimoCierre { noDe = "" }                                  // el «no» es por lo de otro aparato: no dice lo que tarda en soltar lo nuestro
+            return Date().timeIntervalSince(max(ultimoCierre, soltado))
+        }
         if causa == "rechazada", repetidas < Self.NO.count, hace < paciencia(repetidas, otra) { return .repetir(Self.NO[repetidas]) }
         if otra { return .otra }
         if (causa == "servidor" || causa == "red") && vuelta < 1 { return .vuelta(3) }
