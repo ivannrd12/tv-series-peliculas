@@ -131,7 +131,8 @@ enum Prueba {
         _ = await js("reproducir(__clave('Cadena negada'))"); mira("la próxima vez, directamente", await seVeVideo() && rep?.e.intento == 0 && rep?.e.gi == 0, rep?.e.urls); mira("sin pedirle nada a la cuenta", ((await conexiones())["pedidas"] as? Int ?? -1) == pedidas1); await cerrar()
         // Uno que en .ts no contesta y en HLS sí: se cambia pronto, y luego se va directo
         cuando = Date(); _ = await js("reproducir(__clave('Canal lento'))"); mira("uno que no contesta: se prueba de otra forma a los 7 segundos", await seVeVideo(25) && rep?.e.intento == 1, [Date().timeIntervalSince(cuando), Registro.texto.suffix(400)] as [Any]); await cerrar()
-        cuando = Date(); _ = await js("reproducir(__clave('Canal lento'))"); mira("y la próxima vez entra a la primera", await seVeVideo(25) && rep?.e.intento == 0 && Date().timeIntervalSince(cuando) < 7, [Date().timeIntervalSince(cuando), rep?.e.urls ?? []] as [Any])
+        _ = await js("reproducir(__clave('Canal lento'))"); _ = await seVeVideo(25); await cerrar()
+        cuando = Date(); _ = await js("reproducir(__clave('Canal lento'))"); mira("y si se repite, la siguiente vez entra a la primera", await seVeVideo(25) && rep?.e.intento == 0 && Date().timeIntervalSince(cuando) < 7, [Date().timeIntervalSince(cuando), rep?.e.urls ?? []] as [Any])
         rep?.irACanal(rep?.e.canales.firstIndex { $0.nombre == "Canal caído" } ?? 0); mira("un canal caído se dice", await hasta(45) { rep?.e.fallos.isEmpty == false }); await espera(8); await foto("26-canal-caido")
         await cerrar(); mira("se cierra", rep == nil)
         mira("vuelve a estar de pie", await hasta(4) { web.bounds.height > web.bounds.width }, web.bounds)

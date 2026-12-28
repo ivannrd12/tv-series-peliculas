@@ -75,6 +75,10 @@ def por_donde_se_ve(nav, srv):
     R.comprobar("si un día la gratuita no va y la de la cuenta sí, se apunta como uso", any(v["aparato"] == "Mi iPhone" for v in viendo(a)), viendo(a))
     a.js("alSalirDelReproductor(__la1, 0, 0, false, { bien: [__la1], fallos: [], va: -1 })"); a.esperar(1.3)
     a.js("reproducirNativo(__la1)"); a.esperar(.3); R.comprobar("y la próxima vez, por ahí", "rtve" not in a.js("__reproducido.urls[0]"), a.js("__reproducido.urls")); a.js("alSalirDelReproductor(__la1, 0, 0, false, null)"); a.esperar(1.3)
+    # En HLS no se puede retroceder ni grabar: una vez suelta no basta para dejar la de siempre
+    a.js("Funciona.seVe(__otro, 'h')"); r1 = a.js("Abierto.urlsCanal(__otro, Catalogo.porClave.get(__otro).u).urls"); a.js("Funciona.seVe(__otro, 'h')"); r2 = a.js("Abierto.urlsCanal(__otro, Catalogo.porClave.get(__otro).u).urls")
+    R.comprobar("la misma en HLS va la primera solo si la otra falla dos veces seguidas", "m3u8" not in r1[0] and "m3u8" in r2[0] and len(r1) == len(r2) == 2, [r1, r2])
+    a.js("Funciona._de[__otro][1] -= 13 * 3600e3"); R.comprobar("y a las doce horas se vuelve a probar", a.js("Funciona.via(__otro)") == "")
     # Lo que un aparato aprende lo saben los demás de casa
     a.js("Funciona.apuntar(__otro, 'x')"); a.js("Sync.fallidos.clear(); Sync.ahora()"); a.esperar(.8)
     b = preparado(nav, tele=True, nombre="Tele salón"); b.js("Sync.ahora()"); b.esperar(1)

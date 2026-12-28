@@ -9,11 +9,12 @@
    para mirarlo sin que lo pida alguien: casi todas las cuentas admiten una sola conexión, y el proveedor sigue contando un rato las que
    se cierran, así que en los demás aparatos salía «en uso» (3.26). A mano, sí: Ajustes → «Comprobar los canales de los partidos».
 
-   Lo que se guarda: clave → [vía, cuándo]. vía: "o" la de la lista · "h" la misma en HLS · "g" la gratuita · "x" por ninguna · "" olvidado
+   Lo que se guarda: clave → [vía, cuándo]. vía: "o" la de la lista · "h" la misma en HLS · "H" en HLS dos veces seguidas · "g" la gratuita ·
+   "x" por ninguna · "" olvidado. Con HLS no se puede retroceder ni grabar: solo va la primera si la otra ha fallado dos veces.
    ============================================================================= */
 const Funciona = {
   CAIDO: 90 * 60e3,                                              // cuánto deja de salir en los partidos uno que no va
-  VALE: { g: 3 * 864e5, h: 12 * 3600e3, o: 30 * 864e5, x: 90 * 60e3 },      // hasta cuándo se le hace caso (luego se prueba otra vez desde el principio)
+  VALE: { g: 3 * 864e5, h: 12 * 3600e3, H: 12 * 3600e3, o: 30 * 864e5, x: 90 * 60e3 },      // hasta cuándo se le hace caso (luego se prueba otra vez desde el principio)
   _de: (() => { try { const g = JSON.parse(localStorage.getItem("canales-via") || "{}"); localStorage.removeItem("canales-van"); return g; } catch (e) { return {}; } })(),
 
   apuntar(c, via, hora = Date.now()) {
@@ -21,12 +22,19 @@ const Funciona = {
     for (const [k, x] of Object.entries(this._de)) if (Date.now() - x[1] > 30 * 864e5) delete this._de[k];
     try { localStorage.setItem("canales-via", JSON.stringify(this._de)); } catch (e) { /* sin sitio: solo en memoria */ }
   },
-  /** Por dónde se vio la última vez ("" si no se sabe o ya es viejo). */
-  via(c) { const x = this._de[c]; return x && Date.now() - x[1] < (this.VALE[x[0]] || 0) ? x[0] : ""; },
-  caido(c) { return this.via(c) === "x"; },
+  vale(c) { const x = this._de[c]; return x && Date.now() - x[1] < (this.VALE[x[0]] || 0) ? x[0] : ""; },
+  /** Por dónde abrirlo: "g", "h" o "" (como siempre: la de la lista). */
+  via(c) { return { g: "g", H: "h" }[this.vale(c)] || ""; },
+  caido(c) { return this.vale(c) === "x"; },
 
   /** El reproductor dice que ya hay imagen, y por qué dirección. */
-  seVe(c, via) { const antes = this._de[c]; this.apuntar(c, via); if (antes?.[0] !== via) Sync.pronto(); if (antes?.[0] === "x") this.cambia(); },
+  seVe(c, via) {
+    const antes = this.vale(c);
+    if (via === "h" && "hH".includes(antes || "-")) via = "H";
+    if (antes === via) return;                                     // (sin renovar la hora: de vez en cuando se vuelve a probar la de la lista)
+    this.apuntar(c, via); Sync.pronto();
+    if (antes === "x") this.cambia();
+  },
   /** Se ha visto bien al abrirlo (sin saber por dónde): ya no hay duda. */
   bien(c) { if (this._de[c]?.[0] === "x") { this.apuntar(c, ""); this.cambia(); Sync.pronto(); } },
   /** Se acaba de intentar ver y no ha habido manera: si daba un partido, ese canal deja de salir en él. */
