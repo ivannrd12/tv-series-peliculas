@@ -9,8 +9,9 @@ LINEA = "document.querySelector('#estado-cuenta')?.textContent || ''"
 PONER = """([aparato, que]) => fetch('http://127.0.0.1:8738/viendo', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ aparato, que }) }).then(() => 1)"""
 
 
-def viendo(a):
-    return [v for v in json.loads(a.pag.evaluate("fetch('http://127.0.0.1:8738/viendo').then(r => r.text())")) if v["que"]]
+def viendo(a, quien="Mi iPhone"):
+    """Lo que dice la caja que está viendo ese aparato (puede haber quedado algo de otras pruebas)."""
+    return [v for v in json.loads(a.pag.evaluate("fetch('http://127.0.0.1:8738/viendo').then(r => r.text())")) if v["que"] and v["aparato"] == quien]
 
 
 def libre(a, en_uso=0):
@@ -62,7 +63,7 @@ def por_donde_se_ve(nav, srv):
     n = len(r["urls"])
     R.comprobar("la primera vez, la de la lista; la emisión gratuita, la última", r["gi"] == n - 1 and "rtve" in r["urls"][-1] and not r["gratis"], r["urls"])
     R.comprobar("y como mucho tres en total", n <= 3, r["urls"])
-    R.comprobar("mientras se prueba, en casa sale que se usa la cuenta", any(v["aparato"] == "Mi iPhone" for v in viendo(a)), viendo(a))
+    R.comprobar("mientras se prueba, en casa sale que se usa la cuenta", len(viendo(a)) == 1, viendo(a))
     a.js("alVerseCanal(__la1, __reproducido.gi)"); a.esperar(.4)
     R.comprobar("se ve por la gratuita: ya no ocupa la cuenta", viendo(a) == [] and not a.js("Conexion.viendoAqui"), viendo(a))
     a.js("alSalirDelReproductor(__la1, 0, 0, false, { bien: [__la1], fallos: [], va: -1 })"); a.esperar(1.3)
@@ -72,7 +73,7 @@ def por_donde_se_ve(nav, srv):
     a.js("alSalirDelReproductor(__la1, 0, 0, false, { bien: [__la1], fallos: [], va: -1 })"); a.esperar(1.3)
     # La cuenta la recupera si la gratuita deja de ir
     a.js("reproducirNativo(__la1)"); a.esperar(.2); a.js("alVerseCanal(__la1, 1)"); a.esperar(.4)
-    R.comprobar("si un día la gratuita no va y la de la cuenta sí, se apunta como uso", any(v["aparato"] == "Mi iPhone" for v in viendo(a)), viendo(a))
+    R.comprobar("si un día la gratuita no va y la de la cuenta sí, se apunta como uso", len(viendo(a)) == 1, viendo(a))
     a.js("alSalirDelReproductor(__la1, 0, 0, false, { bien: [__la1], fallos: [], va: -1 })"); a.esperar(1.3)
     a.js("reproducirNativo(__la1)"); a.esperar(.3); R.comprobar("y la próxima vez, por ahí", "rtve" not in a.js("__reproducido.urls[0]"), a.js("__reproducido.urls")); a.js("alSalirDelReproductor(__la1, 0, 0, false, null)"); a.esperar(1.3)
     # En HLS no se puede retroceder ni grabar: una vez suelta no basta para dejar la de siempre
