@@ -13,7 +13,8 @@ def en_juego(a, minutos=67, **goles):
       window.__iniPartido = window.__iniNba = b + x * 60; window.__dep = dep.map(i => i.c); }""", minutos)
     a.ini = a.js("window.__iniPartido")
     a.pag.evaluate("c => { window.__crudo = c; }", {**directos.futbol(a.ini, **goles), **directos.baloncesto(a.ini)})
-    a.js("renovarDeportes()"); a.esperar(1.2)
+    # (si la app ya había mirado cómo iban, con los datos de antes, esa respuesta vale unos segundos: fuera)
+    a.js("renovarDeportes().then(() => { for (const k of Object.keys(Deportes._mem)) if (k.startsWith('vivo:')) delete Deportes._mem[k]; Marcadores._de.clear(); })"); a.esperar(1.2)
 
 
 @prueba
