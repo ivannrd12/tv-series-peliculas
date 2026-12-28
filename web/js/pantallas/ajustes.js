@@ -103,6 +103,7 @@ function mostrarAjustes() {
       EN_ESCRITORIO && Nativo.abrirAlEncender ? interruptor("arranque", "Abrir al encender el ordenador",
         "Se queda junto al reloj, para que las grabaciones y los avisos funcionen siempre", Nativo.abrirAlEncender()) : "",
       (ES_TELE || EN_ESCRITORIO) && Nativo.miDireccion?.() ? info("Dirección en tu red", esc(Nativo.miDireccion().replace(/^https?:\/\/|:\d+\/?$/g, ""))) : "",
+      Cortafuegos.estado === "cerrado" ? accion("cortafuegos", "Que los móviles encuentren este ordenador", "Windows no les deja llegar: pulsa para permitirlo") : "",
       HAY_MANDO ? accion("mando", "Usar el móvil como mando", "De la tele y del ordenador con la app, en la misma Wi‑Fi") : "",
       accion("bienvenida", "Cómo funciona la app", "Un repaso rápido a todo lo que puedes hacer"),
       Actualizar.puede() ? accion("actualizar", "Actualizar la app", `Tienes la ${esc(Nativo.version())}${Actualizar.nueva() ? ` · <b class="hay-nueva">Hay una nueva: la ${esc(Actualizar.nueva().version)}</b>` : ""}`)
@@ -203,6 +204,7 @@ const ACCIONES_AJUSTES = {
   bajadas: t => confirmar(t, `Se borrarán de ${ESTE_APARATO} todas las pelis y capítulos descargados.`, "Borrar todo",
     () => { for (const k of Object.keys(bajadas())) Nativo.borrarDescarga(k); }),
   "canales-partidos": () => NoSeVe.canales(),
+  cortafuegos: () => Cortafuegos.permitir(),
   caidos: () => hechoEnAjustes(() => Caidos.olvidar(), "Se vuelve a mostrar todo"),
   teles: () => hechoEnAjustes(() => { Teles.ocultas = []; localStorage.setItem("teles_ocultas", "[]"); }, "Teles visibles otra vez"),
   perfil: () => elegirOtroPerfil(),

@@ -166,6 +166,13 @@ async function pruebaReproductor() {
   const casa = async (x) => (await fetch(`http://127.0.0.1:${require("./nativo/receptor").puerto()}/viendo`, x ? { method: "POST", body: JSON.stringify(x) } : {})).json();
   await casa({ aparato: "iPhone", que: "DAZN 1", latido: true }); const c1 = await casa(); await casa({ aparato: "iPhone", que: "", latido: true }); const c2 = await casa();
   r.sabe_lo_de_casa = c1.length === 1 && c1[0].que === "DAZN 1" && c1[0].edad < 2000 && c2.length === 1 && c2[0].que === "" && c2[0].hace < 2000;
+  // El cortafuegos de Windows: se entienden sus reglas, y preguntarlo no falla en ningún sistema
+  const fw = require("./nativo/cortafuegos"), regla = (accion, red, app = "TVSP.exe") => `    TCP Query User{1}C:\\x    REG_SZ    v2.33|Action=${accion}|Active=TRUE|Dir=In|Protocol=6|Profile=${red}|App=C:\\Users\\Ana Peña\\AppData\\${app}|Name=TVSP|`;
+  const re = fw.leerReglas([regla("Allow", "Private"), regla("Block", "Public"), regla("Block", "Private", "otra.exe")].join("\r\n"), "C:\\Users\\Ana Peña\\AppData\\tvsp.exe"), estadoFw = await fw.mirar();
+  r.cortafuegos = re.deja.has("Private") && re.noDeja.has("Public") && !re.noDeja.has("Private") && (process.platform === "win32" ? ["bien", "cerrado"].includes(estadoFw) : estadoFw === "");
+  // Encontrar los aparatos llamando a la puerta (en 127.0.0.x contesta siempre este mismo)
+  const puerta = await require("./nativo/receptor").barrer("127.0.0.1");
+  r.llama_a_la_puerta = puerta.length > 200 && puerta.every(t => t.pc && t.nombre.startsWith("Ordenador"));
   // El servidor corta el directo: se vuelve a pedir solo y se sigue viendo
   nativo.llamar("reproducir", [JSON.stringify({ clave: "c3", titulo: "Canal corto", directo: true, urls: [b + "/corto.ts"], canales: [], ajustes: {} })]);
   await espera(6500);

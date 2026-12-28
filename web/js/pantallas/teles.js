@@ -27,6 +27,31 @@ function pintarDestino() {
   b.title = t ? `Se verá en: ${t.nombre}` : `Dónde ver (ahora: ${ESTE_APARATO})`;
 }
 
+/** Windows: si al instalar la app se le dijo que no (o Windows lo decidió), los móviles no pueden llegar a este ordenador: ni mando, ni
+ *  mandarle vídeos, ni saber qué se ve aquí. Se mira al abrir la app y se ofrece una vez; luego queda en Ajustes. */
+const Cortafuegos = {
+  estado: "",
+  mirar() { if (EN_ESCRITORIO && Nativo.cortafuegos) Nativo.cortafuegos(false); },
+  permitir() { nota("Windows te pedirá permiso"); Nativo.cortafuegos(true); },
+  ofrecer() {
+    if (localStorage.getItem("aviso-cortafuegos") || $(".dialogo-capa") || reproductorAbierto()) return;
+    localStorage.setItem("aviso-cortafuegos", "1");
+    abrirDialogo(`<h3>Que tu móvil encuentre este ordenador</h3>
+      <p>Windows no deja que los móviles de casa lleguen a Telón. Si lo permites, podrás usar el móvil de mando y mandar aquí lo que quieras ver. Solo vale para esta app y desde tu propia red.</p>
+      <div class="dlg-botones"><button class="boton" data-no>Ahora no</button><button class="boton primario" data-si>Permitir</button></div>`,
+      dlg => { dlg.querySelector("[data-no]").onclick = () => cerrarDialogo(); dlg.querySelector("[data-si]").onclick = async () => { await cerrarDialogo(); this.permitir(); }; }, "[data-si]");
+  },
+};
+window.alCortafuegos = (r, pedido) => {
+  Cortafuegos.estado = r;
+  if (pedido) nota(r === "bien" ? "Listo: los móviles de casa ya pueden llegar a este ordenador" : "Windows sigue sin dejarles llegar");
+  else if (r === "cerrado") Cortafuegos.ofrecer();
+  if (location.hash === "#/ajustes" && !$(".dialogo-capa")) mostrarAjustes();
+};
+
+/** iPhone: iOS no deja a la app llegar a la red de casa (mando.js también lo dice). */
+const SIN_RED_LOCAL = "El iPhone no me deja mirar tu Wi‑Fi. Actívalo en Ajustes del iPhone → Telón → Red local. Si ya sale activado, apágalo y enciéndelo, y si sigue igual, reinicia el iPhone: a veces iOS lo pierde al instalar otra vez una app.";
+
 function menuDestino() {
   Teles.buscar();
   abrirDialogo("", () => {}, "", "menu-destino");
@@ -44,18 +69,20 @@ function pintarMenuDestino() {
   const fila = t => t.dlna
     ? `<div class="fila-tele">${opcion(t.ip, "tv", t.nombre, "Sin la app (DLNA)")}<button class="quitar boton-icono" data-quitar="${esc(t.ip)}" title="Quitar de la lista">${icono("cerrar")}</button></div>`
     : opcion(t.ip, t.pc ? "ordenador" : "tv", t.nombre);
-  const porIp = EN_APP && !ES_TELE && Nativo.teleDlnaPorIp
-    ? `<div class="fila-campo"><input id="ip-tele" inputmode="decimal" value="${esc(escrita)}" placeholder="IP de otra tele (192.168.1.50)" autocomplete="off"><button class="boton" id="anadir-tele">Añadir</button></div>` : "";
+  const porIp = EN_APP && !ES_TELE && (Nativo.teleDlnaPorIp || EN_IPHONE)
+    ? `<div class="fila-campo"><input id="ip-tele" inputmode="decimal" value="${esc(escrita)}" placeholder="${EN_IPHONE ? "Dirección" : "IP"} de otra tele (192.168.1.50)" autocomplete="off"><button class="boton" id="anadir-tele">Añadir</button></div>` : "";
   dlg.innerHTML = `<h3>¿Dónde lo quieres ver?</h3>
     <div class="dlg-opciones">${opcion("", EN_ESCRITORIO ? "ordenador" : "movil", `En ${ESTE_APARATO}`)}${Teles.lista.map(fila).join("")}
     ${HAY_MANDO && Teles.app.length ? `<button class="dlg-opcion" data-mando>${icono("mando")}<span class="crece">Usar el móvil como mando</span></button>` : ""}</div>
     ${Teles.buscando ? `<p class="nota-menu"><span class="girando mini"></span> Buscando teles en la Wi‑Fi…</p>` : ""}
-    ${Teles.lista.length || Teles.buscando ? "" : `<p class="nota-menu">No hay ninguna tele todavía. Abre la app en la tele (en la misma Wi‑Fi) y aparecerá aquí.</p>`}
+    ${Teles.lista.length || Teles.buscando ? "" : `<p class="nota-menu">${Teles.sinPermiso ? SIN_RED_LOCAL : "No hay ninguna tele todavía. Abre la app en la tele o en el ordenador (en la misma Wi‑Fi) y aparecerá aquí."}</p>`}
+    ${Teles.sinPermiso && !Teles.lista.length && Nativo.abrirAjustesDelMovil ? `<button class="boton" data-permiso>Abrir Ajustes</button>` : ""}
     ${porIp}
     <div class="dlg-botones"><button class="boton" data-no>Cerrar</button></div>`;
   dlg.querySelectorAll("[data-ip]").forEach(b => b.onclick = () => { Teles.elegir(b.dataset.ip); cerrarDialogo(); });
   dlg.querySelectorAll("[data-quitar]").forEach(b => b.onclick = () => Teles.quitar(b.dataset.quitar));     // (avisa con "teles" y se repinta)
   dlg.querySelector("[data-no]").onclick = () => cerrarDialogo();
+  dlg.querySelector("[data-permiso]")?.addEventListener("click", () => Nativo.abrirAjustesDelMovil());
   const mando = dlg.querySelector("[data-mando]");
   if (mando) mando.onclick = async () => { await cerrarDialogo(); ir("#/mando"); };
   const anadir = $("#anadir-tele");
@@ -64,6 +91,7 @@ function pintarMenuDestino() {
       const ip = $("#ip-tele").value.trim();
       if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(ip)) return nota("Escribe la IP así: 192.168.1.50");
       anadir.textContent = "Buscando…";
+      if (!Nativo.teleDlnaPorIp) return Teles.conDireccion(ip).then(t => { Teles.elegir(t.ip); nota(`Añadida: ${t.nombre}`); }, () => { nota("No contesta. Comprueba la dirección y que Telón esté abierto allí"); anadir.textContent = "Añadir"; });
       Nativo.teleDlnaPorIp(ip);
     };
     $("#ip-tele").onkeydown = e => { if (e.key === "Enter") anadir.click(); };

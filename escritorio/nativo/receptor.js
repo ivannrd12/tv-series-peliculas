@@ -169,6 +169,17 @@ function empezar() {
   servidor.listen(puerto);
 }
 
+/** Llamar al puerto de Telón en las 254 direcciones de la red de casa y preguntar quién es (/hola). Hay routers y repetidores que no dejan
+ *  pasar los anuncios de la Wi‑Fi, y el cortafuegos de Windows a veces no deja entrar las respuestas: así no hacen falta. */
+async function barrer(ip = elegirIp(os.networkInterfaces(), ipSalida), base = ip.slice(0, ip.lastIndexOf(".") + 1)) {
+  if (!base) return [];
+  const net = require("net"), mias = new Set(Object.values(os.networkInterfaces()).flat().map(a => a && a.address)), abiertas = [];
+  const llamar = d => new Promise(ok => { const s = net.connect({ host: d, port: PUERTO }), fin = b => { if (b) abiertas.push(d); s.destroy(); ok(); }; s.setTimeout(700); s.on("connect", () => fin(true)); s.on("timeout", () => fin()); s.on("error", () => fin()); });
+  for (let n = 1; n < 255; n += 64) await Promise.all(Array.from({ length: Math.min(64, 255 - n) }, (_, k) => base + (n + k)).filter(d => !mias.has(d)).map(llamar));
+  const quien = await Promise.all(abiertas.map(d => red.obtener(`http://${d}:${PUERTO}/hola`, { espera: 2500 }).then(r => ({ d, ...JSON.parse(r.texto) })).catch(() => null)));
+  return quien.filter(q => q && q.nombre).map(q => ({ nombre: q.nombre, ip: q.d, puerto: PUERTO, ...(q.rol === "pc" ? { pc: true } : {}) }));
+}
+
 /** Nativo.buscarTeles() → window.alEncontrarTeles([…]): las que tienen la app {nombre, ip, puerto, pc} y las DLNA {nombre, ip, dlna}. */
 function buscarTeles() {
   const b = bonjour || (bonjour = nuevoBonjour());
@@ -180,9 +191,10 @@ function buscarTeles() {
     if (!ip || mias.has(ip)) return;                         // este mismo ordenador, no
     vistas.set(ip, { nombre: s.name, ip, puerto: s.port, ...(s.txt && s.txt.rol === "pc" ? { pc: true } : {}) });
   });
-  const otras = dlna.buscar(3300).catch(() => []);
+  const otras = dlna.buscar(3300).catch(() => []), llamando = barrer().catch(() => []);
   setTimeout(async () => {
     try { busqueda.stop(); } catch (e) { /* ya parada */ }
+    for (const t of await llamando) if (!vistas.has(t.ip)) vistas.set(t.ip, t);
     web.llamar("alEncontrarTeles", [...vistas.values(), ...(await otras).filter(t => !mias.has(t.ip))]);
   }, 3500);
 }
@@ -211,4 +223,4 @@ function url(){const u=document.getElementById('url').value.trim();if(!u)return 
 function archivo(){const f=document.getElementById('f').files[0];if(!f)return decir('Elige antes el archivo',1);mandar({method:'POST',headers:{'content-type':'text/plain','x-nombre':encodeURIComponent(f.name)},body:f})}
 </script></body></html>`;
 
-module.exports = { elegirIp, puerto: () => puerto, configurar, empezar, cerrar, buscarTeles, miDireccion, nombre, ponerPendiente, tomarPendiente, tomarListaPendiente };
+module.exports = { barrer, elegirIp, puerto: () => puerto, configurar, empezar, cerrar, buscarTeles, miDireccion, nombre, ponerPendiente, tomarPendiente, tomarListaPendiente };

@@ -14,7 +14,7 @@ function mostrarMando() {
     // Mientras se mira esta pantalla se sigue buscando: en cuanto aparezca, sale el mando
     const pintar = () => {
       if (location.hash !== "#/mando" || $(".mando")) return false;
-      const nada = Teles.sinPermiso ? ["El iPhone no me deja mirar tu Wi‑Fi", "Actívalo en Ajustes del iPhone → Telón → Red local, y vuelve aquí."] : ["Buscando tu tele o tu ordenador…", "Abre Telón en la tele o en el ordenador, en esta misma Wi‑Fi. Si no aparece, escribe la dirección que sale allí en Ajustes → «Dirección en tu red»."];
+      const nada = Teles.sinPermiso ? ["El iPhone no me deja mirar tu Wi‑Fi", SIN_RED_LOCAL.replace(/^[^.]+\. /, "")] : ["Buscando tu tele o tu ordenador…", "Abre Telón en la tele o en el ordenador, en esta misma Wi‑Fi. Si no aparece, escribe la dirección que sale allí en Ajustes → «Dirección en tu red»."];
       if ($(".vacio h2")?.textContent !== nada[0]) {
         c.innerHTML = `${vacioHTML("tv", ...nada)}<div class="dlg-botones centro">${Teles.sinPermiso && Nativo.abrirAjustesDelMovil ? `<button class="boton primario" id="m-permiso">Abrir Ajustes</button>` : ""}<button class="boton" id="m-direccion">Escribir la dirección</button></div>`;
         $("#m-permiso")?.addEventListener("click", () => Nativo.abrirAjustesDelMovil());

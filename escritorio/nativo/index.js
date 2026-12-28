@@ -21,6 +21,7 @@ const dlna = require("./dlna");
 const arranque = require("./arranque");
 const actualizar = require("./actualizar");
 const carpeta = require("./carpeta");
+const cortafuegos = require("./cortafuegos");
 
 let mostrar = () => {};
 let partidoActual = 0;          // id del partido del canal que se ve (para no avisar de sus goles)
@@ -60,6 +61,7 @@ const FUNCIONES = {
   seguirViendo: () => {},                                  // (solo Google TV)
   abrirAlEncender: () => arranque.activo(),
   ponerAbrirAlEncender: si => arranque.poner(si),
+  cortafuegos: permitir => { cortafuegos[permitir ? "permitir" : "mirar"]().then(r => web.llamar("alCortafuegos", r, !!permitir)); },      // ¿deja Windows que lleguen los móviles?
   // Actualizar la app y tus vídeos
   tipoInstalacion: () => actualizar.tipo(),
   actualizar: json => { actualizar.empezar(json); },
