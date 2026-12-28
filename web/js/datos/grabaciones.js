@@ -30,7 +30,7 @@ const Grabaciones = {
     return Nativo.programarGrabacion(JSON.stringify({
       id: this.idDe(canal.c, ini), titulo, canal: canal.n, clave: canal.c,
       ini: Math.max(ini, ahora), fin,
-      urls: [canal.u, ...Catalogo.candidatosHLS(canal.u).filter(u => u !== canal.u), ...(canal.alt || [])],     // la original (.ts) primero: es la que mejor se graba
+      urls: [canal.u, ...Catalogo.candidatosHLS(canal.u).filter(u => u !== canal.u), ...(canal.alt || []), Abierto.urlDe(canal.c)].filter(Boolean),     // la original (.ts) primero: es la que mejor se graba. Al final, la emisión gratuita, si la hay
       cajas: canal.fu ? [] : Conexion.puntos(), aparato: Conexion.miNombre(),       // (lo de otra fuente no ocupa tu cuenta: no hay nada que decir en casa)
     }));
   },
