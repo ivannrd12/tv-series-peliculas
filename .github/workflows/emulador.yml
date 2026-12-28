@@ -29,7 +29,7 @@ jobs:
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
           sudo apt-get update -q && sudo apt-get install -y -q ffmpeg && pip install -q websocket-client
       - name: APK de pruebas
-        run: herramientas/preparar-web.sh && cd android && gradle --no-daemon -q assembleDebug
+        run: herramientas/preparar-web.sh && mkdir -p android/app/src/main/assets && cp -r web android/app/src/main/assets/web && cd android && gradle --no-daemon -q assembleDebug
       - name: Usarla
         uses: reactivecircus/android-emulator-runner@v2
         env: { FOTOS_EN_REGISTRO: "1" }
