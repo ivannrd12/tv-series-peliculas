@@ -91,13 +91,14 @@ function reproducirNativo(clave, inicio = 0, canales = null, ocupada = false) {
     : d.directo ? Abierto.urlsCanal(clave, d.url, ocupada) : { urls: urlsDe(d.url, false), gratis: Fuentes.aparte(clave), libre: Fuentes.aparte(clave) };
   d.urls = urls; d.bajada = !!bajada; d.gi = gi; d.libre = !!libre;
   if (bajada && d.siguiente && !navigator.onLine && !enElAparato(d.siguiente)) d.siguiente = null, d.sig = "";      // sin internet, el siguiente solo si también está bajado
+  const soltado = gratis ? 0 : Conexion.soltada();              // cuándo se cerró lo último que gastaba la cuenta: puede que el proveedor aún lo cuente
   // Lo gratuito no ocupa la cuenta: no se apunta como «viendo» (no cuenta para la conexión)
   if (!gratis) Conexion.avisarViendo(d.sub && !d.directo ? `${d.titulo} · ${d.sub.split(", ")[0]}` : d.titulo);
   abrirEnLaApp({
     clave, titulo: d.titulo, sub: capituloCorto(d.sub || ""), directo: d.directo, gratis, libre: !!libre, subtitulos: d.subtitulos || [],
     sig: capituloCorto(d.sig || ""),             // el capítulo que viene, para la tarjeta del final
     urls, gi,                                    // gi: cuál de ellas es la emisión gratuita (-1: ninguna)
-    inicio, canales: lista, ahora: d.directo ? textoAhora(clave) : "",
+    soltado, inicio, canales: lista, ahora: d.directo ? textoAhora(clave) : "",
     teles: ES_MOVIL ? Teles.lista : [],          // móvil: botón "mandar a la tele" en el reproductor
     ajustes: Ajustes.valores,                    // idioma de audio, subtítulos, minutos de directo
   });

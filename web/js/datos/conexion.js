@@ -168,12 +168,19 @@ const Conexion = {
     return this.medido && Date.now() - this.horaMedido < maxSegundos * 1000 ? this.calcular(this.medido) : null;
   },
 
+  /** Cuándo se cerró lo último que gastaba la cuenta, aquí o en otro aparato de casa. Si ahora mismo la usa alguien (y se le va a quitar), ya.
+   *  Con esto el reproductor sabe si un «no» del proveedor puede ser solo que aún cuenta lo de antes: entonces espera un poco y repite. */
+  soltada() {
+    const c = this.yaSabido();
+    return c && (!c.libre || c.dudoso) ? Date.now() : Math.max(this.ultimoMio, this.soltadoEn);
+  },
+
   /** Volver a medir dentro de un rato: al abrir un canal no se le pregunta nada al proveedor a la vez (algunos tardan más en darlo). */
   refrescarLuego() { clearTimeout(this._luego); this._luego = setTimeout(() => this.refrescar(), 12_000); },
 
   /** Volver a medir y avisar (evento "conexion") para que la pantalla lo enseñe. */
   async refrescar() {
-    const c = await this.ahora(0).catch(() => null);
+    const c = await this.medir(this.viendoAqui ? this.ritmo() : 0).catch(() => null);
     Eventos.lanzar("conexion", c);
   },
 
@@ -181,9 +188,15 @@ const Conexion = {
    * Medir mientras la app se ve, y al volver a ella (en la tele no se enseña, pero sirve para avisar
    * antes de quitarle la conexión a otro):
    *   · a la caja de casa, cada 10 s (es la red de casa: contesta en milésimas y sabe al momento quién ve qué);
-   *   · al proveedor, cada 30 s si todo está tranquilo y cada 10 s si algo está cambiando (en uso,
-   *     un uso sin explicar o algo recién cerrado; pasados 5 min igual, ya no), para que «en uso» y «libre» salgan cuanto antes.
+   *   · al proveedor, lo justo (ritmo): cada minuto si todo está tranquilo, y cada 15 s los dos primeros minutos desde que algo
+   *     cambia (en uso, un uso sin explicar o algo recién cerrado), para que «en uso» y «libre» salgan cuanto antes. Mientras se
+   *     ve algo aquí, nada: lo que contaría es lo de aquí, y es otra petición a un servidor que está mandando el vídeo.
    */
+  ritmo() {
+    if (this.viendoAqui) return 900;
+    if (!this.movido()) return 58;
+    return Date.now() - Math.max(this.cambioEn, this.ultimoMio, this.soltadoEn) < 120_000 ? 14 : 28;
+  },
   movido() {
     const m = this.medido;
     return !this.viendoAqui && (!!this.sinExplicarDesde || this.sinSoltar(this.ultimoMio) || this.sinSoltar(this.soltadoEn) || (!!(m && (m.estado.enUso > 0 || m.casa?.length)) && Date.now() - this.cambioEn < this.SOLTAR));
@@ -194,11 +207,10 @@ const Conexion = {
     let midiendo = false;
     setInterval(async () => {
       if (document.hidden || midiendo) return;
-      const rapido = this.movido(), hace = Date.now() - this.horaMedido;
       // Fuera de casa no hay caja que mirar: solo cuando toque preguntar al proveedor
-      if (!rapido && hace < 28_000 && !(this.medido && this.medido.casa)) return;
+      if (this.medido && !this.medido.casa && Date.now() - this.horaMedido < this.ritmo() * 1000) return;
       midiendo = true;
-      try { Eventos.lanzar("conexion", await this.medir(rapido ? 8 : 28)); } catch (e) { /* sin red: luego */ }
+      try { Eventos.lanzar("conexion", await this.medir(this.ritmo())); } catch (e) { /* sin red: luego */ }
       midiendo = false;
     }, 10_000);
     document.addEventListener("visibilitychange", () => { if (!document.hidden) this.refrescar(); });

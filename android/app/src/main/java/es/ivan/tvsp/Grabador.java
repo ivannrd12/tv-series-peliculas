@@ -1,11 +1,7 @@
 package es.ivan.tvsp;
 
 import java.io.File;
-import java.io.FileOutputStream;
-import java.io.InputStream;
 import java.io.RandomAccessFile;
-import java.net.HttpURLConnection;
-import java.net.URL;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -20,6 +16,8 @@ import java.util.List;
  *    en qué byte está, por ejemplo, "hace 2 minutos".
  *  - Solo se guardan los últimos "minutos" minutos (Ajustes de la app): los trozos más viejos se borran.
  *  - El reproductor lee de aquí (BufferDataSource) en lugar de ir a internet.
+ *  - La conexión es una (Enlace), espera su turno (Turno) y, si el servidor corta, se vuelve
+ *    a pedir y se sigue guardando a continuación, con las esperas de Turno.trasCorte.
  *
  * Todo lo que comparten los dos hilos (descarga y reproductor) va con "synchronized".
  */
@@ -35,7 +33,8 @@ public class Grabador {
         Trozo(File a, long i) { archivo = a; inicio = i; }
     }
 
-    private final String url, agente;
+    private final String url;
+    private final Turno turno;
     private final File carpeta;
     private final List<Trozo> trozos = new ArrayList<>();
     private final List<long[]> marcas = new ArrayList<>();  // {hora en ms, bytes grabados hasta entonces}
@@ -55,8 +54,9 @@ public class Grabador {
     private int restoN;
     public volatile int reconexiones, cortesReales;
     private long ultimoInforme, bytesInforme;
-    private volatile HttpURLConnection conexion;
+    private volatile Enlace conexion;
     private long total;                                      // bytes grabados en total
+    private long caben = Long.MAX_VALUE;                     // cuánto se puede guardar (se sabe si el aparato se queda sin sitio)
     private long enUso = Long.MAX_VALUE;                     // byte que está leyendo el reproductor (no borrar)
     private volatile boolean parar;
     private volatile String error;
@@ -65,18 +65,17 @@ public class Grabador {
 
     private final File base;
     private int numTrozo;                                    // nombre del siguiente trozo (nunca se repite)
-    /** El grabador anterior (al cambiar de canal): hay que esperar a que suelte su conexión. */
-    private static Grabador anterior;
-    /** Cuándo se cerró lo último de la cuenta: durante unos segundos el proveedor puede seguir contándolo y decir que no a lo siguiente. */
-    static volatile long ultimoCierre;
-    /** ¿Hay otra dirección donde probar? Entonces no se espera tanto a esta. */
-    boolean hayOtra;
-    /** Lo que contestó el servidor si no quiso dar el canal (403, 404…), o 0. */
-    private volatile int http;
-    int http() { return http; }
+    /** Cuánto se espera a que conteste al abrir (menos, si hay otra dirección donde probar). */
+    int tope = 12_000;
+    /** Por qué no se ha podido abrir, o por qué se ha dejado de intentar. */
+    private volatile Enlace.NoDa porque;
+    Enlace.NoDa porque() { return porque; }
+    /** Mientras se vuelve a pedir tras un corte: por qué ha sido (null: está llegando). */
+    private volatile Enlace.NoDa corte;
+    Enlace.NoDa corte() { return corte; }
 
-    public Grabador(String url, String agente, File carpeta, int minutos) {
-        this.url = url; this.agente = agente;
+    public Grabador(String url, Turno turno, File carpeta, int minutos) {
+        this.url = url; this.turno = turno;
         // Cada grabación en su propia carpeta: antes compartían carpeta y nombres de archivo,
         // y la grabación anterior (o la limpieza de lo viejo) podía escribir encima de la nueva
         this.base = carpeta;
@@ -85,32 +84,21 @@ public class Grabador {
     }
 
     public void empezar() {
-        File[] viejas = base.listFiles();                  // restos de grabaciones anteriores
-        if (viejas != null) for (File v : viejas) if (anterior == null || !v.equals(anterior.carpeta)) borrar(v);
+        File[] viejas = base.listFiles();                  // restos de grabaciones anteriores (la que se acaba de cerrar se borra sola)
+        if (viejas != null) for (File v : viejas) if (Turno.ya() - v.lastModified() > 60_000) borrar(v);
         carpeta.mkdirs();
-        final Grabador previo = anterior;
-        anterior = this;
-        hilo = new Thread(() -> {
-            // Esperar (máx. 2 s) a que el canal anterior suelte su conexión: con cuentas de
-            // una sola conexión, si se abre la nueva antes, el servidor la rechaza
-            if (previo != null) previo.esperarCierre(2000);
-            grabar();
-        }, "grabador-directo");
+        hilo = new Thread(this::grabar, "grabador-directo");
         hilo.start();
     }
 
+    /** Se suelta la conexión YA, también si aún se estaba conectando. */
     public void detener() {
         parar = true;
-        ultimoCierre = System.currentTimeMillis();
-        HttpURLConnection c = conexion;
-        if (c != null) new Thread(c::disconnect).start();     // soltar la conexión YA, sin esperar a que llegue otro dato
+        Enlace c = conexion;
+        if (c != null) c.cerrar();
         if (hilo != null) hilo.interrupt();
         synchronized (this) { notifyAll(); }
-        new Thread(() -> { esperarCierre(5000); borrar(carpeta); }).start();
-    }
-
-    private void esperarCierre(long ms) {
-        try { if (hilo != null) hilo.join(ms); } catch (InterruptedException ignorado) { }
+        new Thread(() -> { try { if (hilo != null) hilo.join(5000); } catch (InterruptedException ignorado) { } borrar(carpeta); }).start();
     }
 
     private static void borrar(File f) {
@@ -125,63 +113,51 @@ public class Grabador {
 
     private void grabar() {
         byte[] buf = new byte[64 * 1024];
-        int intentos = 0;
-        final boolean recienCerrado = System.currentTimeMillis() - ultimoCierre < 12_000;
+        int cortes = 0, noes = 0;
+        String directa = null;                             // a dónde redirige: la próxima vez se va directo
         while (!parar) {
-            HttpURLConnection c = null;
+            Enlace c = conexion = new Enlace(turno);
+            if (parar) { c.cerrar(); return; }
+            long antes = total, desde = 0; boolean porDirecta = directa != null;
+            Enlace.NoDa fallo;
             try {
-                c = conectar(url);
-                conexion = c;
-                InputStream in = c.getInputStream();
-                intentos = 0;
-                ultimoDato = System.currentTimeMillis();
+                c.abrir(porDirecta ? directa : url, -1, total == 0 ? tope : 15_000, () -> !parar);
+                if (total == 0) Diagnostico.apuntar("Conectado (HTTP " + c.http + "), esperando datos…");
+                if (!c.url.equals(url)) directa = c.url;
+                ultimoDato = desde = System.currentTimeMillis();
+                if (total == 0 && c.tipo.contains("mpegurl")) { esTs = false; error = "no es un flujo .ts"; return; }
                 marcarCorte();
-                int n;
                 boolean primero = true;
-                while (!parar && (n = in.read(buf)) > 0) {
-                    int desde = 0;
+                for (int n; !parar && (n = c.leer(buf, 0, buf.length)) > 0; ) {
+                    int off = 0;
                     if (primero) {
                         primero = false;
                         if (total == 0 && buf[0] != 0x47) {        // un .ts empieza siempre por 0x47
                             esTs = false; error = "no es un flujo .ts"; return;
                         }
-                        desde = sincronizar(buf, n);               // reconexión que no empieza en un paquete
+                        off = sincronizar(buf, n);                 // reconexión que no empieza en un paquete
+                        if (total == 0) Diagnostico.apuntar("Primeros datos del canal tras " + (System.currentTimeMillis() - ultimoDato) / 100 / 10.0 + " s");
+                        corte = null; noes = 0;
                     }
-                    if (total == 0 && n - desde > 0)
-                        Diagnostico.apuntar("Primeros datos del canal tras " + (System.currentTimeMillis() - ultimoDato) / 100 / 10.0 + " s");
-                    if (n - desde > 0) escribir(buf, desde, n - desde);
+                    if (n - off > 0) escribir(buf, off, n - off);
                     ultimoDato = System.currentTimeMillis();
                 }
-            } catch (Exception e) {
-                if (parar) return;
-                String m = String.valueOf(e.getMessage());
-                intentos++;
-                boolean dice = m.startsWith("HTTP ");
-                Diagnostico.apuntar(dice ? "El servidor IPTV no da el canal: contesta " + m.substring(5)
-                        : (m.contains("timed out") || m.contains("timeout") ? "El canal no mandó datos en 60 s: reconectando"
-                        : "Conexión cortada (" + m + "): reconectando"));
-                // Al empezar, si el servidor dice que no, es que no: el reproductor probará por otro lado. Solo si se acaba de cerrar
-                // otro canal se le pregunta otra vez al momento (puede tardar unos segundos en dar por cerrada la conexión de antes)
-                if (total == 0 && dice) {
-                    http = Integer.parseInt(m.substring(5).trim());
-                    if (intentos > (recienCerrado && http != 404 && http != 410 ? 1 : 0)) { error = m; return; }
-                    try { Thread.sleep(1200); } catch (InterruptedException x) { return; }
-                }
-                if (total == 0 && !dice && intentos >= (hayOtra ? 1 : 3)) { error = m; return; }
-                // Ya estaba viendo y el servidor no deja reconectar: no insistir sin fin
-                // (insistir es lo que hace que algunos servidores bloqueen la cuenta)
-                if (intentos >= 8) {
-                    Diagnostico.apuntar("8 reconexiones fallidas seguidas: se deja de intentar");
-                    error = m; return;
-                }
-            } finally {
-                if (c != null) c.disconnect();
-                conexion = null;
-            }
+                fallo = new Enlace.NoDa(Turno.RED, 0, "el servidor cerró el canal");
+            } catch (InterruptedException e) { if (parar) return; fallo = new Enlace.NoDa(Turno.RED, 0, "se vuelve a pedir");
+            } catch (Exception e) { fallo = Enlace.red(e);
+            } finally { c.cerrar(); }
             if (parar) return;
-            // Se cortó: reconectar y seguir grabando a continuación. Si falla seguido, esperar
-            // un poco más cada vez (insistir muy rápido hace que el servidor bloquee la cuenta)
-            try { Thread.sleep(intentos <= 1 ? 300 : Math.min(5000, 1000L * intentos)); } catch (InterruptedException e) { return; }
+            if (porDirecta && total == antes) { directa = null; continue; }          // la dirección a la que redirigió ya no vale: desde la de siempre
+            porque = fallo;
+            if (total == 0) { error = fallo.getMessage(); return; }                  // no ha llegado a verse: qué hacer lo decide el reproductor
+            // Se veía y se ha cortado: se vuelve a pedir y se sigue guardando a continuación, esperando cada vez más
+            if (desde > 0 && System.currentTimeMillis() - desde > 20_000) cortes = 0;
+            long ms = Turno.RECHAZADA.equals(fallo.causa) && turno.reciente(0, 10_000) ? Turno.trasNo(noes++) : -1;
+            if (ms < 0) ms = Turno.trasCorte(cortes++);
+            Diagnostico.apuntar((fallo.http > 0 ? "El servidor contesta " + fallo.http : "El servidor ha cortado o no contesta") + (ms < 0 ? ": se deja de intentar" : ": se vuelve a pedir en " + ms / 100 / 10.0 + " s"));
+            if (ms < 0) { error = fallo.getMessage(); return; }
+            corte = fallo;
+            try { Thread.sleep(ms); } catch (InterruptedException e) { return; }
         }
     }
 
@@ -300,11 +276,8 @@ public class Grabador {
         }
     }
 
-    /** Fuerza una reconexión (la usa el vigilante del reproductor si llevan muchos segundos sin llegar datos). */
-    public void reconectar() {
-        HttpURLConnection c = conexion;
-        if (c != null) new Thread(c::disconnect).start();
-    }
+    /** Lo que llega no se entiende: se pide el canal otra vez. */
+    public void reconectar() { Enlace c = conexion; if (c != null) c.cerrar(); }
 
     /** Milisegundos desde que llegó el último dato del servidor. */
     public long msSinDatos() { return System.currentTimeMillis() - ultimoDato; }
@@ -313,34 +286,6 @@ public class Grabador {
     public synchronized long siguienteCorte(long desde) {
         for (long c : cortes) if (c > desde) return c;
         return Long.MAX_VALUE;
-    }
-
-    /** Abre la conexión siguiendo redirecciones (también de http a https). */
-    private HttpURLConnection conectar(String direccion) throws Exception {
-        for (int i = 0; i < 6; i++) {
-            HttpURLConnection c = (HttpURLConnection) new URL(direccion).openConnection();
-            c.setInstanceFollowRedirects(false);
-            c.setRequestProperty("User-Agent", agente);
-            // IMPORTANTE: Android pide por defecto el vídeo comprimido (gzip). Con un directo
-            // eso hace que el servidor lo mande a trompicones y más lento. VLC y ExoPlayer
-            // lo piden sin comprimir ("identity"): igual aquí.
-            c.setRequestProperty("Accept-Encoding", "identity");
-            c.setConnectTimeout(hayOtra && total == 0 ? 7000 : 15000);
-            // Esperar mucho antes de dar la conexión por muerta: cada reconexión deja en el
-            // servidor una sesión "fantasma" que ocupa la conexión de la cuenta un rato
-            c.setReadTimeout(hayOtra && total == 0 ? 8000 : 60000);
-            int codigo = c.getResponseCode();
-            if (codigo == 200) c.setReadTimeout(60000);
-            if (codigo / 100 == 3) {
-                direccion = new URL(new URL(direccion), c.getHeaderField("Location")).toString();
-                c.disconnect();
-                continue;
-            }
-            if (codigo != 200) { c.disconnect(); throw new Exception("HTTP " + codigo); }
-            Diagnostico.apuntar("Conectado a " + c.getURL().getHost() + ":" + c.getURL().getPort() + " (HTTP 200), esperando datos…");
-            return c;
-        }
-        throw new Exception("demasiadas redirecciones");
     }
 
     private void escribir(byte[] buf, int off, int n) throws Exception {
@@ -354,7 +299,12 @@ public class Grabador {
                 trozos.add(t);
             }
         }
-        try (FileOutputStream f = new FileOutputStream(t.archivo, true)) { f.write(buf, off, n); }
+        try { alFinal(t, buf, off, n); }
+        catch (java.io.IOException lleno) {                        // el aparato se ha quedado sin sitio: se retrocede menos, pero no se corta
+            Diagnostico.apuntar("Sin sitio en el aparato: se podrá retroceder menos");
+            synchronized (this) { caben = Math.max(BYTES_TROZO, (total - trozos.get(0).inicio) * 3 / 4); borrarViejos(System.currentTimeMillis()); }
+            alFinal(t, buf, off, n);
+        }
         synchronized (this) {
             t.largo += n;
             total += n;
@@ -375,9 +325,14 @@ public class Grabador {
         }
     }
 
+    /** Lo escribe donde acaba el trozo (y no al final del archivo: un intento a medias puede haber dejado algo). */
+    private static void alFinal(Trozo t, byte[] buf, int off, int n) throws java.io.IOException {
+        try (RandomAccessFile f = new RandomAccessFile(t.archivo, "rw")) { f.seek(t.largo); f.write(buf, off, n); }
+    }
+
     /** Borra lo grabado hace más de "minutos" minutos (salvo lo que se está viendo). */
     private void borrarViejos(long ahora) {
-        long limite = byteEnHora(ahora - minutos * 60_000L);
+        long limite = Math.max(byteEnHora(ahora - minutos * 60_000L), total - caben);
         while (trozos.size() > 1) {
             Trozo t = trozos.get(0);
             if (t.inicio + t.largo > Math.min(limite, enUso)) break;

@@ -23,6 +23,7 @@ final class MiraInicio {
     static JSONObject mirar(String url, int bytes, ByteArrayOutputStream cuerpo) {
         JSONObject r = new JSONObject();
         JSONArray saltos = new JSONArray();
+        try { Turno.mia().paso(() -> true); } catch (InterruptedException e) { return r; }
         long t0 = System.currentTimeMillis();
         HttpURLConnection c = null;
         try {
@@ -34,7 +35,7 @@ final class MiraInicio {
                 c = (HttpURLConnection) u.openConnection();
                 c.setInstanceFollowRedirects(false);
                 c.setConnectTimeout(8_000); c.setReadTimeout(12_000);                  // (como el reproductor)
-                c.setRequestProperty("User-Agent", "VLC/3.0.20 LibVLC/3.0.20");
+                c.setRequestProperty("User-Agent", Enlace.AGENTE);
                 c.setRequestProperty("Accept-Encoding", "identity");
                 c.setRequestProperty("Range", "bytes=0-" + (bytes - 1));
                 int http = c.getResponseCode();
@@ -57,7 +58,9 @@ final class MiraInicio {
         } catch (Exception e) {
             try { r.put("error", error(e)); } catch (Exception ignorado) { }
         } finally {
+            Turno.mia().cerrando(cuerpo.size() > 0);
             if (c != null) c.disconnect();                                           // que el proveedor suelte la conexión ya
+            Turno.mia().cerrada();
         }
         try { r.put("ms", System.currentTimeMillis() - t0); } catch (Exception ignorado) { }
         return r;

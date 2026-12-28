@@ -10,19 +10,14 @@ package es.ivan.tvsp;
 final class FalloPeli {
     enum Causa { NO_ESTA, RECHAZADA, SERVIDOR, RED, CERTIFICADO, NO_ES_VIDEO, FORMATO, OTRA }
 
-    /** Esperas antes de volver a empezar por la primera dirección (al proveedor le cuesta soltar la conexión anterior). */
-    private static final long[] ESPERAS = { 3_000, 6_000, 10_000 };
-
     /** Si es por el formato, cuál («HEVC de 10 bits»). */
     String formato = "";
     private Causa causa;
-    private int http, vueltas;
+    private int http;
 
     /** codigo: el de PlaybackException; http: lo que contestó el servidor (0 si no llegó a contestar). */
     static Causa de(int codigo, int http) {
-        if (http == 404 || http == 410) return Causa.NO_ESTA;
-        if (http >= 500 && !delPanel(http)) return Causa.SERVIDOR;
-        if (http >= 400) return Causa.RECHAZADA;
+        if (http >= 400) return deNombre(Turno.causa(http));
         if (codigo == 2005) return Causa.NO_ESTA;                                    // archivo del aparato
         if (codigo == 2003 || codigo >= 3000 && codigo < 4000) return Causa.NO_ES_VIDEO;     // contestó otra cosa (un aviso, una web)
         if (codigo >= 2000 && codigo < 3000) return Causa.RED;
@@ -30,29 +25,13 @@ final class FalloPeli {
         return Causa.OTRA;
     }
 
-    /** Los paneles IPTV contestan con números propios (456, 458, 551…) cuando no quieren dar el vídeo: no es que estén averiados. */
-    private static boolean delPanel(int http) { return http == 509 || http > 511 && http < 520 || http > 530; }
-
     /** El nombre de la causa para la web (pantallas/nosve.js) y para nativo/fallopeli.js. */
     String nombre() { return (causa == null ? Causa.OTRA : causa).name().toLowerCase(java.util.Locale.ROOT); }
     int http() { return http; }
 
-    /** Ha fallado una dirección. Se queda con el fallo que mejor lo explica: el de la primera, salvo que solo diga «aquí no está». */
-    void apuntar(int codigo, int respuesta) { apuntar(codigo, respuesta, false); }
-    /** certificado: es una https con el certificado caducado o de otro, y Android no se conecta. */
-    void apuntar(int codigo, int respuesta, boolean certificado) {
-        Causa c = certificado ? Causa.CERTIFICADO : de(codigo, respuesta);
-        if (causa == null || causa == Causa.NO_ESTA) { causa = c; http = respuesta; }
-    }
-
-    /** Han fallado todas las direcciones: cuánto esperar para otra vuelta; -1: ya no hay más que hacer. */
-    long otraVuelta() {
-        int hasta = causa == Causa.RECHAZADA || causa == Causa.SERVIDOR ? 3 : causa == Causa.RED || causa == Causa.OTRA ? 1 : 0;
-        return vueltas < hasta ? ESPERAS[vueltas++] : -1;
-    }
-
-    /** Se empieza otra vuelta (o se está viendo): lo de antes ya no cuenta. */
-    void olvidar(boolean seVe) { causa = null; http = 0; if (seVe) vueltas = 0; }
+    /** De la causa que da Enlace.NoDa. */
+    static Causa deNombre(String n) { try { return Causa.valueOf(n.toUpperCase(java.util.Locale.ROOT)); } catch (Exception e) { return Causa.OTRA; } }
+    void apuntar(Causa c, int respuesta) { causa = c; http = respuesta; }
 
     /** ¿Es cosa del título, y no del servidor o de la red? (solo entonces se marca como caído) */
     boolean delTitulo() { return causa == Causa.NO_ESTA || causa == Causa.FORMATO; }

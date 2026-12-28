@@ -38,14 +38,13 @@ import java.net.URL;
  */
 public class DescargaServicio extends Service {
 
-    private static final String AGENTE = "VLC/3.0.20 LibVLC/3.0.20";
     private static final int NOTI = 2;
 
     private static volatile boolean pausaPorVideo, pausaPorGrabacion;
     private static volatile DescargaServicio activo;
 
     private volatile boolean parar;
-    private volatile HttpURLConnection conexion;
+    private volatile Enlace conexion;
     private volatile String bajando;
     private volatile int ultimaOrden;
     private Thread hilo;
@@ -122,8 +121,8 @@ public class DescargaServicio extends Service {
     }
 
     private void cortarConexion() {
-        HttpURLConnection c = conexion;
-        if (c != null) new Thread(c::disconnect).start();
+        Enlace c = conexion;
+        if (c != null) c.cerrar();
     }
 
     // ------------------------------------------------------------------
@@ -177,48 +176,41 @@ public class DescargaServicio extends Service {
             if (!hayWifi()) { poner(clave, "esperando", "wifi"); soltarCandados(); aviso(titulo, "Esperando la Wi‑Fi…", -1); dormir(5000); continue; }
 
             long hecho = f.exists() ? f.length() : 0;
+            Enlace c = new Enlace(Turno.mia());
             try {
                 cogerCandados();
-                HttpURLConnection c = abrir(Cuenta.completar(this, d.getString("url")), hecho);
                 conexion = c;
-                int cod = c.getResponseCode();
                 long total;
-                if (cod == 416 && hecho > 0) { terminar(clave, titulo, hecho); return; }   // ya estaba entera
-                if (cod == 206) {
-                    String rango = c.getHeaderField("Content-Range");            // "bytes 100-999/1000"
-                    total = rango != null && rango.contains("/") ? Long.parseLong(rango.substring(rango.lastIndexOf('/') + 1).trim())
-                            : hecho + c.getContentLengthLong();
-                } else if (cod == 200) {
-                    hecho = 0;                                            // el servidor no deja seguir: desde el principio
-                    total = c.getContentLengthLong();
-                } else {
-                    c.disconnect();
-                    if (cod == 404 || cod == 410) noEsta++;                // (un 401 o 403 puede ser solo que la cuenta está ocupada: se insiste)
-                    throw new Exception("HTTP " + cod);
+                try { c.abrir(Cuenta.completar(this, d.getString("url")), hecho, 20_000, () -> !parar && !pausaPorVideo && !pausaPorGrabacion); }
+                catch (Enlace.NoDa no) {
+                    if (no.http == 416 && hecho > 0) { terminar(clave, titulo, hecho); return; }       // ya estaba entera
+                    if (Turno.NO_ESTA.equals(no.causa)) noEsta++;                                       // (un 401 o 403 puede ser solo que la cuenta está ocupada: se insiste)
+                    throw no;
                 }
-                String tipo = String.valueOf(c.getContentType()).toLowerCase(java.util.Locale.ROOT);
-                if (tipo.startsWith("text/") || tipo.contains("json")) { c.disconnect(); throw new Exception("contesta una página, no un vídeo"); }
+                if (c.parte) total = c.total >= 0 ? c.total : hecho + c.largo;
+                else { hecho = 0; total = c.largo; }                      // el servidor no deja seguir: desde el principio
+                if (c.tipo.startsWith("text/") || c.tipo.contains("json")) throw new Exception("contesta una página, no un vídeo");
 
                 if (total > 0 && f.getParentFile() != null && f.getParentFile().getUsableSpace() < total - hecho + 200L * 1048576) {
-                    c.disconnect(); poner(clave, "error", "No queda sitio (ocupa " + mb(total) + ")");
+                    poner(clave, "error", "No queda sitio (ocupa " + mb(total) + ")");
                     nm.notify(clave.hashCode(), base("No hay sitio para descargar", titulo + " (" + mb(total) + ")", -1).setOngoing(false).setAutoCancel(true).build());
                     return;
                 }
                 final long entera = total;
                 Descargas.cambiar(prefs, clave, x -> { x.put("total", entera); if (pendiente(x.optString("estado"))) x.put("estado", "bajando").put("motivo", ""); });
-                try (InputStream in = c.getInputStream(); RandomAccessFile out = new RandomAccessFile(f, "rw")) {
+                try (RandomAccessFile out = new RandomAccessFile(f, "rw")) {
                     out.setLength(hecho);
                     out.seek(hecho);
                     byte[] buf = new byte[256 * 1024];
                     long ultimoAviso = 0, bytesAviso = hecho, horaAviso = System.currentTimeMillis();
                     int n;
-                    while (!parar && !pausaPorVideo && !pausaPorGrabacion && (n = in.read(buf)) > 0) {
+                    while (!parar && !pausaPorVideo && !pausaPorGrabacion && (n = c.leer(buf, 0, buf.length)) > 0) {
                         out.write(buf, 0, n);
                         hecho += n;
                         fallos = 0;
                         long ahora = System.currentTimeMillis();
                         if (ahora - ultimoAviso > 2000) {
-                            if (!sigue(clave)) { c.disconnect(); if (leer(clave) == null) f.delete(); return; }   // cancelada (o en pausa: se queda lo que hay)
+                            if (!sigue(clave)) { if (leer(clave) == null) f.delete(); return; }   // cancelada (o en pausa: se queda lo que hay)
                             double mbs = (hecho - bytesAviso) * 8 / 1e3 / Math.max(1, ahora - horaAviso);
                             bytesAviso = hecho; horaAviso = ahora; ultimoAviso = ahora;
                             progreso(clave, hecho);
@@ -228,7 +220,6 @@ public class DescargaServicio extends Service {
                         }
                     }
                 }
-                c.disconnect();
                 progreso(clave, hecho);
                 if (parar || pausaPorVideo || pausaPorGrabacion) continue;
                 if (total > 0 && hecho >= total) { terminar(clave, titulo, hecho); return; }
@@ -253,6 +244,7 @@ public class DescargaServicio extends Service {
                 if (fallos > 40) { poner(clave, "error", "No se ha podido descargar"); avisoFinal(clave, "No se ha podido descargar", titulo); return; }
                 dormir(espera);
             } finally {
+                c.cerrar();
                 conexion = null;
             }
         }
@@ -279,7 +271,8 @@ public class DescargaServicio extends Service {
         String nombre = Integer.toHexString(clave.hashCode()) + ".jpg";
         File f = new File(Descargas.caratulas(this), nombre);
         try {
-            HttpURLConnection c = abrir(url, 0);
+            HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+            c.setRequestProperty("User-Agent", Enlace.AGENTE);
             c.setConnectTimeout(6000); c.setReadTimeout(8000);
             if (c.getResponseCode() != 200) { c.disconnect(); return; }
             try (InputStream in = c.getInputStream(); java.io.FileOutputStream out = new java.io.FileOutputStream(f)) {
@@ -296,27 +289,6 @@ public class DescargaServicio extends Service {
         try { m.setDataSource(f.getPath()); return Long.parseLong(m.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)) / 1000; }
         catch (Exception | Error noSabe) { return 0; }
         finally { try { m.release(); } catch (Exception | Error ignorado) { } }
-    }
-
-    /** Abre la descarga desde el byte "desde", como VLC y siguiendo redirecciones. */
-    private HttpURLConnection abrir(String url, long desde) throws Exception {
-        for (int i = 0; i < 6; i++) {
-            HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
-            c.setInstanceFollowRedirects(false);
-            c.setConnectTimeout(15_000);
-            c.setReadTimeout(60_000);
-            c.setRequestProperty("User-Agent", AGENTE);
-            c.setRequestProperty("Accept-Encoding", "identity");
-            if (desde > 0) c.setRequestProperty("Range", "bytes=" + desde + "-");
-            int cod = c.getResponseCode();
-            if (cod / 100 == 3 && c.getHeaderField("Location") != null) {
-                url = new URL(new URL(url), c.getHeaderField("Location")).toString();
-                c.disconnect();
-                continue;
-            }
-            return c;
-        }
-        throw new Exception("demasiadas redirecciones");
     }
 
     private void terminar(String clave, String titulo, long hecho) {

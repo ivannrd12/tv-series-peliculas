@@ -15,35 +15,23 @@ public class FalloPeliTest {
         assertEquals(FalloPeli.Causa.NO_ES_VIDEO, FalloPeli.de(3003, 0));
         assertEquals(FalloPeli.Causa.FORMATO, FalloPeli.de(4003, 0));
     }
-    /** El servidor de las películas no contesta y los otros dicen que ahí no está: el fallo es el primero, y no se culpa al título. */
-    @Test public void cuentaElQueLoExplica() {
-        FalloPeli f = new FalloPeli();
-        f.apuntar(2001, 0); f.apuntar(2004, 404);
-        assertFalse(f.delTitulo()); assertTrue(f.texto(true, false).contains("no contesta"));
-        f.olvidar(false); f.apuntar(2004, 404); f.apuntar(2004, 502);
-        assertTrue(f.texto(true, false).contains("502"));
-        f.olvidar(false); f.apuntar(2004, 404); f.apuntar(2004, 404);
-        assertTrue(f.delTitulo()); assertTrue(f.texto(true, false).contains("ya no tiene"));
-    }
-    @Test public void vueltas() {
-        FalloPeli f = new FalloPeli();
-        f.apuntar(2004, 403); assertEquals(3_000, f.otraVuelta()); f.olvidar(false);
-        f.apuntar(2004, 403); assertEquals(6_000, f.otraVuelta()); assertEquals(10_000, f.otraVuelta()); assertEquals(-1, f.otraVuelta());
-        f.olvidar(true); f.apuntar(2001, 0); assertEquals(3_000, f.otraVuelta()); assertEquals(-1, f.otraVuelta());
-        f = new FalloPeli(); f.apuntar(2004, 404); assertEquals(-1, f.otraVuelta());
-    }
-    @Test public void archivoDelAparato() {
-        FalloPeli f = new FalloPeli(); f.apuntar(2005, 0);
-        assertTrue(f.texto(true, true).contains("archivo"));
+    private static FalloPeli con(int codigo, int http) { FalloPeli f = new FalloPeli(); f.apuntar(FalloPeli.de(codigo, http), http); return f; }
+    @Test public void textos() {
+        assertFalse(con(2001, 0).delTitulo()); assertTrue(con(2001, 0).texto(true, false).contains("no contesta"));
+        assertTrue(con(2004, 502).texto(true, false).contains("502"));
+        assertTrue(con(2004, 404).delTitulo()); assertTrue(con(2004, 404).texto(true, false).contains("ya no tiene"));
+        assertTrue(con(2005, 0).texto(true, true).contains("archivo"));
     }
     @Test public void certificado() {
-        FalloPeli f = new FalloPeli(); f.apuntar(2001, 0, true);
-        assertEquals("certificado", f.nombre()); assertEquals("no se arregla esperando", -1, f.otraVuelta()); assertFalse(f.delTitulo()); assertTrue(f.texto(true, false).contains("certificado"));
+        FalloPeli f = new FalloPeli(); f.apuntar(FalloPeli.deNombre("certificado"), 0);
+        assertEquals("certificado", f.nombre()); assertFalse(f.delTitulo()); assertTrue(f.texto(true, false).contains("certificado"));
     }
     @Test public void loQueSeCuentaALaWeb() {
-        FalloPeli f = new FalloPeli(); f.apuntar(2004, 404);
+        FalloPeli f = con(2004, 404);
         assertEquals("no_esta", f.nombre()); assertEquals(404, f.http());
-        f = new FalloPeli(); f.formato = "HEVC de 10 bits"; f.apuntar(4003, 0);
+        f = new FalloPeli(); f.formato = "HEVC de 10 bits"; f.apuntar(FalloPeli.deNombre("formato"), 0);
         assertEquals("formato", f.nombre()); assertTrue(f.texto(true, false).contains("(HEVC de 10 bits)")); assertTrue(f.delTitulo());
+        assertEquals("lo que no se conoce", "otra", nombreDe("incompleta"));
     }
+    private static String nombreDe(String causa) { FalloPeli f = new FalloPeli(); f.apuntar(FalloPeli.deNombre(causa), 0); return f.nombre(); }
 }

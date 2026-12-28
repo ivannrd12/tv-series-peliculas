@@ -105,6 +105,43 @@ def hasta(f, s=20):
     return False
 
 
+def con_uno_estricto(w):
+    """Con un proveedor de una sola conexión que tarda un segundo en soltarla (pruebas/proveedor.py): que no se abran de más, que nunca haya
+    dos a la vez, que al salir no quede ninguna y que las películas avancen sin pararse, también las que el reproductor lee a saltos."""
+    B = "http://127.0.0.1:9567"; pide = lambda r: urllib.request.urlopen(B + r, timeout=5).read()
+    adb("reverse", "tcp:9567", "tcp:9567"); informe = lambda: json.loads(pide("/informe"))
+    peli = lambda n, x: f"{B}/movie/ivan/secreta/{n}.{x}"; canal = lambda n, x="ts": f"{B}/live/ivan/secreta/{n}.{x}"
+    w.js("window.__alSalir ||= alSalirDelReproductor; window.alSalirDelReproductor = (...a) => { window.__sal = a; Conexion.avisarViendo(''); rep.abierto = -1e9; }; NoSeVe.tras = () => {}")
+    def caso(nombre, urls, abiertas, negadas, s=20, llega=None, fallo=None, suelta=1, directo=False, **mas):
+        pide(f"/cero?suelta={suelta}"); mas = {"clave": "x", "titulo": nombre, "directo": directo, "urls": urls, "gi": -1, "inicio": 0, "canales": [], "ajustes": {}, **mas}; w.js("window.__sal = null; Nativo.reproducir(JSON.stringify(" + json.dumps(mas) + "))"); hasta(delante, 10); viva = 1
+        if fallo: w.hasta("window.__sal", s)
+        else:
+            time.sleep(s); viva = informe()["vivas"]; tecla("BACK", s=.6)
+            if delante(): tecla("BACK", s=.6)
+        w.hasta("window.__sal", 5); sal = w.js("return window.__sal") or [None, -1, 0, False, {}]; hasta(lambda: informe()["vivas"] == 0, 2); i = informe(); f = (sal[4] or {}).get("fallo") or {}
+        ok = i["max"] <= 1 and i["vivas"] == 0 and i["abiertas"] <= abiertas and i["negadas"] <= negadas and (fallo is None or fallo in f.get("texto", "")) and (llega is None or sal[1] >= llega) and (not directo or viva == 1 or "gi" in mas and mas["gi"] >= 0)
+        mira(f"conexiones, {nombre}: abiertas {i['abiertas']}, negadas {i['negadas']}, a la vez {i['max']}, vivas {i['vivas']}{'' if directo or fallo else f', va por el segundo {sal[1]:.0f} de {s}'}", ok, [f, i["sucesos"][-25:], w.js("return Nativo.diagnostico().split('\\n').slice(-14).join(' | ')")])
+        return i
+    caso("película", [peli(2001, "mp4")], 2, 2, llega=13); foto("40-estricto")
+    caso("con el índice al final", [peli(2002, "mp4")], 4, 3, llega=10)
+    caso(".mkv", [peli(2003, "mkv")], 4, 4, llega=10); caso(".avi", [peli(2004, "avi")], 5, 5, llega=9)
+    caso("con el sonido aparte", [peli(2005, "mp4")], 9, 8, s=30, llega=16)
+    caso("empezando a la mitad", [peli(2003, "mkv")], 4, 4, llega=130, inicio=120)
+    caso("que corta cada 2 MB", [peli(2006, "mkv")], 40, 5, suelta=0, llega=13); caso("que redirige", [peli(2011, "mkv")], 3, 3, llega=12)
+    caso("incompleta", [peli(2007, "mkv")], 5, 5, s=50, fallo="incompleto", inicio=62)
+    caso("que ya no está", [peli(2008, "mp4")], 0, 0, s=15, fallo="ya no tiene"); i = caso("rechazada", [peli(2009, "mp4")], 0, 1, s=15, fallo="no deja verlo")
+    i = caso("que falla", [peli(2010, "mp4")], 0, 0, s=20, fallo="está fallando"); mira("y solo se insiste una vez", i["por"].get("2010", 0) == 2, i["por"])
+    caso("canal", [canal(1001)], 1, 0, s=10, directo=True); caso("canal que corta cada 5 s", [canal(1003)], 5, 5, s=20, suelta=.2, directo=True); caso("canal que se queda mudo", [canal(1011)], 2, 0, s=32, suelta=.2, directo=True)
+    caso("canal que redirige", [canal(1007)], 1, 0, s=8, directo=True); caso("canal que no contesta, y por otra dirección sí", [canal(1005), canal(1001)], 1, 0, s=16, directo=True)
+    caso("canal que no da, con emisión gratuita", [canal(1004), canal(1004, "m3u8"), B + "/libre/cadena.m3u8"], 0, 1, s=8, directo=True, gi=2)
+    pide("/cero?suelta=4"); x = urllib.request.urlopen(canal(1001), timeout=5); x.read(1000); x.close(); time.sleep(.2); hora = w.js("return Date.now()")
+    w.js("window.__sal = null; Nativo.reproducir(JSON.stringify(" + json.dumps({"clave": "x", "titulo": "otro", "directo": True, "urls": [canal(1002)], "gi": -1, "canales": [], "ajustes": {}, "soltado": hora}) + "))")
+    ok = hasta(lambda: informe()["vivas"] == 1, 12); i = informe(); mira(f"otro aparato acaba de cerrar: se espera y entra, con {i['negadas']} negadas", ok and i["negadas"] <= 6, i["sucesos"]); foto("41-otro"); tecla("BACK", s=1)
+    if delante(): tecla("BACK", s=1)
+    mira("y se suelta", hasta(lambda: informe()["vivas"] == 0, 3), informe())
+    w.js("window.alSalirDelReproductor = window.__alSalir")
+
+
 # ------------------------------------------------------------------- el proveedor
 V = tempfile.mkdtemp()
 def x(*a): subprocess.run(["ffmpeg", "-loglevel", "error", "-y", *a], check=True)
@@ -113,6 +150,7 @@ x(*"-f lavfi -i smptebars=size=1280x720:rate=25 -f lavfi -i sine=frequency=660 -
 x(*"-f lavfi -i testsrc=size=1280x536:rate=24 -f lavfi -i sine=frequency=330 -t 400 -c:v libx264 -preset ultrafast -pix_fmt yuv420p -b:v 500k -g 48 -c:a aac -ac 2".split(), V + "/peli.mkv")
 x("-i", V + "/peli.mkv", "-c", "copy", V + "/final.mp4"); x("-i", V + "/canal1.ts", "-c", "copy", "-f", "hls", "-hls_time", "4", "-hls_list_size", "0", "-hls_segment_filename", V + "/trozo%d.ts", V + "/trozos.m3u8")
 servidor = subprocess.Popen([sys.executable, os.path.join(RAIZ, "iphone", "pruebas", "servidor.py"), str(PUERTO), V])
+E = os.path.join(RAIZ, "pruebas", "proveedor.py"); subprocess.run([sys.executable, E, "--videos", V + "/e"], check=True); estricto = subprocess.Popen([sys.executable, E, "9567", V + "/e"])
 try:
     adb("reverse", f"tcp:{PUERTO}", f"tcp:{PUERTO}"); print(adb("install", "-r", "-g", APK, espera=300).strip()[-200:], flush=True)
     adb("shell", "appops", "set", APP, "SYSTEM_ALERT_WINDOW", "allow"); adb("logcat", "-c"); adb("shell", "settings", "put", "global", "hide_error_dialogs", "1"); adb("shell", "am", "broadcast", "-a", "android.intent.action.CLOSE_SYSTEM_DIALOGS"); adb("shell", "settings", "put", "secure", "immersive_mode_confirmations", "confirmed")          # (el aviso de Android de «pantalla completa»)
@@ -186,13 +224,14 @@ try:
         mira("suenan los dos avisos", hasta(lambda: all(k in adb("shell", "dumpsys notification --noredact | grep -E 'channel=|android.title'") for k in ("avisos-partidos", "avisos-programas")), 45), adb("shell", "dumpsys notification --noredact | grep -E 'avisos|android.title'")[:400])
         adb("shell", "cmd", "statusbar", "expand-notifications"); time.sleep(1.5); foto("30-avisos"); adb("shell", "cmd", "statusbar", "collapse")
     mira("nunca dos conexiones a la vez", conexiones()["maximo"] <= 1, conexiones())
+    con_uno_estricto(w)
     e = w.js("return Registro?.errores?.join?.(' · ') || ''") if w.js("return typeof Registro !== 'undefined'") else ""
     mira("sin errores en la web", not e, e)
 except Exception as e:
     mira("la prueba llega al final", False, repr(e)); foto("99-fallo"); print(adb("logcat", "-d", "-t", "200")[-6000:])
 finally:
     vivo = "device" in adb("get-state", espera=10); mira("el emulador sigue en pie", vivo); c = caidas() if vivo else []; mira("la app no se ha cerrado sola ninguna vez", not c, "\n".join(c)[:3000])
-    servidor.kill()
+    servidor.kill(); estricto.kill()
 if os.environ.get("FOTOS_EN_REGISTRO"):
     for f in sorted(glob.glob(FOTOS + "/*.png")):
         r = subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", f, "-vf", "scale='if(gt(iw,ih),900,430)':-2", "-q:v", "6", V + "/mini.jpg"])

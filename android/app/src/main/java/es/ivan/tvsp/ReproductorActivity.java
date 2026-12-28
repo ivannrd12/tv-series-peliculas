@@ -77,7 +77,6 @@ import java.util.Locale;
 @OptIn(markerClass = UnstableApi.class)
 public class ReproductorActivity extends Activity implements PanelTactil.Acciones {
 
-    private static final String AGENTE = "VLC/3.0.20 LibVLC/3.0.20";
     private static final long SALTO = 10_000;
     private static final long OCULTAR = 3_000;
     private static final long MARGEN_DIRECTO = 8_000;      // saltar a menos de esto del directo es ir al directo
@@ -101,14 +100,21 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
     private static final String EN_DIRECTO = "En directo";
     private TextView estado, marcador, stats;
     private boolean verStats, conRetroceso = true, parado;
-    private long inicioFallos;
     private volatile boolean listoAbierto;        // llegó a verse desde que se abrió (también lo mira el hilo de la descarga)
     private final FalloPeli falloPeli = new FalloPeli();       // películas y capítulos: por qué no se abre, y otras vueltas
     private JSONObject sinManera;                 // no se ha podido ver: { causa, http, texto, archivo } (lo cuenta la web al cerrar)
-    private volatile boolean esHls;               // lo último que ha contestado el servidor es una lista HLS
-    private boolean comoHls;                      // se está abriendo como tal
+    private boolean comoHls;                      // es una lista HLS, aunque la dirección no lo diga
+    private volatile Colchon colchon;             // la película que se está viendo: una conexión, y varios minutos guardados por delante
+    private Turno turnoHls;                       // (un HLS de la cuenta: lo pide ExoPlayer)
     private int vaPor = -1;                       // la dirección por la que se ha visto (la app la prueba la primera la próxima vez)
-    private int fallosSeguidos;
+    // Lo que no ha abierto: cuántas veces se ha repetido la misma dirección, por qué vuelta se va y la respuesta que mejor lo explica.
+    // Qué hacer lo deciden las reglas de Turno.siguiente: aquí solo se cuenta.
+    private int repetidas, vuelta;
+    private Enlace.NoDa respuesta;
+    private long posPedida, soltadoEnCasa;        // (soltadoEnCasa: cuándo dejó de usar la cuenta el último aparato de casa; lo dice la web)
+    private int recargas;                         // veces seguidas que se ha tenido que volver a abrir lo que ya se veía
+    private long vistoDesde;                      // desde cuándo se ve sin parar (0: aún no)
+    private boolean esperando;                    // hay un aviso puesto de lo que se está esperando
     // Diagnóstico de cortes: cuántos cortes ha habido en esta sesión y cuándo
     private int cortes;
     private final java.util.ArrayDeque<Long> horasCortes = new java.util.ArrayDeque<>();
@@ -129,9 +135,7 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
     private final List<JSONObject> subtitulos = new ArrayList<>();       // archivos .srt/.vtt aparte: {u, n}
     private boolean gratis;                     // lo primero que se abre es gratuito
     private int gi = -1;                        // cuál de las direcciones es la emisión gratuita oficial de la cadena (-1: ninguna)
-    /** Un canal que aún no se ha visto: lo que contestó el servidor a la primera dirección, si alguna ha dicho que no, y si ya va por la segunda vuelta. */
-    private int primerHttp = -1;
-    private boolean negado, segundaVuelta, seVeia;
+    private boolean seVeia;                     // este canal ya se ha llegado a ver
     private String vistoPor = "";
     /** Este móvil está viendo algo con la cuenta ahora (lo consulta VigilaCuenta). */
     static volatile boolean usandoCuenta;
@@ -147,13 +151,12 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
     private Grabador grabador;
     private boolean modoGrabado;
     private long horaInicio, saltoPendiente;
-    private int fallosGrabado;
     private String audio = "es", subs = "no";
     private int minutosDirecto = 10;
     /** Lo que ha funcionado y lo que no (para que la app marque lo caído). */
     private final java.util.Set<String> bien = new java.util.LinkedHashSet<>(), fallos = new java.util.LinkedHashSet<>();
     private long desdeActual;                       // byte por el que se abrió la grabación
-    private long cargandoDesde, quietoDesde, ultimaPos = -1, ultimoAviso, ultimaReconexion;
+    private long cargandoDesde, quietoDesde, ultimaPos = -1, ultimoAviso;
 
     // ------------------------------------------------------------------
     // Arranque
@@ -186,7 +189,7 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
             }
             inicioMs = (long) (d.optDouble("inicio", 0) * 1000);
             urls = lista(d.getJSONArray("urls"));
-            gratis = d.optBoolean("gratis"); libre = d.optBoolean("libre"); gi = d.optInt("gi", -1);
+            gratis = d.optBoolean("gratis"); libre = d.optBoolean("libre"); gi = d.optInt("gi", -1); soltadoEnCasa = d.optLong("soltado");
             JSONArray ss = d.optJSONArray("subtitulos");
             for (int i = 0; ss != null && i < ss.length(); i++) subtitulos.add(ss.getJSONObject(i));
             JSONArray cs = d.optJSONArray("canales");
@@ -315,13 +318,12 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
     }
 
     private void crearReproductor() {
-        DefaultHttpDataSource.Factory http = new DefaultHttpDataSource.Factory()
-                .setUserAgent(AGENTE).setAllowCrossProtocolRedirects(true)
-                .setConnectTimeoutMs(directo ? 15000 : 8000).setReadTimeoutMs(directo ? 60000 : 20000);
+        http = new DefaultHttpDataSource.Factory()
+                .setUserAgent(Enlace.AGENTE).setAllowCrossProtocolRedirects(true).setConnectTimeoutMs(12_000).setReadTimeoutMs(20_000);
 
         DefaultLoadControl reserva = directo
                 ? new DefaultLoadControl.Builder().setBufferDurationsMs(5_000, 30_000, 1_000, 5_000).build()      // empieza a verse con 1 s guardado; tras un parón, espera a tener 5 s
-                : new DefaultLoadControl.Builder().setBufferDurationsMs(30_000, 150_000, 2_500, 5_000).build();
+                : new DefaultLoadControl.Builder().setBufferDurationsMs(20_000, 60_000, 1_000, 3_000).build();       // (lo demás lo guarda Colchon, en el disco)
 
         // EXTENSION_RENDERER_MODE_ON: primero los decodificadores de la caja/móvil; si alguno
         // no sabe (Dolby en muchos móviles, MP2…), FFmpeg decodifica ese sonido.
@@ -329,18 +331,13 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
                 .setEnableDecoderFallback(true)
                 .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON);
 
-        FuentePaciente.Memoria memoria = new FuentePaciente.Memoria();
-        androidx.media3.datasource.DataSource.Factory red = directo ? http : () -> new FuentePaciente(http.createDataSource(), memoria);
+        // Las películas se leen del Colchon (una sola conexión); los canales, del Grabador. Por aquí solo salen a internet las emisiones en HLS
+        DefaultDataSource.Factory normal = new DefaultDataSource.Factory(this, http);
         player = new ExoPlayer.Builder(this, decodificadores)
-                // DefaultDataSource: internet (http) y también archivos del móvil (descargas)
-                .setMediaSourceFactory(new DefaultMediaSourceFactory(new DefaultDataSource.Factory(this, red)).setLoadErrorHandlingPolicy(new DefaultLoadErrorHandlingPolicy() {
-                    // Una peli que no llega a abrirse: que no insista ExoPlayer por su cuenta (4 veces la misma dirección); lo lleva alFallar
+                .setMediaSourceFactory(new DefaultMediaSourceFactory(() -> new FuentePeli(colchon, normal.createDataSource())).setLoadErrorHandlingPolicy(new DefaultLoadErrorHandlingPolicy() {
+                    // Si el servidor dice que no, o el Colchon se ha rendido, que no insista ExoPlayer por su cuenta: lo llevan las reglas (noAbre)
                     @Override public long getRetryDelayMsFor(LoadErrorInfo fallo) {
-                        // Un canal que aún no se ha visto y el servidor dice que no: por otra dirección, ya (repetirlo eran 3 s más)
-                        if (directo && !listoAbierto && respuestaDe(fallo.exception) >= 400) return C.TIME_UNSET;
-                        if (directo || listoAbierto) return super.getRetryDelayMsFor(fallo);
-                        // (estaba llegando y se ha cortado: seguir por donde iba)
-                        return fallo.errorCount <= 3 && fallo.loadEventInfo.bytesLoaded > 0 && respuestaDe(fallo.exception) == 0 && !(fallo.exception instanceof androidx.media3.common.ParserException) ? 1_000L : C.TIME_UNSET;
+                        return noDa(fallo.exception) != null || !listoAbierto && respuestaDe(fallo.exception) >= 400 ? C.TIME_UNSET : super.getRetryDelayMsFor(fallo);
                     }
                 }))
                 .setLoadControl(reserva)
@@ -359,12 +356,6 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
 
         player.addAnalyticsListener(new androidx.media3.exoplayer.analytics.AnalyticsListener() {
             @Override public void onBandwidthEstimate(EventTime t, int ms, long bytes, long estimacion) { estimacionRed = estimacion; }
-            @Override public void onLoadError(EventTime t, androidx.media3.exoplayer.source.LoadEventInfo c, androidx.media3.exoplayer.source.MediaLoadData d, java.io.IOException e, boolean cancelada) {
-                // ¿Lo que ha contestado es una lista HLS, aunque la dirección diga .mp4?
-                List<String> tipo = new ArrayList<>();
-                for (java.util.Map.Entry<String, List<String>> x : c.responseHeaders.entrySet()) if ("content-type".equalsIgnoreCase(x.getKey())) tipo = x.getValue();
-                esHls = String.valueOf(c.uri.getPath()).endsWith(".m3u8") || String.valueOf(tipo).toLowerCase(Locale.ROOT).contains("mpegurl");
-            }
         });
         player.addListener(new Player.Listener() {
             @Override public void onPlayerError(PlaybackException error) { alFallar(error); }
@@ -373,24 +364,21 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
                 if (directo || !pistas.containsType(C.TRACK_TYPE_VIDEO) || pistas.isTypeSupported(C.TRACK_TYPE_VIDEO, true)) return;
                 for (Tracks.Group g : pistas.getGroups()) if (g.getType() == C.TRACK_TYPE_VIDEO) falloPeli.formato = formatoVideo(g.getTrackFormat(0));
                 player.stop();
-                noHayManera(PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED);
+                noHayManera(new Enlace.NoDa("formato", 0, "formato"));
             }
             @Override public void onPlaybackStateChanged(int s) {
                 if (s == Player.STATE_ENDED && !directo) { terminado = true; finish(); }
                 if (s == Player.STATE_ENDED && modoGrabado) pasarCorte();
-                // Directo sin grabación: si el servidor cierra la conexión el reproductor "termina"
-                // y antes se quedaba parado para siempre. Volver a abrir el mismo canal.
-                // (solo si ya se estaba viendo: al abrir un canal el reproductor pasa un instante
-                // por "terminado" y antes se tomaba por un corte, abriendo otra conexión de más)
-                if (s == Player.STATE_ENDED && directo && !modoGrabado && listoAbierto) {
-                    listoAbierto = false;
-                    Diagnostico.apuntar("El servidor cerró el canal: volviendo a abrirlo");
-                    reloj.postDelayed(() -> { if (player != null && !modoGrabado) abrirNormal(intento, 0); }, 1500);
-                }
+                // Un canal en HLS que «se acaba» es que lo ha cerrado el servidor (solo si ya se estaba viendo: al abrir, el
+                // reproductor pasa un instante por «terminado»)
+                if (s == Player.STATE_ENDED && directo && !modoGrabado && listoAbierto) otraVez();
                 if (s == Player.STATE_READY) {
                     if (directo) decirPorDonde();
-                    fallosGrabado = 0; listoAbierto = true; bien.add(claveActual()); fallos.remove(claveActual());
-                    if (!directo) { falloPeli.olvidar(true); vaPor = intento; }
+                    listoAbierto = true; bien.add(claveActual()); fallos.remove(claveActual());
+                    if (!directo) { deCero(); vaPor = intento; }
+                    if (vistoDesde == 0) vistoDesde = System.currentTimeMillis();
+                    if (esperando) { esperando = false; reloj.removeCallbacks(ocultarTodo); reloj.postDelayed(ocultarTodo, 2_000); }
+                    if (turnoHls != null) turnoHls.dicho("");
                 }
             }
             @Override public void onIsPlayingChanged(boolean si) {
@@ -496,22 +484,68 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
         return directo && !canales.isEmpty() ? canales.get(canalActual).clave : clave;
     }
 
+    /**
+     * Abre una película (por el Colchon), un archivo del aparato o un canal en HLS. Lo de antes se cierra primero, y lo que gasta la
+     * cuenta espera su turno: nunca hay dos conexiones a la vez.
+     */
     private void abrirNormal(int i, long posMs) {
         if (soltado || player == null) return;
-        listoAbierto = false; esHls = false;
-        intento = i;
+        player.stop(); soltarFuente();
+        listoAbierto = false;
+        intento = i; posPedida = posMs;
         apuntarViendo(true);
         if (i == gi) Diagnostico.apuntar("Abriendo " + titulo + " (emisión gratuita oficial: no gasta la cuenta)");
-        player.setMediaItem(pieza(i), posMs);
+        if (!esperando) avisar(titulo, null);
+        String url = urls.get(i);
+        if (url.startsWith("http") && !directo && !comoHls && !url.contains(".m3u8")) {
+            try {
+                final Colchon[] este = new Colchon[1];
+                este[0] = colchon = new Colchon(url, turno(i), new File(getCacheDir(), "pelicula"), otraDireccion("") < 0 ? 12_000 : 7_000, (porque, n) -> reloj.post(() -> { if (colchon == este[0]) corte = porque; }));
+            } catch (java.io.IOException e) { noHayManera(new Enlace.NoDa(Turno.OTRA, 0, String.valueOf(e.getMessage()))); return; }
+        } else if (conCuenta(i)) {                                       // un HLS de la cuenta: a su turno, y sin dejar conexiones guardadas
+            http.setDefaultRequestProperties(java.util.Collections.singletonMap("Connection", "close"));
+            final Turno t = turnoHls = turno(i); final int vez = ++aperturaHls;
+            new Thread(() -> {
+                try { if (t.paso(() -> vez == aperturaHls && !soltado)) runOnUiThread(() -> { if (vez == aperturaHls && player != null && !soltado) poner(posMs); }); } catch (InterruptedException ignorado) { }
+            }, "turno").start();
+            return;
+        } else http.setDefaultRequestProperties(java.util.Collections.emptyMap());
+        poner(posMs);
+    }
+    private void poner(long posMs) {
+        player.setMediaItem(pieza(intento), posMs);
         player.prepare();
         player.play();
-        avisar(titulo, null);
+    }
+    private DefaultHttpDataSource.Factory http;
+    private volatile int aperturaHls;
+    private volatile Enlace.NoDa corte;           // una película: el servidor ha cortado y se está volviendo a pedir (mientras, se ve lo guardado)
+
+    /** Se suelta la conexión de lo que se está viendo, sea lo que sea. */
+    private void soltarFuente() {
+        reloj.removeCallbacks(abrirIntento);
+        aperturaHls++; corte = null;
+        if (colchon != null) { colchon.cerrar(); colchon = null; }
+        if (turnoHls != null) { final Turno t = turnoHls; turnoHls = null; t.cerrando(true); new Handler(Looper.getMainLooper()).postDelayed(t::cerrada, 300); }      // (la cierra ExoPlayer, que tarda un instante)
+        pararGrabador();
+    }
+    /** El turno de quien da esa dirección: tu cuenta, u otra lista o servidor, que tiene el suyo. */
+    private Turno turno(int i) { return conCuenta(i) ? Turno.mia() : Turno.de(String.valueOf(Uri.parse(urls.get(i)).getHost())); }
+    private void deCero() { repetidas = 0; vuelta = 0; respuesta = null; }
+
+    /**
+     * La siguiente dirección donde probar, o -1. Si el servidor ha dicho que no a la cuenta, pedirle el mismo canal en otro formato es
+     * llamar otra vez a la misma puerta: solo queda la emisión gratuita.
+     */
+    private int otraDireccion(String causa) {
+        for (int i = intento + 1; i < urls.size(); i++) if (!(directo && Turno.RECHAZADA.equals(causa) && i != gi && intento != gi)) return i;
+        return -1;
     }
 
     /** Lo que hay que abrir en esa dirección, con sus subtítulos aparte. */
     private MediaItem pieza(int i) {
         String url = urls.get(i);
-        MediaItem.Builder item = new MediaItem.Builder().setUri(url);
+        MediaItem.Builder item = new MediaItem.Builder().setUri(colchon != null ? FuentePeli.para(url) : url);
         if (url.contains(".m3u8") || comoHls) item.setMimeType(MimeTypes.APPLICATION_M3U8);
         else if (directo) item.setMimeType(MimeTypes.VIDEO_MP2T);
         if (!subtitulos.isEmpty()) {
@@ -529,67 +563,114 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
 
     private void alFallar(PlaybackException error) {
         Diagnostico.apuntar("Error del reproductor: " + error.getErrorCodeName());
-        long ahoraMs = System.currentTimeMillis();
-        if (ahoraMs - inicioFallos > 60_000) { inicioFallos = ahoraMs; fallosSeguidos = 0; }
-        fallosSeguidos++;
-
+        if (soltado) return;
         if (modoGrabado) {
-            // Fallo leyendo lo grabado (un trozo raro del canal): reabrir en el mismo punto,
-            // hasta 3 veces por minuto. Si sigue, ver el canal sin pausa/retroceso.
-            if (error.errorCode == PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED
-                    || error.errorCode == PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED) {
-                // Lo que manda el servidor no se entiende (pasa a veces al empezar): pedirlo
-                // otra vez al servidor y seguir desde lo nuevo, en vez de esperar a que corte él
-                Diagnostico.apuntar("Lo recibido no se entiende: se vuelve a pedir el canal");
-                grabador.reconectar();
-            }
-            if (fallosSeguidos <= 3) { verDesde(grabador.byteEnHora(horaViendo() + 1_000)); return; }
-            Diagnostico.apuntar("Demasiados fallos con pausa/retroceso: se ve sin ella");
-            pararGrabador();
-            fallosSeguidos = 0;
-            abrirNormal(0, 0);
+            // Lo que llega no se entiende (un trozo raro del canal): se abre otra vez en el mismo punto, sin tocar la conexión.
+            // Si es de lo que manda el servidor (pasa a veces al empezar), se le pide de nuevo.
+            if (error.errorCode == PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED || error.errorCode == PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED) grabador.reconectar();
+            if (recargar() < 5) verDesde(grabador.byteEnHora(horaViendo() + 1_000));
+            else noHayManera(new Enlace.NoDa(Turno.NO_ES_VIDEO, 0, error.getErrorCodeName()));
             return;
         }
-        if (directo && error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW) {
-            player.seekToDefaultPosition(); player.prepare(); return;
+        if (directo && error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW) { player.seekToDefaultPosition(); player.prepare(); return; }
+        Enlace.NoDa n = noDa(error);
+        if (n != null && Colchon.ES_HLS.equals(n.causa) && !comoHls) { comoHls = true; abrirNormal(intento, posPedida); return; }
+        if (n == null) {
+            int http = respuestaDe(error);
+            n = new Enlace.NoDa("certificado".equals(MiraInicio.error(error)) ? "certificado" : FalloPeli.de(error.errorCode, http).name().toLowerCase(Locale.ROOT), http, error.getErrorCodeName());
         }
-        if (!directo) { alFallarPeli(error); return; }
-        if (seVeia && fallosSeguidos <= 4) {                   // ya se veía: se ha cortado. La misma, dándole un respiro
-            avisar(titulo, "Reconectando…");
-            reloj.postDelayed(() -> { if (player != null && !modoGrabado) abrirNormal(intento, 0); }, 1500L * fallosSeguidos);
-            return;
-        }
-        seVeia = false;
-        noAbreCanal(respuestaDe(error), error.getErrorCodeName());
+        if (!listoAbierto && !(directo && seVeia)) { noAbre(n); return; }
+        posPedida = directo ? 0 : player.getCurrentPosition();
+        if (colchon == null) { if (n.causa.equals("formato")) noHayManera(n); else otraVez(); return; }
+        if (noDa(error) != null) { noHayManera(n); return; }                     // el servidor: el Colchon ya ha insistido tres minutos
+        if (colchon.hastaElFinal()) { seAcaba(); return; }
+        // Un trozo del archivo que no se entiende: se sigue un poco más adelante, sin tocar la conexión
+        int van = recargar();
+        if (van >= 4) { noHayManera(new Enlace.NoDa(DANADA, 0, error.getErrorCodeName())); return; }
+        player.seekTo(posPedida + (van - 1) * 4_000L); player.prepare();
+    }
+    /** Lo que ha dicho el servidor, si el fallo es suyo. */
+    private static Enlace.NoDa noDa(Throwable e) { for (Throwable t = e; t != null; t = t.getCause()) if (t instanceof Enlace.NoDa) return (Enlace.NoDa) t; return null; }
+    private static final String INCOMPLETA = "incompleta", DANADA = "danada";
+    /** Cuántas veces seguidas se ha tenido que volver a abrir, contando esta. (Si entremedias se ha visto 20 segundos, se empieza a contar otra vez.) */
+    private int recargar() {
+        if (vistoDesde > 0 && System.currentTimeMillis() - vistoDesde > 20_000) recargas = 0;
+        vistoDesde = 0; return ++recargas;
+    }
+    /** El archivo se ha acabado: la película entera, o hasta donde la tiene el proveedor. */
+    private void seAcaba() {
+        long dur = player.getDuration(), pos = player.getCurrentPosition();
+        if (dur > 0 && dur != C.TIME_UNSET && pos < dur * 0.9 && dur - pos > 120_000) { noHayManera(new Enlace.NoDa(INCOMPLETA, 0, "el archivo acaba antes")); return; }
+        terminado = true; finish();
+    }
+    /** Se veía en HLS y se ha cortado: la misma dirección, esperando cada vez más. */
+    private void otraVez() {
+        long ms = Turno.trasCorte(recargar() - 1);
+        listoAbierto = false;
+        if (ms < 0) { noHayManera(new Enlace.NoDa(Turno.RED, 0, "cortada")); return; }
+        Diagnostico.apuntar("El servidor ha cortado: se vuelve a pedir en " + ms / 100 / 10.0 + " s");
+        decirEspera("El servidor ha cortado. Reconectando…"); if (directo) apuntarCorte();
+        if (!directo) posPedida = Math.max(posPedida, player.getCurrentPosition());
+        reloj.removeCallbacks(abrirIntento); reloj.postDelayed(abrirIntento, Math.max(ms, 1000));
     }
 
+    /** No ha llegado a abrirse por esta dirección: qué se hace lo deciden las reglas (Turno.siguiente). */
+    private void noAbre(Enlace.NoDa n) {
+        Diagnostico.apuntar(titulo + ": la dirección " + (intento + 1) + " de " + urls.size() + " no va (" + (n.http > 0 ? "el servidor contesta " + n.http : n.causa) + ")");
+        if (respuesta == null || Turno.NO_ESTA.equals(respuesta.causa)) respuesta = n;       // la que mejor lo explica: la primera, salvo que solo diga «aquí no está»
+        boolean archivo = !urls.get(0).startsWith("http");
+        if (turnoHls != null) turnoHls.dicho(n.causa);
+        int otra = otraDireccion(n.causa);
+        Turno.Paso q = archivo || n.causa.equals("formato") ? new Turno.Paso(Turno.Que.DEJAR, 0) : turno(intento).siguiente(n.causa, repetidas, vuelta, otra >= 0, soltadoEnCasa);
+        switch (q.que) {
+            case DEJAR: noHayManera(respuesta); return;
+            case REPETIR: repetidas++; decirEspera(AUN_LA_CUENTA); break;
+            case OTRA: intento = otra; repetidas = 0; comoHls = false; decirEspera(directo ? "Probando de otra forma…" : "Probando en otro servidor…"); break;
+            case VUELTA: vuelta++; intento = 0; repetidas = 0; comoHls = false; respuesta = null; decirEspera(Turno.RED.equals(n.causa) ? "El servidor no contesta. Otro intento…" : "El servidor está fallando. Otro intento…"); break;
+        }
+        player.stop(); soltarFuente();
+        reloj.postDelayed(abrirIntento, q.ms);
+    }
+    private static final String AUN_LA_CUENTA = "Tu proveedor aún cuenta la conexión de antes. Esperando a que la suelte…";
+    private void decirEspera(String t) { esperando = true; avisar(titulo, t); reloj.removeCallbacks(ocultarTodo); }
+    /** Abrir (otra vez) lo que toca. */
+    private final Runnable abrirIntento = this::abrirIntento;
+    private void abrirIntento() { if (player == null || soltado || parado) return; if (directo) abrirCanal(); else abrirNormal(intento, posPedida); }
+
     /**
-     * Un canal que no se ha llegado a ver por esta dirección: la siguiente (las pone en orden la web: la primera es la que fue la última
-     * vez). Si no queda ninguna y el servidor no ha dicho claramente que no, otra vuelta; y si tampoco, se dice por qué.
+     * No se puede ver, o se ha cortado y el servidor no deja seguir. Un canal se queda en pantalla con el porqué; una película se cierra,
+     * guardando por dónde iba, y la web dice por qué y qué se puede hacer (pantallas/nosve.js).
      */
-    private void noAbreCanal(int http, String razon) {
-        Diagnostico.apuntar(titulo + ": la dirección " + (intento + 1) + " de " + urls.size() + " no va (" + (http > 0 ? "el servidor contesta " + http : razon) + ")");
-        if (primerHttp < 0) primerHttp = http;
-        if (http >= 400) negado = true;
-        if (intento + 1 < urls.size()) { abrirNormal(intento + 1, 0); avisar(titulo, "Probando de otra forma…"); return; }
-        if (!negado && !segundaVuelta) {
-            segundaVuelta = true;
-            avisar(titulo, "Reconectando…");
-            reloj.postDelayed(() -> { if (player != null && !soltado) abrirPorOrden(); }, 2000);
+    private void noHayManera(Enlace.NoDa n) {
+        final boolean seHaVisto = bien.contains(claveActual());
+        if (directo) {
+            DiagnosticoCortes.Canal c = datosCanal();
+            c.http = n.http; c.nunca = true;
+            for (int i = 0; i < urls.size(); i++) if (i != gi) { c.url = urls.get(i); break; }
+            player.stop(); soltarFuente(); listoAbierto = false;
+            if (!seHaVisto) fallos.add(claveActual());
+            decirFallo("No se puede ver. Comprobando por qué…");
+            DiagnosticoCortes.analizar(this, c, r -> runOnUiThread(() -> { if (!listoAbierto) decirFallo(r.conclusion); }));
             return;
         }
-        reloj.removeCallbacks(ocultarTodo);
-        if (!bien.contains(claveActual())) fallos.add(claveActual());
-        decirFallo("No se puede reproducir. Comprobando por qué…");
-        DiagnosticoCortes.Canal c = datosCanal();
-        c.http = Math.max(0, primerHttp); c.nunca = true;
-        for (int i = 0; i < urls.size(); i++) if (i != gi) { c.url = urls.get(i); break; }
-        DiagnosticoCortes.analizar(this, c, r -> runOnUiThread(() -> decirFallo(r.conclusion)));
+        boolean archivo = !urls.get(0).startsWith("http");
+        falloPeli.apuntar(FalloPeli.deNombre(n.causa), n.http);
+        long minuto = Math.max(posPedida, player.getCurrentPosition()) / 60_000;
+        String porque = n.causa.equals(INCOMPLETA) ? "El archivo de tu proveedor está incompleto: acaba en el minuto " + minuto + "."
+                : n.causa.equals(DANADA) ? "El archivo de tu proveedor está estropeado a partir del minuto " + minuto + "."
+                : seHaVisto && !falloPeli.delTitulo() && !archivo
+                ? "Se ha cortado en el minuto " + minuto + " y el servidor no deja seguir" + (n.http > 0 ? " (error " + n.http + ")" : "") + "." + (Turno.RECHAZADA.equals(n.causa) && !libre ? " Suele ser porque tu cuenta se está usando en otro aparato." : "") + " Se ha guardado por dónde ibas: prueba dentro de un rato."
+                : falloPeli.texto(!libre, archivo);
+        if (falloPeli.delTitulo() && !archivo) fallos.add(claveActual());
+        if (!seHaVisto) bien.remove(claveActual());
+        Diagnostico.apuntar(porque);
+        try { sinManera = new JSONObject().put("causa", falloPeli.nombre()).put("http", falloPeli.http()).put("texto", porque).put("archivo", archivo); } catch (Exception ignorado) { }
+        finish();
     }
 
     /** Ya hay imagen: la web apunta por qué dirección (la próxima vez se abre directamente por ella). */
     private void decirPorDonde() {
-        primerHttp = -1; negado = false; segundaVuelta = false; seVeia = true;
+        deCero(); seVeia = true;
         String c = claveActual(), y = c + "|" + intento;
         if (y.equals(vistoPor)) return;
         vistoPor = y;
@@ -601,47 +682,6 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
     /** ¿Esa dirección gasta la conexión de la cuenta? (la emisión gratuita, otras fuentes y lo guardado en el aparato, no) */
     private boolean conCuenta(int i) {
         return !(gratis && gi < 0) && i != gi && i >= 0 && i < urls.size() && urls.get(i).startsWith("http");
-    }
-
-    /**
-     * Una película o un capítulo. Si ya se estaba viendo, se ha cortado: se vuelve a pedir por donde iba. Si no ha
-     * llegado a abrirse, la misma en otro servidor de la cuenta, enseguida; si fallan todos, otra vuelta al cabo de unos segundos.
-     */
-    private void alFallarPeli(PlaybackException error) {
-        final long pos = player.getCurrentPosition();
-        boolean red = error.errorCode >= 2000 && error.errorCode < 3000;
-        if (listoAbierto && red && fallosSeguidos <= 4) {
-            avisar(titulo, "Reconectando…");
-            reloj.postDelayed(() -> { if (player != null && !parado) abrirNormal(intento, pos); }, 2000L * fallosSeguidos);      // (parado: se ha salido a otra app; al volver lo abre onStart)
-            return;
-        }
-        if (esHls && !comoHls) { comoHls = true; abrirNormal(intento, pos); return; }
-        comoHls = false;
-        int http = respuestaDe(error);
-        falloPeli.apuntar(error.errorCode, http, "certificado".equals(MiraInicio.error(error)));
-        Diagnostico.apuntar("No se abre por la dirección " + (intento + 1) + " de " + urls.size() + (http > 0 ? ": el servidor contesta " + http : ""));
-        if (intento + 1 < urls.size()) { abrirNormal(intento + 1, pos); avisar(titulo, "Probando en otro servidor…"); return; }
-        boolean archivo = !urls.get(0).startsWith("http");
-        String porque = falloPeli.texto(!libre, archivo);
-        long espera = archivo ? -1 : falloPeli.otraVuelta();
-        if (espera > 0) {
-            decirFallo(porque + "\nSe vuelve a intentar…");
-            reloj.postDelayed(() -> { if (player != null && !parado) { falloPeli.olvidar(false); abrirNormal(0, pos); avisar(titulo, "Volviendo a intentarlo…"); } }, espera);
-            return;
-        }
-        noHayManera(0);
-    }
-
-    /** Se cierra el reproductor y la web dice por qué y qué se puede hacer (pantallas/nosve.js). codigo: 0 si ya está apuntado. */
-    private void noHayManera(int codigo) {
-        if (codigo != 0) { falloPeli.olvidar(true); falloPeli.apuntar(codigo, 0); }
-        boolean archivo = !urls.get(0).startsWith("http");
-        String porque = falloPeli.texto(!libre, archivo);
-        if (falloPeli.delTitulo() && !archivo) fallos.add(claveActual());
-        bien.remove(claveActual());
-        Diagnostico.apuntar(porque);
-        try { sinManera = new JSONObject().put("causa", falloPeli.nombre()).put("http", falloPeli.http()).put("texto", porque).put("archivo", archivo); } catch (Exception ignorado) { }
-        finish();
     }
 
     /** Lo que contestó el servidor (404, 403…), o 0 si el fallo es de otra cosa. */
@@ -671,55 +711,39 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
     }
 
     private void abrirDirecto() {
-        primerHttp = -1; negado = false; segundaVuelta = false; seVeia = false; vistoPor = "";
-        abrirPorOrden();
-    }
-    private void abrirPorOrden() {
+        deCero(); seVeia = false; vistoPor = ""; comoHls = false; recargas = 0; vistoDesde = 0; esperando = false;
         intento = 0;
         decirCanalAWeb();
         if (!canales.isEmpty() && canalAbierto != canalActual) {     // apuntar de dónde se viene
             if (canalAbierto >= 0) canalPrevio = canalAbierto;
             canalAbierto = canalActual;
         }
-        if (gratis) {                             // canal en abierto: su emisión oficial, sin grabador
-            pararGrabador(); fallosSeguidos = 0;
-            if (panel != null) ponerTituloPanel();
-            abrirNormal(0, 0);
-            avisar(titulo, libre ? EN_DIRECTO : "Emisión gratuita: no gasta tu cuenta");
-            return;
-        }
-        apuntarViendo(true);
-        listoAbierto = false;
-        pararGrabador();
-        fallosSeguidos = 0;
-        String original = urls.get(0);
-        avisar(titulo, "Conectando…");
         if (panel != null) ponerTituloPanel();
-        if (original.contains(".m3u8")) { abrirNormal(0, 0); return; }
-        if (!conRetroceso) {                     // Ajustes: directo "tal cual", como VLC (sin pausa ni retroceso)
-            Diagnostico.apuntar("Abriendo " + titulo + " (sin pausa/retroceso)");
-            abrirNormal(0, 0);
-            return;
-        }
+        abrirCanal();
+        if (intento == gi) avisar(titulo, "Emisión gratuita: no gasta tu cuenta"); else avisar(titulo, "Conectando…");
+    }
+    /** El canal, por la dirección que toca: el Grabador lo descarga y el reproductor lee de ahí; si es HLS, directamente. */
+    private void abrirCanal() {
+        final String url = urls.get(intento);
+        if (url.contains(".m3u8") || comoHls) { abrirNormal(intento, 0); return; }
+        player.stop(); soltarFuente();
+        listoAbierto = false;
+        apuntarViendo(true);
         Diagnostico.apuntar("Abriendo " + titulo);
-        grabador = new Grabador(original, AGENTE, new File(getCacheDir(), "directo"), minutosDirecto);
-        grabador.hayOtra = urls.size() > 1 && !segundaVuelta;
-        grabador.empezar();
-        final Grabador este = grabador;
-        final long limite = System.currentTimeMillis() + 45_000;   // da tiempo a los reintentos del grabador
+        final Grabador este = grabador = new Grabador(url, turno(intento), new File(getCacheDir(), "directo"), conRetroceso ? minutosDirecto : 2);
+        este.tope = otraDireccion("") < 0 ? 12_000 : 7_000;
+        este.empezar();
         reloj.post(new Runnable() {
             @Override public void run() {
                 if (este != grabador) return;
-                if (grabador.fallo() && (grabador.http() > 0 || grabador.hayOtra && !grabador.noEsTs())) {      // no lo da, o no contesta: por otro lado
-                    int http = grabador.http();
-                    pararGrabador(); noAbreCanal(http, "no contesta");
-                } else if (grabador.fallo() || System.currentTimeMillis() > limite) {
-                    Diagnostico.apuntar("No se pudo abrir con pausa/retroceso: probando sin ella");
-                    pararGrabador(); abrirNormal(0, 0);
-                } else if (grabador.bytesGrabados() >= 188 * 600) {
+                if (este.fallo()) {
+                    Enlace.NoDa n = este.porque();
+                    if (este.noEsTs()) { comoHls = true; abrirNormal(intento, 0); }                    // es una lista HLS sin decirlo
+                    else noAbre(n != null ? n : new Enlace.NoDa(Turno.OTRA, 0, "no abre"));
+                } else if (este.bytesGrabados() >= 188 * 600) {
                     modoGrabado = true;
                     enDirecto.alDirecto();
-                    verDesde(grabador.primerByte());
+                    verDesde(este.primerByte());
                     avisar(titulo, EN_DIRECTO);
                 } else reloj.postDelayed(this, 40);
             }
@@ -802,25 +826,33 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
      *  - Llegan datos pero la imagen no avanza (fallo del reproductor): se reabre
      *    EN EL MISMO SITIO, sin saltar.
      */
+    private Enlace.NoDa corteDicho;
+    private boolean diciendoCorte;
     private void vigilar() {
         if (stats != null) pintarStats();
-        if (player == null || !directo || !player.getPlayWhenReady()) { cargandoDesde = 0; quietoDesde = 0; return; }
+        if (player == null || !player.getPlayWhenReady()) { cargandoDesde = 0; quietoDesde = 0; return; }
         long ahora = System.currentTimeMillis();
         int estadoP = player.getPlaybackState();
 
-        if (modoGrabado && grabador != null && grabador.fallo()) {   // el grabador se ha rendido
-            pararGrabador();
-            player.stop();
-            reloj.removeCallbacks(ocultarTodo);
-            decirFallo("El servidor IPTV no responde. Comprobando por qué…");
-            DiagnosticoCortes.analizar(this, datosCanal(), r -> runOnUiThread(() -> decirFallo(r.conclusion)));
+        if (modoGrabado && grabador != null && grabador.fallo()) {   // ha insistido tres minutos y el servidor no lo da
+            Enlace.NoDa n = grabador.porque();
+            noHayManera(n != null ? n : new Enlace.NoDa(Turno.RED, 0, "cortado"));
             return;
         }
-        if (modoGrabado && grabador != null && grabador.msSinDatos() > 75_000 && ahora - ultimaReconexion > 75_000) {
-            ultimaReconexion = ahora;
-            Diagnostico.apuntar("75 s sin recibir datos del canal: reconectando");
-            grabador.reconectar();
-            apuntarCorte();
+        // El servidor ha cortado y se está volviendo a pedir: mientras quede algo guardado ni se nota; si no, se dice qué pasa
+        Enlace.NoDa c = directo ? grabador != null ? grabador.corte() : null : corte;
+        if (c != null && estadoP == Player.STATE_BUFFERING && c != corteDicho) { corteDicho = c; if (directo) apuntarCorte(); }
+        if (c != null && estadoP == Player.STATE_BUFFERING) decirEspera(Turno.RECHAZADA.equals(c.causa) ? AUN_LA_CUENTA : Turno.SERVIDOR.equals(c.causa) ? "El servidor está fallando (error " + c.http + "). Reintentando…" : "El servidor ha cortado. Reconectando…");
+        else if (diciendoCorte) ocultarTodo();
+        diciendoCorte = c != null && estadoP == Player.STATE_BUFFERING;
+        if (!directo) {
+            // El archivo se ha acabado antes que la película: ExoPlayer se queda con la última imagen puesta hasta la hora del final
+            DecoderCounters v = player.getVideoDecoderCounters(); if (v != null) v.ensureUpdated();
+            long pintadas = v == null ? -1 : v.renderedOutputBufferCount;
+            if (pintadas < 0 || pintadas != ultimaPos || estadoP != Player.STATE_READY || colchon == null || !colchon.hastaElFinal()) { quietoDesde = 0; ultimaPos = pintadas; }
+            else if (quietoDesde == 0) quietoDesde = ahora;
+            else if (ahora - quietoDesde > 6_000) { quietoDesde = 0; posPedida = 0; seAcaba(); }
+            return;
         }
 
         if (estadoP == Player.STATE_BUFFERING) {
@@ -858,12 +890,8 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
                 : "Cargando 60 s (sin pausa/retroceso): reconectando");
         cargandoDesde = 0; quietoDesde = 0;
         avisar(null, "Recuperando la imagen…");
+        if (!modoGrabado) { player.stop(); otraVez(); return; }
         apuntarCorte();
-        if (!modoGrabado) {                       // soltar la conexión, dar 3 s al servidor y volver a abrir
-            player.stop();
-            reloj.postDelayed(() -> { if (player != null) abrirNormal(intento, 0); }, 3000);
-            return;
-        }
         verDesde(grabador.byteEnHora(horaViendo()));
     }
 
@@ -879,7 +907,7 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
     }
 
     private void saltarDirecto(long ms) {
-        if (!modoGrabado) { avisar(titulo, "Este canal no permite retroceder"); return; }
+        if (!modoGrabado || !conRetroceso) { avisar(titulo, conRetroceso ? "Este canal no permite retroceder" : "Retroceder está quitado en Ajustes"); return; }
         saltoPendiente += ms;
         long destino = Math.min(System.currentTimeMillis(), Math.max(horaMasAntigua(), horaViendo() + saltoPendiente));
         long atras = System.currentTimeMillis() - destino;
@@ -909,21 +937,20 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
 
     /**
      * Cambiar de canal. Se muestra el nombre al momento, pero no se conecta hasta que
-     * se deja de pulsar (0,3 s; 0,7 si se van pasando varios): si no, al pasar 5 canales seguidos se abrían 5 conexiones
+     * se deja de pulsar (0,15 s; 0,6 si se van pasando varios): si no, al pasar 5 canales seguidos se abrían 5 conexiones
      * a la cuenta y el servidor acababa rechazando o bloqueando.
      */
     private void cambiarCanal(int paso) {
         canalActual = (canalActual + paso + canales.size()) % canales.size();
         Canal c = canales.get(canalActual);
         clave = c.clave; titulo = c.nombre; urls = c.urls; ahora = c.ahora; gratis = c.gratis; libre = c.libre; gi = c.gi;
-        pararGrabador();
-        player.stop();
+        player.stop(); soltarFuente();
         avisar(titulo, "Conectando…");
         if (panel != null) ponerTituloPanel();
         reloj.removeCallbacks(abrirCanalElegido);
         boolean seguido = System.currentTimeMillis() - ultimoCambio < 1500;
         ultimoCambio = System.currentTimeMillis();
-        reloj.postDelayed(abrirCanalElegido, seguido ? 700 : 300);
+        reloj.postDelayed(abrirCanalElegido, seguido ? 600 : 150);
     }
     private long ultimoCambio;
 
@@ -940,7 +967,10 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
         long ya = System.currentTimeMillis();
         if (player.isPlaying()) { player.pause(); enDirecto.pausa(ya); if (directo) avisar(null, "En pausa"); }
         else {
-            if (player.getPlaybackState() == Player.STATE_IDLE) player.prepare();
+            if (player.getPlaybackState() == Player.STATE_IDLE) {         // se había quedado parado: otra vez
+                if (directo) abrirDirecto(); else abrirNormal(intento, Math.max(posPedida, player.getCurrentPosition()));
+                return;
+            }
             player.play(); enDirecto.sigue(ya);
             if (directo) avisar(null, modoGrabado && enDirecto.mirar(retraso(), ya) ? "−" + reloj(retraso()) : EN_DIRECTO);
         }
@@ -958,7 +988,7 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
     @Override
     public void buscar(float f) {
         if (directo) {
-            if (!modoGrabado) return;
+            if (!modoGrabado || !conRetroceso) return;
             long viejo = horaMasAntigua(), ahoraMs = System.currentTimeMillis();
             irA(viejo + (long) (f * (ahoraMs - viejo)));
         } else {
@@ -1044,8 +1074,8 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
      * sola conexión, si el móvil sigue conectado la tele no puede abrir el canal.
      */
     private void soltarParaOtro() {
-        pararGrabador();
         if (player != null) player.stop();
+        soltarFuente();
     }
 
     /** No se pudo mandar: seguir viéndolo aquí. */
@@ -1412,7 +1442,7 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
         marcador.setVisibility(atrasado && !enVentana && (enTele || !panel.visible()) ? View.VISIBLE : View.GONE);
         if (panel == null || !panel.visible()) return;
         if (directo) {
-            if (modoGrabado) {
+            if (modoGrabado && conRetroceso) {
                 long viejo = horaMasAntigua(), ahoraMs = System.currentTimeMillis(), total = Math.max(1, ahoraMs - viejo);
                 // En directo la imagen siempre va unos segundos por detrás del reloj (lo que
                 // tarda en llegar y en cargarse): si se está en directo, la barra va llena
@@ -1464,9 +1494,9 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
         soltado = true;
         if (usandoCuenta) dejoDeUsar = System.currentTimeMillis();
         usandoCuenta = false;
-        reloj.removeCallbacksAndMessages(null);
-        pararGrabador();
         if (player != null) player.stop();
+        soltarFuente();
+        reloj.removeCallbacksAndMessages(null);
     }
 
     /**
@@ -1490,7 +1520,7 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
             guardarSitio();                        // si la tele se apaga y Android cierra la app, no se pierde
             posAlParar = player.getCurrentPosition();
             player.pause();
-            player.stop();
+            player.stop(); soltarFuente();
             parado = true;
             soltada(true);
         }
@@ -1502,8 +1532,7 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
         super.onStart();
         if (parado && player != null) {            // volver: seguir donde estaba
             parado = false;
-            player.seekTo(posAlParar);
-            player.prepare();
+            abrirNormal(intento, posAlParar);
             soltada(false);
         }
     }

@@ -1,9 +1,6 @@
 package es.ivan.tvsp;
 
-import java.io.InputStream;
 import java.io.OutputStream;
-import java.net.HttpURLConnection;
-import java.net.URL;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
@@ -22,63 +19,34 @@ import java.util.Map;
  */
 public class Relevo {
 
-    private static final String AGENTE = "VLC/3.0.20 LibVLC/3.0.20";
-    /** Una conexión por enlace: si la Samsung vuelve a pedirlo, se corta la anterior
-     *  (muchas cuentas IPTV solo admiten una conexión a la vez). */
-    private static final Map<String, HttpURLConnection> abiertas = new HashMap<>();
+    /** Una conexión por tele: si vuelve a pedir algo (otro canal, u otro punto de la película), se cierra la
+     *  anterior antes de abrir la nueva (muchas cuentas IPTV solo admiten una conexión a la vez). */
+    private static final Map<String, Enlace> abiertas = new HashMap<>();
 
-    public static void servir(String metodo, String ruta, String rango, OutputStream out) throws Exception {
+    public static void servir(String metodo, String ruta, String rango, OutputStream out, String tele) throws Exception {
         String u = null;
         int q = ruta.indexOf('?');
         if (q >= 0) for (String par : ruta.substring(q + 1).split("&"))
             if (par.startsWith("u=")) u = URLDecoder.decode(par.substring(2), "UTF-8");
         if (u == null) { cabeceras(out, 400, "text/plain", -1, null, false); return; }
 
-        HttpURLConnection c = abrir(u, metodo.equals("HEAD") ? "HEAD" : "GET", rango);
-        if (c == null) { cabeceras(out, 502, "text/plain", -1, null, false); return; }
-        if (!metodo.equals("HEAD")) synchronized (abiertas) {
-            HttpURLConnection vieja = abiertas.put(u, c);
-            if (vieja != null && vieja != c) try { vieja.disconnect(); } catch (Exception ignorado) { }
-        }
+        boolean soloPregunta = metodo.equals("HEAD");
+        Enlace c = new Enlace(Turno.mia());
+        c.rango = rango; if (soloPregunta) c.metodo = "HEAD";
+        Enlace vieja;
+        synchronized (abiertas) { vieja = abiertas.put(tele, c); }
+        if (vieja != null) vieja.cerrar();
         try {
-            int cod = c.getResponseCode();
-            String tipo = tipoDe(u, c.getContentType());
-            long largo = c.getContentLengthLong();
-            String rangoResp = c.getHeaderField("Content-Range");
-            boolean saltable = rangoResp != null || "bytes".equalsIgnoreCase(c.getHeaderField("Accept-Ranges"));
-            cabeceras(out, cod == 206 ? 206 : (cod < 400 ? 200 : cod), tipo, largo, rangoResp, saltable);
-            if (metodo.equals("HEAD") || cod >= 400) return;
-            InputStream in = c.getInputStream();
+            try { c.abrir(u, -1, 12_000, () -> true); }
+            catch (Enlace.NoDa e) { cabeceras(out, e.http >= 400 ? e.http : 502, "text/plain", -1, null, false); return; }
+            cabeceras(out, c.parte ? 206 : 200, tipoDe(u, c.tipo), c.largo, c.trozo, c.parte || c.saltable);
+            if (soloPregunta) return;
             byte[] b = new byte[64 * 1024];
-            for (int n; (n = in.read(b)) > 0; ) out.write(b, 0, n);   // hasta que la tele se vaya
+            for (int n; (n = c.leer(b, 0, b.length)) > 0; ) out.write(b, 0, n);   // hasta que la tele se vaya
         } finally {
-            c.disconnect();
-            synchronized (abiertas) { if (abiertas.get(u) == c) abiertas.remove(u); }
+            c.cerrar();
+            synchronized (abiertas) { if (abiertas.get(tele) == c) abiertas.remove(tele); }
         }
-    }
-
-    /** Abre el enlace como VLC, siguiendo redirecciones (también de http a https). */
-    private static HttpURLConnection abrir(String url, String metodo, String rango) {
-        try {
-            for (int i = 0; i < 5; i++) {
-                HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
-                c.setInstanceFollowRedirects(false);
-                c.setRequestMethod(metodo);
-                c.setConnectTimeout(8000); c.setReadTimeout(20000);
-                c.setRequestProperty("User-Agent", AGENTE);
-                c.setRequestProperty("Accept-Encoding", "identity");   // sin comprimir, como VLC
-                if (rango != null) c.setRequestProperty("Range", rango);
-                int cod = c.getResponseCode();
-                String loc = c.getHeaderField("Location");
-                if (cod >= 300 && cod < 400 && loc != null) {
-                    c.disconnect();
-                    url = new URL(new URL(url), loc).toString();
-                    continue;
-                }
-                return c;
-            }
-        } catch (Exception ignorado) { }
-        return null;
     }
 
     /** Los servidores IPTV a veces no dicen qué es: se deduce por el enlace. */

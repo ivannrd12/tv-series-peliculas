@@ -1,0 +1,45 @@
+package es.ivan.tvsp;
+
+import static org.junit.Assert.*;
+import org.junit.Test;
+
+/** Las reglas de Turno: las mismas en escritorio/nativo/turno.js y en Turno.swift. */
+public class TurnoTest {
+    private static String paso(Turno t, String causa, int repetidas, int vuelta, boolean otra, long soltado) { Turno.Paso p = t.siguiente(causa, repetidas, vuelta, otra, soltado); return p.que + " " + p.ms; }
+
+    @Test public void queHacerSiNoAbre() {
+        Turno t = new Turno();
+        assertEquals("OTRA 0", paso(t, Turno.NO_ESTA, 0, 0, true, 0)); assertEquals("DEJAR 0", paso(t, Turno.NO_ESTA, 0, 0, false, 0));
+        assertEquals("si no se ha cerrado nada, no se repite", "DEJAR 0", paso(t, Turno.RECHAZADA, 0, 0, false, 0));
+        assertEquals("OTRA 0", paso(t, Turno.RECHAZADA, 0, 0, true, 0));
+        assertEquals("otro aparato acaba de cerrar", "REPETIR 400", paso(t, Turno.RECHAZADA, 0, 0, true, Turno.ya() - 2000));
+        assertEquals("REPETIR 4000", paso(t, Turno.RECHAZADA, 5, 0, true, Turno.ya() - 2000)); assertEquals("OTRA 0", paso(t, Turno.RECHAZADA, 6, 0, true, Turno.ya() - 2000));
+        assertEquals("OTRA 0", paso(t, Turno.SERVIDOR, 0, 0, true, 0)); assertEquals("VUELTA 3000", paso(t, Turno.SERVIDOR, 0, 0, false, 0)); assertEquals("DEJAR 0", paso(t, Turno.RED, 0, 1, false, 0));
+    }
+    @Test public void freno() throws Exception {
+        Turno t = new Turno();
+        for (int i = 0; i < 12; i++) assertTrue(t.paso(() -> true));
+        assertTrue("doce aperturas en 30 s: la siguiente espera", t.freno() > 25_000);
+        t = new Turno();
+        for (int i = 0; i < 3; i++) t.dicho(Turno.RECHAZADA);
+        assertEquals(0, t.freno()); t.dicho(Turno.RECHAZADA); assertTrue(t.freno() > 1_500);
+        for (int i = 0; i < 9; i++) t.dicho(Turno.RECHAZADA);
+        assertTrue("como mucho, 20 s", t.freno() > 19_000 && t.freno() <= 20_000);
+        t.dicho(""); assertEquals("ha abierto: sin freno", 0, t.freno());
+    }
+    @Test public void aprendeCuantoTardaEnSoltar() throws Exception {
+        Turno t = new Turno();
+        t.paso(() -> true); t.dicho(""); t.cerrando(true); t.cerrada();
+        t.paso(() -> true); t.dicho(Turno.RECHAZADA); Thread.sleep(400); t.paso(() -> true); t.dicho("");
+        assertTrue(t.tarda() >= 390 && t.tarda() < 700);
+        t.cerrando(true); t.cerrada(); long a = Turno.ya(); t.paso(() -> true);
+        assertTrue("la próxima vez espera eso, sin preguntar", Turno.ya() - a >= 380);
+    }
+    @Test public void noSeAbreHastaQueLoAnteriorEstaCerrado() throws Exception {
+        Turno t = new Turno(); t.cerrando(true);
+        new Thread(() -> { try { Thread.sleep(300); } catch (InterruptedException e) { } t.cerrada(); }).start();
+        long a = Turno.ya(); assertTrue(t.paso(() -> true)); assertTrue(Turno.ya() - a >= 280);
+        t.cerrando(true); a = Turno.ya(); assertTrue("y un cierre que no acaba no lo para todo", t.paso(() -> true)); assertTrue(Turno.ya() - a < 4000);
+        assertFalse(t.paso(() -> false));
+    }
+}

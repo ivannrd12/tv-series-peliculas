@@ -31,12 +31,11 @@ import java.nio.charset.StandardCharsets;
  *   2. Tope absoluto de 4 horas (aunque la guía dijera otra cosa).
  *   3. Antes de empezar se calcula cuánto ocupará (≈ 2 GB por hora) y, si no cabe, no se graba.
  *      Mientras graba, si quedan menos de 300 MB libres, se para y se guarda lo grabado.
- *   4. Si el servidor corta, se reintenta como mucho 6 veces (esperando cada vez más) y se
- *      para: así no se insiste contra la cuenta si otro aparato la está usando.
+ *   4. Si el servidor corta, se vuelve a pedir esperando cada vez más (Turno) y, a los tres minutos sin
+ *      recibir nada, se para: así no se insiste contra la cuenta si otro aparato la está usando.
  * Mientras graba, las descargas esperan; si en el móvil se pone otra cosa, la grabación se para.
  */
 public class GrabacionServicio extends Service {
-    private static final String AGENTE = "VLC/3.0.20 LibVLC/3.0.20";
     private static final int NOTI = 3;
     private static final long BYTES_POR_SEGUNDO = 550_000;        // ≈ 4,4 Mbps (un directo HD típico)
     private static final long LIBRE_MINIMO = 300L * 1024 * 1024;
@@ -44,8 +43,10 @@ public class GrabacionServicio extends Service {
     private static volatile GrabacionServicio activo;
     private volatile boolean parar;
     private volatile String motivoParar = "";
-    private volatile HttpURLConnection conexion;
+    private volatile Enlace conexion;                   // el canal (.ts)
+    private volatile HttpURLConnection suelta;          // la petición de ahora de un canal en HLS
     private PowerManager.WakeLock despierto;
+    private volatile Thread hilo;
 
     static void empezar(Context c, String id) {
         Intent i = new Intent(c, GrabacionServicio.class).putExtra("id", id);
@@ -83,7 +84,7 @@ public class GrabacionServicio extends Service {
         activo = this;
         despierto = ((PowerManager) getSystemService(POWER_SERVICE)).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "tvsp:grabar");
         despierto.acquire(Grabaciones.MAXIMO + Grabaciones.DESPUES + 120_000);
-        new Thread(() -> grabar(id), "grabar").start();
+        hilo = new Thread(() -> grabar(id), "grabar"); hilo.start();
         return START_NOT_STICKY;
     }
 
@@ -97,8 +98,10 @@ public class GrabacionServicio extends Service {
     }
 
     private void cortar() {
-        HttpURLConnection c = conexion;
-        if (c != null) new Thread(c::disconnect).start();
+        Enlace c = conexion; HttpURLConnection x = suelta; Thread h = hilo;
+        if (c != null) c.cerrar();
+        if (x != null) new Thread(x::disconnect).start();
+        if (h != null) h.interrupt();                     // (si estaba esperando para volver a pedirlo)
     }
 
     // ------------------------------------------------------------------
@@ -143,26 +146,29 @@ public class GrabacionServicio extends Service {
             }, hasta - ahora + 5_000);
 
             JSONArray urls = g.optJSONArray("urls");
-            int fallos = 0, cual = 0;
+            int fallos = 0, noes = 0, cual = 0;
             try (FileOutputStream salida = new FileOutputStream(archivo, true)) {
                 byte[] buf = new byte[64 * 1024];
                 while (!parar && System.currentTimeMillis() < hasta) {
                     String url = Cuenta.completar(this, urls.getString(cual % urls.length()));
+                    long antes = archivo.length();
+                    Exception fallo;
                     try {
-                        long antes = archivo.length();
-                        try {
-                            if (Hls.esHls(url)) grabarHls(url, salida, buf, hasta, archivo);
-                            else copiar(abrir(url), salida, buf, hasta, archivo);
-                        } finally { if (archivo.length() > antes) fallos = 0; }
-                        // Si el servidor cierra el canal sin error, también es un corte: esperar un poco antes de volver
-                        // a pedirlo (antes se volvía a pedir al instante, una y otra vez)
-                        if (!parar && System.currentTimeMillis() < hasta) throw new Exception("el servidor cerró el canal");
-                    } catch (Exception e) {
-                        if (parar || System.currentTimeMillis() >= hasta) break;
-                        if (++fallos > 6) { motivoParar = "cortada"; motivo = "El servidor dejó de enviar (¿otro aparato usando la cuenta?)"; break; }
-                        cual++;                                                  // probar la otra dirección del canal
-                        dormir(Math.min(60_000, 5_000L << (fallos - 1)));       // 5, 10, 20, 40, 60, 60 s
-                    }
+                        if (Hls.esHls(url)) enHls(url, salida, buf, hasta, archivo);
+                        else copiar(url, salida, buf, hasta, archivo);
+                        fallo = new Exception("el servidor cerró el canal");
+                    } catch (Exception e) { fallo = e; }
+                    if (parar || System.currentTimeMillis() >= hasta) break;
+                    if (archivo.length() - antes > 5_000_000) { fallos = 0; noes = 0; }
+                    // Las mismas esperas que al ver un canal: cada vez más, y como mucho unos tres minutos sin recibir nada
+                    String causa = fallo instanceof Enlace.NoDa ? ((Enlace.NoDa) fallo).causa : Turno.RED;
+                    boolean no = Turno.RECHAZADA.equals(causa);
+                    long ms = no && Turno.mia().reciente(0, 10_000) ? Turno.trasNo(noes++) : -1;
+                    if (ms < 0) ms = Turno.trasCorte(fallos++);
+                    Diagnostico.apuntar("Grabación: " + (fallo instanceof Enlace.NoDa && ((Enlace.NoDa) fallo).http > 0 ? "el servidor contesta " + ((Enlace.NoDa) fallo).http : "el servidor ha cortado o no contesta") + (ms < 0 ? "; se deja" : "; se vuelve a pedir en " + ms / 100 / 10.0 + " s"));
+                    if (ms < 0) { motivoParar = "cortada"; motivo = "El servidor dejó de enviar" + (no ? " (¿otro aparato usando la cuenta?)" : ""); break; }
+                    if (Turno.NO_ESTA.equals(causa) || !no && fallos > 2) cual++;                          // probar la otra dirección del canal
+                    dormir(ms);
                 }
             }
             long bytes = archivo.length();
@@ -189,39 +195,51 @@ public class GrabacionServicio extends Service {
         }
     }
 
+    /** Copia lo que llega al archivo hasta que se corte, toque parar o quede poco sitio. */
+    private void copiar(String url, FileOutputStream salida, byte[] buf, long hasta, File archivo) throws Exception {
+        Enlace e = conexion = new Enlace(Turno.mia());
+        try {
+            e.abrir(url, -1, 12_000, () -> !parar);
+            for (int n; !parar && (n = e.leer(buf, 0, buf.length)) > 0 && guardar(buf, n, salida, hasta, archivo); ) { }
+        } finally { e.cerrar(); }
+    }
+    /** Devuelve false si ya es la hora. */
+    private boolean guardar(byte[] buf, int n, FileOutputStream salida, long hasta, File archivo) throws Exception {
+        salida.write(buf, 0, n);
+        long t = System.currentTimeMillis();
+        if (t - ultimoControl > 10_000) {
+            ultimoControl = t;
+            if (archivo.getParentFile().getUsableSpace() < LIBRE_MINIMO) { motivoParar = "sin espacio"; parar = true; }
+        }
+        return t < hasta;
+    }
+    private long ultimoControl;
+
+    /** Una petición de un canal en HLS (la lista o un trozo), siguiendo las redirecciones. */
     private HttpURLConnection abrir(String url) throws Exception {
-        for (int i = 0; i < 6; i++) {                                    // siguiendo redirecciones, también de http a https
+        for (int i = 0; i < 6; i++) {
             HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
             c.setInstanceFollowRedirects(false);
-            c.setRequestProperty("User-Agent", AGENTE);
+            c.setRequestProperty("User-Agent", Enlace.AGENTE);
             c.setRequestProperty("Accept-Encoding", "identity");
+            c.setRequestProperty("Connection", "close");
             c.setConnectTimeout(10_000);
             c.setReadTimeout(20_000);
-            conexion = c;
+            suelta = c;
+            if (parar) { c.disconnect(); throw new InterruptedException(); }
             int cod = c.getResponseCode();
             if (cod / 100 == 3 && c.getHeaderField("Location") != null) { url = new URL(new URL(url), c.getHeaderField("Location")).toString(); c.disconnect(); continue; }
-            if (cod >= 400) { c.disconnect(); throw new Exception("HTTP " + cod); }
+            if (cod >= 400) { c.disconnect(); throw new Enlace.NoDa(Turno.causa(cod), cod, "HTTP " + cod); }
             return c;
         }
         throw new Exception("demasiadas redirecciones");
     }
-
-    private long ultimoControl;
-
-    /** Copia lo que llega al archivo hasta que se corte, toque parar o quede poco sitio. */
-    private void copiar(HttpURLConnection c, FileOutputStream salida, byte[] buf, long hasta, File archivo) throws Exception {
-        try (InputStream in = c.getInputStream()) {
-            int n;
-            while (!parar && (n = in.read(buf)) > 0) {
-                salida.write(buf, 0, n);
-                long t = System.currentTimeMillis();
-                if (t >= hasta) break;
-                if (t - ultimoControl > 10_000) {
-                    ultimoControl = t;
-                    if (archivo.getParentFile().getUsableSpace() < LIBRE_MINIMO) { motivoParar = "sin espacio"; parar = true; }
-                }
-            }
-        } finally { c.disconnect(); }
+    /** Un canal en HLS son muchas peticiones seguidas (de una en una): se espera turno una vez, y al acabar se avisa de que está libre. */
+    private void enHls(String url, FileOutputStream salida, byte[] buf, long hasta, File archivo) throws Exception {
+        if (!Turno.mia().paso(() -> !parar)) return;
+        try { grabarHls(url, salida, buf, hasta, archivo); }
+        catch (Enlace.NoDa e) { Turno.mia().dicho(e.causa); throw e; }
+        finally { suelta = null; Turno.mia().cerrando(true); Turno.mia().cerrada(); }
     }
 
     private String texto(HttpURLConnection c) throws Exception {
@@ -249,7 +267,9 @@ public class GrabacionServicio extends Service {
             for (int i = ultimo < 0 ? Math.max(0, total - 3) : 0; i < total && !parar && System.currentTimeMillis() < hasta; i++) {
                 Hls.Trozo x = l.trozos.get(i);
                 if (x.n <= ultimo) continue;
-                copiar(abrir(x.url), salida, buf, hasta, archivo);
+                HttpURLConnection t = abrir(x.url);
+                try (InputStream in = t.getInputStream()) { for (int n; !parar && (n = in.read(buf)) > 0 && guardar(buf, n, salida, hasta, archivo); ) { } }
+                finally { t.disconnect(); }
                 ultimo = x.n; nuevos = true;
             }
             if (l.fin) throw new Exception("la emisión se ha cortado");

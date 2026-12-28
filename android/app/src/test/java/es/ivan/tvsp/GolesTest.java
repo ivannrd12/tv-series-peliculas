@@ -104,7 +104,7 @@ public class GolesTest {
         int mjd = (int) (java.time.LocalDate.of(2026, 12, 22).toEpochDay() + 40587);
         p[8] = (byte) (mjd >> 8); p[9] = (byte) mjd;
         p[10] = 0x15; p[11] = 0x00; p[12] = 0x00;                     // 15:00:00 en BCD
-        Grabador g = new Grabador("http://x", "a", new File(System.getProperty("java.io.tmpdir")), 5);
+        Grabador g = new Grabador("http://x", new Turno(), new File(System.getProperty("java.io.tmpdir")), 5);
         g.mirarPts(p, 0, 188);
         long r = g.retrasoEmision();
         long esperado = System.currentTimeMillis() - java.time.Instant.parse("2026-12-22T15:00:00Z").toEpochMilli();

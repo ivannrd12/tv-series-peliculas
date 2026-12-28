@@ -116,7 +116,7 @@ public class ReceptorService extends Service {
             OutputStream out = cliente.getOutputStream();
             if (!origenValido(origen)) { responder(out, 403, "{}"); return; }
             if (ruta.startsWith("/relevo")) {                      // la Samsung pide un vídeo a través de la caja
-                Relevo.servir(metodo, ruta, rango, out);
+                Relevo.servir(metodo, ruta, rango, out, String.valueOf(cliente.getInetAddress()));
                 return;
             }
             if (metodo.equals("OPTIONS")) { responder(out, 204, ""); return; }   // permiso previo del navegador (CORS)
