@@ -165,12 +165,15 @@ def mando_sostenido(nav, srv):
         if lento: a.js(VIGIA_LENTO)
         for ruta, total in (("#/s/TV", "estado.total"), ("#/s/Películas", "estado.total"), ("#/s/Guía", "canalesGuia('Todos', '').length")):
             a.js(f"delete focoPorRuta[{json.dumps(ruta)}]; document.activeElement?.blur()"); a.ir(ruta, .8); total = a.js(total)
-            i, quieto, saltos, fuera = a.js(fila), 0, [], []
+            i, quieto, saltos, fuera, desde = a.js(fila), 0, [], [], time.time()
             columnas = a.js("(l => l[0]?.matches('.guia-fila') ? 1 : l.filter(e => Math.abs(e.getBoundingClientRect().top - l[0].getBoundingClientRect().top) < 5).length)([...document.querySelectorAll('#rejilla > *, .guia-fila')].slice(0, 20))")
             for _ in range(3000):
                 a.pag.keyboard.down("ArrowDown"); j = a.js(fila)                     # (sin soltarla: el navegador la repite)
                 quieto = quieto + 1 if j == i else 0
-                if quieto > 25: break
+                if quieto > 25:                                                        # (con el equipo ocupado caben 25 en una décima, y nadie pulsa tan deprisa: que además pase un rato)
+                    if time.time() - desde > 1.5: break
+                    a.esperar(.05)
+                if j != i: desde = time.time()
                 if j != i and j - i > columnas: saltos.append((i, j))
                 if j != i and j % 7 == 0 and not a.js(A_LA_VISTA): fuera.append(j)
                 i = j
