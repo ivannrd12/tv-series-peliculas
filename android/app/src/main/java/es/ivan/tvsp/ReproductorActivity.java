@@ -489,6 +489,7 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
     }
 
     private void abrirNormal(int i, long posMs) {
+        if (soltado || player == null) return;
         listoAbierto = false; esHls = false;
         intento = i;
         apuntarViendo(true);
@@ -1405,6 +1406,20 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
             setResult(RESULT_OK, r);
         }
         super.finish();
+        soltarAlSalir();
+    }
+
+    private boolean soltado;
+    /** Al salir, la conexión de la cuenta se cierra ya. Android no llama a onDestroy hasta que la pantalla de detrás se está quieta, y
+     *  con algo moviéndose en ella tarda hasta 10 segundos: todo ese rato la cuenta seguía ocupada. */
+    private void soltarAlSalir() {
+        if (soltado) return;
+        soltado = true;
+        if (usandoCuenta) dejoDeUsar = System.currentTimeMillis();
+        usandoCuenta = false;
+        reloj.removeCallbacksAndMessages(null);
+        pararGrabador();
+        if (player != null) player.stop();
     }
 
     /**
@@ -1467,14 +1482,11 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
     @Override
     protected void onDestroy() {
         super.onDestroy();
-        if (usandoCuenta) dejoDeUsar = System.currentTimeMillis();
-        usandoCuenta = false;
+        soltarAlSalir();
         if (actual == this) { actual = null; partidoActual = 0; }
         DescargaServicio.pausarPorVideo(this, false);
-        reloj.removeCallbacksAndMessages(null);
         if (panel != null) panel.liberar();
         if (panelPartido != null) panelPartido.liberar();
-        pararGrabador();
         if (player != null) player.release();
         player = null;
     }

@@ -91,7 +91,7 @@ enum Prueba {
             """) as? String ?? ""
         mira("la web prepara los datos del partido", hoja.contains("Delantero Uno"), hoja.prefix(200))
         Reproductor.panelPartido(rep?.e.clave ?? "", hoja)
-        controles("mostrar"); await foto("21-partido-boton"); controles("partido"); await espera(2); mira("y se ven en su panel", ((await rep?.hojaDelPartido?.js("document.querySelector('.pn').innerText")) as? String ?? "").contains("Delantero Uno")); await foto("22-partido-panel"); controles("canales"); await foto("23-canales"); controles("cerrar")
+        controles("mostrar"); await foto("21-partido-boton"); controles("partido"); mira("y se ven en su panel", await hasta(12) { ((await rep?.hojaDelPartido?.js("document.querySelector('.pn')?.innerText")) as? String ?? "").contains("Delantero Uno") }); await espera(1); await foto("22-partido-panel"); controles("canales"); await foto("23-canales"); controles("cerrar")
         rep?.avisoPartido("⚽ <b>Gol del Betis</b><br>Betis 1-0 Sevilla"); await foto("24-gol")
         controles("diagnostico"); await espera(9); await foto("25-diagnostico"); controles("cerrar")
         rep?.pausa(); await espera(0.6); mira("pausa", rep?.e.pausaDesde != nil); rep?.pausa()

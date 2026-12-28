@@ -26,6 +26,8 @@
 
 Si no quieres ver resultados, se ocultan todos en *Ajustes → Deportes → Resultados*. Los goles del partido que estás viendo no se avisan nunca.
 
+En Android, la conexión de tu cuenta se suelta en cuanto sales de un canal. Antes podía tardar hasta diez segundos.
+
 Un partido solo se ofrece en canales que funcionan. Si tu cuenta está libre, la app los mira antes, de uno en uno; si no, los aparta al ver que fallan.
 
 Las repeticiones y los torneos infantiles con nombres de equipos grandes ya no salen como partidos. Los escudos y los logos de las competiciones
