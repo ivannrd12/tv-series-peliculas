@@ -39,7 +39,7 @@ enum Prueba {
         mira("otra cuenta", await bien("Nativo.guardarCuentaDe('l1', 'ana', 'x') && Nativo.completar('{U:l1}/{P:l1}/{U:l2}') === 'ana/x/{U:l2}'"))
         mira("se puede buscar con la voz", await bien("HAY_VOZ && !!Nativo.voz"))
         mira("hay sitio", ((await js("return Nativo.espacioLibre()")) as? NSNumber)?.doubleValue ?? 0 > 1000)
-        mira("lo que no hay no se ofrece y lo que hay sí", await bien("HAY_VOZ && !Nativo.actualizar && !Nativo.enviarDlna && Grabaciones.disponible() && Nativo.avisosGol && Vigilancia.disponible() && MisVideos.disponible() && HAY_MANDO && HAY_GUARDADO"))
+        mira("lo que no hay no se ofrece y lo que hay sí", await bien("HAY_VOZ && Nativo.actualizar && Nativo.versionInstalada() === Nativo.version() && !Nativo.enviarDlna && Grabaciones.disponible() && Nativo.avisosGol && Vigilancia.disponible() && MisVideos.disponible() && HAY_MANDO && HAY_GUARDADO"))
         // Casi todos los proveedores van por http: que iOS no lo prohíba (con el servidor de aquí al lado no se nota)
         let fuera = await withCheckedContinuation { c in MiraInicio.mirar("http://captive.apple.com/hotspot-detect.html", 2048) { c.resume(returning: $0) } }
         mira("el http de fuera está permitido", [200, 206].contains(fuera["http"] as? Int ?? 0), fuera)
