@@ -690,6 +690,10 @@ final class Reproductor: UIViewController, VLCMediaPlayerDelegate, UIGestureReco
         }
     }
 
+    #if DEBUG
+    var comoVa: String { "VLC \(vlc?.state.rawValue ?? -1) \(vlc?.isPlaying == true) \(medio?.comoVa ?? "")" }
+    #endif
+
     // MARK: Gestos
 
     @objc private func unToque() { controles.tocar() }

@@ -59,6 +59,7 @@ enum Prueba {
             _ = await js("document.querySelector('#nuevo').click(); await new Promise(r => setTimeout(r, 400)); const t = document.querySelector('.dlg-texto'); t.value = 'Iván'; t.dispatchEvent(new Event('input')); [...document.querySelectorAll('.dialogo .boton')].at(-1).click(); await new Promise(r => setTimeout(r, 700)); document.querySelector('.dialogo [data-si]')?.click()")
         }
         mira("perfil abierto", await hasta(8) { await bien("Perfil.id && document.querySelector('.marco')") })
+        if ProcessInfo.processInfo.environment["TVSP_SOLO"] == "pelis" { _ = await js("window.__clave = n => Catalogo.items.find(i => i.n === n).c; 0"); return await pelisDificiles() }
         _ = await js("""
         const b = Math.floor(Date.now() / 1000 / 3600) * 3600 - 3600; Catalogo.epg = { base: b, canales: {} };
         for (const i of Catalogo.items.filter(i => i.d)) Catalogo.epg.canales[i.c] = [[0, 150, 'Programa de ' + i.n], [150, 230, 'El tiempo'], [230, 400, 'Cine: Una tarde cualquiera']];
@@ -158,16 +159,7 @@ enum Prueba {
         rep?.irA(300); mira("y deja saltar", await hasta(12) { (rep?.e.pos ?? 0) > 301.5 } && rep?.e.cortes == 0, rep?.e.pos); await cerrar()
         _ = await js("reproducir(__clave('Peli buena'), 0)"); _ = await hasta(10) { rep != nil }; rep?.irA(100); _ = await seVeVideo(20); mira("un salto pedido antes de que empiece no se pierde", await hasta(12) { (101.5...130).contains(rep?.e.pos ?? 0) }, rep?.e.pos); await cerrar()
         _ = await js("reproducir(__clave('Peli que se corta'))"); mira("una que el servidor corta cada poco", await seVeVideo(20)); await espera(9); mira("se sigue viendo sin enterarse", (rep?.e.pos ?? 0) > 8 && rep?.e.cortes == 0, [rep?.e.pos ?? 0, Double(rep?.e.cortes ?? -1)]); await cerrar()
-        // Una .avi: VLC va y viene por el archivo, y este proveedor tarda dos segundos en soltar cada conexión
-        _ = await js("reproducir(__clave('Peli que va a saltos'))"); mira("una en la que VLC va y viene se abre", await seVeVideo(30), Registro.texto.suffix(500))
-        var peor = 0.0, sitio = rep?.e.pos ?? 0, cambio = Date(); let empieza = Date()
-        while Date().timeIntervalSince(empieza) < 35 { await espera(0.2); let p = rep?.e.pos ?? 0; if p != sitio { sitio = p; cambio = Date() }; peor = max(peor, Date().timeIntervalSince(cambio)) }
-        let dadas = (await conexiones())["dadas"] as? [String: Int] ?? [:]
-        mira("y no se para ni una vez", peor < 2 && sitio > 30 && rep?.e.cortes == 0, [peor, sitio, Double(rep?.e.cortes ?? -1), Registro.texto.suffix(700)] as [Any]); mira("con cuatro conexiones como mucho", (dadas["2005"] ?? 99) <= 4, dadas)
-        rep?.irA(75); mira("y se puede saltar", await hasta(20) { (76...90).contains(rep?.e.pos ?? 0) }, [rep?.e.pos ?? -1, Registro.texto.suffix(500)] as [Any]); await cerrar()
-        // Un archivo a medio subir: se dice, en vez de cerrarse sin más
-        _ = await js("reproducir(__clave('Peli incompleta'))"); _ = await seVeVideo(20); rep?.irA(112)
-        mira("un archivo incompleto: lo dice", await hasta(60) { await bien("/incompleto/.test(document.querySelector('.dialogo')?.innerText || '')") }, [await js("return document.querySelector('.dialogo')?.innerText") ?? "", Registro.texto.suffix(700)] as [Any]); _ = await js("cerrarDialogo()"); await espera(1)
+        await pelisDificiles()
 
         // --- Capítulos
         _ = await js("window.__s = Catalogo.items.find(i => i.eps); ir('#/ficha/' + encodeURIComponent(__s.c))"); await foto("40-serie")
@@ -202,6 +194,24 @@ enum Prueba {
         let c = await conexiones(); mira("nunca dos conexiones a la vez", c["maximo"] as? Int == 1, "máximo \(c["maximo"] ?? "?"): \((c["dobles"] as? [String] ?? []).joined(separator: "; "))")
         let err = await js("return __errores.filter(x => !/Load failed|network|no responde/i.test(x)).join(' | ')") as? String ?? "?"; mira("sin errores de JavaScript", err.isEmpty, err)
         await alDia()
+    }
+    /// Películas que VLC no lee seguidas o que están a medias, con un proveedor quisquilloso. (Solo esto: TVSP_SOLO=pelis iphone/pruebas/humo.sh …)
+    private static func pelisDificiles() async {
+        // Una .avi: VLC va y viene por el archivo, y este proveedor tarda dos segundos en soltar cada conexión
+        _ = await js("reproducir(__clave('Peli que va a saltos'))"); mira("una en la que VLC va y viene se abre", await seVeVideo(30), Registro.texto.suffix(500))
+        var peor = 0.0, sitio = rep?.e.pos ?? 0, cambio = Date(); let empieza = Date()
+        while Date().timeIntervalSince(empieza) < 35 {
+            await espera(0.2)
+            let p = rep?.e.pos ?? 0, para = Date().timeIntervalSince(cambio)
+            if p != sitio { if para > 1.5 { print("PRUEBA · parada de \(para) s en el segundo \(sitio), a los \(Date().timeIntervalSince(empieza)) s") }; sitio = p; cambio = Date() } else if para > 1 { print("PRUEBA · \(rep?.comoVa ?? "")") }
+            peor = max(peor, para)
+        }
+        let dadas = (await conexiones())["dadas"] as? [String: Int] ?? [:]
+        mira("y no se para ni una vez", peor < 2 && sitio > 30 && rep?.e.cortes == 0, [peor, sitio, Double(rep?.e.cortes ?? -1), Registro.texto.suffix(700)] as [Any]); mira("con cuatro conexiones como mucho", (dadas["2005"] ?? 99) <= 4, dadas)
+        rep?.irA(75); mira("y se puede saltar", await hasta(20) { (76...90).contains(rep?.e.pos ?? 0) }, [rep?.e.pos ?? -1, Registro.texto.suffix(500)] as [Any]); await cerrar()
+        // Un archivo a medio subir: se dice, en vez de cerrarse sin más
+        _ = await js("reproducir(__clave('Peli incompleta'))"); _ = await seVeVideo(20); rep?.irA(112)
+        mira("un archivo incompleto: lo dice", await hasta(60) { await bien("/incompleto/.test(document.querySelector('.dialogo')?.innerText || '')") }, [await js("return document.querySelector('.dialogo')?.innerText") ?? "", Registro.texto.suffix(700)] as [Any]); _ = await js("cerrarDialogo()"); await espera(1)
     }
     private static func conexiones() async -> [String: Any] {
         guard let (d, _) = try? await Red.sesion.data(from: URL(string: base + "/conexiones")!) else { return [:] }

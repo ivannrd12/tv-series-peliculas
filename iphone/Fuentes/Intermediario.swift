@@ -293,6 +293,10 @@ final class Intermediario: NSObject, URLSessionDataDelegate {
         l.forEach { negar($0, negado!.codigo) }
     }
 
+    #if DEBUG
+    var comoVa: String { cola.sync { "va \(va) de \(total ?? -1) parada \(parada) cambiando \(cambiando) tarea \(tarea != nil) espera \(espera.timeIntervalSinceNow) bloques \(bloques.count) · " + (antes + vivos).map { "[\($0.ini) \($0.pos) falta \(falta($0.pos)) mandando \($0.mandando) muerto \($0.muerto) vueltas \($0.vueltas)\($0 === sirve ? " sirve" : "")]" }.joined(separator: " ") } }
+    #endif
+
     // MARK: VLC pide
 
     private func leerPeticion(_ c: NWConnection, _ hay: Data) {
@@ -316,6 +320,9 @@ final class Intermediario: NSObject, URLSessionDataDelegate {
         }
         if vivos.count > 5 { morir(vivos[0]) }
         vivos.append(t); ultimo = t
+        #if DEBUG
+        print("PRUEBA · VLC pide desde \(a)")
+        #endif
         vigilar(t)
         mandar(t)
         decidir()

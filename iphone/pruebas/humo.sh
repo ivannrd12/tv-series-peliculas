@@ -25,7 +25,7 @@ xcrun simctl status_bar "$ID" override --time 21:30 --batteryState charged --bat
 xcrun simctl install "$ID" "$APP"
 sleep 20                                    # (los avisos de bienvenida de iOS, que no salgan en las fotos)
 LOG=$(mktemp)
-( SIMCTL_CHILD_TVSP_PRUEBA=http://127.0.0.1:9566 SIMCTL_CHILD_TVSP_FOTOS="$V" xcrun simctl launch --console-pty "$ID" es.ivan.tvsp 2>&1 | tee "$LOG" | while IFS= read -r l; do
+( SIMCTL_CHILD_TVSP_PRUEBA=http://127.0.0.1:9566 SIMCTL_CHILD_TVSP_FOTOS="$V" SIMCTL_CHILD_TVSP_SOLO="$TVSP_SOLO" xcrun simctl launch --console-pty "$ID" es.ivan.tvsp 2>&1 | tee "$LOG" | while IFS= read -r l; do
     l=${l%$'\r'}
     case "$l" in "FOTO "*) xcrun simctl io "$ID" screenshot --type=jpeg "fotos/${l#FOTO }.jpg" >/dev/null 2>&1; touch "$V/${l#FOTO }.hecha" ;; "PRUEBA "*|"   js:"*|"· "*"Tarda en cerrarse"*) echo "$l" ;;
     esac
