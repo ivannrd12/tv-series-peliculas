@@ -2,7 +2,7 @@
 # Compila la app de iPhone. Hace falta un Mac con Xcode y XcodeGen (brew install xcodegen).
 #   iphone/construir.sh            el .ipa para instalar, sin firmar (lo firma AltStore con la cuenta de cada uno): iphone/salida/
 #   iphone/construir.sh simulador  la app de pruebas para el simulador
-# La versión: TVSP_VERSION=3.28
+# La versión: TVSP_VERSION=3.27
 set -e
 cd "$(dirname "$0")"
 # Si junto a NSAllowsArbitraryLoads hay otra clave, iOS no le hace caso y prohíbe todo el http de fuera (así fallaron todas las películas en la 3.25)

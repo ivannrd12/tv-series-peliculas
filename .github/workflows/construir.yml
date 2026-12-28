@@ -1,5 +1,5 @@
 # Prueba y compila la app en cada cambio. Para publicar una versión: en GitHub, Actions → «Probar y
-# compilar» → Run workflow → escribir la versión (3.28); o con una etiqueta (git tag v3.28 && git push --tags). Entonces
+# compilar» → Run workflow → escribir la versión (3.27); o con una etiqueta (git tag v3.27 && git push --tags). Entonces
 # además publica en "Releases": el APK (móviles y teles), el instalador de Windows y Linux (.deb y AppImage).
 #
 # Las versiones públicas NO llevan clave de TMDB: cada persona pone la suya en la app (es gratis).
@@ -15,11 +15,11 @@ on:
     branches: [main]
     tags: ["v*"]
   pull_request:
-  # Publicar desde la web: Actions → «Probar y compilar» → Run workflow → escribir la versión (3.28)
+  # Publicar desde la web: Actions → «Probar y compilar» → Run workflow → escribir la versión (3.27)
   workflow_dispatch:
     inputs:
       version:
-        description: "Versión a publicar (por ejemplo 3.28). Vacío: solo probar y compilar"
+        description: "Versión a publicar (por ejemplo 3.27). Vacío: solo probar y compilar"
         required: false
         default: ""
 
@@ -97,6 +97,10 @@ jobs:
           TVSP_FIRMA_CLAVE: ${{ secrets.TVSP_FIRMA_CLAVE }}
           TVSP_FIRMA_ALIAS: ${{ secrets.TVSP_FIRMA_ALIAS }}
         run: |
+          # (un proveedor de mentira, de una sola conexión: cuántas abre la app)
+          command -v ffmpeg > /dev/null || { sudo apt-get update -q && sudo apt-get install -y -q ffmpeg; } > /dev/null
+          python3 pruebas/proveedor.py --videos "$RUNNER_TEMP/videos"; python3 pruebas/proveedor.py 9557 "$RUNNER_TEMP/videos" & sleep 1
+          export TVSP_PROVEEDOR=http://127.0.0.1:9557 TVSP_VIDEOS="$RUNNER_TEMP/videos"
           cd android
           gradle --no-daemon -q testReleaseUnitTest
           ./construir.sh

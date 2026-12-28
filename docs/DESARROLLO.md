@@ -31,15 +31,12 @@ El `.ipa` sale **sin firmar**: lo firma quien lo instala (iloader, AltStore) con
   cambian, con `EN_IPHONE`.
 - **Dos motores**: VLC para tu lista (`Reproductor.swift`) y el de Apple para los HLS gratuitos (`MotorAV.swift`), que son los que VLC no abre bien.
 - **Directo con retroceso** (`Directo.swift`): lo que llega se va guardando en el teléfono y VLC lee de ahí. Así se pausa, se retrocede y se graba con
-  una sola conexión.
+  una sola conexión. Las películas, por `Intermediario.swift` (ver *La conexión con el servidor*).
 - **Grabar** (`Grabadora.swift`), **goles y vigilancia** (`Vigia.swift`): iOS para las apps que no hacen nada. Mientras hace falta, `Despierto` suena en
   silencio; el resto del tiempo iOS la despierta cuando quiere (`BGAppRefresh`). Los goles y la vigilancia son `escritorio/nativo/goles.js` y
   `vigilancia.js`, tal cual, dentro de un `JSContext`.
 - En `NSAppTransportSecurity` solo puede ir `NSAllowsArbitraryLoads`. Con otra clave al lado, iOS no le hace caso y prohíbe todo el `http` de fuera; en el
   simulador no se nota porque el servidor es local. `construir.sh` lo comprueba.
-- VLC abre una conexión nueva antes de cerrar la anterior al saltar por un vídeo, y en los `.avi` y los `.mp4` mal montados salta cada pocos segundos.
-  Todo lo que gasta la cuenta pasa por `Intermediario.swift` (un servidor dentro de la app), que usa una sola conexión, guarda por adelantado en un
-  archivo temporal y la suelta al momento al cerrar. VLC lee de lo guardado: un salto solo toca la conexión si va a algo que aún no se tiene.
 - `stop()` de VLC no espera, y si el reproductor se libera en el hilo principal mientras se cierra, la app se congela: siempre con `parar()`,
   en `Reproductor.swift`. `APRETAR=2 iphone/pruebas/humo.sh …` prueba con el procesador ocupado, que es cuando salen estos fallos.
 - Al añadir un permiso nuevo a `project.yml` (`NS…UsageDescription`), `fuente-altstore.py` lo declara solo: AltStore no instala si no coincide.
@@ -132,11 +129,12 @@ una ventana de Electron que no se ve y cuya imagen se le pasa a mpv (`nativo/hoj
 TDT, la emisión gratuita. La web se las da en orden a los reproductores, con `gi` (cuál es la gratuita); ellos prueban la siguiente si una no va y contestan con
 `alVerseCanal(clave, i)`. La que ha ido se recuerda (`g` tres días, `h` doce horas) y va la primera la próxima vez, y si no ha ido ninguna (`x`), el canal deja de
 salir en los partidos hora y media. Se comparte entre los aparatos de casa al sincronizar. **La app no abre nunca un canal sin que lo pida alguien**: cada prueba es una
-conexión de la cuenta, y en los demás aparatos salía «en uso» (3.26). Un «no» del servidor (403, 404…) no se repite, salvo una vez si se acaba de cerrar otro canal.
+conexión de la cuenta, y en los demás aparatos salía «en uso» (3.26).
 
 **«En uso»** (`datos/conexion.js`): solo se dice cuando se sabe. Lo exacto es lo que cada aparato les cuenta a las teles y los ordenadores de casa (`/viendo`:
 `ReceptorService.java`, `nativo/viendo.js`). El `active_cons` del proveedor sigue contando un rato lo cerrado: si cuenta algo que nadie explica, es «dudoso» (no se
-enseña nada) hasta que dura más de lo que ese proveedor tarda en soltar, que se aprende de lo que se cierra aquí (`tardanzas`, `esperaFantasma`).
+enseña nada) hasta que dura más de lo que ese proveedor tarda en soltar, que se aprende de lo que se cierra aquí (`tardanzas`, `esperaFantasma`). Al proveedor se le
+pregunta lo justo (`ritmo`): una vez por minuto, algo más si algo está cambiando, y nada mientras se ve un vídeo aquí.
 
 **Encontrar los aparatos de casa** (`Descubridor.java`, `Teles.swift`, `nativo/receptor.js`): por sus anuncios (`_tvsp._tcp`) y, a la vez, probando el puerto 8738 en las
 254 direcciones de la red y preguntando `/hola`. En Windows, `nativo/cortafuegos.js` mira si el cortafuegos deja entrar.
@@ -204,21 +202,48 @@ Nunca avisa de un partido que se ve en ese móvil (`ReproductorActivity.partidoA
 (caja `/viendo` → `partido`). Retraso real de la emisión: TDT del .ts (`Grabador.retrasoEmision`) o
 hora de programa del HLS → `alRetrasoMedido` → `Vivo.margen()`.
 
-**Reproductor del ordenador** (`nativo/reproductor.js`): mpv sin la configuración del usuario (`--config=no`). Un
-directo cortado (`end-file` con `eof` o `error`) se vuelve a pedir con esperas crecientes (`ESPERAS`); los avisos de un
+### La conexión con el servidor
+
+Casi todas las cuentas dejan **una conexión**, y muchos servidores tardan un momento en soltar la que se cierra y bloquean a quien insiste. Los reproductores
+(mpv, VLC, ExoPlayer) no lo saben: abren otra en cada salto, a veces antes de cerrar la anterior, y se reconectan por su cuenta. Por eso **ninguno habla con el
+servidor**: leen de la app, y es ella quien abre, repite y cierra. Tres versiones de lo mismo, con los mismos nombres y las mismas cuentas; **si se cambia algo en una,
+en las tres**:
+
+| | Ordenador | Android | iPhone |
+|---|---|---|---|
+| Cuándo se puede abrir y qué hacer si no va | `nativo/turno.js` | `Turno.java` | `Turno.swift` |
+| Una petición, que se puede cerrar en cualquier momento | `Enlace` (`nativo/conducto.js`) | `Enlace.java` | `Enlace` (`Conducto.swift`) |
+| Un canal | `Canal` | `Grabador.java` | `Directo.swift` |
+| Una película: lo guardado y qué se baja ahora | `Peli` | `Colchon.java`, `FuentePeli.java` | `Intermediario.swift` |
+
+- **Abrir**: siempre con `paso()`, que espera a que lo anterior esté cerrado (`cerrando` / `cerrada`) y a que el proveedor lo haya soltado. Cuánto tarda (`tarda`) se
+  aprende: el tiempo desde que se cierra hasta que acepta **lo mismo** que acababa de rechazar. Como mucho, 20 aperturas en 30 segundos.
+- **Si no abre** (`siguiente`): `no_esta` → otra dirección o decirlo; `rechazada` → repetir solo mientras pueda ser que cuente la de antes (nuestra, o `soltado`: la de otro
+  aparato de casa, que lo dice la web), y si no, otra dirección que no sea lo mismo con la misma cuenta; `servidor` o `red` → otra dirección, una vuelta más a los 3 s y decirlo.
+- **Si se corta** (`trasCorte`): se vuelve a pedir desde el mismo sitio esperando cada vez más, unos tres minutos, y mientras se ve lo guardado. Si no queda nada
+  guardado, se dice qué pasa.
+- **Una película**: bloques de 256 KB, y se baja lo que le falta al último sitio por donde ha pedido el reproductor. Si va y viene entre dos (el sonido guardado aparte), se
+  adelantan los dos. De quién es lo que se baja se mira por la zona (`deQuien`), no por la petición: los reproductores cierran y abren peticiones todo el rato.
+- **Lo que hace el reproductor** cuando algo va mal, con `noAbre`, `otraVez` y `noHayManera`: iguales en los tres.
+- Los HLS (la emisión gratuita de una cadena) son muchas peticiones cortas y las hace el reproductor; si son de la cuenta, a su turno.
+
+`pruebas/proveedor.py` es un proveedor de los peores: una conexión, y tarda en soltarla. Cuenta lo que se le abre. Con él se prueba en las tres versiones
+(`escritorio/pruebas/conexiones.js`, `ConexionesTest.java`, `android/pruebas/emulador.py`, `Prueba.unoEstricto`) que no haya nunca dos a la vez, que al cerrar no quede
+ninguna y que no se insista.
+
+**Reproductor del ordenador** (`nativo/reproductor.js`): mpv sin la configuración del usuario (`--config=no`). Los avisos de un
 vídeo anterior se descartan por su `playlist_entry_id`. Si se pide abrir algo mientras mpv se cierra, se guarda en
 `porAbrir`. Los controles son de la app: `mpv-config/scripts/telon.lua` (barra, rótulo del canal y avisos), que recibe el
 programa y los datos con `script-message`; si no contesta al abrir, se vuelve a los de mpv. Lo que va mal lo escribe mpv por la salida de errores hasta la 0.40 y por la normal desde la 0.41: se leen las dos. Desde la 0.42 pide los vídeos con curl, que no reconecta ni pone límite a la espera: se le dice que use FFmpeg (`curl-enabled`). El panel de la derecha (partido, ayuda, diagnóstico) son rótulos ASS línea a línea (`lineasAss`).
 
 **Películas y capítulos** (`datos/servidores.js`): `urls` lleva la dirección de la lista y la misma ruta (`/movie/…`, `/series/…`) en los demás
-servidores de esa cuenta. El reproductor (`FalloPeli.java`, `nativo/fallopeli.js`: iguales) pasa a la siguiente en cuanto falla una; si fallan
-todas, da otra vuelta a los pocos segundos y, si no, dice por qué. Al salir devuelve `va` (el número de la que ha funcionado, que irá la
+servidores de esa cuenta. El reproductor pasa a la siguiente según las reglas de `Turno`
+y, si no hay manera, dice por qué (`FalloPeli.java`, `nativo/fallopeli.js`, `FalloPeli.swift`: iguales). Al salir devuelve `va` (el número de la que ha funcionado, que irá la
 primera durante un día) y en `fallos` solo lo que es culpa del título: un 404 o un formato que el aparato no puede.
 
 Si no hay manera, el reproductor se cierra y devuelve `fallo` (`{ causa, http, texto, archivo }`): `pantallas/nosve.js` dice por qué y le pregunta al
 proveedor (`Proveedor.otraCopia`: `get_vod_info` y, si ese número ya no es el suyo, `get_vod_streams` de su grupo). Si la tiene con otro número o
 extensión corrige la lista guardada (`Lista.corregir`, todo el grupo) y la abre. Una lista que se vuelve a leer con los números viejos se repasa sola.
-En Android, `FuentePaciente` espera cuando el proveedor aún cuenta la conexión anterior (los mp4 y mkv con el índice al final piden dos o tres veces).
 
 **«Comprobar por qué no se ve»** (`datos/comprobar.js`): `Nativo.mirarInicio` (`MiraInicio.java`, `nativo/mirainicio.js`: iguales) pide solo el principio de un vídeo
 y cuenta las redirecciones; entender lo que llega, la conclusión y el informe (sin cuenta ni direcciones: servidores A, B…) está todo en la web.
@@ -308,6 +333,13 @@ Pruebas de Android en el PC (lógica de goles y hora de emisión):
 cd android && gradle testReleaseUnitTest
 ```
 
+Las de conexiones necesitan el proveedor de mentira (sin él, se saltan):
+
+```
+python3 pruebas/proveedor.py --videos /tmp/videos && python3 pruebas/proveedor.py 9557 /tmp/videos &
+cd android && TVSP_PROVEEDOR=http://127.0.0.1:9557 TVSP_VIDEOS=/tmp/videos gradle testReleaseUnitTest
+```
+
 App de escritorio (abre la app sin pantalla, comprueba `window.Nativo` y reproduce, corta, graba
 (.ts y HLS) y descarga vídeos de prueba con mpv; necesita mpv, ffmpeg y, en Linux, xvfb):
 
@@ -338,9 +370,9 @@ iphone/construir.sh                           # iPhone: .ipa sin firmar en iphon
 ## Publicar una versión
 
 1. Pasar las pruebas y apuntar los cambios en `docs/NOVEDADES.md` (es el texto de la versión).
-2. En GitHub: **Actions → Probar y compilar → Run workflow**, escribir la versión (`3.28`) y pulsar *Run*.
-   (O con una etiqueta: `git tag v3.28 && git push origin v3.28`.) GitHub pasa las pruebas, compila Android,
-   Windows, Linux y iPhone y lo publica en Releases (Android: versión 3.28, código 3280), con la «fuente» de AltStore (`altstore.json`).
+2. En GitHub: **Actions → Probar y compilar → Run workflow**, escribir la versión (`3.27`) y pulsar *Run*.
+   (O con una etiqueta: `git tag v3.27 && git push origin v3.27`.) GitHub pasa las pruebas, compila Android,
+   Windows, Linux y iPhone y lo publica en Releases (Android: versión 3.27, código 3270), con la «fuente» de AltStore (`altstore.json`).
 
 Secretos de GitHub (*Settings → Secrets and variables → Actions*), una sola vez:
 

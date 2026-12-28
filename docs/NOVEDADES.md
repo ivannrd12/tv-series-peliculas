@@ -1,33 +1,39 @@
 # Novedades
 
-## 3.28 — Las películas en el iPhone, sin parones
+## 3.27 — La reproducción, rehecha, y la conexión, de verdad
 
-- **Varios minutos guardados por delante**: si el servidor corta, tarda o no deja entrar un momento, la película sigue como si nada.
-- **Se acabó la rueda cada poco**: pasaba con las que guardan el vídeo y el sonido en sitios distintos del archivo. En cada salto se cerraba la conexión y
-  se abría otra; ahora se leen de lo guardado, con la misma.
-- **El sonido no se descuadra** por esos parones.
-- **Si una película no puede seguir, lo dice**: por qué, en qué minuto, y guarda por dónde ibas. También si el archivo de tu proveedor está incompleto.
-- **Si la app se cerrara sola**, la próxima vez queda apuntado por qué en *Diagnóstico de reproducción*.
+**Ver canales, películas y series**
 
-En el iPhone hay que instalarla con el cable, porque cambia el reproductor. En los demás aparatos todo sigue igual.
+- **Una sola conexión con tu servidor** para todo lo que se ve, se graba o se descarga, en todos los aparatos. No se abre otra hasta que la anterior está
+  cerrada, y al salir se suelta al momento.
+- **Películas con varios minutos guardados por delante**: si el servidor corta o tarda, siguen como si nada. Tampoco se paran ya las que guardan el vídeo y
+  el sonido en sitios distintos del archivo, que eran las de la rueda cada poco y el sonido descuadrado en el iPhone.
+- **Sin castigar al servidor**: la app aprende cuánto tarda el tuyo en soltar una conexión y espera justo eso, en vez de insistir. Si dice que no, prueba
+  por otro sitio o te lo cuenta, pero no le acribilla.
+- **Los canales entran antes** y se cambia de uno a otro más deprisa.
+- **Si el problema es del servidor, se dice**: que ha cortado y se está reconectando, que aún cuenta la conexión de antes, que está fallando (con su número
+  de error), que ya no tiene ese título o que el archivo está incompleto o estropeado. Si una película no puede seguir, se guarda por dónde ibas.
 
-## 3.27 — La conexión, de verdad, y cada canal a la primera
+**La conexión de tu cuenta**
 
 - **«En uso», solo cuando se sabe**: la app ya no abre canales por su cuenta para probarlos, que era lo que ocupaba la conexión de los demás.
 - **Al cerrar un canal, lo saben todos los aparatos de casa** al momento, también con la tele apagada si hay un ordenador con Telón.
 - **Cada canal recuerda por dónde se ve**: la próxima vez se abre directamente por ahí, sin probar otras direcciones.
 - **Si tu lista no da un canal de la TDT**, se pone solo en la emisión gratuita de la cadena, también en la tele.
 - **Cuando un canal no va, te dice por qué**: si es la cuenta o si es ese canal.
+
+**Y además**
+
 - **Tu móvil encuentra la tele y el ordenador** aunque el router no deje pasar sus anuncios.
 - **La clave de TMDB, explicada en la bienvenida**: todo lo que da, cómo se consigue gratis y dónde ponerla.
 - **Avatares** en su sitio: ya no salen unos encima de otros.
 
 **En el iPhone**
 
-- **Se pone al día desde la propia app**, sin cable, cuando lo nuevo es la interfaz.
+- **Se pone al día desde la propia app**, sin cable, cuando lo nuevo es la interfaz. Esta versión sí hay que instalarla con el cable: cambia el reproductor.
 - **Las carátulas no vibran** al cambiar de sección.
 - **Dos toques seguidos** ya no amplían la pantalla.
-- **Películas**: más paciencia cuando el servidor corta o rechaza, sin que se note.
+- **Si la app se cerrara sola**, la próxima vez queda apuntado por qué en *Diagnóstico de reproducción*.
 
 **Detalles**
 
