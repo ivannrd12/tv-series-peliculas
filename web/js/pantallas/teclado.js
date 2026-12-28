@@ -108,6 +108,21 @@ function otraLinea(ya, abajo, lista) {
   return enVertical(cajas.slice(i).filter(c => Math.min(c.r.bottom, l.bottom) - Math.max(c.r.top, l.top) > 4 && !alLado(ya, c.e)).map(c => c.e), verticalDe(ya));
 }
 
+/** La lista que se desplaza por dentro de una ventanita y que tiene dentro a e (null si no está en ninguna). */
+function cajaQueSeMueve(e) {
+  for (let p = e.parentElement; p && !p.matches(".dialogo, .dialogo-capa"); p = p.parentElement) if (p.scrollHeight > p.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(p).overflowY)) return p;
+  return null;
+}
+/**
+ * En una ventanita, lo que ha quedado escondido en su lista «está» en el mismo sitio que lo de debajo de ella (los avatares de más abajo y los colores).
+ * Desde dentro, primero lo suyo; desde fuera, solo lo que se ve.
+ */
+function enVentanita(ya, lista, busca) {
+  const caja = cajaQueSeMueve(ya), cajas = new Map(), deQuien = e => { const p = e.parentElement; if (!cajas.has(p)) cajas.set(p, cajaQueSeMueve(e)); return cajas.get(p); };
+  if (caja) return busca(lista.filter(e => caja.contains(e))) || busca(lista.filter(e => !caja.contains(e)));
+  return busca(lista.filter(e => { const c = deQuien(e); if (!c) return true; const r = e.getBoundingClientRect(), v = c.getBoundingClientRect(); return Math.min(r.bottom, v.bottom) - Math.max(r.top, v.top) > 4; }));
+}
+
 /** Las listas que se pintan a trozos (los canales, las películas, la guía): el siguiente, ya. true si había más.
  *  Lo normal es que se alarguen solas al acercarse al final (estado.vigia), pero con ▼ sostenido en una tele lenta se llega antes. */
 function traerMas() {
@@ -266,7 +281,9 @@ document.addEventListener("keydown", e => {
     // se quedan quietas mientras las filas pasan por debajo, y comparar sus posiciones llevaba a sitios sin sentido
     // (y en Buscar, dentro de su columna: el teclado o los resultados)
     const columna = ya.closest(".teclado-tele, .b-res"), suyos = () => lista.filter(e => zonaDe(e) === zona && (!columna || columna.contains(e))), fila = ya.closest(".fila, .guia-fila");
-    let destino = horizontal ? (fila && vecino(ya, dir, suyos().filter(e => fila.contains(e)))) || vecino(ya, dir, suyos(), true) : otraLinea(ya, abajo, suyos());
+    const busca = l => horizontal ? vecino(ya, dir, l, true) : otraLinea(ya, abajo, l);
+    let destino = horizontal ? (fila && vecino(ya, dir, suyos().filter(e => fila.contains(e)))) : null;
+    destino ||= enDialogo ? enVentanita(ya, suyos(), busca) : busca(suyos());
     // Al final de una lista que se pinta a trozos: el siguiente, sin esperar (con ▼ sostenido se llegaba al final y ahí se quedaba)
     if (!destino && abajo && !enDialogo && ya.closest("#contenido") && traerMas()) { lista = seleccionables(raizFoco(), ya); destino = otraLinea(ya, true, suyos()); }
     // Buscar en la tele: del teclado en pantalla se pasa a los resultados con ▶ y se vuelve con ◀, estén a la altura que estén

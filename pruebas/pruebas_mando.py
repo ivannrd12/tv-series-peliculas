@@ -120,6 +120,14 @@ def mando_recorrido(nav, srv):
         mirar("Ventanita, " + nombre); a.js("cerrarDialogo(); void 0"); a.esperar(.35)
         R.comprobar(f"   al cerrarla las flechas siguen vivas", a.js("seleccionables().includes(document.activeElement)"), a.foco())
 
+    # Los avatares se desplazan por dentro de su ventanita: ▼ pasa por todas las filas (también las que aún no se ven) antes que por los colores
+    a.js("elegirAvatar(Perfil.ficha); void 0"); a.esperar(.9); a.js("seleccionar(document.querySelector('.av-op'))"); pasos = []
+    for _ in range(12):
+        a.tecla("ArrowDown"); pasos.append(a.js("(e => e.matches('.av-op') ? e.offsetTop : e.matches('.av-color') ? 'color' : 'listo')(document.activeElement)"))
+        if pasos[-1] == "listo": break
+    filas = a.js("[...new Set([...document.querySelectorAll('.av-op')].map(e => e.offsetTop))]")
+    R.comprobar("avatares: ▼ recorre todas las filas, luego los colores y luego «Listo»", pasos == filas[1:] + ["color", "listo"], [pasos, filas]); a.js("cerrarDialogo(); void 0"); a.esperar(.35)
+
     # Sin nada tuyo
     sin_cosas(a)
     for ruta, nombre in (("#/inicio", "Inicio"), ("#/s/Deportes", "Deportes"), ("#/cine", "Cine y series"), ("#/mio", "Lo mío"), ("#/s/Favoritos", "Favoritos"), ("#/s/Vistos", "Vistos")): pantalla(ruta, nombre + " sin nada tuyo")
