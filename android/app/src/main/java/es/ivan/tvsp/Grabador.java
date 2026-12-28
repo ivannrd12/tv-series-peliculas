@@ -125,17 +125,19 @@ public class Grabador {
                 if (total == 0) Diagnostico.apuntar("Conectado (HTTP " + c.http + "), esperando datos…");
                 if (!c.url.equals(url)) directa = c.url;
                 ultimoDato = desde = System.currentTimeMillis();
-                if (total == 0 && c.tipo.contains("mpegurl")) { esTs = false; error = "no es un flujo .ts"; return; }
+                if (total == 0 && c.tipo.contains("mpegurl")) { esTs = false; error = "es una lista HLS"; return; }
                 marcarCorte();
                 boolean primero = true;
                 for (int n; !parar && (n = c.leer(buf, 0, buf.length)) > 0; ) {
                     int off = 0;
                     if (primero) {
                         primero = false;
-                        if (total == 0 && buf[0] != 0x47) {        // un .ts empieza siempre por 0x47
-                            esTs = false; error = "no es un flujo .ts"; return;
+                        off = sincronizar(buf, n);                 // puede no empezar en un paquete
+                        if (total == 0 && off < 0) {               // un .ts lleva un 0x47 cada 188 bytes
+                            esTs = !new String(buf, 0, Math.min(n, 60), "ISO-8859-1").trim().startsWith("#EXTM3U");
+                            porque = new Enlace.NoDa(Turno.NO_ES_VIDEO, 0, "no es un flujo .ts"); error = porque.getMessage(); return;
                         }
-                        off = sincronizar(buf, n);                 // reconexión que no empieza en un paquete
+                        off = Math.max(0, off);
                         if (total == 0) Diagnostico.apuntar("Primeros datos del canal tras " + (System.currentTimeMillis() - ultimoDato) / 100 / 10.0 + " s");
                         corte = null; noes = 0;
                     }
@@ -191,11 +193,11 @@ public class Grabador {
         notifyAll();
     }
 
-    /** Al reconectar: saltar bytes sueltos hasta el primer paquete .ts completo. */
-    private static int sincronizar(byte[] b, int n) {
-        for (int i = 0; i < Math.min(n, TS * 4); i++)
-            if (b[i] == 0x47 && (i + TS >= n || b[i + TS] == 0x47)) return i;
-        return 0;
+    /** Dónde empieza el primer paquete .ts completo (-1: no lo parece). */
+    static int sincronizar(byte[] b, int n) {
+        if (n > 0 && b[0] == 0x47 && (n <= TS || b[TS] == 0x47)) return 0;
+        for (int i = 1; i < Math.min(n - TS, TS * 4); i++) if (b[i] == 0x47 && b[i + TS] == 0x47) return i;
+        return -1;
     }
 
     /** Busca relojes (PTS) de vídeo en los paquetes recién llegados. */

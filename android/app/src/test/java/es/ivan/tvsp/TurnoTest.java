@@ -49,4 +49,12 @@ public class TurnoTest {
         t.cerrando(true); a = Turno.ya(); assertTrue("y un cierre que no acaba no lo para todo", t.paso(() -> true)); assertTrue(Turno.ya() - a < 4000);
         assertFalse(t.paso(() -> false));
     }
+    /** Por dónde empieza un canal: al principio de un paquete, a medias de uno, o no es un .ts. */
+    @Test public void dondeEmpiezaElPaquete() {
+        byte[] b = new byte[1000]; for (int i = 0; i < b.length; i += 188) b[i] = 0x47;
+        assertEquals(0, Grabador.sincronizar(b, 1000)); assertEquals(0, Grabador.sincronizar(b, 100));
+        byte[] c = new byte[1000]; for (int i = 70; i < c.length; i += 188) c[i] = 0x47;
+        assertEquals(70, Grabador.sincronizar(c, 1000));
+        byte[] t = "#EXTM3U\n#EXT-X-TARGETDURATION:5\n".getBytes(); assertEquals(-1, Grabador.sincronizar(t, t.length));
+    }
 }

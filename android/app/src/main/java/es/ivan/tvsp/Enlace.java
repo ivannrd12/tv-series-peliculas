@@ -78,10 +78,10 @@ final class Enlace {
                 return this;
             }
             throw new NoDa(causa, 0, "demasiadas redirecciones");
-        } catch (InterruptedException e) { cerrar(); if (tarde) { turno.dicho(Turno.RED, de); throw new NoDa(Turno.RED, 0, "no contesta"); } throw e;
+        } catch (InterruptedException e) { cerrar(); rematar(); if (tarde) { turno.dicho(Turno.RED, de); throw new NoDa(Turno.RED, 0, "no contesta"); } throw e;
         } catch (Exception e) {
             boolean mio = cerrado && !tarde;
-            cerrar();
+            cerrar(); rematar();
             if (mio) throw new InterruptedException();                   // la hemos cerrado nosotros: no es un fallo
             NoDa n = tarde ? new NoDa(Turno.RED, 0, "no contesta") : red(e);
             turno.dicho(n.causa, de);
@@ -97,6 +97,13 @@ final class Enlace {
         return k;
     }
     boolean cerrado() { return cerrado; }
+    /** Quien la estaba abriendo se asegura de que no queda nada: si se cerró a medias de conectar, el cierre pudo llegar antes que el enchufe. */
+    private void rematar() {
+        HttpURLConnection x = c;
+        if (x == null) return;
+        turno.cerrando(false);
+        try { x.disconnect(); } catch (Exception ignorado) { } finally { turno.cerrada(); }
+    }
 
     /** Se suelta ya. Se puede llamar desde el hilo de la pantalla: el enchufe se cierra en otro. */
     void cerrar() {
