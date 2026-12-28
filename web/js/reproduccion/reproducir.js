@@ -140,7 +140,7 @@ function datosReproduccion(clave) {
   Perfil.visto(clave);
   const [ahora, despues] = it.d ? Catalogo.ahora(clave) : [null, null], p = Perfil.progreso(clave);
   return { url: it.u, ext: extension(it.u), directo: it.d, hls: it.d ? Catalogo.candidatosHLS(it.u) : [],
-    pos: p ? p.pos : 0, titulo: it.n, sub: it.d ? it.g : "", subtitulos: it.subtitulos, ahora: ahora && ahora[2], despues: despues && despues[2],
+    pos: p ? p.pos : 0, titulo: it.n, sub: "", subtitulos: it.subtitulos, ahora: ahora && ahora[2], despues: despues && despues[2],
     siguiente: null, fav: Perfil.esFav(clave), clave_fav: clave };
 }
 

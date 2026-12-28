@@ -141,8 +141,10 @@ try:
         adb("shell", "input", "keyevent", "--longpress", "KEYCODE_DPAD_CENTER"); time.sleep(1.5); foto("11-menu"); mira("OK mantenido saca el menú, con «Datos del partido»", any("Datos del partido" in p[0] for p in pantalla()), [p[0] for p in pantalla()])
         tecla("DPAD_CENTER", s=2.5)
     else:
-        adb("shell", "input", "tap", str(ancho // 2), str(alto // 2)); time.sleep(1); foto("11-controles")
-        mira("en los controles hay un botón «Partido»", toca("Partido") or (adb("shell", "input", "tap", str(ancho // 2), str(alto // 2)), time.sleep(.6), toca("Partido"))[2], [p[0] for p in pantalla()]); time.sleep(2.5)
+        medio = ("shell", "input", "tap", str(ancho // 2), str(alto // 2))
+        adb(*medio); time.sleep(.8); foto("11-controles"); adb(*medio); time.sleep(1)      # (en pausa: con algo moviéndose, Android no sabe decir qué hay en la pantalla)
+        l = pantalla(); mira("el título, sin el grupo de la lista", any(p[0] == "M+ LaLiga TV" for p in l), [p[0] for p in l])
+        mira("en los controles hay un botón «Partido»", toca("Partido"), [p[0] for p in pantalla()]); time.sleep(2.5)
     h = Pagina("/web/panel.html")
     mira("se abre la hoja, con sus datos", h.hasta("document.querySelector('.pn')?.innerText.includes('Lamine Yamal')", 10), h.js("return document.body.innerText.slice(0, 300)")); foto("12-hoja")
     mira("con las letras de la app", h.js("await document.fonts.ready; return getComputedStyle(document.querySelector('.mk-goles')).fontFamily + document.fonts.size") not in (None, ""), "")
