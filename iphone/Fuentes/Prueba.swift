@@ -123,6 +123,15 @@ enum Prueba {
         rep?.saltar(-10); await espera(3); mira("y también retrocede", (rep?.e.atras ?? 0) > 7, [rep?.e.atras ?? -1, rep?.e.ventana ?? -1]); await cerrar()
         _ = await js("reproducir(__clave('Antena 3'))"); _ = await seVeVideo()
         rep?.irACanal(rep?.e.canales.firstIndex { $0.nombre == "Canal a trozos" } ?? 0); mira("un canal que en realidad es una lista de trozos", await seVeVideo(20) && rep?.e.titulo == "Canal a trozos", Registro.texto.suffix(400)); await espera(3)
+        // Un canal que el proveedor no da: enseguida la emisión gratuita, y la próxima vez directamente ella, sin tocar la cuenta
+        await cerrar(); _ = await js("Abierto.canales = { [canonCanal('Cadena negada')]: \((base + "/abierto/directo.m3u8").js) }; Abierto._porClave.clear()")
+        var cuando = Date(); _ = await js("reproducir(__clave('Cadena negada'))"); mira("si el proveedor no lo da, la emisión gratuita, sin esperas", await seVeVideo() && rep?.e.intento == rep?.e.gi && Date().timeIntervalSince(cuando) < 9, [Date().timeIntervalSince(cuando), Registro.texto.suffix(500)] as [Any])
+        mira("y en casa ya no sale en uso", await bien("!Conexion.viendoAqui && Funciona.via(__clave('Cadena negada')) === 'g'")); await cerrar()
+        let pedidas1 = (await conexiones())["pedidas"] as? Int ?? 0; cuando = Date()
+        _ = await js("reproducir(__clave('Cadena negada'))"); mira("la próxima vez, directamente", await seVeVideo() && rep?.e.intento == 0 && rep?.e.gi == 0, rep?.e.urls); mira("sin pedirle nada a la cuenta", ((await conexiones())["pedidas"] as? Int ?? -1) == pedidas1); await cerrar()
+        // Uno que en .ts no contesta y en HLS sí: se cambia pronto, y luego se va directo
+        cuando = Date(); _ = await js("reproducir(__clave('Canal lento'))"); mira("uno que no contesta: se prueba de otra forma a los 7 segundos", await seVeVideo(25) && rep?.e.intento == 1, [Date().timeIntervalSince(cuando), Registro.texto.suffix(400)] as [Any]); await cerrar()
+        cuando = Date(); _ = await js("reproducir(__clave('Canal lento'))"); mira("y la próxima vez entra a la primera", await seVeVideo(25) && rep?.e.intento == 0 && Date().timeIntervalSince(cuando) < 7, [Date().timeIntervalSince(cuando), rep?.e.urls ?? []] as [Any])
         rep?.irACanal(rep?.e.canales.firstIndex { $0.nombre == "Canal caído" } ?? 0); mira("un canal caído se dice", await hasta(45) { rep?.e.fallos.isEmpty == false }); await espera(8); await foto("26-canal-caido")
         await cerrar(); mira("se cierra", rep == nil)
         mira("vuelve a estar de pie", await hasta(4) { web.bounds.height > web.bounds.width }, web.bounds)
@@ -169,6 +178,10 @@ enum Prueba {
         // --- Encontrar la tele y el ordenador llamando a la puerta, sin que se anuncien
         _ = await js("window.__teles = null; const v = window.alEncontrarTeles; window.alEncontrarTeles = l => { window.__teles = l; v(l); }; Nativo.buscarTeles()")
         _ = await hasta(12) { await bien("window.__teles !== null") }
+        mira("encuentra la tele que no se anuncia", await bien("Teles.app.some(t => t.nombre === 'Tele salón' && t.puerto === 8738)"), await js("return JSON.stringify([window.__teles, Teles.app, Teles.sinPermiso])"))
+        // Lo que se ve se le dice a esa tele, y que se ha cerrado, también: es lo que hace que en los demás no salga «en uso»
+        _ = await js("reproducir(__clave('Antena 3'))"); _ = await seVeVideo(); await espera(1); let casa1 = await enCasa(); await cerrar(); let casa2 = await enCasa()
+        mira("en casa se sabe qué se ve y que se ha cerrado", casa1.contains("Antena 3") && !casa2.contains("Antena 3"), [casa1, casa2])
         mira("busca por toda la red de casa", Registro.texto.contains("Aparatos de casa:"), Registro.texto.components(separatedBy: "\n").filter { $0.contains("Aparatos") })
         // --- Volver con el gesto
         await ir("#/inicio"); await ir("#/ajustes"); PantallaWeb.shared.volver(); await espera(1); mira("volver desde el borde", await bien("location.hash === '#/inicio'"), await js("return location.hash"))
@@ -181,6 +194,11 @@ enum Prueba {
     private static func conexiones() async -> [String: Any] {
         guard let (d, _) = try? await Red.sesion.data(from: URL(string: base + "/conexiones")!) else { return [:] }
         return (try? JSONSerialization.jsonObject(with: d) as? [String: Any]) ?? [:]
+    }
+    /// Lo que dice la tele de casa que se está viendo.
+    private static func enCasa() async -> String {
+        guard let (d, _) = try? await Red.sesion.data(from: URL(string: "http://127.0.0.1:8738/viendo")!) else { return "no contesta" }
+        return String(decoding: d, as: UTF8.self)
     }
     private static func ipDeCasa() -> String? {
         var l: UnsafeMutablePointer<ifaddrs>?, res: String?

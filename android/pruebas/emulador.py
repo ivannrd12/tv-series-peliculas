@@ -165,6 +165,15 @@ try:
     if delante(): tecla("BACK", s=1.5)
     mira("Atrás sale", not delante()); mira("y la conexión se suelta enseguida", hasta(lambda: conexiones()["vivas"] == 0, 4), conexiones()); foto("16-tras-salir")
     mira("la app no la da por ocupada", w.hasta("!Conexion.viendoAqui", 5))
+    # --- Un canal que el proveedor no da (403): enseguida la emisión gratuita, y la próxima vez directamente ella
+    w.js(f"Abierto.canales = {{ [canonCanal('Cadena negada')]: 'http://127.0.0.1:{PUERTO}/abierto/directo.m3u8' }}; Abierto._porClave.clear(); window.__neg = Catalogo.items.find(i => i.n === 'Cadena negada').c")
+    t0 = time.time(); w.js("reproducir(__neg)"); hasta(delante)
+    mira("si el proveedor no lo da, la emisión gratuita, sin esperas", w.hasta("Funciona.via(__neg) === 'g'", 20), w.js("return [JSON.stringify(Funciona._de), Nativo.diagnostico().slice(-900)].join('\\n')")); print("   ", round(time.time() - t0, 1), "s"); time.sleep(3); foto("17-gratuita")
+    mira("sin ocupar la cuenta", conexiones()["vivas"] == 0 and w.js("return !Conexion.viendoAqui") is True, conexiones()); tecla("BACK", s=1.5)
+    if delante(): tecla("BACK", s=1.5)
+    pedidas = conexiones()["pedidas"]; w.js("reproducir(__neg)"); hasta(delante); time.sleep(6)
+    mira("la próxima vez, sin pedirle nada a la cuenta", conexiones()["pedidas"] == pedidas, [pedidas, conexiones()]); tecla("BACK", s=1.5)
+    if delante(): tecla("BACK", s=1.5)
     # --- Una película
     w.js("reproducir(Catalogo.items.find(i => i.n.startsWith('Peli buena')).c, 120)"); mira("una película se abre", hasta(delante) and hasta(lambda: conexiones()["vivas"] >= 1), conexiones()); time.sleep(6); foto("20-peli")
     tecla("BACK", s=1.5)

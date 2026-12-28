@@ -1,15 +1,18 @@
 """Un proveedor de mentira para probar la app de iPhone: su lista, canales en directo, pelis y capítulos.
 Como los de verdad, cuenta las conexiones de la cuenta: GET /conexiones dice cuántas ha habido como mucho a la vez.
+Y además hace de tele de casa en el puerto 8738 (/hola, /viendo), sin anunciarse: hay que encontrarla llamando a la puerta.
 Uso: python3 servidor.py PUERTO CARPETA_DE_VÍDEOS"""
 import http.server, json, os, re, select, socket, sys, threading, time
 
 PUERTO, DIR = int(sys.argv[1]), sys.argv[2]
 B = f"http://127.0.0.1:{PUERTO}"
-CANALES = [("La 1 HD", "[ES] TDT", 1001), ("La 2", "[ES] TDT", 1002), ("Antena 3", "[ES] TDT", 1003), ("Cuatro", "[ES] TDT", 1004), ("M+ LaLiga TV", "[ES] SPORT", 1005), ("DAZN 1", "[ES] SPORT", 1006), ("Canal caído", "[ES] TDT", 1009), ("Canal a trozos", "[ES] TDT", 1008)]
+CANALES = [("La 1 HD", "[ES] TDT", 1001), ("La 2", "[ES] TDT", 1002), ("Antena 3", "[ES] TDT", 1003), ("Cuatro", "[ES] TDT", 1004), ("M+ LaLiga TV", "[ES] SPORT", 1005), ("DAZN 1", "[ES] SPORT", 1006), ("Canal caído", "[ES] TDT", 1009), ("Canal a trozos", "[ES] TDT", 1008),
+           ("Cadena negada", "[ES] TDT", 1403), ("Canal lento", "[ES] TDT", 1410)]          # el proveedor no lo da en ningún formato · en .ts no contesta, en HLS sí
 PELIS = [("Peli buena (2020)", 2001, "mkv"), ("Peli con índice al final (2021)", 2002, "mp4"), ("Peli que ya no está (2019)", 2404, "mp4"), ("Peli rechazada (2018)", 2551, "mp4"), ("Peli de cuenta estricta (2017)", 2003, "mp4"), ("Peli que se corta (2016)", 2004, "mkv")] + [(f"Película {i} ({1990 + i % 30})", 2100 + i, "mp4") for i in range(40)]
 T0 = time.time()
 abiertas = {}                       # conexiones con un vídeo a medias: enchufe → dirección
 candado, maximo, registro, dobles = threading.Lock(), 0, [], []
+casa, ordenes = {}, []              # lo que ha dicho cada aparato que ve, y todo lo que ha ido diciendo
 
 
 def lista():
@@ -41,15 +44,20 @@ class H(http.server.BaseHTTPRequestHandler):
         for k, v in (("Origin", "*"), ("Methods", "GET, POST, OPTIONS"), ("Headers", "Content-Type, X-Nombre")): self.send_header("Access-Control-Allow-" + k, v)
         self.send_header("Content-Length", "0"); self.end_headers()
     def do_POST(self):
-        self.rfile.read(int(self.headers.get("Content-Length") or 0)); self.corto(200, b'{"ok":true}', "application/json")
+        c = self.rfile.read(int(self.headers.get("Content-Length") or 0))
+        if self.path.startswith("/viendo"): d = json.loads(c); casa[d.get("aparato")] = d.get("que", ""); ordenes.append(d.get("que", ""))
+        self.corto(200, b'{"ok":true}', "application/json")
 
     def do_GET(self):
         global maximo
         r = self.path.split("?")[0]
+        if r == "/hola": return self.corto(200, json.dumps({"nombre": "Tele salón"}).encode(), "application/json")
+        if r == "/viendo": return self.corto(200, json.dumps([{"aparato": a, "que": q, "edad": 0} for a, q in casa.items() if q]).encode(), "application/json")
+        if r == "/ordenes": return self.corto(200, json.dumps(ordenes).encode(), "application/json")
         if r == "/lista.m3u": return self.corto(200, lista())
         if r == "/conexiones": return self.corto(200, json.dumps({"maximo": maximo, "vivas": quedan(), "dobles": dobles[:20], "pedidas": len(registro)}).encode(), "application/json")
         if r == "/player_api.php": return self.corto(200, json.dumps({"user_info": {"auth": 1, "status": "Active", "active_cons": str(quedan()), "max_connections": "1", "username": "ivan", "password": "secreta"}, "server_info": {"url": "127.0.0.1", "port": str(PUERTO)}}).encode(), "application/json")
-        if r == "/ivan/secreta/1008" or re.fullmatch(r"/ivan/secreta/trozo\d+\.ts", r):          # HLS, aunque la dirección no lo diga
+        if r == "/ivan/secreta/1008" or r == "/live/ivan/secreta/1410.m3u8" or re.fullmatch(r"(/live)?/ivan/secreta/trozo\d+\.ts", r):          # HLS, aunque la dirección no lo diga
             t = r.endswith(".ts"); return self.corto(200, open(os.path.join(DIR, os.path.basename(r) if t else "trozos.m3u8"), "rb").read(), "video/mp2t" if t else "application/vnd.apple.mpegurl")
         if r == "/abierto/directo.m3u8":                # la emisión gratuita de una cadena: HLS en directo, con un minuto hacia atrás
             k = int((time.time() - T0) / 4) + 16
@@ -61,6 +69,8 @@ class H(http.server.BaseHTTPRequestHandler):
         if not m: return self.corto(404)
         clase, n, ext = m[1], int(m[2]), m[3]
         with candado: registro.append(r)
+        if n == 1403: return self.corto(403)
+        if n == 1410: time.sleep(40); return
         if n in (1009, 2404) or ext == "m3u8": return self.corto(404)
         if n == 2551: return self.corto(551)
         if n == 2003 and quedan(): dobles.append(r + " (rechazada)"); return self.corto(403)              # una cuenta estricta: la segunda conexión, no
@@ -100,4 +110,6 @@ class H(http.server.BaseHTTPRequestHandler):
 
 http.server.ThreadingHTTPServer.daemon_threads = True
 http.server.ThreadingHTTPServer.handle_error = lambda *a: None          # (que la app cuelgue a medias es lo normal)
+try: threading.Thread(target=http.server.ThreadingHTTPServer(("", 8738), H).serve_forever, daemon=True).start()
+except OSError: print("El 8738 está ocupado: sin tele de casa")
 http.server.ThreadingHTTPServer(("", PUERTO), H).serve_forever()

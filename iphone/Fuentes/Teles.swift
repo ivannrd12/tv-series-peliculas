@@ -76,6 +76,12 @@ enum Teles {
         DispatchQueue.main.asyncAfter(deadline: .now() + 3) { fin(nil, 0) }
     }
 
+    #if DEBUG
+    private static let yoTambien = true                     // (en el simulador, la tele de mentira está en este mismo Mac)
+    #else
+    private static let yoTambien = false
+    #endif
+
     // MARK: Llamando a la puerta
 
     /// "192.168.1.34" → "192.168.1."
@@ -108,7 +114,7 @@ enum Teles {
             var abiertas: [String] = [], alguien = false
             for tanda in stride(from: 1, to: 255, by: 64) {
                 var quedan: [(fd: Int32, ip: String)] = []
-                for n in tanda..<min(255, tanda + 64) where "\(base)\(n)" != yo {
+                for n in tanda..<min(255, tanda + 64) where yoTambien || "\(base)\(n)" != yo {
                     let ip = "\(base)\(n)", fd = socket(AF_INET, SOCK_STREAM, 0)
                     if fd < 0 { continue }
                     _ = fcntl(fd, F_SETFL, fcntl(fd, F_GETFL, 0) | O_NONBLOCK)
