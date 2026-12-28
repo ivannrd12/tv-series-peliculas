@@ -17,11 +17,14 @@
    ============================================================================= */
 import UIKit
 import AVFoundation
+import MetricKit
 import UserNotifications
 
 @main
 final class AppDelegate: UIResponder, UIApplicationDelegate {
     func application(_ app: UIApplication, didFinishLaunchingWithOptions o: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
+        Registro.recordar()
+        MXMetricManager.shared.add(Cierres.shared)
         Registro.apuntar("Telón \(Puente.version) en iOS \(UIDevice.current.systemVersion)")
         UNUserNotificationCenter.current().delegate = Avisos.shared
         Descargas.shared.empezar()
@@ -37,6 +40,24 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
     /// Una descarga ha terminado con la app cerrada.
     func application(_ app: UIApplication, handleEventsForBackgroundURLSession id: String, completionHandler: @escaping () -> Void) {
         Descargas.shared.alAcabarEnSegundoPlano = completionHandler
+    }
+    func applicationDidReceiveMemoryWarning(_ app: UIApplication) { Registro.apuntar("iOS avisa de que queda poca memoria") }
+}
+
+/// Si la app se ha cerrado sola, iOS dice por qué la próxima vez que se abre. Queda en el registro, para poder arreglarlo.
+final class Cierres: NSObject, MXMetricManagerSubscriber {
+    static let shared = Cierres()
+    func didReceive(_ l: [MXDiagnosticPayload]) {
+        for d in l.flatMap({ $0.crashDiagnostics ?? [] }) {
+            Registro.apuntar("Cierre inesperado de la \(d.applicationVersion): \(d.terminationReason ?? "excepción \(d.exceptionType ?? 0), señal \(d.signal ?? 0)"); en \(Self.donde(d.callStackTree.jsonRepresentation()))")
+        }
+    }
+    /// Las primeras funciones del hilo que falló: «Telon+1234 < MobileVLCKit+5678 …».
+    private static func donde(_ d: Data) -> String {
+        let pilas = (try? JSONSerialization.jsonObject(with: d) as? [String: Any])?["callStacks"] as? [[String: Any]] ?? []
+        var f = ((pilas.first { $0["threadAttributed"] as? Bool == true } ?? pilas.first)?["callStackRootFrames"] as? [[String: Any]])?.first, l: [String] = []
+        while let x = f, l.count < 8 { l.append("\(x["binaryName"] ?? "?")+\(x["offsetIntoBinaryTextSegment"] ?? 0)"); f = (x["subFrames"] as? [[String: Any]])?.first }
+        return l.joined(separator: " < ")
     }
 }
 
@@ -66,10 +87,23 @@ enum Registro {
     private static let hora: DateFormatter = { let f = DateFormatter(); f.dateFormat = "HH:mm:ss"; return f }()
     static func apuntar(_ t: String) {
         let l = Cuenta.ocultar(t)
-        cola.async { lineas.append("\(hora.string(from: Date())) \(l)"); if lineas.count > 400 { lineas.removeFirst(100) } }
+        cola.async {
+            lineas.append("\(hora.string(from: Date())) \(l)"); if lineas.count > 400 { lineas.removeFirst(100) }
+            if hay { UserDefaults.standard.set(Array(lineas.suffix(60)), forKey: "registro") }
+        }
         #if DEBUG
         print("· " + l); fflush(stdout)
         #endif
+    }
+    /// Lo que se está viendo (nil: ya nada). Si la app se cierra sola con un vídeo puesto, la próxima vez se sabe y no se pierde lo que se había apuntado.
+    private static var hay = false
+    static func viendo(_ t: String?) { cola.async { hay = t != nil; UserDefaults.standard.set(t, forKey: "viendo"); if hay { UserDefaults.standard.set(Array(lineas.suffix(60)), forKey: "registro") } } }
+    static func recordar() {
+        cola.sync {
+            guard let t = UserDefaults.standard.string(forKey: "viendo") else { return }
+            lineas = (UserDefaults.standard.stringArray(forKey: "registro") ?? []) + ["—— La app se cerró sola viendo \(Cuenta.ocultar(t)) ——"]
+            UserDefaults.standard.removeObject(forKey: "viendo")
+        }
     }
     static var texto: String { cola.sync { lineas.joined(separator: "\n") } }
 }

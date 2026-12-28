@@ -1,5 +1,16 @@
 # Novedades
 
+## 3.28 — Las películas en el iPhone, sin parones
+
+- **Varios minutos guardados por delante**: si el servidor corta, tarda o no deja entrar un momento, la película sigue como si nada.
+- **Se acabó la rueda cada poco**: pasaba con las que guardan el vídeo y el sonido en sitios distintos del archivo. En cada salto se cerraba la conexión y
+  se abría otra; ahora se leen de lo guardado, con la misma.
+- **El sonido no se descuadra** por esos parones.
+- **Si una película no puede seguir, lo dice**: por qué, en qué minuto, y guarda por dónde ibas. También si el archivo de tu proveedor está incompleto.
+- **Si la app se cerrara sola**, la próxima vez queda apuntado por qué en *Diagnóstico de reproducción*.
+
+En el iPhone hay que instalarla con el cable, porque cambia el reproductor. En los demás aparatos todo sigue igual.
+
 ## 3.27 — La conexión, de verdad, y cada canal a la primera
 
 - **«En uso», solo cuando se sabe**: la app ya no abre canales por su cuenta para probarlos, que era lo que ocupaba la conexión de los demás.

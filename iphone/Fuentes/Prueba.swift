@@ -158,6 +158,16 @@ enum Prueba {
         rep?.irA(300); mira("y deja saltar", await hasta(12) { (rep?.e.pos ?? 0) > 301.5 } && rep?.e.cortes == 0, rep?.e.pos); await cerrar()
         _ = await js("reproducir(__clave('Peli buena'), 0)"); _ = await hasta(10) { rep != nil }; rep?.irA(100); _ = await seVeVideo(20); mira("un salto pedido antes de que empiece no se pierde", await hasta(12) { (101.5...130).contains(rep?.e.pos ?? 0) }, rep?.e.pos); await cerrar()
         _ = await js("reproducir(__clave('Peli que se corta'))"); mira("una que el servidor corta cada poco", await seVeVideo(20)); await espera(9); mira("se sigue viendo sin enterarse", (rep?.e.pos ?? 0) > 8 && rep?.e.cortes == 0, [rep?.e.pos ?? 0, Double(rep?.e.cortes ?? -1)]); await cerrar()
+        // Una .avi: VLC va y viene por el archivo, y este proveedor tarda dos segundos en soltar cada conexión
+        _ = await js("reproducir(__clave('Peli que va a saltos'))"); mira("una en la que VLC va y viene se abre", await seVeVideo(30), Registro.texto.suffix(500))
+        var peor = 0.0, sitio = rep?.e.pos ?? 0, cambio = Date(); let empieza = Date()
+        while Date().timeIntervalSince(empieza) < 35 { await espera(0.2); let p = rep?.e.pos ?? 0; if p != sitio { sitio = p; cambio = Date() }; peor = max(peor, Date().timeIntervalSince(cambio)) }
+        let dadas = (await conexiones())["dadas"] as? [String: Int] ?? [:]
+        mira("y no se para ni una vez", peor < 2 && sitio > 30 && rep?.e.cortes == 0, [peor, sitio, Double(rep?.e.cortes ?? -1), Registro.texto.suffix(700)] as [Any]); mira("con cuatro conexiones como mucho", (dadas["2005"] ?? 99) <= 4, dadas)
+        rep?.irA(75); mira("y se puede saltar", await hasta(20) { (76...90).contains(rep?.e.pos ?? 0) }, [rep?.e.pos ?? -1, Registro.texto.suffix(500)] as [Any]); await cerrar()
+        // Un archivo a medio subir: se dice, en vez de cerrarse sin más
+        _ = await js("reproducir(__clave('Peli incompleta'))"); _ = await seVeVideo(20); rep?.irA(112)
+        mira("un archivo incompleto: lo dice", await hasta(60) { await bien("/incompleto/.test(document.querySelector('.dialogo')?.innerText || '')") }, [await js("return document.querySelector('.dialogo')?.innerText") ?? "", Registro.texto.suffix(700)] as [Any]); _ = await js("cerrarDialogo()"); await espera(1)
 
         // --- Capítulos
         _ = await js("window.__s = Catalogo.items.find(i => i.eps); ir('#/ficha/' + encodeURIComponent(__s.c))"); await foto("40-serie")
@@ -200,7 +210,7 @@ enum Prueba {
     /// Ponerse al día sin volver a instalar la app; y si la nueva no arranca, volver a la de siempre.
     private static func alDia() async {
         func pide(_ v: String, _ sha: String? = nil) async {
-            let f = "TVSP-\(v)-interfaz-3.27.bin", h = (try? await Red.sesion.data(from: URL(string: base + "/interfaz/\(f).sha")!)).map { String(decoding: $0.0, as: UTF8.self) } ?? ""
+            let f = "TVSP-\(v)-interfaz-3.28.bin", h = (try? await Red.sesion.data(from: URL(string: base + "/interfaz/\(f).sha")!)).map { String(decoding: $0.0, as: UTF8.self) } ?? ""
             _ = await js("window.__pasos = []; Eventos.escuchar('actualizando', p => __pasos.push(p)); progresoActualizar({ version: '\(v)', url: '\(base)/interfaz/\(f)', sha256: '\(sha ?? h)', tam: 1 })")
         }
         await pide("9.8", String(repeating: "0", count: 64)); mira("una interfaz con otra huella no se pone", await hasta(15) { await bien("__pasos.some(p => p.estado === 'error' && /dañado/.test(p.valor))") }, await js("return JSON.stringify(__pasos)"))

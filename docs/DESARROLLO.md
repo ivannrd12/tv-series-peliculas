@@ -37,8 +37,9 @@ El `.ipa` sale **sin firmar**: lo firma quien lo instala (iloader, AltStore) con
   `vigilancia.js`, tal cual, dentro de un `JSContext`.
 - En `NSAppTransportSecurity` solo puede ir `NSAllowsArbitraryLoads`. Con otra clave al lado, iOS no le hace caso y prohíbe todo el `http` de fuera; en el
   simulador no se nota porque el servidor es local. `construir.sh` lo comprueba.
-- VLC abre una conexión nueva antes de cerrar la anterior al saltar por un vídeo. Todo lo que gasta la cuenta pasa por `Intermediario.swift` (un
-  servidor dentro de la app), que usa una sola conexión y la suelta al momento al cerrar.
+- VLC abre una conexión nueva antes de cerrar la anterior al saltar por un vídeo, y en los `.avi` y los `.mp4` mal montados salta cada pocos segundos.
+  Todo lo que gasta la cuenta pasa por `Intermediario.swift` (un servidor dentro de la app), que usa una sola conexión, guarda por adelantado en un
+  archivo temporal y la suelta al momento al cerrar. VLC lee de lo guardado: un salto solo toca la conexión si va a algo que aún no se tiene.
 - `stop()` de VLC no espera, y si el reproductor se libera en el hilo principal mientras se cierra, la app se congela: siempre con `parar()`,
   en `Reproductor.swift`. `APRETAR=2 iphone/pruebas/humo.sh …` prueba con el procesador ocupado, que es cuando salen estos fallos.
 - Al añadir un permiso nuevo a `project.yml` (`NS…UsageDescription`), `fuente-altstore.py` lo declara solo: AltStore no instala si no coincide.
@@ -337,9 +338,9 @@ iphone/construir.sh                           # iPhone: .ipa sin firmar en iphon
 ## Publicar una versión
 
 1. Pasar las pruebas y apuntar los cambios en `docs/NOVEDADES.md` (es el texto de la versión).
-2. En GitHub: **Actions → Probar y compilar → Run workflow**, escribir la versión (`3.27`) y pulsar *Run*.
-   (O con una etiqueta: `git tag v3.27 && git push origin v3.27`.) GitHub pasa las pruebas, compila Android,
-   Windows, Linux y iPhone y lo publica en Releases (Android: versión 3.27, código 3270), con la «fuente» de AltStore (`altstore.json`).
+2. En GitHub: **Actions → Probar y compilar → Run workflow**, escribir la versión (`3.28`) y pulsar *Run*.
+   (O con una etiqueta: `git tag v3.28 && git push origin v3.28`.) GitHub pasa las pruebas, compila Android,
+   Windows, Linux y iPhone y lo publica en Releases (Android: versión 3.28, código 3280), con la «fuente» de AltStore (`altstore.json`).
 
 Secretos de GitHub (*Settings → Secrets and variables → Actions*), una sola vez:
 
