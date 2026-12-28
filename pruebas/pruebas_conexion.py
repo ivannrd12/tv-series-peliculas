@@ -55,6 +55,23 @@ def sin_fantasmas(nav, srv):
 
 
 @prueba
+def lo_justo_al_proveedor(nav, srv):
+    print("Al proveedor se le pregunta lo justo, y el reproductor sabe si se acaba de cerrar algo")
+    a = preparado(nav, nombre="Mi iPhone", iphone=True); libre(a)
+    R.comprobar("con todo tranquilo, una vez por minuto como mucho", 50 <= a.js("Conexion.ritmo()") <= 60, a.js("Conexion.ritmo()"))
+    a.js("window.__canal = Catalogo.items.find(i => i.t === 'TV' && !Abierto.urlDe(i.c)).c; window.__reproducido = null; void reproducir(__canal, 0)"); a.esperar(.5)
+    R.comprobar("si no se ha cerrado nada, el reproductor no espera por nadie", a.js("__reproducido.soltado") < a.js("Date.now()") - 60_000, a.js("__reproducido.soltado"))
+    a.js("window.__pedido = 0; const v = Proveedor.pedir.bind(Proveedor); Proveedor.pedir = (...x) => { __pedido++; return v(...x); }; 0")
+    for _ in range(3): a.js("Conexion.refrescar()"); a.esperar(.2)
+    R.comprobar("mientras se ve algo aquí, al proveedor no se le pregunta nada", a.js("__pedido") == 0, a.js("__pedido"))
+    a.js("alSalirDelReproductor(__canal, 0, 0, false, null)"); a.esperar(.2); a.js("Conexion.refrescar()"); a.esperar(.3)
+    R.comprobar("al cerrar, más a menudo un rato", a.js("Conexion.ritmo()") < 20 and a.js("__pedido") >= 1, [a.js("Conexion.ritmo()"), a.js("__pedido")])
+    a.js("rep.abierto = -1e9; window.__reproducido = null; void reproducir(__canal, 0)"); a.esperar(.5)
+    R.comprobar("y si se abre otra cosa enseguida, el reproductor sabe cuándo se cerró la anterior", abs(a.js("Date.now()") - a.js("__reproducido.soltado")) < 5000, a.js("[Date.now(), __reproducido.soltado]"))
+    a.js("alSalirDelReproductor(__canal, 0, 0, false, null)"); R.sin_errores(a, "lo justo al proveedor"); a.cerrar()
+
+
+@prueba
 def por_donde_se_ve(nav, srv):
     print("Cada canal, directamente por la dirección que funciona")
     a = preparado(nav, nombre="Mi iPhone", iphone=True); libre(a)

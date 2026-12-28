@@ -37,6 +37,7 @@ final class Turno {
     private int cerrandose, noes, noesTrasCierre;
     private final ArrayDeque<Long> aperturas = new ArrayDeque<>();
     private long ultimoNo, ultimoCierre, tarda;
+    private Object noDe;
     private boolean sabido;                                          // (lo que tarda en soltar)
 
     static long ya() { return System.currentTimeMillis(); }
@@ -70,12 +71,13 @@ final class Turno {
         synchronized (this) { aperturas.addLast(ya()); }
         return true;
     }
-    /** Lo que ha contestado ("" = ha dado el vídeo): con esto se sabe si hay que frenar, y cuánto tarda en soltar. */
-    synchronized void dicho(String causa) {
-        if (RECHAZADA.equals(causa)) { noes++; noesTrasCierre++; ultimoNo = ya(); return; }
+    /** Lo que ha contestado al pedirle «de» ("" = ha dado el vídeo): con esto se sabe si hay que frenar, y cuánto tarda en soltar. */
+    synchronized void dicho(String causa, String de) {
+        if (RECHAZADA.equals(causa)) { noes++; noesTrasCierre++; ultimoNo = ya(); noDe = de; return; }
         if (!causa.isEmpty()) return;
+        boolean eraEso = noesTrasCierre > 0 && de.equals(noDe) && ya() - ultimoNo < 6000;          // dijo que no a esto mismo y un momento después que sí: aún contaba lo de antes
         long hace = (aperturas.isEmpty() ? 0 : aperturas.peekLast()) - ultimoCierre;          // lo que ha pasado entre el cierre y la apertura buena
-        if (noesTrasCierre > 0) { if (hace > 0 && hace < 20_000) { tarda = Math.min(10_000, hace); sabido = true; } }
+        if (noesTrasCierre > 0) { if (eraEso && hace > 0 && hace < 20_000) { tarda = Math.min(10_000, hace); sabido = true; } }
         else if (hace < 5000) sabido = true;
         if (noesTrasCierre == 0 && hace < tarda + 300) tarda = tarda * 9 / 10;         // (de vez en cuando, un poco antes: puede que ya no tarde tanto)
         noes = 0; noesTrasCierre = 0;

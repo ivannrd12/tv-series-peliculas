@@ -23,7 +23,9 @@ final class Enlace: NSObject, URLSessionDataDelegate {
     var alResponder: ((HTTPURLResponse, URL) -> Bool)?
     var alLlegar: ((Data) -> Void)?, alAcabar: ((Fin) -> Void)?
 
-    init(_ t: Turno, _ c: DispatchQueue) { turno = t; cola = c }
+    private let de: String
+    /// de: qué se pide (la dirección de siempre, aunque ahora se vaya directamente a donde redirige).
+    init(_ t: Turno, _ c: DispatchQueue, de d: String) { turno = t; cola = c; de = d }
 
     /// Espera turno y pide, desde el byte que se diga (nil: sin decir trozo). tope: cuánto se espera a que mande algo.
     func abrir(_ u: URL, desde: Int?, tope t: TimeInterval) {
@@ -63,7 +65,7 @@ final class Enlace: NSObject, URLSessionDataDelegate {
         guard !acabado else { return }
         let decir = alAcabar
         cerrar()
-        if !conDatos { turno.dicho(f.causa) }
+        if !conDatos { turno.dicho(f.causa, de) }
         decir?(f)
     }
     func urlSession(_ s: URLSession, didBecomeInvalidWithError e: Error?) { let t = turno; cola.asyncAfter(deadline: .now() + 0.03) { t.cerrada() } }          // (un respiro para que el servidor lo note)
@@ -81,7 +83,7 @@ final class Enlace: NSObject, URLSessionDataDelegate {
     func urlSession(_ s: URLSession, dataTask x: URLSessionDataTask, didReceive d: Data) {
         guard !acabado else { return }
         ultimo = Date()
-        if !conDatos { conDatos = true; turno.dicho("") }
+        if !conDatos { conDatos = true; turno.dicho("", de) }
         alLlegar?(d)
     }
     func urlSession(_ s: URLSession, task x: URLSessionTask, didCompleteWithError e: Error?) {
@@ -160,7 +162,7 @@ class Conducto {
     final func pedir(_ desde: Int?) {
         guard !cerrado, enlace == nil else { return }
         reintento?.cancel(); reintento = nil
-        let e = Enlace(turno, cola), otra = final != nil                            // (si redirige, la próxima vez se va directo: una conexión menos)
+        let e = Enlace(turno, cola, de: real.absoluteString), otra = final != nil                            // (si redirige, la próxima vez se va directo: una conexión menos)
         enlace = e; conexiones += 1; llegado = false; alPedir(desde)
         e.alResponder = { [weak self, weak e] h, u in
             guard let self, let e else { return false }

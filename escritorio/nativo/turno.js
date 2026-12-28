@@ -24,7 +24,7 @@ const espera = ms => new Promise(ok => setTimeout(ok, ms));
 
 /** El turno de una cuenta. (La de tu lista es "mia"; una lista o un servidor aparte tienen el suyo.) */
 class Turno {
-  cerrandose = new Set(); aperturas = []; noes = 0; ultimoNo = 0; ultimoCierre = 0; tarda = 0; sabido = false; noesTrasCierre = 0;
+  cerrandose = new Set(); aperturas = []; noes = 0; ultimoNo = 0; ultimoCierre = 0; tarda = 0; sabido = false; noesTrasCierre = 0; noDe = null;
 
   /** Una conexión que se está cerrando (promesa). Lo siguiente espera por ella, como mucho 3 segundos. conDatos: ¿había llegado a dar vídeo? */
   cerrando(p, conDatos = true) {
@@ -47,12 +47,13 @@ class Turno {
     this.aperturas.push(Date.now());
     return true;
   }
-  /** Lo que ha contestado ("" = ha dado el vídeo): con esto se sabe si hay que frenar, y cuánto tarda en soltar. */
-  dicho(causa) {
-    if (causa === "rechazada") { this.noes++; this.noesTrasCierre++; this.ultimoNo = Date.now(); return; }
+  /** Lo que ha contestado al pedirle «de» ("" = ha dado el vídeo): con esto se sabe si hay que frenar, y cuánto tarda en soltar. */
+  dicho(causa, de) {
+    if (causa === "rechazada") { this.noes++; this.noesTrasCierre++; this.ultimoNo = Date.now(); this.noDe = de; return; }
     if (causa) return;
+    const eraEso = this.noesTrasCierre && this.noDe === de && Date.now() - this.ultimoNo < 6000;          // dijo que no a esto mismo y un momento después que sí: aún contaba lo de antes
     const hace = (this.aperturas.at(-1) || 0) - this.ultimoCierre;         // lo que ha pasado entre el cierre y la apertura buena
-    if (this.noesTrasCierre) { if (hace > 0 && hace < 20_000) { this.tarda = Math.min(10_000, hace); this.sabido = true; } }
+    if (this.noesTrasCierre) { if (eraEso && hace > 0 && hace < 20_000) { this.tarda = Math.min(10_000, hace); this.sabido = true; } }
     else if (hace < 5000) this.sabido = true;
     if (!this.noesTrasCierre && hace < this.tarda + 300) this.tarda = Math.round(this.tarda * .9);          // (de vez en cuando, un poco antes: puede que ya no tarde tanto)
     this.noes = 0; this.noesTrasCierre = 0;
@@ -81,4 +82,4 @@ const trasCorte = n => n < CORTES.length ? (PRUEBA ? Math.min(CORTES[n], 300) : 
 const cuentas = new Map();
 const de = (clave = "mia") => { if (!cuentas.has(clave)) cuentas.set(clave, new Turno()); return cuentas.get(clave); };
 
-module.exports = { de, mia: de(), Turno, trasNo, trasCorte, espera, _olvidar: () => { for (const t of cuentas.values()) Object.assign(t, { aperturas: [], noes: 0, ultimoNo: 0, ultimoCierre: 0, tarda: 0, sabido: false, noesTrasCierre: 0 }); } };
+module.exports = { de, mia: de(), Turno, trasNo, trasCorte, espera, _olvidar: () => { for (const t of cuentas.values()) Object.assign(t, { aperturas: [], noes: 0, ultimoNo: 0, ultimoCierre: 0, tarda: 0, sabido: false, noesTrasCierre: 0, noDe: null }); } };

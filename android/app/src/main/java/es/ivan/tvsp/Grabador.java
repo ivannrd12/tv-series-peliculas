@@ -116,7 +116,7 @@ public class Grabador {
         int cortes = 0, noes = 0;
         String directa = null;                             // a dónde redirige: la próxima vez se va directo
         while (!parar) {
-            Enlace c = conexion = new Enlace(turno);
+            Enlace c = conexion = new Enlace(turno, url);
             if (parar) { c.cerrar(); return; }
             long antes = total, desde = 0; boolean porDirecta = directa != null;
             Enlace.NoDa fallo;

@@ -21,21 +21,26 @@ public class TurnoTest {
         for (int i = 0; i < 20; i++) assertTrue(t.paso(() -> true));
         assertTrue("veinte aperturas en 30 s: la siguiente espera", t.freno() > 25_000);
         t = new Turno();
-        for (int i = 0; i < 3; i++) t.dicho(Turno.RECHAZADA);
-        assertEquals(0, t.freno()); t.dicho(Turno.RECHAZADA); assertTrue(t.freno() > 1_500);
-        for (int i = 0; i < 9; i++) t.dicho(Turno.RECHAZADA);
+        for (int i = 0; i < 3; i++) t.dicho(Turno.RECHAZADA, "a");
+        assertEquals(0, t.freno()); t.dicho(Turno.RECHAZADA, "a"); assertTrue(t.freno() > 1_500);
+        for (int i = 0; i < 9; i++) t.dicho(Turno.RECHAZADA, "a");
         assertTrue("como mucho, 20 s", t.freno() > 19_000 && t.freno() <= 20_000);
-        t.dicho(""); assertEquals("ha abierto: sin freno", 0, t.freno());
+        t.dicho("", "a"); assertEquals("ha abierto: sin freno", 0, t.freno());
     }
     @Test public void aprendeCuantoTardaEnSoltar() throws Exception {
         Turno t = new Turno();
-        t.paso(() -> true); t.dicho(""); t.cerrando(true); t.cerrada();
-        t.paso(() -> true); t.dicho(Turno.RECHAZADA); Thread.sleep(400); t.paso(() -> true); t.dicho("");
+        t.paso(() -> true); t.dicho("", "a"); t.cerrando(true); t.cerrada();
+        t.paso(() -> true); t.dicho(Turno.RECHAZADA, "a"); Thread.sleep(400); t.paso(() -> true); t.dicho("", "a");
         assertTrue(t.tarda() >= 390 && t.tarda() < 700);
         t.cerrando(true); t.cerrada(); long a = Turno.ya(); t.paso(() -> true);
         assertTrue("la próxima vez espera eso, sin preguntar", Turno.ya() - a >= 380);
         assertEquals("ya ha pasado de sobra: el «no» es por otra cosa", "REPETIR 400", paso(t, Turno.RECHAZADA, 0, 0, true, 0)); Thread.sleep(1700);
         assertEquals("OTRA 0", paso(t, Turno.RECHAZADA, 1, 0, true, 0)); assertEquals("sin otra dirección, algo más de paciencia", "REPETIR 600", paso(t, Turno.RECHAZADA, 1, 0, false, 0));
+    }
+    @Test public void unCanalQueNoDaNoEnsenaNada() throws Exception {
+        Turno t = new Turno();
+        t.cerrando(true); t.cerrada(); t.paso(() -> true); t.dicho(Turno.RECHAZADA, "el que no da nunca"); Thread.sleep(300);
+        t.paso(() -> true); t.dicho("", "otro"); assertEquals("que otro sí se dé no dice cuánto tarda en soltar", 0, t.tarda());
     }
     @Test public void noSeAbreHastaQueLoAnteriorEstaCerrado() throws Exception {
         Turno t = new Turno(); t.cerrando(true);

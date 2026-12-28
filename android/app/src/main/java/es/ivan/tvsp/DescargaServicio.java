@@ -176,7 +176,7 @@ public class DescargaServicio extends Service {
             if (!hayWifi()) { poner(clave, "esperando", "wifi"); soltarCandados(); aviso(titulo, "Esperando la Wi‑Fi…", -1); dormir(5000); continue; }
 
             long hecho = f.exists() ? f.length() : 0;
-            Enlace c = new Enlace(Turno.mia());
+            Enlace c = new Enlace(Turno.mia(), clave);
             try {
                 cogerCandados();
                 conexion = c;

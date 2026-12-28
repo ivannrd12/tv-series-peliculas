@@ -32,7 +32,7 @@ final class Turno {
     static let mia = de("mia")
 
     private let llave = NSLock()
-    private var cerrandose = 0, noes = 0, noesTrasCierre = 0, aperturas: [Date] = [], ultimoNo = Date.distantPast, ultimoCierre = Date.distantPast, _tarda = 0.0, sabido = false
+    private var cerrandose = 0, noes = 0, noesTrasCierre = 0, aperturas: [Date] = [], ultimoNo = Date.distantPast, ultimoCierre = Date.distantPast, _tarda = 0.0, sabido = false, noDe = ""
     private func con<T>(_ f: () -> T) -> T { llave.lock(); defer { llave.unlock() }; return f() }
     var tarda: TimeInterval { con { _tarda } }
 
@@ -75,13 +75,14 @@ final class Turno {
         if con({ cerrandose == 0 }) || Date() > tope { return DispatchQueue.main.async(execute: ok) }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { self.alCerrarse(ok, tope: tope) }
     }
-    /// Lo que ha contestado ("" = ha dado el vídeo): con esto se sabe si hay que frenar, y cuánto tarda en soltar.
-    func dicho(_ causa: String) {
+    /// Lo que ha contestado al pedirle «de» ("" = ha dado el vídeo): con esto se sabe si hay que frenar, y cuánto tarda en soltar.
+    func dicho(_ causa: String, _ de: String) {
         con {
-            if causa == "rechazada" { noes += 1; noesTrasCierre += 1; ultimoNo = Date(); return }
+            if causa == "rechazada" { noes += 1; noesTrasCierre += 1; ultimoNo = Date(); noDe = de; return }
             guard causa.isEmpty else { return }
+            let eraEso = noDe == de && Date().timeIntervalSince(ultimoNo) < 6          // dijo que no a esto mismo y un momento después que sí: aún contaba lo de antes
             let hace = (aperturas.last ?? .distantPast).timeIntervalSince(ultimoCierre)          // lo que ha pasado entre el cierre y la apertura buena
-            if noesTrasCierre > 0 { if hace > 0 && hace < 20 { _tarda = min(10, hace); sabido = true } } else if hace < 5 { sabido = true }
+            if noesTrasCierre > 0 { if eraEso && hace > 0 && hace < 20 { _tarda = min(10, hace); sabido = true } } else if hace < 5 { sabido = true }
             if noesTrasCierre == 0 && hace < _tarda + 0.3 { _tarda *= 0.9 }          // (de vez en cuando, un poco antes: puede que ya no tarde tanto)
             noes = 0; noesTrasCierre = 0
         }

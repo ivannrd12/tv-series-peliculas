@@ -103,7 +103,7 @@ async function siguiente() {
     const r = await net.fetch(cuenta.completar(d.url), { headers: { "user-agent": AGENTE, ...(ya ? { range: `bytes=${ya}-` } : {}) }, signal: mio.signal, cache: "no-store" });
     if (r.status === 416 && ya > 0) d.hecho = d.total = ya;                      // ya estaba entera
     else {
-      turno.mia.dicho(r.ok ? "" : causaHttp(r.status));
+      turno.mia.dicho(r.ok ? "" : causaHttp(r.status), d.url);
       if (!r.ok) throw new Error("El servidor contestó " + r.status);
       const sigue = r.status === 206;
       const largo = Number(r.headers.get("content-length") || 0);

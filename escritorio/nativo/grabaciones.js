@@ -135,7 +135,7 @@ async function grabar(g) {
       else {
         if (!(await turno.mia.paso(() => !yo.parado))) break;
         const r = await pedir(u);
-        turno.mia.dicho(r.ok ? "" : causaHttp(r.status));
+        turno.mia.dicho(r.ok ? "" : causaHttp(r.status), u);
         if (!r.ok) throw new Error("El servidor contestó " + r.status);
         for await (const trozo of r.body) await guarda(trozo);
       }

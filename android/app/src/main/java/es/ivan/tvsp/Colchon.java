@@ -216,7 +216,7 @@ final class Colchon {
             while (!cerrado) {
                 long desde;
                 synchronized (this) { while ((desde = quePedir()) < 0 && !cerrado) wait(250); if (cerrado) return; va = desde; }
-                Enlace e = enlace = new Enlace(turno);
+                Enlace e = enlace = new Enlace(turno, url);
                 if (cerrado) { e.cerrar(); return; }
                 conexiones++;
                 boolean cambio = false, fin = false, porDirecta = directa != null; long recibidos = 0;

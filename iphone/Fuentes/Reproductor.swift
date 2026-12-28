@@ -386,7 +386,7 @@ final class Reproductor: UIViewController, VLCMediaPlayerDelegate, UIGestureReco
     /// Ya hay imagen.
     private func empiezaAVerse(_ p: VLCMediaPlayer?) {
         e.visto = Date(); e.bien.insert(e.clave); e.fallos.remove(e.clave); e.va = e.intento; e.inicio = 0; e.repetidas = 0; e.vuelta = 0; e.respuesta = nil
-        if porVLC != nil { porVLC!.dicho("") }
+        porVLC?.dicho("", e.urls[e.intento])
         if e.directo { Web.llamar("alVerseCanal", e.clave, e.intento) }          // la próxima vez se abre directamente por aquí
         if haciaAtras == nil { Registro.apuntar("Se ve: \(e.titulo) (dirección \(e.intento + 1) de \(e.urls.count)\(av != nil ? ", con el reproductor de iOS" : ""))") }          // (al retroceder o volver al directo se abre otra vez lo guardado: no es una conexión nueva)
         dejarDicho()
@@ -462,7 +462,7 @@ final class Reproductor: UIViewController, VLCMediaPlayerDelegate, UIGestureReco
         acabado = true
         Registro.apuntar("«\(e.titulo)»: la dirección \(e.intento + 1) de \(e.urls.count) no va (\(p.http > 0 ? "el servidor contesta \(p.http)" : p.causa))")
         if e.respuesta == nil || e.respuesta!.causa == "no_esta" { e.respuesta = p }          // la que mejor lo explica: la primera, salvo que solo diga «aquí no está»
-        porVLC?.dicho(p.causa)
+        porVLC?.dicho(p.causa, e.urls[e.intento])
         let otra = e.otraDireccion(p.causa)
         var t = 0.0
         let q: Turno.Que = e.archivo ? .dejar : e.turno.siguiente(p.causa, repetidas: e.repetidas, vuelta: e.vuelta, otra: otra != nil, soltado: e.soltado)

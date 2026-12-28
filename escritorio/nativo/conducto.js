@@ -136,7 +136,7 @@ class Conducto {
         if (r.entero && this.acabado()) return;
         const causa = r.http ? (this.contesto?.web ? "no_es_video" : causaHttp(r.http)) : "red";
         if (otra && (r.http || r.error) && !this.llega) { this.final = null; return this.pedir(desde); }      // la dirección a la que redirigió ya no vale: desde la de siempre
-        this.turno.dicho(causa);
+        this.turno.dicho(causa, this.url);
         this.alCortarse({ causa, http: r.http >= 300 ? r.http : 0, error: r.error || "" });
       } } });
     this.contesto = null; this.llega = false;
@@ -144,7 +144,7 @@ class Conducto {
   /** Ha llegado algo: la conexión es buena. */
   buena() {
     if (this.llega) return;
-    this.llega = true; this.desdeCuando = Date.now(); this.noes = 0; this.turno.dicho("");
+    this.llega = true; this.desdeCuando = Date.now(); this.noes = 0; this.turno.dicho("", this.url);
     if (this.cortado) { this.cortado = false; this.avisar({ que: "sigue" }); }
   }
   /** Se veía y se ha cortado: se pide otra vez dentro de un rato, cada vez más largo; si no hay manera, se dice. */

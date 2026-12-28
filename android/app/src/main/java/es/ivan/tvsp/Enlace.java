@@ -36,7 +36,9 @@ final class Enlace {
     String metodo = "GET", rango;
     volatile InputStream in; int http; String tipo = "", url, trozo; long largo = -1, total = -1; boolean parte, saltable;
 
-    Enlace(Turno turno) { this.turno = turno; }
+    private final String de;
+    /** de: qué se pide (la dirección de siempre, aunque ahora se vaya directamente a donde redirige). */
+    Enlace(Turno turno, String de) { this.turno = turno; this.de = de; }
 
     /** ¿Es el error de una conexión que se cierra o no contesta? */
     static NoDa red(Exception e) { return e instanceof NoDa ? (NoDa) e : new NoDa("certificado".equals(MiraInicio.error(e)) ? "certificado" : Turno.RED, 0, String.valueOf(e.getMessage())); }
@@ -76,13 +78,13 @@ final class Enlace {
                 return this;
             }
             throw new NoDa(causa, 0, "demasiadas redirecciones");
-        } catch (InterruptedException e) { cerrar(); if (tarde) { turno.dicho(Turno.RED); throw new NoDa(Turno.RED, 0, "no contesta"); } throw e;
+        } catch (InterruptedException e) { cerrar(); if (tarde) { turno.dicho(Turno.RED, de); throw new NoDa(Turno.RED, 0, "no contesta"); } throw e;
         } catch (Exception e) {
             boolean mio = cerrado && !tarde;
             cerrar();
             if (mio) throw new InterruptedException();                   // la hemos cerrado nosotros: no es un fallo
             NoDa n = tarde ? new NoDa(Turno.RED, 0, "no contesta") : red(e);
-            turno.dicho(n.causa);
+            turno.dicho(n.causa, de);
             throw n;
         }
     }
@@ -91,7 +93,7 @@ final class Enlace {
     /** Leer. Lo primero que llega dice que la conexión es buena. */
     int leer(byte[] b, int off, int n) throws IOException {
         int k = in.read(b, off, n);
-        if (k > 0 && !datos) { datos = true; vigia.cancel(false); turno.dicho(""); }
+        if (k > 0 && !datos) { datos = true; vigia.cancel(false); turno.dicho("", de); }
         return k;
     }
     boolean cerrado() { return cerrado; }

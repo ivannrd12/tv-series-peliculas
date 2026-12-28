@@ -378,7 +378,7 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
                     if (!directo) { deCero(); vaPor = intento; }
                     if (vistoDesde == 0) vistoDesde = System.currentTimeMillis();
                     if (esperando) { esperando = false; reloj.removeCallbacks(ocultarTodo); reloj.postDelayed(ocultarTodo, 2_000); }
-                    if (turnoHls != null) turnoHls.dicho("");
+                    if (turnoHls != null) turnoHls.dicho("", urls.get(intento));
                 }
             }
             @Override public void onIsPlayingChanged(boolean si) {
@@ -621,7 +621,7 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
         Diagnostico.apuntar(titulo + ": la dirección " + (intento + 1) + " de " + urls.size() + " no va (" + (n.http > 0 ? "el servidor contesta " + n.http : n.causa) + ")");
         if (respuesta == null || Turno.NO_ESTA.equals(respuesta.causa)) respuesta = n;       // la que mejor lo explica: la primera, salvo que solo diga «aquí no está»
         boolean archivo = !urls.get(0).startsWith("http");
-        if (turnoHls != null) turnoHls.dicho(n.causa);
+        if (turnoHls != null) turnoHls.dicho(n.causa, urls.get(intento));
         int otra = otraDireccion(n.causa);
         Turno.Paso q = archivo || n.causa.equals("formato") ? new Turno.Paso(Turno.Que.DEJAR, 0) : turno(intento).siguiente(n.causa, repetidas, vuelta, otra >= 0, soltadoEnCasa);
         switch (q.que) {

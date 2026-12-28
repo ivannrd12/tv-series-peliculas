@@ -197,7 +197,7 @@ public class GrabacionServicio extends Service {
 
     /** Copia lo que llega al archivo hasta que se corte, toque parar o quede poco sitio. */
     private void copiar(String url, FileOutputStream salida, byte[] buf, long hasta, File archivo) throws Exception {
-        Enlace e = conexion = new Enlace(Turno.mia());
+        Enlace e = conexion = new Enlace(Turno.mia(), url);
         try {
             e.abrir(url, -1, 12_000, () -> !parar);
             for (int n; !parar && (n = e.leer(buf, 0, buf.length)) > 0 && guardar(buf, n, salida, hasta, archivo); ) { }
@@ -238,7 +238,7 @@ public class GrabacionServicio extends Service {
     private void enHls(String url, FileOutputStream salida, byte[] buf, long hasta, File archivo) throws Exception {
         if (!Turno.mia().paso(() -> !parar)) return;
         try { grabarHls(url, salida, buf, hasta, archivo); }
-        catch (Enlace.NoDa e) { Turno.mia().dicho(e.causa); throw e; }
+        catch (Enlace.NoDa e) { Turno.mia().dicho(e.causa, url); throw e; }
         finally { suelta = null; Turno.mia().cerrando(true); Turno.mia().cerrada(); }
     }
 

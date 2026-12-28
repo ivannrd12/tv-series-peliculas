@@ -31,7 +31,7 @@ public class Relevo {
         if (u == null) { cabeceras(out, 400, "text/plain", -1, null, false); return; }
 
         boolean soloPregunta = metodo.equals("HEAD");
-        Enlace c = new Enlace(Turno.mia());
+        Enlace c = new Enlace(Turno.mia(), u);
         c.rango = rango; if (soloPregunta) c.metodo = "HEAD";
         Enlace vieja;
         synchronized (abiertas) { vieja = abiertas.put(tele, c); }
