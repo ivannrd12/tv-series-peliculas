@@ -49,6 +49,8 @@ const Conexion = {
     clearInterval(this._latido);
     if (que) this._latido = setInterval(() => this.mandarViendo(), 60_000);
   },
+  /** Una media de lo que tarda el proveedor en soltar lo que se cierra aquí (segundos), o null si aún no se sabe. */
+  tardaEnSoltar() { const l = [...this.tardanzas].sort((a, b) => a - b); return l.length ? l[l.length >> 1] : null; },
   heAbierto() { const t = Date.now(); this.misAperturas = [...this.misAperturas.filter(x => t - x < this.SOLTAR), t]; },
   /** Cuántas de las que cuenta el proveedor pueden ser de aquí. */
   mias() { return Math.max(1, this.misAperturas.filter(x => Date.now() - x < this.SOLTAR && x > this.ultimoCero - 20_000).length); },
@@ -150,7 +152,7 @@ const Conexion = {
   /** Cuánto tiene que durar un uso que nadie explica para darlo por bueno (ms): más de lo que ese proveedor tarda en soltar
    *  lo cerrado. Mientras no se sepa, cinco minutos; si tarda muchísimo, nunca: lo que cuenta no dice nada. */
   esperaFantasma() {
-    const l = [...this.tardanzas].sort((a, b) => a - b), m = l.length ? l[l.length >> 1] : null;
+    const m = this.tardaEnSoltar();
     return m == null ? this.SOLTAR : m > 300 ? Infinity : Math.max(this.CONFIRMAR, m * 2000 + 20_000);
   },
   /** ¿Puede ser que el proveedor siga contando algo cerrado en "cuando"? No si han pasado 5 min, ni si después
@@ -234,3 +236,5 @@ const Conexion = {
     return { ...estado, enUso, libre: enUso < estado.maximo, quien, dudoso: dudoso && estado.enUso >= estado.maximo };
   },
 };
+// Se acaba de encontrar una tele o un ordenador mientras aquí se ve algo: que lo sepa ya, sin esperar al siguiente latido
+Eventos.escuchar("teles", () => { if (Conexion.viendoAqui && EN_APP && !ES_TELE) Conexion.mandarViendo(); });

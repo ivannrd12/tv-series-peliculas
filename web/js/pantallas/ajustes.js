@@ -340,8 +340,8 @@ async function detalleConexion() {
   const fila = h => `<li><b>${new Date(h.t).toLocaleTimeString("es-ES")}</b> · proveedor ${esc(h.proveedor)} · casa: ${
     h.casa ? (h.casa.length ? esc(h.casa.join(", ")) : "nadie") : "sin caja"} · aquí: ${esc(h.aqui)}${h.otro ? " · " + esc(h.otro) : ""} → <b>${esc(h.sale)}</b></li>`;
   abrirDialogo(`<h3>Conexión de la cuenta</h3>
-    <p>«Proveedor» es lo que cuenta tu proveedor (en uso / máximo). «Casa» es lo que apunta cada aparato en la tele.
-      Lo que estás viendo en este aparato, o lo que se acaba de cerrar, no cuenta como «en uso».</p>
+    <p>«Proveedor» es lo que cuenta tu proveedor (en uso / máximo). «Casa» es lo que cada aparato les dice a la tele y a los ordenadores.
+      Lo que estás viendo en este aparato, o lo que se acaba de cerrar, no cuenta como «en uso».${(t => t == null ? "" : t >= 900 ? " Tu proveedor tarda muchísimo en soltar lo que se cierra, así que solo se le hace caso a lo de casa." : ` Tu proveedor tarda unos ${t < 90 ? `${t} segundos` : `${Math.round(t / 60)} minutos`} en soltar lo que se cierra.`)(Conexion.tardaEnSoltar())}</p>
     <ul class="dlg-historial">${Conexion.historial.map(fila).join("") || "<li>Todavía sin medir</li>"}</ul>
     <div class="dlg-botones"><button class="boton" data-si>Medir otra vez</button><button class="boton primario" data-no>Cerrar</button></div>`,
     dlg => {
