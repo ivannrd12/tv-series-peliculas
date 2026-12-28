@@ -127,7 +127,7 @@ try:
     # Un partido en juego en M+ LaLiga TV, con lo que manda ESPN
     w.js("const b = Math.floor(Date.now() / 1000 / 3600) * 3600 - 7200; Catalogo.epg = { base: b, canales: {} }; for (const i of Catalogo.items.filter(i => i.d)) Catalogo.epg.canales[i.c] = [[0, 180, 'Programa de ' + i.n], [180, 400, 'Cine: Una tarde cualquiera']];")
     ini = w.js("const L = Catalogo.items.find(i => i.n.includes('LaLiga')), x = Math.floor((Date.now() / 1000 - Catalogo.epg.base) / 60) - 67; Catalogo.epg.canales[L.c] = [[0, x, 'Previa'], [x, x + 150, 'DIRECTO LaLiga EA Sports: Barcelona - Real Madrid · LaLiga EA Sports']]; return Catalogo.epg.base + x * 60")
-    w.js("window.__crudo = " + json.dumps(directos.futbol(ini)) + "; Deportes.pedirJson = async r => { const k = Object.keys(__crudo).find(x => r.includes(x)); return k ? __crudo[k] : { events: [] }; }; Deportes._mem = {}; Object.keys(localStorage).filter(k => k.startsWith('dep:')).forEach(k => localStorage.removeItem(k)); await Deportes.actualizar()"); time.sleep(1)
+    w.js("window.__crudo = " + json.dumps(directos.futbol(ini)) + "; Deportes.pedirJson = async r => { const k = Object.keys(__crudo).find(x => r.includes(x)); return k ? __crudo[k] : { events: [] }; }; await Promise.allSettled(Object.values(Deportes._pidiendo || {})); Deportes._mem = {}; Object.keys(localStorage).filter(k => k.startsWith('dep:')).forEach(k => localStorage.removeItem(k)); await Deportes.actualizar()"); time.sleep(1)
     for r, n in (("#/inicio", "03-inicio"), ("#/s/Deportes", "04-deportes"), ("#/partido/1001", "05-partido"), ("#/cine", "06-cine"), ("#/mio", "07-mio"), ("#/ajustes", "08-ajustes")):
         w.js(f"ir('{r}')"); time.sleep(1.8); foto(n)
     w.js("ir('#/s/Deportes')"); time.sleep(1.2); mira("la tarjeta dice cómo va", w.js("return document.querySelector('.con-marcador')?.innerText.replace(/\\s+/g, '')") == "2–167'", w.js("return document.querySelector('.con-marcador')?.innerText"))
@@ -141,10 +141,9 @@ try:
         adb("shell", "input", "keyevent", "--longpress", "KEYCODE_DPAD_CENTER"); time.sleep(1.5); foto("11-menu"); mira("OK mantenido saca el menú, con «Datos del partido»", any("Datos del partido" in p[0] for p in pantalla()), [p[0] for p in pantalla()])
         tecla("DPAD_CENTER", s=2.5)
     else:
-        medio = ("shell", "input", "tap", str(ancho // 2), str(alto // 2))
-        adb(*medio); time.sleep(.8); foto("11-controles"); adb(*medio); time.sleep(1)      # (en pausa: con algo moviéndose, Android no sabe decir qué hay en la pantalla)
-        l = pantalla(); mira("el título, sin el grupo de la lista", any(p[0] == "M+ LaLiga TV" for p in l), [p[0] for p in l])
-        mira("en los controles hay un botón «Partido»", toca("Partido"), [p[0] for p in pantalla()]); time.sleep(2.5)
+        # (con el vídeo en marcha, Android no sabe decir qué hay en la pantalla: se toca donde está el botón, abajo a la izquierda)
+        medio = ("shell", "input", "tap", str(ancho // 2), str(alto // 2)); adb(*medio); time.sleep(.7); foto("11-controles"); time.sleep(6)       # (se van solos)
+        adb(*medio); time.sleep(1); adb("shell", "input", "tap", str(int(ancho * .24)), str(int(alto * .9))); time.sleep(2.5)
     h = Pagina("/web/panel.html")
     mira("se abre la hoja, con sus datos", h.hasta("document.querySelector('.pn')?.innerText.includes('Lamine Yamal')", 10), h.js("return document.body.innerText.slice(0, 300)")); foto("12-hoja")
     mira("con las letras de la app", h.js("await document.fonts.ready; return getComputedStyle(document.querySelector('.mk-goles')).fontFamily + document.fonts.size") not in (None, ""), "")

@@ -55,6 +55,7 @@ def datos_en_el_reproductor(nav, srv):
     print("Los datos del partido mientras se ve: con el aspecto de la app, por apartados")
     a = preparado(nav); en_juego(a); a.ir("#/s/Deportes", 1)
     a.js("reproducirNativo(__dep[0])"); a.esperar(1.2)
+    R.comprobar("el título es el nombre del canal, sin el grupo de la lista", a.js("[__reproducido.titulo, __reproducido.sub]") == [a.js("Catalogo.porClave.get(__dep[0]).n"), ""], a.js("[__reproducido.titulo, __reproducido.sub]"))
     h = a.js("window.__panel && __panel.h")
     R.comprobar("al reproductor le llega la hoja del partido", bool(h) and "pn-" in h and "Lamine Yamal" in h, (h or "")[:200])
     R.comprobar("con Partido, Alineaciones y Tabla", all(x in h for x in ("Partido", "Alineaciones", "Tabla")))
