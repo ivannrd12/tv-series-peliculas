@@ -1,5 +1,33 @@
 # Novedades
 
+## 3.27 — La conexión, de verdad, y cada canal a la primera
+
+- **«En uso», solo cuando se sabe**: la app ya no abre canales por su cuenta para probarlos, que era lo que ocupaba la conexión de los demás.
+- **Al cerrar un canal, lo saben todos los aparatos de casa** al momento, también con la tele apagada si hay un ordenador con Telón.
+- **Cada canal recuerda por dónde se ve**: la próxima vez se abre directamente por ahí, sin probar otras direcciones.
+- **Si tu lista no da un canal de la TDT**, se pone solo en la emisión gratuita de la cadena, también en la tele.
+- **Cuando un canal no va, te dice por qué**: si es la cuenta o si es ese canal.
+- **Tu móvil encuentra la tele y el ordenador** aunque el router no deje pasar sus anuncios.
+- **La clave de TMDB, explicada en la bienvenida**: todo lo que da, cómo se consigue gratis y dónde ponerla.
+- **Avatares** en su sitio: ya no salen unos encima de otros.
+
+**En el iPhone**
+
+- **Se pone al día desde la propia app**, sin cable, cuando lo nuevo es la interfaz.
+- **Las carátulas no vibran** al cambiar de sección.
+- **Dos toques seguidos** ya no amplían la pantalla.
+- **Películas**: más paciencia cuando el servidor corta o rechaza, sin que se note.
+
+**Detalles**
+
+Si tu proveedor cuenta una conexión que no es de ningún aparato de casa, puede ser alguien de fuera o algo recién cerrado que aún no ha soltado. La app
+aprende cuánto tarda el tuyo en soltarlas y, hasta que está claro, no dice nada ni te pregunta antes de ver un canal.
+
+Los partidos siguen saliendo solo en canales que funcionan, según lo que pasa al abrirlos en cualquiera de tus aparatos. Si quieres comprobarlos todos antes,
+hazlo cuando te venga bien en *Ajustes → Deportes → Comprobar los canales de los partidos*.
+
+En el ordenador, si el cortafuegos de Windows no deja que los móviles lleguen a Telón, la app lo dice y lo arregla con un botón (Windows pide confirmarlo).
+
 ## 3.26 — Cómo van los partidos, tus gustos y un iPhone completo
 
 - **El resultado, antes de entrar**: en las tarjetas y en la ficha ves cómo va cada partido y el minuto, al día cada 15 segundos.

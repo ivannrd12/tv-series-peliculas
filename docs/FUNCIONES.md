@@ -98,7 +98,8 @@ La interfaz es la misma en todos los aparatos. Lo que solo existe en algunos est
   en cifras, goleadores del equipo y de la liga, plantilla y su estadio. Los resultados, solo si los pides.
 - **Ficha del partido**: goles, tarjetas y cambios, parciales, estadísticas, los mejores, alineaciones sobre el campo, qué se juega cada equipo, racha,
   clasificación y enfrentamientos.
-- **Solo canales que funcionan**: si uno está caído, el partido no se ofrece ahí.
+- **Solo canales que funcionan**: si uno no va al abrirlo, en cualquiera de tus aparatos, el partido deja de ofrecerse ahí. También puedes comprobarlos
+  todos de una vez desde Ajustes.
 - **Datos del partido mientras lo ves** (botón «Partido» o tecla I): goles, estadísticas, alineaciones, clasificación en directo y los demás partidos,
   por apartados, y un aviso si un gol de otro partido afecta a tus equipos. Respeta los rótulos del canal: no pone marcador encima de la imagen.
 - **Avisos de tus equipos** 📱 💻, con sus escudos: antes de que empiece cada partido (con el canal), los goles, el resultado
@@ -132,7 +133,8 @@ Todo junto en **Lo mío → Guardado**. 📱 💻
 
 - **Contraseña protegida**: nunca se guarda a la vista ni se envía a nadie más que a tu proveedor.
 - **Conexión en uso**: si tu cuenta solo permite una conexión, la app sabe qué aparato la está usando
-  (también fuera de casa) y te lo dice antes de que se corte otro.
+  (también fuera de casa) y te lo dice antes de que se corte otro. Si no lo sabe seguro, no dice nada.
+- **Cada canal, a la primera**: recuerda por qué dirección se ve cada uno. Si tu lista no da uno de la TDT, se pone solo en la emisión gratuita.
 - **Canales en abierto gratis**: las emisiones oficiales gratuitas (TDTChannels) se ven sin gastar tu
   conexión: solo cuando la cuenta está ocupada, siempre que se pueda o nunca.
 - **Aviso si usan tu cuenta fuera de casa** 📱 💻 (opcional): mira cada 15 minutos las conexiones abiertas y

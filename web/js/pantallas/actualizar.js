@@ -22,14 +22,14 @@ function dialogoActualizar(v = Actualizar.nueva()) {
   if (retomarActualizacion()) return;                                // ya se está actualizando: por dónde va
   const graba = Grabaciones.enCurso();
   abrirDialogo(`<div class="bv-icono">${icono("bajar")}</div><h3>Versión ${esc(v.version)} disponible</h3>
-    <p>Tienes la ${esc(Nativo.version())}. ${EN_IPHONE ? "En el iPhone se instala desde el ordenador, por cable: descarga allí el archivo y elígelo en iloader con «Import IPA». Si usas AltStore, la instala él. Se pone encima" : `Se descarga (${Math.round(v.tam / 1048576)} MB) y se instala encima`}: no pierdes nada.</p>
+    <p>Tienes la ${esc(Nativo.version())}. ${v.interfaz ? "Se descarga en unos segundos y Telón vuelve a empezar, sin cables" : EN_IPHONE ? "En el iPhone se instala desde el ordenador, por cable: descarga allí el archivo y elígelo en iloader con «Import IPA». Si usas AltStore, la instala él. Se pone encima" : `Se descarga (${Math.round(v.tam / 1048576)} MB) y se instala encima`}: no pierdes nada.</p>
     ${v.notas.length ? `<ul class="bv-puntos notas-version">${v.notas.map(n => `<li>${esc(n)}</li>`).join("")}</ul>` : ""}
-    ${graba ? `<p class="error">Se está grabando «${esc(graba.titulo)}»: al actualizar se cortaría.</p>` : ""}
-    <div class="dlg-botones"><button class="boton" data-no>Ahora no</button>${EN_IPHONE ? `<button class="boton" data-altstore>Con AltStore</button><button class="boton primario" data-si>Enviar el enlace</button>` : `<button class="boton primario" data-si>Actualizar</button>`}</div>`,
+    ${graba && !v.interfaz ? `<p class="error">Se está grabando «${esc(graba.titulo)}»: al actualizar se cortaría.</p>` : ""}
+    <div class="dlg-botones"><button class="boton" data-no>Ahora no</button>${EN_IPHONE && !v.interfaz ? `<button class="boton" data-altstore>Con AltStore</button><button class="boton primario" data-si>Enviar el enlace</button>` : `<button class="boton primario" data-si>Actualizar</button>`}</div>`,
     dlg => {
       dlg.querySelector("[data-no]").onclick = () => cerrarDialogo();
       // (en el iPhone una app no puede instalar otra: se manda la dirección al ordenador, o a AltStore)
-      dlg.querySelector("[data-si]").onclick = async () => { if (!EN_IPHONE) return progresoActualizar(v); await cerrarDialogo(); Nativo.compartirTexto(v.url); };
+      dlg.querySelector("[data-si]").onclick = async () => { if (!EN_IPHONE || v.interfaz) return progresoActualizar(v); await cerrarDialogo(); Nativo.compartirTexto(v.url); };
       dlg.querySelector("[data-altstore]")?.addEventListener("click", () => { cerrarDialogo(); abrirFuera("altstore://install?url=" + encodeURIComponent(v.url)); });
     }, "[data-si]", "actualizar");
 }
@@ -80,7 +80,7 @@ const PASOS = {
   sinpermiso: () => ["Falta el permiso de Android. Activa <b>«Telón»</b> en esa pantalla y vuelve: sigue sola.", ["dejar", "permiso"]],
   bajando: n => [`Descargando… ${esc(n)} %`, ["seguir"]],
   lista: () => ["Descargada. Se instalará cuando dejes de ver el vídeo.", ["seguir"]],
-  instalando: () => [EN_ESCRITORIO ? (Nativo.tipoInstalacion() === "deb" ? "Descarga comprobada. Escribe la contraseña del ordenador en la ventana que ha salido: la app se cerrará y se abrirá sola." : "Descarga comprobada. Instalando: la app se cerrará y se abrirá sola.")
+  instalando: () => [EN_IPHONE ? "Descarga comprobada. Telón vuelve a empezar con la versión nueva…" : EN_ESCRITORIO ? (Nativo.tipoInstalacion() === "deb" ? "Descarga comprobada. Escribe la contraseña del ordenador en la ventana que ha salido: la app se cerrará y se abrirá sola." : "Descarga comprobada. Instalando: la app se cerrará y se abrirá sola.")
     : "Instalando… Si Google pregunta, pulsa «Analizar» o «Instalar». La app se cierra un momento: si no vuelve sola, ábrela tú.", ["seguir"]],
   preguntando: otra => otra ? ["Falta contestar al aviso de Android. Si ya has pulsado «Actualizar», espera un momento.", ["dejar", "aviso"]] : ["Pulsa «Actualizar» en el aviso de Android.", ["seguir"]],
   google: s => [`Google está comprobando la app. No hay que hacer nada: se vuelve a intentar sola en <b data-cuenta="${parseInt(s) || 0}">${parseInt(s) || 0}</b> s.`, ["dejar"]],

@@ -370,7 +370,7 @@ final class Reproductor: UIViewController, VLCMediaPlayerDelegate, UIGestureReco
     private func empiezaAVerse(_ p: VLCMediaPlayer?) {
         e.visto = Date(); e.bien.insert(e.clave); e.fallos.remove(e.clave); e.va = e.intento; e.fallo.olvidar(seVe: true); e.inicio = 0
         if e.directo { e.respuestas = []; e.insistido = false; Web.llamar("alVerseCanal", e.clave, e.intento) }          // la próxima vez se abre directamente por aquí
-        Registro.apuntar("Se ve: \(e.titulo) (dirección \(e.intento + 1) de \(e.urls.count)\(av != nil ? ", con el reproductor de iOS" : aPelo ? ", sin pasar por la app" : ""))")
+        if haciaAtras == nil { Registro.apuntar("Se ve: \(e.titulo) (dirección \(e.intento + 1) de \(e.urls.count)\(av != nil ? ", con el reproductor de iOS" : aPelo ? ", sin pasar por la app" : ""))") }          // (al retroceder o volver al directo se abre otra vez lo guardado: no es una conexión nueva)
         controles.esperando(nil)
         controles.reproduciendo(true)
         if !e.reconectando { controles.mostrar(); if e.directo && e.intento == e.gi { controles.aviso(e.intento == 0 ? "Emisión gratuita: no gasta tu cuenta" : "En tu lista ahora no va: es la emisión gratuita de la cadena") } }

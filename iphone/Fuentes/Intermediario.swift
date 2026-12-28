@@ -22,7 +22,7 @@ final class Intermediario: NSObject, URLSessionDataDelegate {
     /// Lo que contestó el servidor si no quiso darlo (para FalloPeli) y hasta cuándo se repite a VLC sin volver a preguntar.
     private var negado: (codigo: Int, tipo: String, hasta: Date)?
     private var fallo: [String: Any]?, vistoAlgo = false
-    private var bytes = 0, desde = Date()
+    private var bytes = 0, desde = Date(), dicho = 0
 
     /// Una petición de VLC y la que se hace por ella al servidor.
     private final class Tubo {
@@ -140,9 +140,11 @@ final class Intermediario: NSObject, URLSessionDataDelegate {
         x.resume()
     }
     /// Otra vez, dentro de un rato. false: ya no más.
-    private func repetir(_ t: Tubo, _ esperas: [TimeInterval]) -> Bool {
+    private func repetir(_ t: Tubo, _ esperas: [TimeInterval], _ porque: String) -> Bool {
         guard !t.muerto, !cerrado, t.intentos < esperas.count else { return false }
         t.intentos += 1; t.tarea = nil
+        dicho += 1
+        if dicho <= 12 { Registro.apuntar("Película: \(porque) en el byte \(t.punto); se pide otra vez desde ahí (\(t.intentos))") }          // (con esto se sabe qué servidor corta y cuándo)
         cola.asyncAfter(deadline: .now() + esperas[t.intentos - 1]) { if self.actual === t { self.pedir(t) } }
         return true
     }
@@ -191,7 +193,7 @@ final class Intermediario: NSObject, URLSessionDataDelegate {
         if t.muerto || cerrado || t.soloCabecera { if t.soloCabecera && !t.muerto { t.muerto = true; t.vlc.send(content: nil, isComplete: true, completion: .contentProcessed { _ in t.vlc.cancel() }) }; return acabada(t) }
         if t.contestado {
             // ¿Entero? VLC cierra cuando quiere. ¿Cortado? Se sigue por donde iba
-            if (t.queda ?? 0) > 0 && repetir(t, [0.3, 1, 2, 4, 6, 8]) { return }
+            if (t.queda ?? 0) > 0 && repetir(t, [0.2, 0.6, 1.5, 3, 5, 8], "el servidor ha cortado") { return }
             t.vlc.send(content: nil, isComplete: true, completion: .contentProcessed { _ in })
             if (t.queda ?? 0) > 0 { t.muerto = true; t.vlc.cancel() }
             return acabada(t)
@@ -199,11 +201,11 @@ final class Intermediario: NSObject, URLSessionDataDelegate {
         if let f = fallo {
             let c = f["http"] as? Int ?? 0
             // Dice que no: puede que aún no haya soltado la conexión de antes. Si no está (404), no hay nada que esperar
-            if ![404, 410].contains(c), !(200..<300).contains(c), repetir(t, vistoAlgo ? [0.5, 1, 2, 3] : [1.2]) { return }
+            if ![404, 410].contains(c), !(200..<300).contains(c), repetir(t, vistoAlgo ? [0.4, 0.8, 1.5, 2.5, 4, 5] : [1.2], "el servidor contesta \(c)") { return }
             negado = (c, f["tipo"] as? String ?? "", Date().addingTimeInterval(4))
             negar(t, c)
         } else {
-            if repetir(t, vistoAlgo ? [0.5, 1.5, 3] : [1]) { return }
+            if repetir(t, vistoAlgo ? [0.4, 1, 2, 4] : [1], "el servidor no contesta") { return }
             fallo = ["error": e.map(MiraInicio.error) ?? "corta"]
             negado = (502, "", Date().addingTimeInterval(4))
             negar(t, 502)

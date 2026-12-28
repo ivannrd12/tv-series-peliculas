@@ -79,7 +79,9 @@ el color de un logo o un escudo (una vez, y lo guarda) y lo oscurece lo necesari
 
 **Actualizar la app** (`datos/actualizar.js` + `Actualizador.java` / `nativo/actualizar.js`): la web mira la última versión en la API de
 GitHub y la parte nativa descarga (solo de este repositorio), comprueba el SHA-256 que publica GitHub (y en Android, la firma) e
-instala. Por eso los nombres de los archivos de cada versión no se pueden cambiar, y las notas salen de los puntos («- ») del
+instala. En el iPhone (`Interfaz.swift`), iOS no deja: se descarga solo la interfaz (`TVSP-X-interfaz-Y.bin`, la crea `iphone/interfaz.py`; Y es la app más antigua con la
+que funciona: **súbela en ese archivo cuando la web necesite algo nuevo de Swift**). Si no arranca, vuelve sola a la que trae la app.
+Por eso los nombres de los archivos de cada versión no se pueden cambiar, y las notas salen de los puntos («- ») del
 primer apartado de `docs/NOVEDADES.md`: cortos.
 En Android se pulsa una vez y sigue sola: permiso → descarga → instalar. Qué se hace con cada respuesta del instalador está en `PasoInstalar.java`
 (con pruebas): cuando la para Play Protect, Android contesta lo mismo que si se cancela («abortada»), y se distingue por el código de dentro; se repite
@@ -125,8 +127,18 @@ ves o de tus favoritos) y `reproduccion/panel.js` hace la hoja con las mismas pi
 que cada reproductor pinta a su manera: un `WebView` en Android (`PanelPartido.java`), un `WKWebView` en el iPhone (`HojaPartido.swift`) y, en el ordenador,
 una ventana de Electron que no se ve y cuya imagen se le pasa a mpv (`nativo/hojapartido.js`, `overlay-add`). Al cambiar de canal, `alCanalReproductor(…)`.
 
-**Canales que no van** (`datos/funciona.js`): un partido solo se ofrece en canales que funcionan (`canalesDePartidos`). Se miran 4 KB de cada uno, de uno en uno,
-solo si la cuenta está libre y mientras nadie toca nada; y se apunta el que falla al abrirlo.
+**Por dónde se ve cada canal** (`datos/funciona.js` + `Abierto.urlsCanal`): un canal tiene hasta tres direcciones: la de la lista (.ts), la misma en HLS y, si es de la
+TDT, la emisión gratuita. La web se las da en orden a los reproductores, con `gi` (cuál es la gratuita); ellos prueban la siguiente si una no va y contestan con
+`alVerseCanal(clave, i)`. La que ha ido se recuerda (`g` tres días, `h` doce horas) y va la primera la próxima vez, y si no ha ido ninguna (`x`), el canal deja de
+salir en los partidos hora y media. Se comparte entre los aparatos de casa al sincronizar. **La app no abre nunca un canal sin que lo pida alguien**: cada prueba es una
+conexión de la cuenta, y en los demás aparatos salía «en uso» (3.26). Un «no» del servidor (403, 404…) no se repite, salvo una vez si se acaba de cerrar otro canal.
+
+**«En uso»** (`datos/conexion.js`): solo se dice cuando se sabe. Lo exacto es lo que cada aparato les cuenta a las teles y los ordenadores de casa (`/viendo`:
+`ReceptorService.java`, `nativo/viendo.js`). El `active_cons` del proveedor sigue contando un rato lo cerrado: si cuenta algo que nadie explica, es «dudoso» (no se
+enseña nada) hasta que dura más de lo que ese proveedor tarda en soltar, que se aprende de lo que se cierra aquí (`tardanzas`, `esperaFantasma`).
+
+**Encontrar los aparatos de casa** (`Descubridor.java`, `Teles.swift`, `nativo/receptor.js`): por sus anuncios (`_tvsp._tcp`) y, a la vez, probando el puerto 8738 en las
+254 direcciones de la red y preguntando `/hola`. En Windows, `nativo/cortafuegos.js` mira si el cortafuegos deja entrar.
 
 **Detectar partidos** (`datos/guia.js`): `canalesGuia` quita las versiones repetidas de un canal comparando nombre *y*
 programación («DAZN 1» y «DAZN 2» son dos). `leerPartido` saca los equipos de un título «DIRECTO …: X - Y · Competición»,

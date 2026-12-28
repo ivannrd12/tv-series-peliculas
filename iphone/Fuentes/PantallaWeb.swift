@@ -67,8 +67,10 @@ final class PantallaWeb: UIViewController, WKNavigationDelegate, WKUIDelegate, U
         g.edges = .left
         g.delegate = self
         web.addGestureRecognizer(g)
-        web.load(URLRequest(url: INICIO))
+        recargar()
     }
+    /// Cargar la web desde el principio (al abrir la app y al ponerla al día).
+    func recargar() { Interfaz.elegir(); web.load(URLRequest(url: INICIO)) }
 
     @objc private func desdeElBorde(_ g: UIScreenEdgePanGestureRecognizer) {
         guard g.state == .ended, g.translation(in: view).x > 60 || g.velocity(in: view).x > 500 else { return }
@@ -155,6 +157,7 @@ final class Servidor: NSObject, WKURLSchemeHandler {
     static func archivo(_ u: URL) -> URL? {
         let ruta = u.path                                   // (ya sin %20 ni ?v=…)
         if ruta.contains("..") { return nil }
+        if ruta.hasPrefix("/web/"), let d = Interfaz.puesta { return d.appendingPathComponent(String(ruta.dropFirst(5))) }
         if ruta.hasPrefix("/web/") { return Bundle.main.bundleURL.appendingPathComponent(String(ruta.dropFirst())) }
         if ruta == "/datos/lista.m3u" { return Carpetas.lista }
         if ruta.hasPrefix("/datos/caratulas/"), ruta.hasSuffix(".jpg") { return Carpetas.caratulas.appendingPathComponent((ruta as NSString).lastPathComponent) }

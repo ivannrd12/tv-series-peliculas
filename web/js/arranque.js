@@ -61,4 +61,4 @@ function ponerEnMarcha() {
   window.revisarPendiente();                        // tele: ¿llegó algo desde un móvil?
 }
 
-arrancar().finally(abrirTelon);
+arrancar().then(() => { if (EN_IPHONE) Nativo.interfazBien?.(); }).finally(abrirTelon);      // (iPhone: la interfaz descargada funciona; si no lo dice, vuelve a la de la app)

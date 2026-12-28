@@ -10,6 +10,9 @@ x -f lavfi -i smptebars=size=1280x720:rate=25 -f lavfi -i sine=frequency=660 -t 
 x -f lavfi -i testsrc=size=1280x536:rate=24 -f lavfi -i sine=frequency=330 -t 400 -c:v libx264 -preset ultrafast -b:v 500k -g 48 -c:a aac -ac 2 -metadata:s:a:0 language=spa "$V/peli.mkv"
 x -i "$V/peli.mkv" -c copy "$V/final.mp4"                       # (sin «faststart»: el índice queda al final)
 x -i "$V/canal1.ts" -c copy -f hls -hls_time 4 -hls_list_size 0 -hls_segment_filename "$V/trozo%d.ts" "$V/trozos.m3u8"
+# Dos interfaces nuevas para ponerse al día: una buena (la de ahora, con una marca) y otra que no arranca
+cp -R ../../web "$V/web"; sed -i '' 's/<head>/<head><meta name="prueba" content="nueva">/' "$V/web/index.html"; TELON_WEB="$V/web" python3 ../interfaz.py 9.8 "$V"
+echo '<h1>Rota</h1>' > "$V/web/index.html"; TELON_WEB="$V/web" python3 ../interfaz.py 9.9 "$V"
 python3 servidor.py 9566 "$V" & S=$!
 SDK=$(xcrun simctl list runtimes | grep -o 'com.apple.CoreSimulator.SimRuntime.iOS[-0-9]*' | tail -1)
 ID=$(xcrun simctl create TelonPrueba "$MODELO" "$SDK"); echo "Simulador: $MODELO, $SDK"

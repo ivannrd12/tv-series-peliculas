@@ -5,6 +5,8 @@
    trae el archivo de este aparato con su huella SHA-256, se ofrece. La descarga, las
    comprobaciones y la instalación las hace la app nativa (Actualizador.java en Android,
    nativo/actualizar.js en el ordenador), que solo acepta archivos de este repositorio.
+   En el iPhone, iOS no deja instalar la app desde la propia app: se pone al día solo la interfaz, que es casi todo
+   (iphone/interfaz.py y Interfaz.swift). Si una versión necesita además la app nueva, se dice.
    Nunca se instala nada sin que se pulse «Actualizar».
    ============================================================================= */
 
@@ -21,12 +23,18 @@ const Actualizar = {
     for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0);
     return false;
   },
-  /** De lo que contesta GitHub, lo que interesa a este aparato (o null). */
+  /** De lo que contesta GitHub, lo que interesa a este aparato (o null). interfaz: en el iPhone, si se puede poner al día desde aquí. */
   leer(r, tipo = this.tipo()) {
-    const a = (r.assets || []).find(x => this.ARCHIVO[tipo]?.test(x.name)), sha = /^sha256:([0-9a-f]{64})$/i.exec(a?.digest || "");
-    if (!a || !sha || r.draft || r.prerelease) return null;
-    return { version: String(r.tag_name).replace(/^v/, ""), url: a.browser_download_url, sha256: sha[1], tam: a.size, notas: this.notas(r.body || "", r.tag_name) };
+    if (r.draft || r.prerelease) return null;
+    const huella = x => /^sha256:([0-9a-f]{64})$/i.exec(x?.digest || "")?.[1], sale = (x, mas = {}) => ({ version: String(r.tag_name).replace(/^v/, ""), url: x.browser_download_url, sha256: huella(x), tam: x.size, notas: this.notas(r.body || "", r.tag_name), ...mas });
+    const l = r.assets || [], a = l.find(x => this.ARCHIVO[tipo]?.test(x.name));
+    if (tipo === "iphone" && Nativo.actualizar && Nativo.versionInstalada) {
+      const i = l.find(x => this.INTERFAZ.test(x.name) && huella(x));
+      if (i && !this.mayor(this.INTERFAZ.exec(i.name)[1], Nativo.versionInstalada())) return sale(i, { interfaz: true });
+    }
+    return a && huella(a) ? sale(a) : null;
   },
+  INTERFAZ: /^TVSP-[\d.]+-interfaz-([\d.]+)\.bin$/,
   /** Las novedades de esa versión (el primer apartado de docs/NOVEDADES.md), en puntos cortos. */
   notas(md, version) {
     const trozo = md.split(/^## /m).find(t => t.startsWith(String(version).replace(/^v/, "")) || t.startsWith("v" + String(version).replace(/^v/, ""))) || md;

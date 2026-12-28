@@ -1,13 +1,13 @@
 /* =============================================================================
    Puente.swift — window.Nativo en el iPhone: cada función de la web, a su sitio.
    La lista de funciones es la misma que en Android (web/js/puente.js la explica). Las que
-   iOS no permite (teles sin Telón, instalar la app nueva…) no están, y la web no las ofrece.
+   iOS no permite (teles sin Telón, abrirse al encender…) no están, y la web no las ofrece.
    ============================================================================= */
 import UIKit
 
 final class Puente {
     static let shared = Puente()
-    static let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?"
+    static var version: String { Interfaz.version }
     /// De un aviso pulsado: lo que la web tiene que abrir (Nativo.pendiente()).
     var pendiente = ""
 
@@ -16,7 +16,8 @@ final class Puente {
         "guardarCuenta", "guardarCuentaDe", "hayCuenta", "completar", "espacioLibre",
         "descargar", "descargas", "descargada", "borrarDescarga", "pausarDescarga",
         "programarGrabacion", "grabaciones", "borrarGrabacion", "pararGrabacion", "elegirCarpeta", "videosDeCarpeta",
-        "programarAvisos", "avisosGol", "vigilarCuenta", "historialCuenta", "borrarHistorialCuenta", "buscarTeles", "voz", "abrirAjustesDelMovil", "compartirTexto"]
+        "programarAvisos", "avisosGol", "vigilarCuenta", "historialCuenta", "borrarHistorialCuenta", "buscarTeles", "voz", "abrirAjustesDelMovil", "compartirTexto",
+        "versionInstalada", "actualizar", "cancelarActualizar", "interfazBien"]
 
     static let javascript = """
     (() => {
@@ -33,6 +34,11 @@ final class Puente {
         case "esTele": return false
         case "nombre": return "iPhone"
         case "version": return Puente.version
+        // Poner al día la interfaz (la app entera, iOS no deja): Interfaz.swift
+        case "versionInstalada": return Interfaz.propia
+        case "actualizar": Interfaz.actualizar(Json.objeto(t(0)))
+        case "cancelarActualizar": Interfaz.cancelar()
+        case "interfazBien": Interfaz.bien()
         case "salir": return nil                                     // (en iOS una app no se cierra sola)
         case "diagnostico": return Registro.texto
         case "miDireccion": return ""

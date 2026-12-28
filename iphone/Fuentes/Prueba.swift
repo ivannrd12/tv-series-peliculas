@@ -190,10 +190,22 @@ enum Prueba {
         mira("ninguna conexión tarda en cerrarse", Registro.texto.components(separatedBy: "\n").allSatisfy { !($0.contains("Tarda en cerrarse") && $0.contains("conexión")) }, Registro.texto.components(separatedBy: "\n").filter { $0.contains("Tarda en") })
         let c = await conexiones(); mira("nunca dos conexiones a la vez", c["maximo"] as? Int == 1, "máximo \(c["maximo"] ?? "?"): \((c["dobles"] as? [String] ?? []).joined(separator: "; "))")
         let err = await js("return __errores.filter(x => !/Load failed|network|no responde/i.test(x)).join(' | ')") as? String ?? "?"; mira("sin errores de JavaScript", err.isEmpty, err)
+        await alDia()
     }
     private static func conexiones() async -> [String: Any] {
         guard let (d, _) = try? await Red.sesion.data(from: URL(string: base + "/conexiones")!) else { return [:] }
         return (try? JSONSerialization.jsonObject(with: d) as? [String: Any]) ?? [:]
+    }
+    /// Ponerse al día sin volver a instalar la app; y si la nueva no arranca, volver a la de siempre.
+    private static func alDia() async {
+        func pide(_ v: String, _ sha: String? = nil) async {
+            let f = "TVSP-\(v)-interfaz-3.27.bin", h = (try? await Red.sesion.data(from: URL(string: base + "/interfaz/\(f).sha")!)).map { String(decoding: $0.0, as: UTF8.self) } ?? ""
+            _ = await js("window.__pasos = []; Eventos.escuchar('actualizando', p => __pasos.push(p)); progresoActualizar({ version: '\(v)', url: '\(base)/interfaz/\(f)', sha256: '\(sha ?? h)', tam: 1 })")
+        }
+        await pide("9.8", String(repeating: "0", count: 64)); mira("una interfaz con otra huella no se pone", await hasta(15) { await bien("__pasos.some(p => p.estado === 'error' && /dañado/.test(p.valor))") }, await js("return JSON.stringify(__pasos)"))
+        await pide("9.8"); mira("la buena se pone y la app vuelve a empezar con ella", await hasta(40) { await bien("document.querySelector('meta[name=prueba]') && Nativo.version() === '9.8' && Catalogo.items.length > 40") }, [await js("return [Nativo.version(), typeof Catalogo, document.body?.innerText.slice(0, 200)].join()") ?? "", Registro.texto.suffix(400)] as [Any])
+        await espera(2); mira("y dice que ha arrancado", UserDefaults.standard.integer(forKey: "interfaz-intentos") == 0 && Interfaz.propia != "9.8"); await foto("60-al-dia")
+        await pide("9.9"); mira("una que no arranca: a los pocos segundos, la de la app", await hasta(60) { await bien("typeof Catalogo !== 'undefined' && Nativo.version() === Nativo.versionInstalada() && Catalogo.items.length > 40") }, [Interfaz.version, Registro.texto.suffix(400)] as [Any])
     }
     /// Lo que dice la tele de casa que se está viendo.
     private static func enCasa() async -> String {

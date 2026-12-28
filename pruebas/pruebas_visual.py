@@ -71,3 +71,18 @@ def encontrar_aparatos(nav, srv):
     p.js("document.querySelector('.dialogo [data-si]').click()"); p.esperar(.6); R.comprobar("y al permitirlo, listo", p.js("__cf") == [False, True] and p.js("Cortafuegos.estado") == "bien", p.js("__cf"))
     p.js("Cortafuegos.mirar()"); p.esperar(.3); p.ir("#/ajustes", 1); R.comprobar("no vuelve a preguntar, pero queda en Ajustes", p.js("!document.querySelector('.dialogo') && !!document.querySelector('[data-accion=cortafuegos]')"))
     R.sin_errores(p, "cortafuegos"); p.cerrar()
+
+
+@prueba
+def al_dia_en_el_iphone(nav, srv):
+    print("iPhone: ponerse al día desde la app")
+    a = preparado(nav, iphone=True); h = "sha256:" + "a" * 64
+    a.js("Nativo.version = () => '3.27'; Nativo.versionInstalada = () => '3.27'; Nativo.tipoInstalacion = () => 'iphone'; window.__pedido = null; Nativo.actualizar = j => { window.__pedido = JSON.parse(j); setTimeout(() => alActualizar('bajando', '40'), 50); }; 0")
+    r = {"tag_name": "v3.28", "body": "## 3.28\n- **Una mejora**", "assets": [{"name": "TVSP-3.28-iphone.ipa", "digest": h, "size": 30e6, "browser_download_url": "ipa"}, {"name": "TVSP-3.28-interfaz-3.27.bin", "digest": h, "size": 1e6, "browser_download_url": "bin"}]}
+    v = a.pag.evaluate("r => Actualizar.leer(r)", r); R.comprobar("si basta con la interfaz, se baja solo eso", v and v["url"] == "bin" and v["interfaz"], v)
+    r["assets"][1]["name"] = "TVSP-3.28-interfaz-3.28.bin"; w = a.pag.evaluate("r => Actualizar.leer(r)", r); R.comprobar("si necesita la app nueva, hay que instalarla", w and w["url"] == "ipa" and not w.get("interfaz"), w)
+    a.pag.evaluate("v => dialogoActualizar(v)", v); a.esperar(.5); t = a.js("document.querySelector('.dialogo').innerText")
+    R.comprobar("se ofrece como en los demás, sin cables", "sin cables" in t and "Actualizar" in t and "iloader" not in t, t)
+    a.js("document.querySelector('.dialogo [data-si]').click()"); a.esperar(.6)
+    R.comprobar("y al pulsar se pone", a.js("__pedido?.version") == "3.28" and "40" in a.js("document.querySelector('#act-texto').innerText"), a.js("__pedido"))
+    R.sin_errores(a, "al día en el iPhone"); a.cerrar()

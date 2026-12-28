@@ -526,7 +526,7 @@ def cuenta(nav, srv):
     R.comprobar("la lista descargada se borra tras leerla", a.js("!!window.__listaBorrada"))
     a.js("void reproducir(Catalogo.items.find(i => i.t === 'TV').c, 0)"); a.esperar(0.3)
     urls = a.js("window.__reproducido.urls")
-    R.comprobar("al reproducir, Android recibe {U}/{P} (los pone él)", all("{U}/{P}" in u for u in urls), urls)
+    R.comprobar("al reproducir, Android recibe {U}/{P} (los pone él)", all("{U}/{P}" in u for u in urls[:-1]) and not a.js("JSON.stringify(window.__reproducido).includes('/usr/pwd/')"), urls)         # (la última es la emisión gratuita de la cadena)
     R.comprobar("y en «Tu lista» no se ve nada", "usr" not in a.js("(ir('#/lista'), document.body.innerText)"))
     # Versión anterior: catálogo y dirección con la contraseña a la vista
     a.js("""(async () => {
@@ -699,7 +699,7 @@ def abierto(nav, srv):
     print("Canales en abierto: emisión gratuita oficial sin gastar la conexión")
     a = preparado(nav, nombre="Móvil A")
     a.esperar(0.5)
-    a.js("Conexion.CONFIRMAR = 0")          # (aquí el «ocupada» simulado vale desde la primera medida)
+    a.js("Conexion.esperaFantasma = () => 0")          # (aquí el «ocupada» simulado vale desde la primera medida)
     R.comprobar("descarga la lista de TDTChannels al abrir", a.js("Abierto.cuantos()") == 2, a.js("Abierto.canales"))
     R.comprobar("sin YouTube ni duplicados (vale la nacional)", a.js("Abierto.canales.la1") == "https://rtve.falso/la1/main.m3u8" and a.js("!Abierto.canales.antena3"))
     R.comprobar("«ES: LA 1 HD», «TVE La 1» y «La 1 HD» son el mismo canal",

@@ -231,6 +231,8 @@ jobs:
         run: |
           # Copia con nombre fijo: así .../releases/latest/download/TVSP-android.apk siempre baja la última
           cp salida/TVSP-*-android.apk salida/TVSP-android.apk
+          # La interfaz, para que el iPhone se ponga al día sin volver a instalar la app (sin clave de TMDB: cada uno pone la suya)
+          TMDB_CLAVE= herramientas/preparar-web.sh && python3 iphone/interfaz.py "$PUBLICAR" salida
           # Sin versión nueva de iPhone, AltStore tiene que seguir encontrando la de antes
           [ -f salida/altstore.json ] || gh release download --pattern altstore.json --dir salida || echo "::warning::Esta versión sale sin la app de iPhone"
           ls -l salida

@@ -2,7 +2,7 @@
 Como los de verdad, cuenta las conexiones de la cuenta: GET /conexiones dice cuántas ha habido como mucho a la vez.
 Y además hace de tele de casa en el puerto 8738 (/hola, /viendo), sin anunciarse: hay que encontrarla llamando a la puerta.
 Uso: python3 servidor.py PUERTO CARPETA_DE_VÍDEOS"""
-import http.server, json, os, re, select, socket, sys, threading, time
+import hashlib, http.server, json, os, re, select, socket, sys, threading, time
 
 PUERTO, DIR = int(sys.argv[1]), sys.argv[2]
 B = f"http://127.0.0.1:{PUERTO}"
@@ -54,6 +54,9 @@ class H(http.server.BaseHTTPRequestHandler):
         if r == "/hola": return self.corto(200, json.dumps({"nombre": "Tele salón"}).encode(), "application/json")
         if r == "/viendo": return self.corto(200, json.dumps([{"aparato": a, "que": q, "edad": 0} for a, q in casa.items() if q]).encode(), "application/json")
         if r == "/ordenes": return self.corto(200, json.dumps(ordenes).encode(), "application/json")
+        m = re.fullmatch(r"/interfaz/([\w.-]+?)(\.sha)?", r)           # la interfaz nueva (iphone/interfaz.py) y su huella
+        if m:
+            d = open(os.path.join(DIR, m[1]), "rb").read(); return self.corto(200, hashlib.sha256(d).hexdigest().encode() if m[2] else d)
         if r == "/lista.m3u": return self.corto(200, lista())
         if r == "/conexiones": return self.corto(200, json.dumps({"maximo": maximo, "vivas": quedan(), "dobles": dobles[:20], "pedidas": len(registro)}).encode(), "application/json")
         if r == "/player_api.php": return self.corto(200, json.dumps({"user_info": {"auth": 1, "status": "Active", "active_cons": str(quedan()), "max_connections": "1", "username": "ivan", "password": "secreta"}, "server_info": {"url": "127.0.0.1", "port": str(PUERTO)}}).encode(), "application/json")

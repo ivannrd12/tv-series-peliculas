@@ -158,7 +158,8 @@ en *Ajustes → Actualizar la app*. Solo descarga de esta página, y antes de in
   más. Google Play Protect sí puede avisar con cada versión, porque la app no está en su tienda: pulsa **Analizar app** o *Más detalles →
   Instalar de todas formas*. Si corta la instalación, la app la repite sola. Al acabar, ábrela desde la notificación (en la tele, si tiene
   «Mostrar sobre otras apps», se abre sola).
-- **iPhone**: por cable con iloader, con el archivo nuevo ([como la primera vez](#iphone)), o desde AltStore si lo usas.
+- **iPhone**: desde la 3.27, la app se pone al día sola cuando lo nuevo es la interfaz, que es lo normal. Si la versión cambia también el reproductor o las grabaciones,
+  te dice que instales el archivo nuevo por cable con iloader ([como la primera vez](#iphone)) o desde AltStore.
 - **Windows y AppImage**: se cierra, se actualiza y se abre sola.
 - **Linux .deb**: pide la contraseña del ordenador, como al instalar cualquier programa.
 
@@ -178,14 +179,15 @@ Las grabaciones y descargas no se borran al desinstalar: están en tu carpeta de
 
 - **En el iPhone, Telón no se abre** («ya no está disponible»): ha pasado una semana sin renovarse. Vuelve a instalarla encima con iloader, sin borrarla
   (en AltStore, *Refresh All*). Tus perfiles, tu lista y lo descargado siguen ahí.
-- **El iPhone no encuentra la tele o el ordenador**: *Ajustes de iOS → Telón → Red local*, activado. Si sigue sin salir, en *Mando → Escribir la
+- **El iPhone no encuentra la tele o el ordenador**: *Ajustes de iOS → Telón → Red local*, activado. Si ya lo está, apágalo y enciéndelo, y si no, reinicia el iPhone: a veces iOS lo pierde al instalar otra vez la app. Si sigue sin salir, en *Mando → Escribir la
   dirección* pon la que aparece en ese aparato, en *Ajustes → Dirección en tu red*. En Windows, permite Telón en el Firewall (redes privadas).
 - **«Falta el reproductor mpv»** (Linux AppImage): instálalo → `sudo apt install mpv`.
 - **El móvil no encuentra la tele o el ordenador**: tienen que estar en la misma Wi‑Fi, y en Windows hay
   que permitir la app en el Firewall (redes privadas).
 - **Un canal se corta**: en el reproductor, *Ajustes → ¿Por qué se corta?* (en el ordenador, tecla **D**) te dice si es la Wi‑Fi, internet,
   el proveedor o el canal.
-- **Sale «en uso» y nadie está viendo nada**: el proveedor puede tardar unos minutos en soltar una conexión cerrada.
+- **Sale «en uso» y nadie está viendo nada**: mira que todos los aparatos tengan la última versión y estén en la misma Wi‑Fi. Si lo dice de «fuera de casa», tu
+  proveedor cuenta una conexión desde hace rato que no es de ninguno.
   *Ajustes → Mostrar opciones de desarrollador → Mediciones de la conexión* enseña qué dice el proveedor y qué ve cada aparato de casa. Conviene tener la misma versión
   de la app en todos.
 - **Linux sin llavero** (algunos escritorios ligeros): tu usuario y contraseña IPTV se guardan en un archivo que solo
