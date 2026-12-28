@@ -61,7 +61,7 @@ def zonas_de_toque(nav, srv):
     a.js("Avisos.anadirRegla('Pasapalabra', 'todo')"); a.ir("#/avisos/programas", 1.0); a.js("document.querySelector('.quitar').scrollIntoView({ block: 'center' })"); a.esperar(0.3); mirar("Avisos de programas", ".quitar", ".aviso-form .chip, .chip[data-d]")
     a.js("Deportes.alternarFavorito({ id: 529, n: 'Barcelona', dep: 'soccer' })"); a.ir("#/avisos", 1.0); mirar("Avisos de equipos", ".av-equipo", ".aj-fila")
     for abre, sel in (("elegirIdioma()", ".gu-idioma"), ("elegirGeneros()", ".gu-genero"), ("elegirDeportes()", ".gu-deportes .aj-fila"), ("elegirAvatar(Perfil.ficha, () => {})", ".av-op")):
-        a.js(abre); a.esperar(0.5); mirar(abre, sel); a.js("cerrarDialogo()"); a.esperar(0.5)
+        a.js(abre); a.esperar(0.5); a.js("(r => { if (r) r.scrollTop = 0; })(document.querySelector('.av-rejilla'))"); mirar(abre, sel); a.js("cerrarDialogo()"); a.esperar(0.5)
     a.ir("#/s/Deportes", 1.0); a.js("elegirEquiposFavoritos()"); a.esperar(0.6); mirar("Añadir equipo", ".dialogo .chip")
     R.sin_errores(a, "zonas de toque"); a.cerrar()
 
