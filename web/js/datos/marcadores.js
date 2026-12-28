@@ -45,7 +45,7 @@ const Marcadores = {
     const ligas = new Set();
     for (const e of document.querySelectorAll("[data-marcador]")) { const f = Deportes.partido(+e.dataset.marcador); if (f && (this.enJuego(f) || (!this._de.has(f.id) && f.ini < Date.now() / 1000 && !f.propio && f.liga !== "all"))) ligas.add(f.liga); }
     if (!ligas.size) { this._reloj = setTimeout(() => this.alDia(), 60e3); return; }          // (puede que empiece alguno mientras se mira)
-    if (!document.hidden && !reproductorAbierto()) { await Promise.all([...ligas].slice(0, 10).map(l => this.pedir(l).catch(() => {}))); this.pintar(); Eventos.lanzar("marcadores"); }
+    if (!document.hidden && !reproductorAbierto()) { await Promise.all([...ligas].slice(0, 10).map(l => this.pedir(l).then(() => this.pintar()).catch(() => {}))); Eventos.lanzar("marcadores"); }
     clearTimeout(this._reloj); this._reloj = setTimeout(() => this.alDia(), this.CADA);
   },
   pintar(raiz = document) {

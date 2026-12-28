@@ -22,6 +22,9 @@ def marcadores(nav, srv):
     a = preparado(nav); en_juego(a)
     marca = "[...document.querySelectorAll('.partido [data-marcador].con-marcador')].map(e => e.innerText.replace(/\\s+/g, ' ').replace(/ ?– ?/, '–').trim())"
     a.ir("#/s/Deportes", 1.5); t = a.js(marca)
+    for _ in range(12):                                   # (en un equipo lento, cada competición llega cuando puede)
+        if len(t) >= 2: break
+        a.esperar(.5); t = a.js(marca)
     R.comprobar("la tarjeta dice cómo va y el minuto", any("2–1" in x and "67'" in x for x in t), t)
     R.comprobar("también en baloncesto, con el cuarto", any("88–91" in x and "3.er cuarto" in x for x in t), t)
     a.ir("#/", 1.5); R.comprobar("y en Inicio", any("2–1" in x for x in a.js(marca)), a.js(marca))
