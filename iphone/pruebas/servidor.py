@@ -7,6 +7,7 @@ PUERTO, DIR = int(sys.argv[1]), sys.argv[2]
 B = f"http://127.0.0.1:{PUERTO}"
 CANALES = [("La 1 HD", "[ES] TDT", 1001), ("La 2", "[ES] TDT", 1002), ("Antena 3", "[ES] TDT", 1003), ("Cuatro", "[ES] TDT", 1004), ("M+ LaLiga TV", "[ES] SPORT", 1005), ("DAZN 1", "[ES] SPORT", 1006), ("Canal caído", "[ES] TDT", 1009), ("Canal a trozos", "[ES] TDT", 1008)]
 PELIS = [("Peli buena (2020)", 2001, "mkv"), ("Peli con índice al final (2021)", 2002, "mp4"), ("Peli que ya no está (2019)", 2404, "mp4"), ("Peli rechazada (2018)", 2551, "mp4"), ("Peli de cuenta estricta (2017)", 2003, "mp4"), ("Peli que se corta (2016)", 2004, "mkv")] + [(f"Película {i} ({1990 + i % 30})", 2100 + i, "mp4") for i in range(40)]
+T0 = time.time()
 abiertas = {}                       # conexiones con un vídeo a medias: enchufe → dirección
 candado, maximo, registro, dobles = threading.Lock(), 0, [], []
 
@@ -43,6 +44,12 @@ class H(http.server.BaseHTTPRequestHandler):
         if r == "/player_api.php": return self.corto(200, json.dumps({"user_info": {"auth": 1, "status": "Active", "active_cons": str(quedan()), "max_connections": "1", "username": "ivan", "password": "secreta"}, "server_info": {"url": "127.0.0.1", "port": str(PUERTO)}}).encode(), "application/json")
         if r == "/ivan/secreta/1008" or re.fullmatch(r"/ivan/secreta/trozo\d+\.ts", r):          # HLS, aunque la dirección no lo diga
             t = r.endswith(".ts"); return self.corto(200, open(os.path.join(DIR, os.path.basename(r) if t else "trozos.m3u8"), "rb").read(), "video/mp2t" if t else "application/vnd.apple.mpegurl")
+        if r == "/abierto/directo.m3u8":                # la emisión gratuita de una cadena: HLS en directo, con medio minuto hacia atrás
+            k = int((time.time() - T0) / 4) + 8
+            l = ["#EXTM3U", "#EXT-X-VERSION:3", "#EXT-X-TARGETDURATION:5", f"#EXT-X-MEDIA-SEQUENCE:{k - 7}", f"#EXT-X-DISCONTINUITY-SEQUENCE:{(k - 8) // 14}"]
+            for j in range(k - 7, k + 1): l += (["#EXT-X-DISCONTINUITY"] if j % 14 == 0 else []) + ["#EXTINF:4.0,", f"trozo{j % 14}.ts"]
+            return self.corto(200, "\n".join(l).encode(), "application/vnd.apple.mpegurl")
+        if re.fullmatch(r"/abierto/trozo\d+\.ts", r): return self.corto(200, open(os.path.join(DIR, os.path.basename(r)), "rb").read(), "video/mp2t")
         m = re.fullmatch(r"/(?:(live|movie|series)/)?ivan/secreta/(\d+)(?:\.(\w+))?", r)
         if not m: return self.corto(404)
         clase, n, ext = m[1], int(m[2]), m[3]

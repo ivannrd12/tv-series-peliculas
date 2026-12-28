@@ -33,6 +33,16 @@ enum Cuenta {
     }
     private static func esc(_ v: String?) -> String { String((v ?? "").js.dropFirst().dropLast()).replacingOccurrences(of: "\\/", with: "/") }
 
+    /// Al revés que completar: los de verdad, por {U} y {P} (para guardar una dirección en el iPhone).
+    static func proteger(_ t: String) -> String {
+        candado.withLock {
+            for (c, id) in [(principal, "")] + otras.map({ (Optional($1), ":" + $0) }) {
+                if let u = c?["u"], let p = c?["p"], !u.isEmpty, !p.isEmpty, t.contains("/\(u)/\(p)/") { return t.replacingOccurrences(of: "/\(u)/\(p)/", with: "/{U\(id)}/{P\(id)}/") }
+            }
+            return t
+        }
+    }
+
     /// Quita el usuario y la contraseña de un texto que se va a enseñar o apuntar.
     static func ocultar(_ t: String) -> String {
         candado.withLock {

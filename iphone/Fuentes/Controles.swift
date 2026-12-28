@@ -2,8 +2,9 @@
    Controles.swift — Lo que se ve encima del vídeo (como PanelTactil.java en Android).
 
      Arriba:  volver, el título en grande y el capítulo (o lo que echan)
-     Centro:  −10 s, pausa, +10 s; en un canal, el anterior, pausa y el siguiente
-     Abajo:   la línea de tiempo (en directo, la del programa) y, con su nombre, los botones
+     Centro:  −10 s, pausa, +10 s; en un canal, además, el anterior y el siguiente a los lados
+     Abajo:   la línea de tiempo y, con su nombre, los botones. En un canal, la derecha del todo es el directo
+              y hacia la izquierda está lo que se puede retroceder
 
    Un toque los enseña o los esconde; se van solos a los 3,5 s. Doble toque a un lado: 10 s.
    En un canal, deslizar arriba o abajo cambia de canal. Pellizcar llena la pantalla.
@@ -71,11 +72,11 @@ final class Controles: UIView, UITableViewDataSource, UITableViewDelegate {
 
     private let capa = UIView(), sombra = CAGradientLayer()
     private let titulo = UILabel(), sub = UILabel(), izq = UILabel(), der = UILabel(), globo = UILabel()
-    private let barra = UISlider(), programa = UIProgressView(progressViewStyle: .bar), centro = UIStackView(), acciones = UIStackView()
-    private let play = UIButton(type: .system), antes = UIButton(type: .system), despues = UIButton(type: .system)
+    private let barra = UISlider(), centro = UIStackView(), acciones = UIStackView()
+    private let play = UIButton(type: .system), antes = UIButton(type: .system), despues = UIButton(type: .system), menos = UIButton(type: .system), mas = UIButton(type: .system)
     private let rueda = UIActivityIndicatorView(style: .large), mensaje = UILabel(), cajaMensaje = UIStackView()
     private let candado = UIButton(type: .system), pulso = UILabel(), nota = Relleno(), avisoArriba = Relleno()
-    private var bDirecto, bCanales, bPartido, bSiguiente, bMas, bTele, bBloquear: UIButton!
+    private var bDirecto, bGrabar, bCanales, bPartido, bSiguiente, bMas, bTele, bBloquear: UIButton!
     private var panel: UIView?, cualPanel = "", tabla: UITableView?, tarjeta: UIButton!
     private var textoPanel: UITextView?
 
@@ -104,7 +105,7 @@ final class Controles: UIView, UITableViewDataSource, UITableViewDelegate {
         volver.widthAnchor.constraint(equalToConstant: 48).isActive = true; volver.heightAnchor.constraint(equalToConstant: 48).isActive = true
 
         // --- Centro ---
-        for (b, n, t) in [(antes, 30.0, 64.0), (play, 32, 78), (despues, 30, 64)] {
+        for (b, n, t) in [(antes, 26.0, 60.0), (menos, 30, 64), (play, 32, 78), (mas, 30, 64), (despues, 26, 60)] {
             b.tintColor = .white
             b.setPreferredSymbolConfiguration(.init(pointSize: n, weight: .semibold), forImageIn: .normal)
             b.widthAnchor.constraint(equalToConstant: t).isActive = true; b.heightAnchor.constraint(equalToConstant: t).isActive = true
@@ -112,9 +113,12 @@ final class Controles: UIView, UITableViewDataSource, UITableViewDelegate {
         }
         play.backgroundColor = .white; play.tintColor = .black; play.layer.cornerRadius = 39          // el botón principal es blanco, como en toda la app
         play.addAction(UIAction { [weak self] _ in self?.r.pausa(); self?.mostrar() }, for: .touchUpInside)
-        antes.addAction(UIAction { [weak self] _ in guard let self else { return }; self.esDirecto ? self.r.canal(-1) : self.r.saltar(-10); self.mostrar() }, for: .touchUpInside)
-        despues.addAction(UIAction { [weak self] _ in guard let self else { return }; self.esDirecto ? self.r.canal(1) : self.r.saltar(10); self.mostrar() }, for: .touchUpInside)
-        centro.spacing = 46; centro.alignment = .center
+        for (b, icono, nombre, f) in [(antes, "chevron.down", "Canal anterior", { [weak self] in self?.r.canal(-1) }), (despues, "chevron.up", "Canal siguiente", { [weak self] in self?.r.canal(1) }),
+                                      (menos, "gobackward.10", "Diez segundos atrás", { [weak self] in self?.r.saltar(-10) }), (mas, "goforward.10", "Diez segundos adelante", { [weak self] in self?.r.saltar(10) })] as [(UIButton, String, String, () -> Void)] {
+            b.setImage(UIImage(systemName: icono), for: .normal); b.accessibilityLabel = nombre
+            b.addAction(UIAction { [weak self] _ in f(); self?.mostrar() }, for: .touchUpInside)
+        }
+        centro.spacing = 34; centro.alignment = .center
 
         // --- Abajo: la línea de tiempo y, debajo, los botones con su nombre ---
         for l in [izq, der] { l.font = .monospacedDigitSystemFont(ofSize: 13, weight: .medium); l.textColor = .white; l.setContentCompressionResistancePriority(.required, for: .horizontal); l.setContentHuggingPriority(.required, for: .horizontal) }
@@ -123,13 +127,13 @@ final class Controles: UIView, UITableViewDataSource, UITableViewDelegate {
         barra.accessibilityLabel = "Línea de tiempo"
         barra.setThumbImage(Self.bola(15), for: .normal); barra.setThumbImage(Self.bola(22), for: .highlighted)
         barra.addAction(UIAction { [weak self] _ in self?.arrastrar(true) }, for: .touchDown)
-        barra.addAction(UIAction { [weak self] _ in guard let self else { return }; self.globo.text = reloj(Double(self.barra.value) * self.r.e.dur) }, for: .valueChanged)
-        barra.addAction(UIAction { [weak self] _ in guard let self else { return }; self.r.irA(Double(self.barra.value) * self.r.e.dur); self.arrastrar(false) }, for: [.touchUpInside, .touchUpOutside, .touchCancel])
-        programa.progressTintColor = .telon; programa.trackTintColor = UIColor(white: 1, alpha: 0.35)
-        let linea = UIStackView(arrangedSubviews: [izq, barra, programa, der]); linea.alignment = .center; linea.spacing = 12
+        barra.addAction(UIAction { [weak self] _ in guard let self else { return }; self.globo.text = self.donde }, for: .valueChanged)
+        barra.addAction(UIAction { [weak self] _ in guard let self, self.arrastrando else { return }; if self.esDirecto { self.r.irAtras(self.atrasDeLaBarra) } else { self.r.irA(Double(self.barra.value) * self.r.e.dur) }; self.arrastrar(false) }, for: [.touchUpInside, .touchUpOutside, .touchCancel])
+        let linea = UIStackView(arrangedSubviews: [izq, barra, der]); linea.alignment = .center; linea.spacing = 12
         linea.heightAnchor.constraint(equalToConstant: 34).isActive = true
 
-        bDirecto = conNombre("dot.radiowaves.left.and.right", "En directo") { [weak self] in self?.r.alDirecto() }
+        bDirecto = conNombre("forward.end.alt.fill", "Volver al directo") { [weak self] in self?.r.alDirecto() }
+        bGrabar = conNombre("record.circle", "Grabar") { [weak self] in self?.r.grabar() }
         bSiguiente = conNombre("forward.end.fill", "Siguiente capítulo") { [weak self] in self?.r.siguiente() }
         bCanales = conNombre("list.bullet", "Canales") { [weak self] in self?.abrirCanales() }
         bPartido = conNombre("soccerball", "Partido") { [weak self] in self?.abrirPartido() }
@@ -140,7 +144,7 @@ final class Controles: UIView, UITableViewDataSource, UITableViewDelegate {
         bTele.showsMenuAsPrimaryAction = true
         bBloquear = conNombre("lock", "Bloquear") { [weak self] in self?.bloquear(true) }
         let hueco = UIView(); hueco.setContentHuggingPriority(.init(1), for: .horizontal)
-        for v in [bDirecto, bSiguiente, bCanales, bPartido, hueco, bMas, bTele, bBloquear] as [UIView] { acciones.addArrangedSubview(v) }
+        for v in [bDirecto, bSiguiente, bPartido, bCanales, bGrabar, hueco, bMas, bTele, bBloquear] as [UIView] { acciones.addArrangedSubview(v) }
         acciones.spacing = 2; acciones.alignment = .center
         let abajo = UIStackView(arrangedSubviews: [linea, acciones]); abajo.axis = .vertical; abajo.spacing = 0
 
@@ -212,13 +216,11 @@ final class Controles: UIView, UITableViewDataSource, UITableViewDelegate {
         esDirecto = e.directo
         let c = e.canal, varios = e.canales.count > 1
         titulo.text = c.map { varios ? "\(e.actual + 1)  \($0.nombre)" : $0.nombre } ?? e.titulo
-        sub.text = e.directo ? (c?.programa ?? "") : e.sub
+        let ahora = Date().timeIntervalSince1970, hora = c.map { $0.fin > max($0.ini, ahora) && $0.ini > 0 ? "\(horaDe($0.ini)) – \(horaDe($0.fin))   " : "" } ?? ""
+        sub.text = e.directo ? hora + (c?.programa ?? "") : e.sub
         sub.isHidden = (sub.text ?? "").isEmpty
-        antes.setImage(UIImage(systemName: e.directo ? "chevron.down" : "gobackward.10"), for: .normal); antes.accessibilityLabel = e.directo ? "Canal anterior" : "Diez segundos atrás"
-        despues.setImage(UIImage(systemName: e.directo ? "chevron.up" : "goforward.10"), for: .normal); despues.accessibilityLabel = e.directo ? "Canal siguiente" : "Diez segundos adelante"
-        antes.isHidden = e.directo && !varios; despues.isHidden = antes.isHidden
-        barra.isHidden = e.directo
-        bDirecto.isHidden = !e.directo; bCanales.isHidden = !varios; bPartido.isHidden = !panel || !e.directo; bSiguiente.isHidden = e.sig.isEmpty || e.directo
+        antes.isHidden = !e.directo || !varios; despues.isHidden = antes.isHidden
+        bDirecto.isHidden = true; bGrabar.isHidden = !e.directo || !e.usaLaCuenta; bCanales.isHidden = !varios; bPartido.isHidden = !panel || !e.directo; bSiguiente.isHidden = e.sig.isEmpty || e.directo
         let teles = e.gratis && e.archivo ? [] : e.teles.filter { ($0["dlna"] as? String ?? "").isEmpty }
         bTele.isHidden = teles.isEmpty
         bTele.menu = UIMenu(title: "Ver en…", children: teles.map { t in
@@ -235,17 +237,28 @@ final class Controles: UIView, UITableViewDataSource, UITableViewDelegate {
         play.accessibilityLabel = si ? "Pausa" : "Seguir"
         if !si && r.e.pausaDesde != nil { mostrar() }
     }
+    /// En un canal, la barra es lo que se tiene guardado: a la derecha del todo, el directo.
+    private var largo: Double { max(r.e.ventana, 60) }
+    private var atrasDeLaBarra: Double { let s = Double(1 - barra.value) * largo; return s < 6 ? 0 : s }
+    private var donde: String { if esDirecto { let s = atrasDeLaBarra; return s > 0 ? "−" + reloj(s) : "En directo" }; return reloj(Double(barra.value) * r.e.dur) }
+    func grabando(_ si: Bool) {
+        bGrabar.configuration?.image = UIImage(systemName: si ? "stop.circle.fill" : "record.circle")
+        bGrabar.configuration?.attributedTitle = AttributedString(si ? "Parar grabación" : "Grabar", attributes: .init([.font: Letra.texto(14)]))
+        bGrabar.configuration?.baseForegroundColor = si ? UIColor(red: 1, green: 0.36, blue: 0.42, alpha: 1) : .white
+    }
     func tiempo(_ e: Estado) {
         if e.directo {
-            let ahora = Date().timeIntervalSince1970, c = e.canal, hay = (c?.fin ?? 0) > (c?.ini ?? 0) && (c?.fin ?? 0) > ahora
-            programa.isHidden = !hay; izq.isHidden = !hay; der.isHidden = !hay
-            if let c, hay { izq.text = horaDe(c.ini); der.text = horaDe(c.fin); programa.progress = Float(max(0, min(1, (ahora - c.ini) / (c.fin - c.ini)))) }
-            let atras = e.pausaDesde != nil
-            bDirecto.configuration?.attributedTitle = AttributedString(atras ? "Volver al directo" : "En directo", attributes: .init([.font: Letra.texto(14)]))
-            bDirecto.configuration?.baseForegroundColor = atras ? .white : UIColor(red: 1, green: 0.36, blue: 0.42, alpha: 1)
+            let hay = e.visto != nil || e.reconectando, puede = e.ventana > 0 && hay || arrastrando, vivo = e.atras < 12 && e.pausaDesde == nil
+            menos.isHidden = !puede; mas.isHidden = !puede || vivo
+            barra.isUserInteractionEnabled = puede; barra.isEnabled = true
+            if !arrastrando { barra.value = vivo ? 1 : Float(max(0, 1 - e.atras / largo)) }
+            izq.isHidden = vivo; izq.text = "−" + reloj(e.atras)
+            der.isHidden = false; der.text = vivo ? "En directo" : "Directo"
+            der.textColor = vivo ? UIColor(red: 1, green: 0.36, blue: 0.42, alpha: 1) : UIColor(white: 1, alpha: 0.6)
+            bDirecto.isHidden = vivo || !hay
             return
         }
-        programa.isHidden = true; izq.isHidden = false; der.isHidden = false
+        izq.isHidden = false; der.isHidden = false; der.textColor = UIColor(white: 1, alpha: 0.8); menos.isHidden = false; mas.isHidden = false; barra.isUserInteractionEnabled = true
         if !arrastrando { barra.value = e.dur > 0 ? Float(e.pos / e.dur) : 0 }
         barra.isEnabled = e.dur > 0
         izq.text = reloj(e.pos); der.text = e.dur > 0 ? "−" + reloj(e.dur - e.pos) : ""
@@ -317,7 +330,7 @@ final class Controles: UIView, UITableViewDataSource, UITableViewDelegate {
     private func arrastrar(_ si: Bool) {
         arrastrando = si
         centro.isHidden = si; globo.isHidden = !si
-        if si { globo.text = reloj(Double(barra.value) * r.e.dur) }
+        if si { globo.text = donde }
         mostrar()
     }
 

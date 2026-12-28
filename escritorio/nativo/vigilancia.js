@@ -14,9 +14,9 @@ let est = almacen.leer("vigila", { historial: [], actual: "", sospecha: 0, avisa
 const SOLTAR = 5 * 60_000;      // lo que puede tardar el proveedor en dar por cerrada una conexión
 let ultimoMio = 0;              // cuándo dejó de usar la cuenta este ordenador
 const heCerrado = () => { ultimoMio = Date.now(); };
-let temporizador = null, notificar = () => {}, usandoCuenta = () => false;
+let temporizador = null, notificar = () => {}, usandoCuenta = () => false, aqui = "Este ordenador";
 
-function configurar(o) { notificar = o.notificar || notificar; usandoCuenta = o.usandoCuenta || usandoCuenta; }
+function configurar(o) { notificar = o.notificar || notificar; usandoCuenta = o.usandoCuenta || usandoCuenta; aqui = o.aqui || aqui; }
 
 /** Nativo.vigilarCuenta(json): {activa, api, cajas, nombre} */
 function vigilarCuenta(json) {
@@ -50,8 +50,8 @@ async function mirar() {
       conocidos++; if (v.aparato === cfg.nombre) yoEnLista = true;
       quien.push(`${v.aparato} · ${v.que}`);
     }
-    if (yo && !yoEnLista) { conocidos++; quien.push("Este ordenador"); }
-  } else if (yo) { conocidos = 1; quien.push("Este ordenador"); }
+    if (yo && !yoEnLista) { conocidos++; quien.push(aqui); }
+  } else if (yo) { conocidos = 1; quien.push(aqui); }
   if (casa && enUso > conocidos && enUso <= conocidos + recientes) return CONFIRMAR;       // aún no se sabe: se mira otra vez en un momento
   const fuera = !!casa && enUso - conocidos > 0;
   const q = quien.join(", ");
@@ -88,4 +88,7 @@ function programar(espera) {
 }
 
 const empezar = () => { if (cfg.activa) programar(10_000); };
-module.exports = { configurar, vigilarCuenta, historial, borrarHistorial, heCerrado, empezar };
+const activo = () => !!cfg.activa;
+/** Mirar ahora mismo (iPhone: cuando iOS deja un momento). */
+const ahora = () => mirar().catch(() => null);
+module.exports = { configurar, vigilarCuenta, historial, borrarHistorial, heCerrado, empezar, activo, ahora };

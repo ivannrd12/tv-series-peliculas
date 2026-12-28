@@ -6,6 +6,8 @@
      · un canal que se corta se vuelve a pedir solo, esperando cada vez un poco más;
      · una peli que no se abre se prueba en los otros servidores de la cuenta;
      · nunca hay dos conexiones a la vez: la siguiente no se pide hasta cerrar la anterior;
+     · un canal de la cuenta pasa por Directo.swift: se puede pausar, retroceder y grabar;
+     · las emisiones gratuitas de las cadenas (HLS) las abre el reproductor de iOS (MotorAV.swift);
      · al cerrar se dice a la web por dónde iba (alSalirDelReproductor).
    Lo que se ve encima del vídeo está en Controles.swift.
    ============================================================================= */
@@ -31,6 +33,8 @@ final class Estado {
     let canales: [Canal], ajustes: [String: Any], teles: [[String: Any]], subtitulos: [[String: Any]]
     var actual = 0, intento = 0, inicio = 0.0, pos = 0.0, dur = 0.0, cortes = 0, seguidos = 0
     var visto: Date?, bien = Set<String>(), fallos = Set<String>(), va = -1, fallo = FalloPeli(), sinManera: [String: Any]?
+    /// En un canal: cuánto se va por detrás del directo y cuánto se puede retroceder (segundos; 0: no se puede).
+    var atras = 0.0, ventana = 0.0
     var reconectando = false, terminado = false, siguiente = false, apuntado = Date(), pausaDesde: Date?
 
     init(_ d: [String: Any]) {
@@ -54,7 +58,9 @@ final class Estado {
 final class Reproductor: UIViewController, VLCMediaPlayerDelegate, UIGestureRecognizerDelegate {
     static private(set) var actual: Reproductor?
     /// «Datos del partido» de cada canal (los prepara la web: reproduccion/panel.js).
-    private static var paneles: [String: String] = [:]
+    private static var paneles: [String: String] = [:], partidos: [String: Double] = [:]
+    /// El partido que se está viendo (0: ninguno): de ese no se avisa de los goles.
+    static var partido: Double { actual.flatMap { $0.enSegundoPlano ? nil : partidos[$0.e.clave] } ?? 0 }
     /// Un canal que se corta se vuelve a pedir, esperando cada vez un poco más (insistir muy rápido hace que
     /// algunos proveedores bloqueen la cuenta). Si aguanta 30 s viéndose, se empieza de cero.
     private static let ESPERAS: [TimeInterval] = [0.5, 1, 2, 3, 5, 5, 8, 8]
@@ -62,12 +68,15 @@ final class Reproductor: UIViewController, VLCMediaPlayerDelegate, UIGestureReco
     private static let cierres = DispatchQueue(label: "vlc.cierres", qos: .userInitiated, attributes: .concurrent), cerrando = DispatchGroup()
 
     private(set) var e: Estado
-    private var vlc: VLCMediaPlayer?, lienzo: UIView?, medio: Intermediario?
+    private var vlc: VLCMediaPlayer?, lienzo: UIView?, medio: Intermediario?, av: MotorAV?
+    /// El canal que se está descargando (Directo.swift), por qué byte se ha abierto en VLC y a qué hora llegó.
+    private(set) var directo: Directo?
+    private var abiertoEn = 0, abiertoHora = 0.0, moviendo: DispatchWorkItem?, haciaAtras: Double?, sinAV = Set<String>()
     private var controles: Controles!
     private var espera: DispatchWorkItem?, vigila: Timer?
     private var pedido = 0                      // cada vez que se pide algo a VLC (lo que llegue de lo anterior no cuenta)
     private var pedidoDesde = Date(), avanzo = Date(), acabado = false
-    private var llenar = false, cambio = Date.distantPast, saliendo = false, enSegundoPlano = false, tumbado = true
+    private var llenar = false, cambio = Date.distantPast, avisado = Date.distantPast, saliendo = false, enSegundoPlano = false, tumbado = true
     private var aPelo = false                   // los canales, sin pasar por el intermediario
     private var porSaltar: Double?, salto: (t: Double, desde: Date, veces: Int)?          // a dónde se ha pedido ir, hasta que VLC esté ahí
 
@@ -127,6 +136,8 @@ final class Reproductor: UIViewController, VLCMediaPlayerDelegate, UIGestureReco
 
     private func empezar() {
         Registro.apuntar("Abriendo: \(e.titulo)")
+        if e.usaLaCuenta && Grabadora.shared.estaGrabando && !Grabadora.shared.grabando(e.clave) { Grabadora.shared.parar() }          // (la web ya ha avisado de que se para)
+        controles.grabando(Grabadora.shared.grabando(e.clave))
         if e.usaLaCuenta { Descargas.shared.esperar(true) }                    // la cuenta suele dar una sola conexión
         controles.poner(e, panel: Self.paneles[e.clave] != nil)
         controles.mostrar()
@@ -140,11 +151,16 @@ final class Reproductor: UIViewController, VLCMediaPlayerDelegate, UIGestureReco
     /// Cierra lo que haya abierto (de verdad: la conexión también) y, cuando TODO lo que se estaba cerrando esté cerrado, sigue.
     /// (Aunque aquí ya no haya nada puesto, puede que lo de antes aún se esté cerrando.)
     private func soltar(_ luego: (() -> Void)? = nil) {
-        let suya = medio == nil && !e.archivo          // la conexión la tiene VLC (lo que no pasa por el intermediario)
-        if let paso = medio { medio = nil; paso.esLista = nil; paso.cerrar(Self.esperarA("la conexión", 5)) }        // (primero la conexión: así VLC no se queda esperando a que lleguen datos)
-        if let viejo = vlc { let tela = lienzo; vlc = nil; lienzo = nil; viejo.delegate = nil; Self.parar(viejo, tela, suya ? 5 : 1.5) }
+        let suya = medio == nil && directo == nil && !e.archivo          // la conexión la tiene VLC (lo que no pasa por aquí)
+        moviendo?.cancel(); haciaAtras = nil
+        if let x = av { av = nil; x.cerrar() }
+        if let d = directo { directo = nil; d.esLista = nil; d.alCortarse = nil; if !Grabadora.shared.seQueda(d) { d.cerrar(Self.esperarA("la conexión", 5)) } }
+        if let paso = medio { medio = nil; paso.cerrar(Self.esperarA("la conexión", 5)) }        // (primero la conexión: así VLC no se queda esperando a que lleguen datos)
+        quitarVLC(suya ? 5 : 1.5)
         if let luego { Self.cerrando.notify(queue: .main, execute: luego) }
     }
+
+    private func quitarVLC(_ tope: TimeInterval) { if let viejo = vlc { let tela = lienzo; vlc = nil; lienzo = nil; viejo.delegate = nil; Self.parar(viejo, tela, tope) } }
 
     /// Una cosa más que esperar antes de abrir otro vídeo. Devuelve a qué llamar cuando acabe (si en «tope» segundos no ha acabado, se sigue sin ella)
     private static func esperarA(_ que: String, _ tope: TimeInterval) -> () -> Void {
@@ -154,6 +170,9 @@ final class Reproductor: UIViewController, VLCMediaPlayerDelegate, UIGestureReco
         DispatchQueue.main.asyncAfter(deadline: .now() + tope) { if !hecho { Registro.apuntar("Tarda en cerrarse: \(que)"); fin() } }
         return { DispatchQueue.main.async(execute: fin) }
     }
+
+    /// Cuando no quede nada cerrándose (ni vídeo ni conexión).
+    static func alSoltarse(_ f: @escaping () -> Void) { cerrando.notify(queue: .main, execute: f) }
 
     /// En VLC, `stop()` vuelve al momento (y avisa de que ha parado), pero el vídeo y su conexión se siguen cerrando en otro hilo.
     /// Solo es seguro que ha acabado cuando el reproductor se libera, que espera a ese hilo. Y tiene que liberarse aquí, fuera del hilo principal:
@@ -183,28 +202,104 @@ final class Reproductor: UIViewController, VLCMediaPlayerDelegate, UIGestureReco
     /// Pide lo que toca (con la posición de inicio, si es una peli o un capítulo).
     private func cargar() {
         espera?.cancel()
-        pedido += 1; acabado = false; pedidoDesde = Date(); avanzo = Date(); e.visto = nil; e.pausaDesde = nil; salto = nil
+        pedido += 1; acabado = false; pedidoDesde = Date(); avanzo = Date(); e.visto = nil; e.pausaDesde = nil; salto = nil; e.atras = 0; e.ventana = 0
         let mio = pedido, dir = e.urls[min(e.intento, e.urls.count - 1)]
         if !e.reconectando && e.seguidos == 0 { controles.esperando(e.directo ? "Conectando…" : "Abriendo…") }
         soltar { [weak self] in
             guard let self, self.pedido == mio, !self.saliendo, !self.enSegundoPlano else { return }
-            guard let u = dir.lowercased().hasPrefix("http") ? Red.url(dir) : URL(fileURLWithPath: dir) else { return self.seCorto("dirección rara") }
-            // Lo que gasta la cuenta, por el intermediario: una sola conexión pase lo que pase. (Lo que va a trozos, HLS, y los canales gratuitos, directamente)
-            if u.isFileURL || ["m3u8", "mpd"].contains(u.pathExtension.lowercased()) || self.e.directo && (!self.e.usaLaCuenta || self.aPelo) { return self.ponerEnVLC(u) }
-            let x = Intermediario(u, directo: self.e.directo)
+            guard let u = dir.lowercased().hasPrefix("http") ? Red.url(dir) : (Carpeta.archivo(dir) ?? URL(fileURLWithPath: dir)) else { return self.seCorto("dirección rara") }
+            let trozos = u.pathExtension.lowercased() == "m3u8"
+            if trozos && self.e.directo && !self.e.usaLaCuenta && !self.sinAV.contains(dir) { return self.ponerEnAV(u, dir) }
+            if u.isFileURL || trozos || u.pathExtension.lowercased() == "mpd" { return self.ponerEnVLC(u) }
+            if self.e.directo { return self.aPelo ? self.ponerEnVLC(u) : self.ponerDirecto(u, mio) }
+            // Una película, por el intermediario: una sola conexión pase lo que pase
+            let x = Intermediario(u)
             self.medio = x
-            x.esLista = { [weak self] in
-                guard let self, self.pedido == mio, self.medio === x else { return }
-                self.soltar { [weak self] in if let self, self.pedido == mio, !self.saliendo, !self.enSegundoPlano { self.pedidoDesde = Date(); self.acabado = false; self.ponerEnVLC(u) } }
-                self.acabado = true
-            }
             x.empezar { [weak self] local in if let self, self.pedido == mio, self.medio === x { self.ponerEnVLC(local ?? u) } }
         }
     }
+    /// Un canal: se descarga a un archivo que va rodando y VLC lo lee de ahí. Si ya se está grabando este mismo canal, sirve esa descarga.
+    private func ponerDirecto(_ u: URL, _ mio: Int) {
+        if let d = Grabadora.shared.directo(u) {
+            escuchar(d)
+            return d.direccion(atras: 2.5) { [weak self] v, t in if let self, self.pedido == mio, self.directo === d, let v { self.abrirEn(v, t) } }
+        }
+        let d = Directo(u, ajustes: e.ajustes)
+        escuchar(d)
+        d.empezar { [weak self, weak d] bien in
+            guard let self, let d, self.pedido == mio, self.directo === d else { return }
+            guard bien else { self.aPelo = true; self.directo = nil; d.cerrar(); return self.ponerEnVLC(u) }
+            d.direccion(byte: 0) { v, t in if self.pedido == mio, self.directo === d, let v { self.abrirEn(v, t) } }
+        }
+    }
+    private func escuchar(_ d: Directo) {
+        directo = d
+        d.esLista = { [weak self, weak d] in                                      // era HLS sin decirlo: la pide VLC
+            guard let self, let d, self.directo === d else { return }
+            let mio = self.pedido, u = d.real
+            self.acabado = true
+            self.soltar { [weak self] in if let self, self.pedido == mio, !self.saliendo, !self.enSegundoPlano { self.pedidoDesde = Date(); self.acabado = false; self.ponerEnVLC(u) } }
+        }
+        d.alCortarse = { [weak self, weak d] in if let self, let d, self.directo === d { self.seCortoLaDescarga(d) } }
+    }
+    private func abrirEn(_ v: URL, _ t: TimeInterval) {
+        abiertoEn = Int(v.deletingPathExtension().lastPathComponent) ?? 0; abiertoHora = t
+        ponerEnVLC(v)
+    }
+    /// El servidor ha cortado el canal. Si se estaba viendo, se vuelve a pedir sin tocar VLC, que aún tiene de donde leer.
+    private func seCortoLaDescarga(_ d: Directo) {
+        guard !saliendo, !enSegundoPlano else { return }
+        if e.visto == nil && e.cortes == 0 { acabado = true; return seCorto("no abre") }
+        if d.duro > 30 { e.seguidos = 0 }
+        guard e.seguidos < Self.ESPERAS.count else { acabado = true; return seCorto("cortado") }
+        let t = Self.ESPERAS[e.seguidos]
+        e.seguidos += 1; e.cortes += 1
+        Registro.apuntar("El servidor cortó «\(e.titulo)»: se vuelve a pedir")
+        DispatchQueue.main.asyncAfter(deadline: .now() + t) { [weak self, weak d] in if let self, let d, self.directo === d { d.otraVez() } }
+    }
+    /// VLC ha llegado hasta el corte: se abre por lo que ha venido detrás (o se espera a que venga).
+    private func seguirTrasElCorte(_ d: Directo) {
+        let mio = pedido
+        controles.esperando("Reconectando…")
+        quitarVLC(1.5)
+        d.siguienteCorte(abiertoEn) { [weak self, weak d] b in
+            guard let self, let d, self.pedido == mio, self.directo === d, !self.saliendo else { return }
+            d.direccion(byte: b) { v, t in
+                guard self.pedido == mio, self.directo === d, !self.saliendo, let v else { return }
+                self.acabado = false; self.e.reconectando = true; self.e.visto = nil
+                self.abrirEn(v, t)
+            }
+        }
+    }
+
+    /// La emisión gratuita de una cadena, con el reproductor de iOS. Si no puede, la misma dirección con VLC.
+    private func ponerEnAV(_ u: URL, _ dir: String) {
+        let mio = pedido, m = MotorAV(u)
+        av = m
+        m.lienzo.frame = view.bounds; m.lienzo.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        view.insertSubview(m.lienzo, at: 0)
+        pedidoDesde = Date(); avanzo = Date()
+        m.alVerse = { [weak self] in if let self, self.pedido == mio { self.empiezaAVerse(nil) } }
+        m.alTiempo = { [weak self, weak m] in
+            guard let self, let m, self.pedido == mio else { return }
+            if abs(m.tiempo - self.e.pos) > 0.05 { self.avanzo = Date(); self.e.pos = m.tiempo }
+            self.e.atras = m.atras; self.e.ventana = m.maximo
+            self.controles.tiempo(self.e)
+        }
+        m.alFallar = { [weak self] razon in
+            guard let self, self.pedido == mio else { return }
+            if self.e.visto == nil {
+                Registro.apuntar("«\(self.e.titulo)»: iOS no puede con esta emisión (\(razon)); se prueba con VLC")
+                self.sinAV.insert(dir); return self.cargar()
+            }
+            self.seCorto(razon)
+        }
+    }
+
     private func ponerEnVLC(_ u: URL) {
         let m = VLCMedia(url: u), a = self.e.ajustes
         m.addOption(":http-user-agent=\(Red.AGENTE)")
-        m.addOption(":http-reconnect")
+        if u.host != "127.0.0.1" { m.addOption(":http-reconnect") }
         m.addOption(":network-caching=\(self.e.directo ? 1500 : 2500)")
         m.addOption(":no-sub-autodetect-file")
         if let i = a["audio"] as? String, i != "orig" { m.addOption(":audio-language=\(Self.idiomas(i))") } else if a["audio"] == nil { m.addOption(":audio-language=\(Self.idiomas("es"))") }
@@ -234,6 +329,7 @@ final class Reproductor: UIViewController, VLCMediaPlayerDelegate, UIGestureReco
             if acabado { return }
             acabado = true
             ponerAlDia(p)
+            if let d = directo, e.visto != nil || e.cortes > 0 { return seguirTrasElCorte(d) }
             alAcabarse(p.state == .error)
         default: controles.reproduciendo(p.isPlaying || p.state == .buffering && e.pausaDesde == nil)
         }
@@ -254,17 +350,20 @@ final class Reproductor: UIViewController, VLCMediaPlayerDelegate, UIGestureReco
             else { return }
         }
         if t > 0 { if abs(t - e.pos) > 0.05 { avanzo = Date() }; e.pos = t }
+        if directo != nil && haciaAtras == nil { e.atras = max(0, Date().timeIntervalSince1970 - abiertoHora - t) }
         controles.tiempo(e)
     }
 
     /// Ya hay imagen.
-    private func empiezaAVerse(_ p: VLCMediaPlayer) {
+    private func empiezaAVerse(_ p: VLCMediaPlayer?) {
         e.visto = Date(); e.bien.insert(e.clave); e.fallos.remove(e.clave); e.va = e.intento; e.fallo.olvidar(seVe: true); e.inicio = 0
-        Registro.apuntar("Se ve: \(e.titulo) (dirección \(e.intento + 1) de \(e.urls.count))")
+        Registro.apuntar("Se ve: \(e.titulo) (dirección \(e.intento + 1) de \(e.urls.count)\(av != nil ? ", con el reproductor de iOS" : aPelo ? ", sin pasar por la app" : ""))")
         controles.esperando(nil)
         controles.reproduciendo(true)
         if !e.reconectando { controles.mostrar(); if e.directo && e.gratis && !e.libre { controles.aviso("Emisión gratuita: no gasta tu cuenta") } }
         e.reconectando = false
+        haciaAtras = nil
+        guard let p else { return ajustarImagen() }
         for s in e.subtitulos { if let t = s["u"] as? String, let u = Red.url(t) { p.addPlaybackSlave(u, type: .subtitle, enforce: false) } }
         if ["no", ""].contains(e.ajustes["subs"] as? String ?? "no") { p.currentVideoSubTitleIndex = -1 }
         ajustarImagen()
@@ -275,12 +374,17 @@ final class Reproductor: UIViewController, VLCMediaPlayerDelegate, UIGestureReco
 
     /// Cada segundo: ¿sigue llegando vídeo? VLC se queda esperando para siempre a un servidor que no contesta.
     private func vigilar() {
-        guard let p = vlc, !saliendo, !acabado, !enSegundoPlano else { return }
+        guard vlc != nil || av != nil, !saliendo, !acabado, !enSegundoPlano else { return }
+        if let m = av { e.atras = m.atras; e.ventana = m.maximo }
+        if let d = directo {
+            d.atrasMaximo { [weak self] v in if let self, self.directo === d { self.e.ventana = v } }
+            if e.pausaDesde != nil { e.atras = min(max(e.atras, Date().timeIntervalSince1970 - abiertoHora - e.pos), max(e.ventana, 1)) }
+        }
         if e.visto == nil {
-            if p.hasVideoOut && p.isPlaying { empiezaAVerse(p) }
-            else if Date().timeIntervalSince(pedidoDesde) > (e.directo ? 15 : 20) { acabado = true; seCorto("no contesta") }
+            if let p = vlc, p.hasVideoOut && p.isPlaying { empiezaAVerse(p) }
+            else if Date().timeIntervalSince(pedidoDesde) > (directo != nil && e.cortes > 0 ? 45 : e.directo ? 15 : 20) { acabado = true; seCorto("no contesta") }
         } else if e.pausaDesde == nil {
-            if Date().timeIntervalSince(avanzo) > (e.directo ? 12 : 25) { acabado = true; seCorto("no llega nada") }
+            if Date().timeIntervalSince(avanzo) > (directo != nil ? 40 : e.directo ? 14 : 25) { acabado = true; seCorto("no llega nada") }
             else if Date().timeIntervalSince(avanzo) > 2 { controles.esperando("") } else { controles.esperando(nil) }
         }
         controles.tiempo(e)
@@ -384,6 +488,10 @@ final class Reproductor: UIViewController, VLCMediaPlayerDelegate, UIGestureReco
     func irACanal(_ i: Int) {
         guard e.directo, e.canales.count > 1 else { return }
         let n = e.canales.count, i = ((i % n) + n) % n, c = e.canales[i]
+        if Grabadora.shared.estaGrabando && !c.gratis && !Grabadora.shared.grabando(c.clave) {          // la cuenta solo da una conexión
+            guard Date().timeIntervalSince(avisado) < 5 else { avisado = Date(); return controles.aviso("Se está grabando. Si cambias de canal, la grabación se para: hazlo otra vez para cambiar") }
+            Grabadora.shared.parar()
+        }
         e.actual = i; e.clave = c.clave; e.titulo = c.nombre; e.urls = c.urls; e.intento = 0; e.gratis = c.gratis; e.libre = c.libre
         if e.visto == nil { aPelo = false }
         e.cortes = 0; e.seguidos = 0; e.visto = nil; e.reconectando = false; e.pos = 0
@@ -402,7 +510,8 @@ final class Reproductor: UIViewController, VLCMediaPlayerDelegate, UIGestureReco
     }
     func canal(_ n: Int) { irACanal(e.actual + n) }
 
-    static func panelPartido(_ clave: String, _ html: String) {
+    static func panelPartido(_ clave: String, _ html: String, _ partido: Double = 0) {
+        partidos[clave] = html.isEmpty || partido <= 0 ? nil : partido
         if html.isEmpty { paneles[clave] = nil } else { if paneles.count > 60 { paneles.removeAll() }; paneles[clave] = html }
         if let r = actual, r.e.clave == clave, r.isViewLoaded { r.controles.partido(html) }
     }
@@ -412,14 +521,64 @@ final class Reproductor: UIViewController, VLCMediaPlayerDelegate, UIGestureReco
     // MARK: Lo que hacen los botones
 
     func pausa() {
+        if let m = av {
+            if e.pausaDesde == nil { m.av.pause(); e.pausaDesde = Date() } else { m.av.play(); e.pausaDesde = nil; avanzo = Date() }
+            controles.reproduciendo(e.pausaDesde == nil); return controles.tiempo(e)
+        }
         guard let p = vlc else { return }
         if e.pausaDesde == nil && p.isPlaying { p.pause(); e.pausaDesde = Date(); controles.reproduciendo(false) }
-        else if e.directo, let d = e.pausaDesde, Date().timeIntervalSince(d) > 20 { alDirecto() }        // tras una pausa larga el canal ya va por otro sitio
+        else if e.directo && e.ventana <= 0, let d = e.pausaDesde, Date().timeIntervalSince(d) > 20 { alDirecto() }        // sin nada guardado, tras una pausa larga el canal ya va por otro sitio
         else { p.play(); e.pausaDesde = nil; avanzo = Date(); controles.reproduciendo(true) }
         controles.tiempo(e)
     }
-    func alDirecto() { e.seguidos = 0; e.reconectando = false; controles.esperando("Conectando…"); cargar() }
-    func saltar(_ s: Double) { irA(e.pos + s) }
+    func alDirecto() {
+        if e.visto != nil && (av != nil || directo != nil && e.ventana > 0) { return irAtras(0) }
+        e.seguidos = 0; e.reconectando = false; controles.esperando("Conectando…"); cargar()
+    }
+    func saltar(_ s: Double) { if e.directo { if e.ventana > 0 { irAtras((haciaAtras ?? e.atras) - s) } } else { irA(e.pos + s) } }
+    /// En un canal: a «s» segundos por detrás del directo (0: al directo). Sin tocar la conexión con el proveedor.
+    func irAtras(_ s: Double) {
+        guard e.directo, e.ventana > 0 || s <= 0 else { return }
+        let s = s < 5 ? 0 : min(s, max(0, e.ventana - 2)), mio = pedido
+        e.atras = s; e.pausaDesde = nil; avanzo = Date()
+        controles.reproduciendo(true)
+        if let m = av { m.irAtras(s); return controles.tiempo(e) }
+        guard let d = directo else { return }
+        haciaAtras = s
+        controles.esperando(""); controles.tiempo(e)
+        moviendo?.cancel()
+        let w = DispatchWorkItem { [weak self] in                                  // (varios toques seguidos son un solo salto)
+            guard let self, self.directo === d, self.pedido == mio, !self.saliendo else { return }
+            self.pedido += 1
+            let este = self.pedido
+            self.acabado = true
+            self.quitarVLC(1.5)
+            Self.cerrando.notify(queue: .main) {
+                guard self.directo === d, self.pedido == este, !self.saliendo, !self.enSegundoPlano else { return }
+                d.direccion(atras: max(2.5, s)) { v, t in
+                    guard self.directo === d, self.pedido == este, let v else { return }
+                    self.acabado = false; self.e.visto = nil; self.e.reconectando = true
+                    self.abrirEn(v, t)
+                }
+            }
+        }
+        moviendo = w
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35, execute: w)
+    }
+    /// ● Grabar lo que se está viendo (hasta que acabe el programa o se pare).
+    var sePuedeGrabar: Bool { e.directo && directo != nil && e.visto != nil }
+    func grabar() {
+        if Grabadora.shared.grabando(e.clave) { Grabadora.shared.parar(); return controles.aviso("Grabación guardada en Descargas y grabaciones") }
+        guard sePuedeGrabar, let c = e.canal else { return controles.aviso("Este canal no se puede grabar") }
+        if Grabadora.shared.estaGrabando { return controles.aviso("Ya se está grabando otra cosa") }
+        let ahora = Date().timeIntervalSince1970, conGuia = c.fin > ahora + 60 && c.fin - ahora < 4 * 3600
+        let error = Grabadora.shared.programar(["id": "g\(Int(ahora))", "titulo": conGuia && !c.programa.isEmpty ? c.programa : c.nombre, "canal": c.nombre, "clave": c.clave, "urls": e.urls.map(Cuenta.proteger),
+            "ini": conGuia ? max(c.ini, ahora - 3 * 3600) : ahora, "fin": conGuia ? c.fin : ahora + 2 * 3600])
+        controles.aviso(error.isEmpty ? (conGuia ? "Grabando hasta que acabe el programa" : "Grabando (dos horas como mucho)") : error)
+        cambiaLaGrabacion()
+    }
+    func cambiaLaGrabacion() { if isViewLoaded { controles.grabando(Grabadora.shared.grabando(e.clave)) } }
+
     func irA(_ s: Double) {
         guard !e.directo else { return }
         guard vlc != nil, e.dur > 0 else { porSaltar = s; return }             // se está abriendo: en cuanto se sepa lo que dura
@@ -435,12 +594,13 @@ final class Reproductor: UIViewController, VLCMediaPlayerDelegate, UIGestureReco
 
     /// Las pistas de audio o de subtítulos: [(número, nombre)] y la que está puesta.
     func pistas(audio: Bool) -> ([(Int32, String)], Int32) {
+        if let m = av { return m.pistas(audio: audio) }
         guard let p = vlc else { return ([], -1) }
         let n = (audio ? p.audioTrackIndexes : p.videoSubTitlesIndexes) as? [NSNumber] ?? [], t = (audio ? p.audioTrackNames : p.videoSubTitlesNames) as? [String] ?? []
         let l = zip(n, t).map { ($0.int32Value, Self.enEspanol($1)) }.filter { $0.0 >= 0 }
         return (l, audio ? p.currentAudioTrackIndex : p.currentVideoSubTitleIndex)
     }
-    func ponerPista(audio: Bool, _ i: Int32) { if audio { vlc?.currentAudioTrackIndex = i } else { vlc?.currentVideoSubTitleIndex = i } }
+    func ponerPista(audio: Bool, _ i: Int32) { if let m = av { m.ponerPista(audio: audio, i) } else if audio { vlc?.currentAudioTrackIndex = i } else { vlc?.currentVideoSubTitleIndex = i } }
     /// "Track 1 - [Spanish]" → "Español"
     private static func enEspanol(_ t: String) -> String {
         var r = t.replacingOccurrences(of: "Track", with: "Pista").replacingOccurrences(of: "Closed captions", with: "Subtítulos")
@@ -457,6 +617,7 @@ final class Reproductor: UIViewController, VLCMediaPlayerDelegate, UIGestureReco
     var llena: Bool { get { llenar } set { llenar = newValue; ajustarImagen() } }
     /// Normal: la imagen entera, con franjas si hace falta. Llena: se recorta lo que sobra.
     private func ajustarImagen() {
+        av?.lienzo.capa.videoGravity = llenar ? .resizeAspectFill : .resizeAspect
         guard let p = vlc else { return }
         let b = view.bounds.size
         if llenar, b.height > 0 { "\(Int(b.width)):\(Int(b.height))".withCString { p.videoCropGeometry = UnsafeMutablePointer(mutating: $0) } } else { p.videoCropGeometry = nil }
@@ -483,7 +644,7 @@ final class Reproductor: UIViewController, VLCMediaPlayerDelegate, UIGestureReco
 
     @objc private func unToque() { controles.tocar() }
     @objc private func dosToques(_ g: UITapGestureRecognizer) {
-        guard !controles.bloqueado, !e.directo else { return controles.tocar() }
+        guard !controles.bloqueado, !e.directo || e.ventana > 0 else { return controles.tocar() }
         let x = g.location(in: view).x / max(1, view.bounds.width)
         if x < 0.4 { saltar(-10); controles.destello(-10) } else if x > 0.6 { saltar(10); controles.destello(10) } else { pausa(); controles.mostrar() }
     }
@@ -501,9 +662,13 @@ final class Reproductor: UIViewController, VLCMediaPlayerDelegate, UIGestureReco
 
     // MARK: Segundo plano, llamadas, auriculares
 
+    private var enMarcha: Bool { av?.reproduciendo ?? vlc?.isPlaying ?? false }
+
     /// Se sale de la app con el vídeo puesto: se suelta la conexión (la cuenta queda libre) y al volver se sigue.
     func aSegundoPlano() {
         guard !saliendo, !enSegundoPlano else { return }
+        if let m = av { return m.aSegundoPlano { [weak self] in if self?.e.pausaDesde == nil { self?.pausa() } } }       // una emisión gratuita: en su ventanita, sin gastar la cuenta
+        let grabando = Grabadora.shared.grabando(e.clave)
         enSegundoPlano = true
         var tarea = UIBackgroundTaskIdentifier.invalid
         let fin = { if tarea != .invalid { UIApplication.shared.endBackgroundTask(tarea); tarea = .invalid } }
@@ -511,29 +676,31 @@ final class Reproductor: UIViewController, VLCMediaPlayerDelegate, UIGestureReco
         guardarSitio()
         espera?.cancel(); pedido += 1
         if e.visto != nil && !e.directo { e.inicio = e.pos }
-        Web.llamar("alSoltarConexion", true)
-        soltar { DispatchQueue.main.asyncAfter(deadline: .now() + 2, execute: fin) }
+        if !grabando { Web.llamar("alSoltarConexion", true) }
+        soltar { Despierto.shared.alSalir(); DispatchQueue.main.asyncAfter(deadline: .now() + 2, execute: fin) }
     }
     func aPrimerPlano() {
         guard enSegundoPlano else { return }
         enSegundoPlano = false
         Web.llamar("alSoltarConexion", false)
+        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
         try? AVAudioSession.sharedInstance().setActive(true)
         e.seguidos = 0; e.reconectando = false
         controles.esperando(e.directo ? "Conectando…" : "Abriendo…")
         cargar()
+        cambiaLaGrabacion()
     }
     @objc private func interrupcion(_ n: Notification) {
         guard let t = n.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt else { return }
         DispatchQueue.main.async {
-            if t == AVAudioSession.InterruptionType.began.rawValue { if self.e.pausaDesde == nil && self.vlc?.isPlaying == true { self.pausa() } }
+            if t == AVAudioSession.InterruptionType.began.rawValue { if self.e.pausaDesde == nil && self.enMarcha { self.pausa() } }
             else { try? AVAudioSession.sharedInstance().setActive(true); self.controles.mostrar() }
         }
     }
     /// Se quitan los auriculares: pausa, como hacen todas las apps de vídeo.
     @objc private func cambiaElSonido(_ n: Notification) {
         guard n.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt == AVAudioSession.RouteChangeReason.oldDeviceUnavailable.rawValue else { return }
-        DispatchQueue.main.async { if self.e.pausaDesde == nil && self.vlc?.isPlaying == true { self.pausa(); self.controles.mostrar() } }
+        DispatchQueue.main.async { if self.e.pausaDesde == nil && self.enMarcha { self.pausa(); self.controles.mostrar() } }
     }
 
     // MARK: Cerrar
@@ -558,6 +725,7 @@ final class Reproductor: UIViewController, VLCMediaPlayerDelegate, UIGestureReco
     private func cerrarPantalla() {
         guard Reproductor.actual === self else { return }
         Reproductor.actual = nil
+        if e.usaLaCuenta { Vigia.shared.heCerrado() }
         UIApplication.shared.isIdleTimerDisabled = false
         Descargas.shared.esperar(false)
         let web = PantallaWeb.shared, escena = view.window?.windowScene
@@ -565,7 +733,7 @@ final class Reproductor: UIViewController, VLCMediaPlayerDelegate, UIGestureReco
             // De vuelta en la web, como estaba el móvil antes de abrir el vídeo
             if !self.tumbado && UIDevice.current.userInterfaceIdiom == .phone { escena?.requestGeometryUpdate(.iOS(interfaceOrientations: .portrait)) }
             web.setNeedsUpdateOfSupportedInterfaceOrientations()
-            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+            if Despierto.shared.si { Despierto.shared.alSalir() } else { try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation) }
             Web.llamar("alVolverALaApp")
             #if DEBUG
             Prueba.cerrado()

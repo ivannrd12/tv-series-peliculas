@@ -8,10 +8,12 @@
      Reproductor   vídeo con el motor de VLC, y Controles (lo que se ve encima)
      Cuenta        usuario y contraseña del proveedor, en el llavero
      Red           lista M3U, peticiones sin los límites del navegador
-     Descargas, Avisos, Teles…
+     Directo       un canal, en un archivo que va rodando (pausar, retroceder, grabar)
+     MotorAV       el reproductor de iOS, para las emisiones gratuitas de las cadenas
+     Grabadora, Descargas, Carpeta, Avisos, Vigia (goles y cuenta), Teles…
 
-   Lo que iOS no deja hacer con la app cerrada (grabar, avisar de goles, vigilar la cuenta)
-   no está: la web lo nota porque la función no existe y no lo ofrece.
+   Lo que iOS no deja hacer (con la app cerrada del todo no se puede grabar ni avisar de un gol)
+   se explica en cada archivo. Lo que no hay, la web lo nota porque la función no existe y no lo ofrece.
    ============================================================================= */
 import UIKit
 import AVFoundation
@@ -23,6 +25,10 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         Registro.apuntar("Telón \(Puente.version) en iOS \(UIDevice.current.systemVersion)")
         UNUserNotificationCenter.current().delegate = Avisos.shared
         Descargas.shared.empezar()
+        Directo.limpiar()
+        Vigia.registrar()
+        Grabadora.shared.empezar()
+        Vigia.shared.empezar()
         return true
     }
     func application(_ app: UIApplication, configurationForConnecting s: UISceneSession, options: UIScene.ConnectionOptions) -> UISceneConfiguration {
@@ -48,8 +54,8 @@ final class Escena: UIResponder, UIWindowSceneDelegate {
         Prueba.empezar()
         #endif
     }
-    func sceneDidEnterBackground(_ scene: UIScene) { Reproductor.actual?.aSegundoPlano() }
-    func sceneWillEnterForeground(_ scene: UIScene) { Reproductor.actual?.aPrimerPlano() }
+    func sceneDidEnterBackground(_ scene: UIScene) { Reproductor.actual?.aSegundoPlano(); Vigia.shared.alSalir() }
+    func sceneWillEnterForeground(_ scene: UIScene) { Vigia.shared.alVolver(); Reproductor.actual?.aPrimerPlano(); Grabadora.shared.mirarSiToca() }
     func sceneDidBecomeActive(_ scene: UIScene) { if Reproductor.actual == nil { Web.llamar("alVolverALaApp") } }
 }
 

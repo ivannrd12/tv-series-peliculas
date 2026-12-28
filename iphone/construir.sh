@@ -5,6 +5,8 @@
 # La versión: TVSP_VERSION=3.25
 set -e
 cd "$(dirname "$0")"
+# Si junto a NSAllowsArbitraryLoads hay otra clave, iOS no le hace caso y prohíbe todo el http de fuera (así fallaron todas las películas en la 3.25)
+if [ "$(grep -c 'NSAppTransportSecurity: { NSAllowsArbitraryLoads: true }$' project.yml)" != 1 ]; then echo "NSAppTransportSecurity: solo puede llevar NSAllowsArbitraryLoads" >&2; exit 1; fi
 ../herramientas/preparar-web.sh
 ./librerias.sh
 xcodegen generate --quiet

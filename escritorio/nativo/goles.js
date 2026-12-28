@@ -216,5 +216,12 @@ function programar(espera) {
 
 const empezar = () => programar(5000);
 const activo = () => !!cfg.activo;
+/** Segundos hasta el próximo partido que interesa hoy (0: ya se juega; -1: no queda ninguno). Para el iPhone. */
+function falta() {
+  const ahora = Date.now() / 1000, f = dia.partidos.filter(p => ahora <= p.ini + duracion(p) && !(dia.marcadores?.[p.id]?.[3])).map(p => Math.max(0, p.ini - 300 - ahora));
+  return dia.dia === hoy() && f.length ? Math.min(...f) : -1;
+}
+/** Mirar ahora mismo, sin esperar a que toque (iPhone: cuando iOS deja un momento). */
+const ahora = () => vuelta().catch(() => null);
 
-module.exports = { configurar, avisosGol, empezar, activo, _prueba: { enVivo, cambioFavoritos, zona, puedeMover, partido, tabla } };
+module.exports = { configurar, avisosGol, empezar, activo, falta, ahora, _prueba: { enVivo, cambioFavoritos, zona, puedeMover, partido, tabla } };

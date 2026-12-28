@@ -1,7 +1,7 @@
 /* =============================================================================
    Puente.swift — window.Nativo en el iPhone: cada función de la web, a su sitio.
    La lista de funciones es la misma que en Android (web/js/puente.js la explica). Las que
-   iOS no permite (grabar, avisos de gol, vigilar la cuenta…) no están, y la web no las ofrece.
+   iOS no permite (teles sin Telón, instalar la app nueva…) no están, y la web no las ofrece.
    ============================================================================= */
 import UIKit
 
@@ -15,7 +15,8 @@ final class Puente {
         "reproducir", "panelPartido", "avisoPartido", "bajarLista", "borrarListaLeida", "pedirWeb", "pedirWebCon", "mirarInicio", "listaPendiente", "pendiente",
         "guardarCuenta", "guardarCuentaDe", "hayCuenta", "completar", "espacioLibre",
         "descargar", "descargas", "descargada", "borrarDescarga", "pausarDescarga",
-        "programarAvisos", "buscarTeles", "compartirTexto"]
+        "programarGrabacion", "grabaciones", "borrarGrabacion", "pararGrabacion", "elegirCarpeta", "videosDeCarpeta",
+        "programarAvisos", "avisosGol", "vigilarCuenta", "historialCuenta", "borrarHistorialCuenta", "buscarTeles", "abrirAjustesDelMovil", "compartirTexto"]
 
     static let javascript = """
     (() => {
@@ -45,7 +46,7 @@ final class Puente {
             v.present(s, animated: true)
         // Vídeo
         case "reproducir": Reproductor.abrir(Json.objeto(Cuenta.completar(t(0))))
-        case "panelPartido": Reproductor.panelPartido(t(0), t(1))
+        case "panelPartido": Reproductor.panelPartido(t(0), t(1), Double(t(2)) ?? 0)
         case "avisoPartido": Reproductor.actual?.avisoPartido(t(0))
         // Lista y red
         case "bajarLista": Red.bajarLista(t(0))
@@ -68,7 +69,19 @@ final class Puente {
         case "descargada": return Descargas.shared.descargada(t(0))
         case "borrarDescarga": Descargas.shared.borrar(t(0))
         case "pausarDescarga": Descargas.shared.pausar(t(0), (a.last as? NSNumber)?.boolValue ?? true)
+        // Grabaciones y «Tus vídeos»
+        case "programarGrabacion": return Grabadora.shared.programar(Json.objeto(t(0)))
+        case "grabaciones": return Grabadora.shared.paraLaWeb
+        case "borrarGrabacion": Grabadora.shared.borrar(t(0))
+        case "pararGrabacion": Grabadora.shared.parar()
+        case "elegirCarpeta": Carpeta.elegir()
+        case "videosDeCarpeta": Carpeta.videos(t(0))
         // Avisos y teles
+        case "avisosGol": Vigia.shared.avisosGol(t(0))
+        case "vigilarCuenta": Vigia.shared.vigilarCuenta(t(0))
+        case "historialCuenta": return Vigia.shared.historial
+        case "borrarHistorialCuenta": Vigia.shared.borrarHistorial()
+        case "abrirAjustesDelMovil": if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) }
         case "programarAvisos": Avisos.shared.programar(Json.lista(t(0)))
         case "buscarTeles": Teles.buscar()
         default: Registro.apuntar("La web ha pedido algo que aquí no hay: \(f)")

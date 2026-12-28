@@ -38,6 +38,17 @@ final class Avisos: NSObject, UNUserNotificationCenterDelegate {
             }
         }
     }
+    /// Un gol, un resultado… (los pone Vigia.swift), con el escudo. Sale también con la app abierta: la web no lo dice.
+    func deEquipo(_ titulo: String, _ texto: String, _ logos: [String]) {
+        let c = UNMutableNotificationContent(); c.title = titulo; c.body = texto; c.sound = .default; c.userInfo = ["equipo": true]; c.threadIdentifier = "equipos"
+        let poner = { self.centro.add(UNNotificationRequest(identifier: UUID().uuidString, content: c, trigger: nil)) }
+        guard let l = logos.first, let q = Red.peticion(l.replacingOccurrences(of: "http://", with: "https://"), espera: 5) else { return poner() }
+        Red.sesion.downloadTask(with: q) { f, _, _ in
+            let copia = FileManager.default.temporaryDirectory.appendingPathComponent("escudo-\(UUID().uuidString).png")
+            if let f, (try? FileManager.default.moveItem(at: f, to: copia)) != nil, let a = try? UNNotificationAttachment(identifier: "escudo", url: copia) { c.attachments = [a] }
+            DispatchQueue.main.async(execute: poner)
+        }.resume()
+    }
     /// Un aviso suelto, ahora (una descarga que termina). Con la app a la vista no hace falta.
     func decir(_ titulo: String, _ texto: String) {
         DispatchQueue.main.async {
@@ -49,11 +60,13 @@ final class Avisos: NSObject, UNUserNotificationCenterDelegate {
 
     func userNotificationCenter(_ c: UNUserNotificationCenter, willPresent n: UNNotification, withCompletionHandler ok: @escaping (UNNotificationPresentationOptions) -> Void) {
         // Con la app abierta lo dice la web (pantallas/avisos.js); si se está viendo un vídeo, la notificación
-        ok(Reproductor.actual == nil ? [] : [.banner])
+        if n.request.content.userInfo["grabar"] != nil { Grabadora.shared.mirarSiToca(); return ok([]) }          // (con la app abierta empieza sola)
+        ok(n.request.content.userInfo["equipo"] != nil ? [.banner, .list, .sound] : Reproductor.actual == nil ? [] : [.banner])
     }
     func userNotificationCenter(_ c: UNUserNotificationCenter, didReceive r: UNNotificationResponse, withCompletionHandler ok: @escaping () -> Void) { pulsado(r); ok() }
 
     func pulsado(_ r: UNNotificationResponse) {
+        if r.notification.request.content.userInfo["grabar"] != nil { return Grabadora.shared.mirarSiToca() }
         let u = r.notification.request.content.userInfo, clave = u["clave"] as? String ?? ""
         var p: [String: Any] = ["clave": clave, "inicio": 0]
         if let x = u["partido"] { p["partido"] = x }

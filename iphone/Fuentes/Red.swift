@@ -7,6 +7,8 @@ import Foundation
 
 enum Red {
     static let AGENTE = "VLC/3.0.20 LibVLC/3.0.20"          // muchos proveedores IPTV solo contestan a reproductores
+    /// Las cadenas (gratis), al revés: algunas no quieren reproductores.
+    static let NAVEGADOR = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1"
     static let sesion: URLSession = {
         let c = URLSessionConfiguration.ephemeral
         c.requestCachePolicy = .reloadIgnoringLocalCacheData

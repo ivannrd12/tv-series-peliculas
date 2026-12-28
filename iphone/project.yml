@@ -7,7 +7,7 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "3.25"
+    MARKETING_VERSION: "3.26"
     CURRENT_PROJECT_VERSION: "1"
     TARGETED_DEVICE_FAMILY: "1,2"
     ENABLE_USER_SCRIPT_SANDBOXING: NO
@@ -20,6 +20,10 @@ targets:
     sources:
       - path: Fuentes
       - path: Recursos
+      - path: ../escritorio/nativo/goles.js      # los avisos de gol y la vigilancia de la cuenta: el mismo código que en el ordenador (Vigia.swift)
+        buildPhase: resources
+      - path: ../escritorio/nativo/vigilancia.js
+        buildPhase: resources
       - path: ../web                         # la misma interfaz que en Android y en el ordenador, tal cual
         type: folder
         buildPhase: resources
@@ -50,11 +54,13 @@ targets:
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         UIUserInterfaceStyle: Dark
-        UIBackgroundModes: [audio]
+        UIBackgroundModes: [audio, fetch]
+        BGTaskSchedulerPermittedIdentifiers: [es.ivan.tvsp.mirar]
         UIFileSharingEnabled: true           # lo descargado se ve en la app Archivos
         LSSupportsOpeningDocumentsInPlace: true
-        # Casi todos los proveedores y las teles de casa van por http
-        NSAppTransportSecurity: { NSAllowsArbitraryLoads: true, NSAllowsLocalNetworking: true }
+        # Casi todos los proveedores y las teles de casa van por http. Solo esta clave: con cualquier otra al lado (NSAllowsLocalNetworking…)
+        # iOS no hace caso de esta y prohíbe todo el http de fuera. En el simulador, con un servidor local, no se nota (iphone/construir.sh lo comprueba).
+        NSAppTransportSecurity: { NSAllowsArbitraryLoads: true }
         NSLocalNetworkUsageDescription: Para encontrar tu tele y tu ordenador con Telón y manejarlos desde el iPhone.
         NSBonjourServices: ["_tvsp._tcp"]
         CFBundleURLTypes: [{ CFBundleURLName: es.ivan.tvsp, CFBundleURLSchemes: [telon] }]
