@@ -193,6 +193,7 @@ enum Prueba {
         let q1 = await deCasa(); mira("y repite que la cuenta sigue en uso", (q1["latidos"] as? [String] ?? []).last?.contains("Antena 3") == true, q1["latidos"] ?? "?")
         // --- En pequeño: el vídeo sigue, sin tocar la conexión, y se puede usar la app
         rep?.minimizar(); mira("el vídeo se queda en pequeño", await hasta(6) { rep?.marco != nil }); await ir("#/s/Películas", 1.5); await foto("45-en-pequeno")
+        mira("y la imagen cabe entera", rep.map { let (b, l) = $0.medidas; return b.width < 260 && !l.isEmpty && l.allSatisfy { $0 == b } } ?? false, rep.map { "\($0.medidas)" } ?? "?")
         let p0 = rep?.e.pos ?? 0, k0 = await conexiones(); await espera(4); let k1 = await conexiones()
         mira("sin cortarse ni volver a pedirlo", (rep?.e.pos ?? 0) > p0 + 2 && rep?.e.cortes == 0 && k0["pedidas"] as? Int == k1["pedidas"] as? Int, [p0, rep?.e.pos ?? -1, k0["pedidas"] ?? "?", k1["pedidas"] ?? "?"] as [Any])
         _ = await js("reproducir(__clave('Peli buena'), 0)"); mira("al abrir otra cosa, se ve a pantalla completa", await hasta(12) { rep?.marco == nil && rep?.presentingViewController != nil && rep?.e.titulo.contains("Peli buena") == true }); mira("y la película se ve", await seVeVideo())

@@ -743,7 +743,16 @@ final class Reproductor: UIViewController, VLCMediaPlayerDelegate, UIGestureReco
         let b = view.bounds.size
         if llenar, b.height > 0 { "\(Int(b.width)):\(Int(b.height))".withCString { p.videoCropGeometry = UnsafeMutablePointer(mutating: $0) } } else { p.videoCropGeometry = nil }
     }
-    override func viewDidLayoutSubviews() { super.viewDidLayoutSubviews(); if llenar { ajustarImagen() } }
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        // La vista de VLC se queda centrada, con el tamaño que tenía al nacer: en el recuadro pequeño solo se veía el centro de la imagen
+        if let t = lienzo { for v in t.subviews where v.frame != t.bounds { v.frame = t.bounds } }
+        if llenar { ajustarImagen() }
+    }
+    #if DEBUG
+    /// (las pruebas) Lo que mide la pantalla del vídeo y lo que mide la imagen de VLC dentro.
+    var medidas: (CGRect, [CGRect]) { (view.bounds, lienzo?.subviews.map(\.frame) ?? []) }
+    #endif
 
     func mandar(a t: [String: Any]) {
         guard let ip = t["ip"] as? String else { return }
