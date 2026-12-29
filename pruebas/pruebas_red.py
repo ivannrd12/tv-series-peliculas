@@ -128,3 +128,18 @@ def dos_reproductores(nav, srv):
     a.js("alSalirDelReproductor(__pelis[0], 5, 6000, false, null); alAjustarSonido(__pelis[0], 0); void reproducirNativo(__pelis[0], 0); 0"); a.esperar(.5)
     R.comprobar("y se quita al volver a cero", a.js("__reproducido.desfase") == 0 and a.js("localStorage.getItem('desfases')") == "{}")
     R.sin_errores(a, "dos reproductores"); a.cerrar()
+
+
+@prueba
+def lo_que_se_ve_en_casa(nav, srv):
+    print("Lo que se ve aquí llega a las cajas de casa en su orden, y si se pierde se repite")
+    a = preparado(nav)
+    a.js("""(() => { window.__l = []; window.__falla = 0; window.__a_la_vez = 0; window.__max = 0; Conexion.cajas = () => ['http://caja:1']; Teles.app = []; Conexion._envios.clear();
+      pedir = async (u, d) => { if (!u.includes('/viendo')) throw new Error('otra cosa'); __max = Math.max(__max, ++__a_la_vez); await new Promise(ok => setTimeout(ok, d.que ? 300 : 10)); __a_la_vez--; if (__falla-- > 0) throw new Error('se pierde'); __l.push(d.que); }; })()""")
+    a.js("Conexion.avisarViendo('La 1'); Conexion.avisarViendo('La 2'); Conexion.avisarViendo('')"); a.esperar(.8)
+    R.comprobar("abrir y cerrar deprisa: lo último que llega es que no se ve nada", a.js("__l.at(-1)") == "" and a.js("__max") == 1, a.js("[JSON.stringify(__l), __max].join()"))
+    a.js("Conexion.avisarViendo('La 1')"); a.esperar(.5); a.js("__falla = 2; Conexion.avisarViendo('')"); a.esperar(3.6)
+    R.comprobar("si se pierden dos avisos, llega el tercero", a.js("__l.at(-1)") == "" and a.js("Conexion._envios.size") == 0, a.js("JSON.stringify(__l)"))
+    a.js("__falla = 9; Conexion.avisarViendo('La 2')"); a.esperar(4.5)
+    R.comprobar("y si la caja está apagada, no insiste para siempre", a.js("__falla") == 6 and a.js("Conexion._envios.size") == 0, a.js("__falla"))
+    a.js("clearInterval(Conexion._latido)"); R.sin_errores(a, "lo que se ve"); a.cerrar()

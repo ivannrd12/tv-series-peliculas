@@ -55,9 +55,21 @@ const Conexion = {
   heAbierto() { const t = Date.now(); this.misAperturas = [...this.misAperturas.filter(x => t - x < this.SOLTAR), t]; },
   /** Cuántas de las que cuenta el proveedor pueden ser de aquí. */
   mias() { return Math.max(1, this.misAperturas.filter(x => Date.now() - x < this.SOLTAR && x > this.ultimoCero - 20_000).length); },
-  mandarViendo(extra = {}) {
-    for (const c of this.puntos())
-      pedir(Teles.dir(c, "/viendo"), { aparato: this.miNombre(), que: this.queAqui, latido: true, ...extra }, 2000).catch(() => {});
+  mandarViendo(extra = {}) { for (const c of this.puntos()) this.mandarA(c, extra); },
+  /** A cada caja, una cosa detrás de otra: dos a la vez podían llegar cambiadas de orden, y un «ya no veo nada» que se perdía dejaba la cuenta
+   *  «en uso» en los demás aparatos tres minutos. Va siempre lo último que pasa aquí, y si no llega se repite un par de veces. */
+  _envios: new Map(),
+  async mandarA(c, extra) {
+    let e = this._envios.get(c);
+    if (e) { e.otra = { ...e.otra, ...extra }; return; }
+    this._envios.set(c, e = { otra: extra });
+    for (let fallos = 0, x = {}; e.otra;) {
+      x = { ...x, ...e.otra }; e.otra = null;
+      const bien = await pedir(Teles.dir(c, "/viendo"), { aparato: this.miNombre(), que: this.queAqui, latido: true, ...x }, 2000).then(() => true, () => false);
+      if (bien) x = {};
+      if (bien || e.otra) fallos = 0; else if (++fallos < 3) { await new Promise(ok => setTimeout(ok, 1500)); e.otra ||= {}; }
+    }
+    this._envios.delete(c);
   },
 
   /** Qué partido se ve en este móvil (0 = ninguno): para que los avisos de gol de casa no lo destripen. */

@@ -181,7 +181,7 @@ try:
         tecla("DPAD_CENTER", s=2.5)
     else:
         # (con el vídeo en marcha, Android no sabe decir qué hay en la pantalla: se toca donde está el botón, abajo a la izquierda)
-        medio = ("shell", "input", "tap", str(ancho // 2), str(alto // 2)); adb(*medio); time.sleep(.7); foto("11-controles"); time.sleep(6)       # (se van solos)
+        medio = ("shell", "input", "tap", str(ancho // 2), str(alto // 2)); adb(*medio); time.sleep(1.8); foto("11-controles"); time.sleep(6)       # (se van solos)
         adb(*medio); time.sleep(1); adb("shell", "input", "tap", str(int(ancho * .24)), str(int(alto * .9))); time.sleep(2.5)
     h = Pagina("/web/panel.html")
     mira("se abre la hoja, con sus datos", h.hasta("document.querySelector('.pn')?.innerText.includes('Lamine Yamal')", 10), h.js("return document.body.innerText.slice(0, 300)")); foto("12-hoja")
@@ -231,7 +231,7 @@ try:
         tecla("BACK", s=1.5)
         if delante(): tecla("BACK", s=1.5)
         mira("al salir no queda nada abierto, tampoco en pequeño", hasta(lambda: conexiones()["vivas"] == 0, 5) and "PINNED" not in adb("shell", "dumpsys activity activities | grep -iE 'windowingMode=pinned|mode=pinned'").upper(), conexiones())
-        mira("y en casa se sabe", hasta(lambda: not viendo(), 6), viendo())
+        mira("y en casa se sabe", hasta(lambda: not viendo(), 12), [viendo(), casa()["latidos"][-6:], w.js("return [Conexion.viendoAqui, Conexion.queAqui, rep.vez].join()")])
     else:
         # --- Otro aparato de casa quiere usar esta tele: se acepta aquí, una vez
         pide = lambda: adb("shell", "printf 'GET /sync?t=0123456789abcdef0123456789abcdef&n=M%%C3%%B3vil HTTP/1.1\\r\\nHost: 10.0.2.15:8738\\r\\nConnection: close\\r\\n\\r\\n' | nc -w 5 10.0.2.15 8738")
@@ -248,9 +248,9 @@ try:
     if not TELE:
         # --- Con la letra del móvil al máximo, los botones de abajo caben
         adb("shell", "settings", "put", "system", "font_scale", "1.3"); time.sleep(4); w = Pagina("/web/index.html"); w.hasta("Catalogo.items?.length > 40 && Perfil.id", 20)
-        w.js("reproducir(Catalogo.items.find(i => i.n === 'Antena 3').c)"); hasta(delante); time.sleep(6); adb(*medio); time.sleep(.8); foto("50-letra-grande"); tecla("BACK", s=1.5)
+        w.js("reproducir(Catalogo.items.find(i => i.n === 'Antena 3').c)"); hasta(delante); time.sleep(6); adb(*medio); time.sleep(1.8); foto("50-letra-grande"); tecla("BACK", s=1.5)
         if delante(): tecla("BACK", s=1.5)
-        w.js("reproducir(Catalogo.items.find(i => i.n.startsWith('Peli buena')).c, 30)"); hasta(delante); time.sleep(6); adb(*medio); time.sleep(.8); foto("51-letra-grande-peli"); tecla("BACK", s=1.5)
+        w.js("reproducir(Catalogo.items.find(i => i.n.startsWith('Peli buena')).c, 30)"); hasta(delante); time.sleep(6); adb(*medio); time.sleep(1.8); foto("51-letra-grande-peli"); tecla("BACK", s=1.5)
         if delante(): tecla("BACK", s=1.5)
         adb("shell", "settings", "put", "system", "font_scale", "1.0"); time.sleep(2); w = Pagina("/web/index.html")
     e = w.js("return Registro?.errores?.join?.(' · ') || ''") if w.js("return typeof Registro !== 'undefined'") else ""
