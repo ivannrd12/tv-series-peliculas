@@ -135,7 +135,7 @@ def lo_que_se_ve_en_casa(nav, srv):
     print("Lo que se ve aquí llega a las cajas de casa en su orden, y si se pierde se repite")
     a = preparado(nav)
     a.js("""(() => { window.__l = []; window.__falla = 0; window.__a_la_vez = 0; window.__max = 0; Conexion.cajas = () => ['http://caja:1']; Teles.app = []; Conexion._envios.clear();
-      pedir = async (u, d) => { if (!u.includes('/viendo')) throw new Error('otra cosa'); __max = Math.max(__max, ++__a_la_vez); await new Promise(ok => setTimeout(ok, d.que ? 300 : 10)); __a_la_vez--; if (__falla-- > 0) throw new Error('se pierde'); __l.push(d.que); }; })()""")
+      pedir = async (u, d) => { if (!d || !u.includes('caja:1/viendo')) throw new Error('otra cosa'); __max = Math.max(__max, ++__a_la_vez); await new Promise(ok => setTimeout(ok, d.que ? 300 : 10)); __a_la_vez--; if (__falla-- > 0) throw new Error('se pierde'); __l.push(d.que); }; })()""")
     a.js("Conexion.avisarViendo('La 1'); Conexion.avisarViendo('La 2'); Conexion.avisarViendo('')"); a.esperar(.8)
     R.comprobar("abrir y cerrar deprisa: lo último que llega es que no se ve nada", a.js("__l.at(-1)") == "" and a.js("__max") == 1, a.js("[JSON.stringify(__l), __max].join()"))
     a.js("Conexion.avisarViendo('La 1')"); a.esperar(.5); a.js("__falla = 2; Conexion.avisarViendo('')"); a.esperar(3.6)
