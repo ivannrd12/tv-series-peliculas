@@ -52,6 +52,9 @@ module.exports = async (base, nativo) => {
   await fetch(`${base}/cero`); abrir({ clave: "y", titulo: "y", urls: [peli(2003, "mkv")] }); await espera(60); const iy = await cerrar(true); await espera(300); const iz = await pide("/informe");
   r["conexiones: cerrar mientras abre"] = iy.vivas === 0 && iz.vivas === 0 && iz.abiertas <= 1;
   if (!r["conexiones: cerrar mientras abre"]) tabla.push("✗ cerrar mientras abre", ...iz.sucesos.map(x => "      " + x), ...registro.texto().split("\n").slice(-6).map(x => "      | " + x), "      " + JSON.stringify([iy.vivas, iz.vivas, iz.abiertas]));
+  // Si es la propia app la que espera, se dice
+  turno._olvidar(); turno.mia.aperturas = Array(20).fill(Date.now() - 26_000); const av = turno.mia.aviso();
+  r["conexiones: el freno se explica"] = /^Muchas aperturas seguidas\. Espero 4 s/.test(av); turno._olvidar(); r["conexiones: sin freno no se dice nada"] = turno.mia.aviso() === "";
   console.log("TABLA\n" + tabla.join("\n") + "\nFIN TABLA");
   return r;
 };

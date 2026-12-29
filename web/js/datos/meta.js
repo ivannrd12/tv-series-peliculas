@@ -10,6 +10,7 @@
 
 const Meta = {
   VERSION: 1,                      // súbela si mejora la búsqueda: reintenta los no encontrados
+  nuevos: new Map(),               // los encontrados desde la última vez que se guardó todo
   datos: new Map(),                // clave -> [id, géneros "A,B", año, nota, sinopsis, póster, votos] | 0 (no encontrado)
   generos: null,
   trabajando: false,
@@ -20,9 +21,12 @@ const Meta = {
   async cargar() {
     const g = await BD.leer("meta").catch(() => null);
     if (g && g.version === this.VERSION) this.datos = new Map(g.datos);
+    const n = await BD.leer("meta-nuevos").catch(() => null);
+    if (n && n.version === this.VERSION) for (const [k, v] of n.datos) this.apuntar(k, v);
     this.aplicarTodo();
   },
 
+  apuntar(clave, dato) { this.datos.set(clave, dato); this.nuevos.set(clave, dato); },
   /** Pone los datos guardados en los títulos del catálogo. */
   aplicarTodo() {
     for (const i of Catalogo.items) if (i.t === "Películas" || i.t === "Series") this.aplicar(i);
@@ -42,7 +46,7 @@ const Meta = {
 
   /** La misma película en dos idiomas: lo que se sabe de una vale para la otra (y no se pregunta dos veces). */
   compartir(a, b) {
-    for (const [x, y] of [[a, b], [b, a]]) if (this.datos.get(x.c) && !this.datos.get(y.c)) { this.datos.set(y.c, this.datos.get(x.c)); this.aplicar(y); this.guardarPronto(); }
+    for (const [x, y] of [[a, b], [b, a]]) if (this.datos.get(x.c) && !this.datos.get(y.c)) { this.apuntar(y.c, this.datos.get(x.c)); this.aplicar(y); this.guardarPronto(); }
   },
 
   async nombresGeneros() {
@@ -63,10 +67,10 @@ const Meta = {
       const res = (await Tmdb.pedir(serie ? "/search/tv" : "/search/movie", { query: q, include_adult: "false", ...extra })).results || [];
       if (res.length) { r = res[0]; break; }
     }
-    if (!r) { this.datos.set(i.c, 0); return; }
+    if (!r) { this.apuntar(i.c, 0); return; }
     const nombres = await this.nombresGeneros();
     const fecha = r.release_date || r.first_air_date || "";
-    this.datos.set(i.c, [r.id, (r.genre_ids || []).map(g => nombres.get(g)).filter(Boolean).join(","),
+    this.apuntar(i.c, [r.id, (r.genre_ids || []).map(g => nombres.get(g)).filter(Boolean).join(","),
       fecha.slice(0, 4), Math.round((r.vote_average || 0) * 10) / 10, (r.overview || "").slice(0, 450), r.poster_path || "", r.vote_count]);
     this.aplicar(i);
   },
@@ -92,7 +96,7 @@ const Meta = {
         catch (e) { if (++errores > 20) break; await new Promise(ok => setTimeout(ok, 2000)); continue; }
         hechos++;
         if (hechos % 50 === 0) this.alNuevos();
-        if (hechos % 400 === 0) await this.guardar();       // guardar a menudo con listas enormes pesaría mucho
+        if (hechos % 200 === 0) await this.guardar();
         await new Promise(ok => setTimeout(ok, 100));          // unos 6-8 por segundo (TMDB admite bastante más)
       }
       await this.guardar(); this.alNuevos();
@@ -100,7 +104,14 @@ const Meta = {
   },
 
   guardarPronto() { clearTimeout(this._t); this._t = setTimeout(() => this.guardar(), 3000); },
-  guardar() { return BD.guardar("meta", { version: this.VERSION, datos: [...this.datos] }).catch(() => {}); },
+  /** Todo junto son unos cuantos MB, y guardarlo daba un tirón: mientras se busca, solo lo nuevo; y de vez en cuando, todo (sin lo que ya no está en la lista). */
+  async guardar() {
+    if (this.nuevos.size < 2000) return BD.guardar("meta-nuevos", { version: this.VERSION, datos: [...this.nuevos] }).catch(() => {});
+    const sobran = Catalogo.items.length ? [...this.datos.keys()].filter(k => !Catalogo.porClave.has(k)) : [];
+    if (sobran.length > 3000 && sobran.length > this.datos.size * .3) for (const k of sobran) this.datos.delete(k);
+    this.nuevos.clear();
+    await BD.guardar("meta", { version: this.VERSION, datos: [...this.datos] }).then(() => BD.guardar("meta-nuevos", null)).catch(() => {});
+  },
 
   /** Hay datos nuevos: repintar si se está en una pantalla que los usa (sin perder el sitio). */
   alNuevos() { Eventos.lanzar("meta"); },

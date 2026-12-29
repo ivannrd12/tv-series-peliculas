@@ -22,6 +22,7 @@ const registro = require("./nativo/registro");
 
 // En las pruebas automáticas, datos en una carpeta temporal (no se mezclan con los de verdad)
 if (process.env.TVSP_PRUEBA) app.setPath("userData", fs.mkdtempSync(path.join(os.tmpdir(), "tvsp-prueba-")));
+app.commandLine.appendSwitch("disk-cache-size", "150000000");          // carátulas y escudos ya vistos: 150 MB como mucho (de serie, Chromium se queda más cuanto más disco hay)
 // Una sola app abierta: si se abre otra vez, se trae la que ya hay
 if (!app.requestSingleInstanceLock()) { app.quit(); return; }
 

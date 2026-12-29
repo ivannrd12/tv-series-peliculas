@@ -13,7 +13,7 @@ final class Puente {
 
     static let FUNCIONES = ["esTele", "nombre", "version", "salir", "diagnostico", "miDireccion", "tipoInstalacion",
         "reproducir", "panelPartido", "avisoPartido", "bajarLista", "borrarListaLeida", "pedirWeb", "pedirWebCon", "mirarInicio", "listaPendiente", "pendiente",
-        "guardarCuenta", "guardarCuentaDe", "hayCuenta", "completar", "espacioLibre",
+        "guardarCuenta", "guardarCuentaDe", "hayCuenta", "completar", "espacioLibre", "ocupa",
         "descargar", "descargas", "descargada", "borrarDescarga", "pausarDescarga",
         "programarGrabacion", "grabaciones", "borrarGrabacion", "pararGrabacion", "elegirCarpeta", "videosDeCarpeta",
         "programarAvisos", "avisosGol", "vigilarCuenta", "historialCuenta", "borrarHistorialCuenta", "buscarTeles", "voz", "abrirAjustesDelMovil", "compartirTexto",
@@ -45,6 +45,12 @@ final class Puente {
         case "tipoInstalacion": return "iphone"
         case "espacioLibre":
             return (try? Carpetas.videos.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]).volumeAvailableCapacityForImportantUsage) ?? 0
+        case "ocupa":
+            let mide = { (d: URL) -> Int in
+                (FileManager.default.enumerator(at: d, includingPropertiesForKeys: [.totalFileAllocatedSizeKey])?.compactMap { ($0 as? URL).flatMap { try? $0.resourceValues(forKeys: [.totalFileAllocatedSizeKey]).totalFileAllocatedSize } } ?? []).reduce(0, +)
+            }
+            let casa = URL(fileURLWithPath: NSHomeDirectory()), temporal = mide(casa.appendingPathComponent("Library/Caches")) + mide(casa.appendingPathComponent("tmp"))
+            return Json.texto(["app": mide(Bundle.main.bundleURL), "datos": max(0, mide(casa) - temporal), "temporal": temporal])
         case "compartirTexto":
             let s = UIActivityViewController(activityItems: [t(0)], applicationActivities: nil), v = PantallaWeb.shared.encima
             s.popoverPresentationController?.sourceView = v.view

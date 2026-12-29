@@ -184,7 +184,7 @@ final class Reproductor: UIViewController, VLCMediaPlayerDelegate, UIGestureReco
 
     /// El recuadro donde está mientras se sigue mirando por la app (Marco.swift); nil: a pantalla completa.
     private(set) var marco: Marco?
-    private var mudandose = false
+    private var mudandose = false, pulsos = 0
     func minimizar() {
         guard marco == nil, !mudandose, !saliendo, !controles.bloqueado, let detras = presentingViewController else { return }
         mudandose = true
@@ -293,6 +293,8 @@ final class Reproductor: UIViewController, VLCMediaPlayerDelegate, UIGestureReco
         let mio = pedido, dir = e.urls[min(e.intento, e.urls.count - 1)]
         if e.usaLaCuenta { Descargas.shared.esperar(true) }
         if !e.reconectando && e.repetidas == 0 && e.respuesta == nil && e.vuelta == 0 { controles.esperando(e.directo ? "Conectando…" : "Abriendo…") }
+        let frenado = e.usaLaCuenta ? e.turno.aviso() : ""
+        if !frenado.isEmpty { controles.esperando(frenado) }
         soltar()
         guard let u = dir.lowercased().hasPrefix("http") ? Red.url(dir) : (Carpeta.archivo(dir) ?? URL(fileURLWithPath: dir)) else { return noAbre(("otra", 0)) }
         let trozos = u.pathExtension.lowercased() == "m3u8"
@@ -472,6 +474,7 @@ final class Reproductor: UIViewController, VLCMediaPlayerDelegate, UIGestureReco
 
     /// Cada segundo: ¿sigue llegando vídeo? VLC se queda esperando para siempre a un servidor que no contesta.
     private func vigilar() {
+        pulsos += 1; if e.directo && pulsos % 4 == 0 && !saliendo && !enSegundoPlano { Web.ejecutar("window.alPulso && alPulso(); 0") }          // (los datos del partido: con el vídeo delante, iOS duerme los relojes de la web)
         guard vlc != nil || av != nil, !saliendo, !acabado, !enSegundoPlano else { return }
         if let m = av { e.atras = m.atras; e.ventana = m.maximo }
         if let d = directo {

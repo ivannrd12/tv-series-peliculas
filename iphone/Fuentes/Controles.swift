@@ -394,6 +394,7 @@ final class Controles: UIView, UITableViewDataSource, UITableViewDelegate {
     }
     func cerrarPanel() {
         guard let p = panel else { return }
+        if cualPanel == "partido" { Web.llamar("alMirarPartido", false) }
         panel = nil; cualPanel = ""; tabla = nil; textoPanel = nil; hoja = nil
         UIView.animate(withDuration: 0.18, animations: { p.transform = CGAffineTransform(translationX: p.bounds.width, y: 0) }) { _ in p.removeFromSuperview() }
     }
@@ -409,6 +410,7 @@ final class Controles: UIView, UITableViewDataSource, UITableViewDelegate {
         let v = HojaPartido(h)
         v.alCerrar = { [weak self] in self?.cerrarPanel() }
         abrirPanel("partido", "", v); hoja = v
+        Web.llamar("alMirarPartido", true)
     }
     private func abrirDiagnostico() {
         let v = texto("Comprobando tu red, internet y el servidor del proveedor…")

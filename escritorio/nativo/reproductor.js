@@ -299,6 +299,8 @@ async function cargar() {
   e.entrada = null;                                         // hasta que empiece esta, lo que llegue es de la anterior
   decirDatos();
   if (!e.reconectando && !e.repetidas && !e.vuelta) texto(e.directo ? "Conectando…" : `Abriendo ${e.titulo}…`, 20_000);      // (se quita al empezar)
+  const frenado = conLaCuenta(e) ? elTurno(e).aviso() : "";
+  if (frenado) texto(frenado, 45_000);
   const f = e.fuente, sigue = () => estado === e && e.fuente === f && !cerrandose && !!tubo;
   let url = e.urls[e.intento];
   if (f) {
@@ -638,6 +640,7 @@ function ponerPanel() {
   panel = { tipo: "partido" };
   telon("hoja", "si");
   hoja.abrir(html, osd, mpv, quitarPanel);
+  web.llamar("alMirarPartido", true);
 }
 function moverPanel(n) { if (panel) { panel.desde += n; pintarPanel(); } }
 function pintarPanel() {
@@ -653,7 +656,7 @@ function pintarPanel() {
   mandar({ name: "osd-overlay", id: 1, format: "ass-events", data: ev.join("\n"), res_x: ancho, res_y: ALTO, z: 10 });
 }
 function quitarPanel() {
-  if (panel && panel.tipo === "partido") { panel = null; hoja.cerrar(); telon("hoja", "no"); return; }
+  if (panel && panel.tipo === "partido") { panel = null; hoja.cerrar(); telon("hoja", "no"); web.llamar("alMirarPartido", false); return; }
   if (panel) mandar({ name: "osd-overlay", id: 1, format: "none", data: "" });
   panel = null;
 }

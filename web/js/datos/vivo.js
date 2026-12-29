@@ -4,7 +4,9 @@
 
    Mientras el reproductor tiene puesto un canal con partido (Deportes.enCanal):
      · cada 15 segundos mira cómo va ese partido y los demás de la competición (marcadores.js; ESPN
-       renueva el marcador cada 1 a 10 s); lo grande (cambios, estadísticas, onces), cada minuto;
+       renueva el marcador cada 1 a 10 s); lo grande (cambios, estadísticas, onces), cada minuto. Con los datos a la
+       vista, más a menudo: cada 7 y cada 25. En el móvil y la tele el ritmo lo lleva el reproductor (alPulso): con el
+       vídeo delante, el sistema duerme los relojes de la web y los datos llegaban con más de un minuto de retraso;
      · rehace la clasificación con esos resultados (tablaEnVivo);
      · si un gol de OTRO partido cambia el puesto o la zona de alguno de los
        equipos que ves (o de tus favoritos de esa liga), avisa dentro del reproductor;
@@ -16,7 +18,8 @@
 const Vivo = {
   RETRASO: 120e3,                 // margen para el resultado del partido que ves si no se puede medir el retraso
   medido: -1,                     // retraso real de la emisión (ms), medido por el reproductor (-1 = no se sabe)
-  CADA: 15e3,
+  CADA: 15e3, MIRANDO: 7e3,
+  mirando: false, _ultimo: 0,     // ¿están los datos a la vista? · cuándo se miró por última vez
   clave: null, f: null, _t: null,
   vistos: new Map(),              // id → {local, visit, goles} de los partidos vistos en juego (los otros)
   propio: [],                     // [[hora en que se vio, goles]] del partido que se ve
@@ -31,11 +34,12 @@ const Vivo = {
     Object.assign(this, { clave, f, vistos: new Map(), propio: [], tabla: null, tablaBase: null, otros: [], hora: 0, medido: -1, resumen: null, m: null });
     Conexion.apuntarPartido(f.id);                             // la caja sabe qué partido se ve (los avisos de gol lo callan)
     this.tick();
-    this._t = setInterval(() => this.tick(), this.CADA);
+    this._t = setInterval(() => this.siToca(), 3500);
   },
+  siToca() { if (this.f && Date.now() - this._ultimo >= (this.mirando ? this.MIRANDO : this.CADA) - 500) this.tick(); },
   parar() {
     if (this.f) Conexion.apuntarPartido(0);
-    clearInterval(this._t); this._t = null; this.clave = null; this.f = null;
+    clearInterval(this._t); this._t = null; this.clave = null; this.f = null; this.mirando = false;
   },
 
   /**
@@ -56,12 +60,13 @@ const Vivo = {
   async tick() {
     const f = this.f;
     if (!f) return;
+    this._ultimo = Date.now();
     try {
       if (this.conTabla() && !this.tablaBase) this.tablaBase = await Deportes.clasificacion(f.liga).catch(() => null);
       const ahora = Date.now();
       const avisos = [];
       if (ahora / 1000 >= f.ini - 15 * 60 && this.f === f) {
-        const m = await Marcadores.detalle(f, { prisa: true });
+        const m = await Marcadores.detalle(f, { prisa: true, vale: this.mirando ? 6e3 : undefined });
         if (this.f !== f) return;                                  // se cambió de canal mientras tanto
         this.m = m;
         const vivos = await Deportes.enVivo(f.liga);
@@ -125,6 +130,11 @@ const Vivo = {
     return `⚽ Gol del ${marco.n} (${ahora.local.n} ${ahora.goles[0]}-${ahora.goles[1]} ${ahora.visit.n}): ${cambios.join("; ")}`;
   },
 };
+
+/** El reproductor (Android, iPhone), cada pocos segundos mientras hay un vídeo puesto. */
+window.alPulso = () => Vivo.siToca();
+/** El reproductor abre o cierra los datos del partido: al abrirlos, lo último ya. */
+window.alMirarPartido = si => { Vivo.mirando = !!si; if (si && Vivo.f && Date.now() - Vivo._ultimo > 4000) Vivo.tick(); };
 
 /**
  * Clasificación con resultados en juego encima: a cada equipo se le suman el partido,

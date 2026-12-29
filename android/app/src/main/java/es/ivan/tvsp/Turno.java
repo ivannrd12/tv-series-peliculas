@@ -62,6 +62,12 @@ final class Turno {
         long no = noes >= 4 ? ultimoNo + Math.min(20_000, 1000L << (noes - 3)) - ya : 0;
         return Math.max(0, Math.max(Math.max(muchas, no), noesTrasCierre > 0 ? 0 : ultimoCierre + pausa() - ya));
     }
+    /** Si lo que hace esperar es el freno (y no que se cierre lo anterior), qué decir a quien está mirando la pantalla. "" si no toca. */
+    synchronized String aviso() {
+        long ms = freno(), s = (ms + 999) / 1000;                    // (freno() ha quitado las aperturas viejas)
+        boolean muchas = aperturas.size() >= MUCHAS;
+        return s < 2 || !muchas && noes < 4 ? "" : muchas ? "Muchas aperturas seguidas. Espero " + s + " s para que tu proveedor no te bloquee…" : "Tu proveedor ha dicho que no varias veces. Espero " + s + " s antes de volver a pedirlo…";
+    }
     /** Cuánto se espera tras un cierre: lo que tarda en soltar. De vez en cuando se prueba con la mitad, por si ya no tarda tanto: al
      *  principio enseguida y, según se confirma, cada vez más de tarde en tarde. */
     private long pausa() { return faltan > 0 ? tarda : tarda / 2; }

@@ -21,9 +21,9 @@ const Marcadores = {
   guardar(m) { const ya = this._de.get(m.id); this._de.set(m.id, ya?.cambios && !m.cambios ? { ...m, cambios: ya.cambios } : m); return m; },
 
   /** Los partidos de hoy de una competición con su resultado al momento. */
-  async pedir(liga) {
+  async pedir(liga, vale = this.VALE) {
     const l = Baloncesto.tiene(liga) ? (await Baloncesto.conResultado(liga)).map(p => ({ ...p, tiempo: tiempoDeJuego(p) }))
-      : await Deportes.dato("vivo:" + liga, this.VALE, async () => ((await Deportes.pedirJson(`/site/v2/sports/${deporteDe(liga)}/${liga}/scoreboard`)).events || []).map(e => espnMarcador(e, liga)));
+      : await Deportes.dato("vivo:" + liga, vale, async () => ((await Deportes.pedirJson(`/site/v2/sports/${deporteDe(liga)}/${liga}/scoreboard`)).events || []).map(e => espnMarcador(e, liga)));
     for (const m of l) this.guardar(m);
     return l;
   },
@@ -60,9 +60,9 @@ const Marcadores = {
 
   // ------------------------------------------------------------- un partido, entero
   /** Todo lo de un partido: se junta lo rápido (marcador, goles y tarjetas) con lo grande (cambios, estadísticas, once y mejores), que se pide menos. */
-  async detalle(f, { prisa = false } = {}) {
+  async detalle(f, { prisa = false, vale } = {}) {
     if (f.propio) return null;
-    const [, r] = await Promise.all([this.pedir(f.liga).catch(() => []), !prisa || Date.now() - (this._resumen?.[f.id] || 0) > 55e3 ? Deportes.resumen(f).then(x => { (this._resumen ||= {})[f.id] = Date.now(); return x; }).catch(() => null) : null]);
+    const [, r] = await Promise.all([this.pedir(f.liga, vale).catch(() => []), !prisa || Date.now() - (this._resumen?.[f.id] || 0) > (vale ? 25e3 : 55e3) ? Deportes.resumen(f).then(x => { (this._resumen ||= {})[f.id] = Date.now(); return x; }).catch(() => null) : null]);
     const m = this._de.get(f.id), v = r?.vivo;
     if (!m) return v?.goles ? this.guardar({ ...f, ...v }) : null;
     return this.guardar({ ...m, sucesos: masCompletos(v?.sucesos, m.sucesos), datos: v?.datos?.length ? v.datos : m.datos, mejores: v?.mejores?.length ? v.mejores : m.mejores || [], ultimas: v?.ultimas || m.ultimas || [], cambios: true });

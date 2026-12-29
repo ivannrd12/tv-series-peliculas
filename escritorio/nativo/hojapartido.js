@@ -30,11 +30,11 @@ function abrir(h, medidasDelVideo, mpv, cerrado = () => {}) {
   v = new BrowserWindow({ show: false, frame: false, width: medida.w, height: medida.h, useContentSize: true, minWidth: 1, minHeight: 1, skipTaskbar: true, focusable: false, backgroundColor: "#0e0c10",
     webPreferences: { offscreen: true, sandbox: true, contextIsolation: true, nodeIntegration: false, spellcheck: false, backgroundThrottling: false } });
   const w = v.webContents;
-  w.setAudioMuted(true); w.setFrameRate(30);
+  w.setAudioMuted(true); w.setFrameRate(60);
   w.setWindowOpenHandler(() => ({ action: "deny" }));
   w.on("will-navigate", e => e.preventDefault());
   w.on("render-process-gone", () => cerrar(true));
-  w.on("paint", (e, zona, imagen) => { ultima = imagen; if (!reloj) reloj = setTimeout(pintar, 25); });
+  w.on("paint", (e, zona, imagen) => { ultima = imagen; if (!reloj) reloj = setTimeout(pintar, 4); });          // (se queda con la última de las que lleguen a la vez)
   w.once("did-finish-load", () => { lista = true; alTamano(); poner(html); });
   w.loadURL("tvsp://app/web/panel.html").catch(e => { registro.apuntar("Panel del partido: " + e.message); cerrar(true); });
 }
@@ -60,7 +60,7 @@ function pintar() {
 }
 
 const tecla = t => js(`teclaPanel(${JSON.stringify(t)})`);
-function rueda(n) { js(`document.querySelector(".pn-hojas")?.scrollBy({ top: ${Number(n) * 90} }); 1`); }
+const rueda = n => js(`ruedaPanel(${Number(n) * 100}); 1`);
 function clic(x, y) {
   if (!v || !medida) return;
   if (x > 0.86 && y < 48 * medida.escala / medida.h) return cerrar(true);                // la ✕ (la página no puede avisar: no tiene a quién)

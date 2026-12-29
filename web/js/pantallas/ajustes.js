@@ -128,6 +128,7 @@ function mostrarAjustes() {
       Lista.fuente?.tipo === "url" ? accion("act-lista", "Actualizar la lista ahora", "Se actualiza sola cada 12 horas") : "",
       accion("guia", "Actualizar la guía de programación", "Se actualiza sola cada pocas horas"),
       elegir("caratulas", "Buscar carátulas y sinopsis", `<span id="aj-meta">${textoMeta()}</span>`),
+      EN_APP && Nativo.ocupa ? `<div class="aj-fila info"><span class="txt"><b>Lo que ocupa Telón</b><small id="aj-ocupa">Midiendo…</small></span></div>` : "",
       elegir("ocultarCaidos", "Lo que no funciona", "Canales, pelis y series que han fallado varias veces"),
       accion("caidos", "Volver a mostrar lo marcado como caído", cuenta(Caidos.cuantos(), "elemento marcado", "elementos marcados")),
       elegir("deportes", "Datos de deportes", "Escudos, clasificación, alineaciones… (de ESPN, gratis y sin clave)"),
@@ -145,6 +146,10 @@ function mostrarAjustes() {
     ])}`}
   </div>`;
 
+  if ($("#aj-ocupa")) setTimeout(() => {
+    const e = $("#aj-ocupa"); let o; try { o = JSON.parse(Nativo.ocupa()); } catch (x) { return e?.closest(".aj-fila").remove(); }
+    if (e) e.textContent = [o.app && `la app, ${mb(o.app)}`, `tus datos${EN_ESCRITORIO ? "" : " y lo descargado"}, ${mb(o.datos)}`, `imágenes y temporales, ${mb(o.temporal)}`].filter(Boolean).join("; ");
+  }, 50);
   Conexion.ahora(10).then(c => {
     if ($("#aj-conexion")) $("#aj-conexion").textContent = c ? textoConexion(c) : "El proveedor no lo indica";
     if ($("#aj-caduca")) $("#aj-caduca").textContent = c ? textoCaducidad(c) : "—";

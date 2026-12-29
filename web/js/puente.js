@@ -13,6 +13,8 @@
      actualizar(json) actualizando() seguirActualizando() cancelarActualizar()   actualizar la app (→ alActualizar)
      voz() diagnostico()
      mirarInicio(id, url, bytes)                          qué contesta un servidor, sin abrir el reproductor (→ alMirarInicio, datos/comprobar.js)
+     ocupa()                                              lo que ocupa la app: { app, datos, temporal } en bytes
+     codigoLista() permisos() ponerPermiso(k, n, si) quitarPermiso(k)      tele y ordenador: quién de casa puede usarlos (Permisos.java, nativo/permisos.js)
      compartirTexto(texto)                                el menú de compartir (móvil)
      abrirAlEncender() ponerAbrirAlEncender(si)           arrancar con el sistema (solo ordenador)
      cortafuegos(permitir)                                Windows: ¿deja llegar a los móviles? (→ alCortafuegos, pantallas/teles.js)
@@ -22,6 +24,7 @@
      alEncontrarTeles     datos/teles.js         alAnadirTele, alEnviarDlna   pantallas/teles.js
      alSonarAviso         pantallas/avisos.js    alSalirDelReproductor, revisarPendiente
                                                                    reproduccion/reproducir.js
+     alPulso, alMirarPartido   datos/vivo.js         alAjustarSonido   reproduccion/reproducir.js
      alCanalReproductor   reproduccion/panel.js  alVerseCanal, alGuardarSitio, alSoltarConexion   reproduccion/reproducir.js
      y las generales, aquí abajo: alVolverALaApp, alCambioRemoto, alEscribirDesdeMando.
 

@@ -26,7 +26,8 @@ import org.json.JSONObject;
  *
  * Es una página de la propia app (assets/web/panel.html) con el mismo aspecto que la ficha del partido. Lo que enseña lo
  * prepara la interfaz (web/js/reproduccion/panel.js) y llega por MainActivity → ReproductorActivity.ponerPanel.
- * No se crea hasta la primera vez que se abre: si no se usa, no gasta nada.
+ * Se deja cargada unos segundos después de empezar a verse un canal con partido (preparar), para que al abrirla salga al momento; en los aparatos
+ * con poca memoria, la primera vez que se abre.
  */
 final class PanelPartido {
     private static final String ORIGEN = "https://appassets.androidplatform.net";
@@ -41,6 +42,17 @@ final class PanelPartido {
 
     boolean abierto() { return abierto; }
 
+    /** Dejarla cargada, sin enseñarla. */
+    void preparar(String h) {
+        if (web != null || h == null || h.isEmpty()) return;
+        android.app.ActivityManager m = (android.app.ActivityManager) act.getSystemService(Activity.ACTIVITY_SERVICE);
+        android.app.ActivityManager.MemoryInfo i = new android.app.ActivityManager.MemoryInfo();
+        m.getMemoryInfo(i);
+        if (m.isLowRamDevice() || i.lowMemory || i.availMem < 350_000_000L) return;
+        html = h; crear(); web.setVisibility(View.INVISIBLE);
+    }
+    private void avisar() { MainActivity.ejecutarEnWeb("window.alMirarPartido && alMirarPartido(" + abierto + ")"); }
+
     void abrir(String h) {
         if (h == null || h.isEmpty()) return;
         html = h;
@@ -50,23 +62,24 @@ final class PanelPartido {
             web.setVisibility(View.VISIBLE);
             web.setTranslationX(web.getLayoutParams().width);
             TimeInterpolator frenar = new DecelerateInterpolator();
-            web.animate().translationX(0).setDuration(enTele ? 160 : 220).setInterpolator(frenar).withEndAction(null);
+            web.animate().translationX(0).setDuration(enTele ? 160 : 220).setInterpolator(frenar).withLayer().withEndAction(null);      // (withLayer: se mueve una foto de la página, no la página)
+            avisar();
         }
         pintar();
     }
 
     /** Han llegado datos nuevos del canal que se ve ("" = ya no hay partido). */
     void poner(String h) {
-        if (!abierto) return;
-        if (h.isEmpty()) cerrar(); else { html = h; pintar(); }
+        if (h.isEmpty()) { cerrar(); return; }
+        if (web != null) { html = h; if (abierto) pintar(); }
     }
 
     void cerrar() {
         if (!abierto) return;
-        abierto = false;
+        abierto = false; avisar();
         WebView w = web;
         if (w == null) return;
-        w.animate().translationX(w.getWidth()).setDuration(160).withEndAction(() -> { if (!abierto) w.setVisibility(View.GONE); });
+        w.animate().translationX(w.getWidth()).setDuration(160).withLayer().withEndAction(() -> { if (!abierto) w.setVisibility(View.GONE); });
         if (lista) w.evaluateJavascript("cerrarPanel()", null);
     }
 

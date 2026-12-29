@@ -39,6 +39,11 @@ class Turno {
     const muchas = a.length >= MUCHAS ? a[a.length - MUCHAS] + 30_000 - ya : 0, no = this.noes >= 4 && !PRUEBA ? this.ultimoNo + Math.min(20_000, 1000 * 2 ** (this.noes - 3)) - ya : 0;
     return Math.max(0, muchas, no, this.noesTrasCierre ? 0 : this.ultimoCierre + this.pausa() - ya);
   }
+  /** Si lo que hace esperar es el freno (y no que se cierre lo anterior), qué decir a quien está mirando la pantalla. "" si no toca. */
+  aviso(ya = Date.now()) {
+    const muchas = this.aperturas.filter(t => ya - t < 30_000).length >= MUCHAS, ms = muchas || this.noes >= 4 ? this.freno(ya) : 0, s = Math.ceil(ms / 1000);
+    return s < 2 ? "" : muchas ? `Muchas aperturas seguidas. Espero ${s} s para que tu proveedor no te bloquee…` : `Tu proveedor ha dicho que no varias veces. Espero ${s} s antes de volver a pedirlo…`;
+  }
   /** Cuánto se espera tras un cierre: lo que tarda en soltar. De vez en cuando se prueba con la mitad, por si ya no tarda tanto: al principio
    *  enseguida y, según se confirma, cada vez más de tarde en tarde. */
   pausa() { return this.faltan > 0 ? this.tarda : this.tarda / 2; }

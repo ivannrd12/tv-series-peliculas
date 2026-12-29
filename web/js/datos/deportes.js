@@ -331,7 +331,7 @@ const Deportes = {
    */
   async resumen(f) {
     if (Baloncesto.tiene(f.liga)) return Baloncesto.resumen(f);
-    const vale = x => x.vivo?.estado === "in" || Marcadores.enJuego(f) ? 50e3 : x.vivo?.estado === "post" || (x.alineaciones.length && f.ini > Date.now() / 1000) ? 864e5 : 10 * 60e3;
+    const vale = x => x.vivo?.estado === "in" || Marcadores.enJuego(f) ? (Vivo.mirando && Vivo.f?.id === f.id ? 22e3 : 50e3) : x.vivo?.estado === "post" || (x.alineaciones.length && f.ini > Date.now() / 1000) ? 864e5 : 10 * 60e3;
     return this.dato("resumen:" + f.id, vale, async () => espnResumen(await this.pedirJson(`/site/v2/sports/${deporteDe(f.liga)}/${f.liga}/summary?event=${f.id}`), f));
   },
   async enfrentamientos(f) { return (await this.resumen(f)).h2h; },

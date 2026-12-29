@@ -397,6 +397,16 @@ public class MainActivity extends Activity {
         public void pararGrabacion() { GrabacionServicio.parar(MainActivity.this, "parada"); }
         @JavascriptInterface
         public long espacioLibre() { return Grabaciones.carpeta(MainActivity.this).getUsableSpace(); }
+        /** Lo que ocupa: { app, datos (con lo descargado y grabado), temporal } en bytes; "" si este Android no lo dice. */
+        @JavascriptInterface
+        public String ocupa() {
+            if (Build.VERSION.SDK_INT < 26) return "";
+            try {
+                android.app.usage.StorageStats s = getSystemService(android.app.usage.StorageStatsManager.class)
+                        .queryStatsForPackage(android.os.storage.StorageManager.UUID_DEFAULT, getPackageName(), android.os.Process.myUserHandle());
+                return new JSONObject().put("app", s.getAppBytes()).put("datos", s.getDataBytes() - s.getCacheBytes()).put("temporal", s.getCacheBytes()).toString();
+            } catch (Exception e) { return ""; }
+        }
 
         /** Tele: su dirección en la Wi‑Fi, para el QR de «mandar la lista desde el móvil». */
         @JavascriptInterface

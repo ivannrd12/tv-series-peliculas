@@ -3,6 +3,7 @@
    La lista de funciones es la misma que en Android (web/js/puente.js la explica).
    ============================================================================= */
 const { Notification, app, powerSaveBlocker } = require("electron");
+const fs = require("fs");
 const path = require("path");
 const web = require("./web");
 const registro = require("./registro");
@@ -49,6 +50,13 @@ function vigilarSueno() {
   const hace = grabaciones.grabando() || descargas.activa();
   if (hace && despierto === null) despierto = powerSaveBlocker.start("prevent-app-suspension");
   if (!hace && despierto !== null) { powerSaveBlocker.stop(despierto); despierto = null; }
+}
+
+/** Lo que ocupa: { app, datos, temporal } en bytes (sin las descargas ni las grabaciones, que están en la carpeta de Vídeos). */
+function ocupa() {
+  const mide = (d, aparte = {}) => { let n = 0; try { for (const f of fs.readdirSync(d, { withFileTypes: true })) { const r = path.join(d, f.name), k = f.isDirectory() ? mide(r, aparte) : f.isFile() ? fs.statSync(r).size : 0; if (f.isDirectory() && /cache/i.test(f.name)) aparte.n = (aparte.n || 0) + k; else n += k; } } catch (e) { /* se está borrando */ } return n; };
+  const aparte = {}, datos = mide(app.getPath("userData"), aparte);
+  return JSON.stringify({ app: app.isPackaged ? mide(path.dirname(process.execPath)) : 0, datos, temporal: aparte.n || 0 });
 }
 
 const FUNCIONES = {
@@ -101,6 +109,7 @@ const FUNCIONES = {
   borrarGrabacion: id => grabaciones.borrar(id),
   pararGrabacion: () => grabaciones.parar("parada"),
   espacioLibre: () => grabaciones.espacioLibre(),
+  ocupa,
   // Descargas
   descargar: json => descargas.descargar(json),
   descargas: () => descargas.descargas(),

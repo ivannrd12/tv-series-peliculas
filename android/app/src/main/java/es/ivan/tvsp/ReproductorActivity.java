@@ -128,9 +128,13 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
     private final Runnable ocultarTodo = this::ocultarTodo;
     private final Runnable aplicarSalto = this::aplicarSalto;
     private final Runnable refresco = new Runnable() {
-        @Override public void run() { refrescar(); vigilar(); reloj.postDelayed(this, 500); }
+        @Override public void run() {
+            refrescar(); vigilar(); reloj.postDelayed(this, 500);
+            if (directo && ++pulsos % 8 == 0) MainActivity.ejecutarEnWeb("window.alPulso && alPulso()");       // (los datos del partido: con el vídeo delante, Android duerme los relojes de la web)
+        }
     };
 
+    private int pulsos;
     private String clave, titulo, ahora = "";
     private boolean directo, terminado;
     private List<String> urls = new ArrayList<>();
@@ -509,7 +513,7 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
         intento = i; posPedida = posMs;
         apuntarViendo(true);
         if (i == gi) Diagnostico.apuntar("Abriendo " + titulo + " (emisión gratuita oficial: no gasta la cuenta)");
-        if (!esperando) avisar(titulo, null);
+        decirAbriendo(i);
         String url = urls.get(i);
         if (url.startsWith("http") && !directo && !comoHls && !url.contains(".m3u8")) {
             try {
@@ -649,6 +653,12 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
     }
     private static final String AUN_LA_CUENTA = "Tu proveedor aún cuenta la conexión de antes. Esperando a que la suelte…";
     private void decirEspera(String t) { esperando = true; avisar(titulo, t); reloj.removeCallbacks(ocultarTodo); }
+    /** Lo primero que se dice al abrir. Si es la app la que espera (muchas aperturas seguidas), se dice por qué y cuánto; si se está insistiendo, se deja lo que ya se ha dicho. */
+    private void decirAbriendo(int i) {
+        String frenado = conCuenta(i) ? turno(i).aviso() : "";
+        if (!frenado.isEmpty()) decirEspera(frenado);
+        else if (!esperando) { if (directo && i != gi) decirEspera("Conectando…"); else avisar(titulo, null); }
+    }
     /** Ya se ve: el aviso se quita al momento (en la tele, el nombre del canal se queda un poco más). */
     private void quitarEspera() {
         esperando = false;
@@ -751,7 +761,7 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
         }
         if (panel != null) ponerTituloPanel();
         abrirCanal();
-        if (intento == gi) avisar(titulo, "Emisión gratuita: no gasta tu cuenta"); else decirEspera("Conectando…");
+        if (intento == gi) avisar(titulo, "Emisión gratuita: no gasta tu cuenta");
     }
     /** El canal, por la dirección que toca: el Grabador lo descarga y el reproductor lee de ahí; si es HLS, directamente. */
     private void abrirCanal() {
@@ -760,6 +770,7 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
         player.stop(); soltarFuente();
         listoAbierto = false;
         apuntarViendo(true);
+        decirAbriendo(intento);
         Diagnostico.apuntar("Abriendo " + titulo);
         final Grabador este = grabador = new Grabador(url, turno(intento), new File(getCacheDir(), "directo"), conRetroceso ? minutosDirecto : 2);
         este.tope = otraDireccion("") < 0 ? 12_000 : 7_000;
@@ -1166,13 +1177,16 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
             partidoActual = html.isEmpty() ? 0 : partido;
             if (r.enTele) ReceptorService.marcarPartido(ReceptorService.nombreTele(r), partidoActual);
         }
-        if (r != null) r.runOnUiThread(() -> { if (!clave.equals(r.clave) || r.panelPartido == null) return; r.panelPartido.poner(html); r.ponerBotonPartido(); });
+        if (r != null) r.runOnUiThread(() -> { if (!clave.equals(r.clave) || r.panelPartido == null) return; r.panelPartido.poner(html); r.ponerBotonPartido(); if (!html.isEmpty()) { r.reloj.removeCallbacks(r.dejarListoPanel); r.reloj.postDelayed(r.dejarListoPanel, 4_000); } });
     }
 
     static void avisoPartido(String texto) {
         ReproductorActivity r = actual;
         if (r != null) r.runOnUiThread(() -> r.mostrarAvisoGol(texto));
     }
+
+    /** Los datos del partido, cargados de antemano: así al abrirlos salen al momento. */
+    private final Runnable dejarListoPanel = () -> { String h; synchronized (PANELES) { h = PANELES.get(clave); } if (listoAbierto && panelPartido != null && !enVentana) panelPartido.preparar(h); };
 
     private boolean hayPanelPartido() {
         String h; synchronized (PANELES) { h = PANELES.get(clave); }

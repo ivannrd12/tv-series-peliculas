@@ -20,11 +20,13 @@ public class TurnoTest {
         Turno t = new Turno();
         for (int i = 0; i < 20; i++) assertTrue(t.paso(() -> true));
         assertTrue("veinte aperturas en 30 s: la siguiente espera", t.freno() > 25_000);
-        t = new Turno();
+        assertTrue("y se dice por qué: " + t.aviso(), t.aviso().matches("Muchas aperturas seguidas\\. Espero (29|30) s .*"));
+        t = new Turno(); t.cerrando(true); t.cerrada(); assertEquals("esperar a que suelte lo anterior no es el freno", "", t.aviso());
         for (int i = 0; i < 3; i++) t.dicho(Turno.RECHAZADA, "a");
         assertEquals(0, t.freno()); t.dicho(Turno.RECHAZADA, "a"); assertTrue(t.freno() > 1_500);
         for (int i = 0; i < 9; i++) t.dicho(Turno.RECHAZADA, "a");
         assertTrue("como mucho, 20 s", t.freno() > 19_000 && t.freno() <= 20_000);
+        assertTrue(t.aviso(), t.aviso().startsWith("Tu proveedor ha dicho que no varias veces. Espero 20 s"));
         t.dicho("", "a"); assertEquals("ha abierto: sin freno", 0, t.freno());
     }
     @Test public void aprendeCuantoTardaEnSoltar() throws Exception {

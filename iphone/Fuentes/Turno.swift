@@ -57,6 +57,12 @@ final class Turno {
             return max(0, muchas, no, noesTrasCierre > 0 ? 0 : ultimoCierre.addingTimeInterval(pausa).timeIntervalSince(ya))
         }
     }
+    /// Si lo que hace esperar es el freno (y no que se cierre lo anterior), qué decir a quien está mirando la pantalla. "" si no toca.
+    func aviso() -> String {
+        let s = Int(freno().rounded(.up)), (muchas, no) = con { (aperturas.count >= Self.MUCHAS, noes >= 4) }          // (freno() ha quitado las aperturas viejas)
+        if s < 2 || !muchas && !no { return "" }
+        return muchas ? "Muchas aperturas seguidas. Espero \(s) s para que tu proveedor no te bloquee…" : "Tu proveedor ha dicho que no varias veces. Espero \(s) s antes de volver a pedirlo…"
+    }
     /// Cuánto se espera tras un cierre: lo que tarda en soltar. De vez en cuando se prueba con la mitad, por si ya no tarda tanto: al principio
     /// enseguida y, según se confirma, cada vez más de tarde en tarde.
     private var pausa: TimeInterval { faltan > 0 ? _tarda : _tarda / 2 }
