@@ -145,7 +145,7 @@ public class PanelTactil {
         acciones.addView(new View(act), new LinearLayout.LayoutParams(0, 1, 1));
         acciones.addView(conNombre(R.drawable.ic_ajustes, "Audio y más", v -> acc.ajustes()));
         if (hayTeles) acciones.addView(conNombre(R.drawable.ic_transmitir, "Transmitir", v -> acc.mandarALaTele()));
-        if (hayVentanaFlotante) acciones.addView(conNombre(R.drawable.ic_pip, "Ventana", v -> acc.ventanaFlotante()));
+        if (hayVentanaFlotante) acciones.addView(conNombre(R.drawable.ic_pip, "En pequeño", v -> acc.ventanaFlotante()));
         acciones.addView(conNombre(R.drawable.ic_candado, "Bloquear", v -> bloquear()));
         pie.addView(acciones);
         capa.addView(pie, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));

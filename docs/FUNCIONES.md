@@ -44,7 +44,7 @@ La interfaz es la misma en todos los aparatos. Lo que solo existe en algunos est
   género y orden (favoritos, vistos, calidad, temática, con partido…). Cada botón enseña lo elegido y se quita con su ✕.
 - **Directo con pausa y retroceso** de hasta 30 minutos (configurable, o desactivado si un canal va mal).
 - **Zapping dentro del vídeo**: canal arriba/abajo, número de canal y «canal anterior», con el programa que echan y el siguiente.
-- **El vídeo en pequeño** 💻 y en el iPhone: en una esquina mientras miras la app (botón con dos rectángulos; en 💻, tecla V). En Android, al salir a otra app o a Inicio.
+- **El vídeo en pequeño** 💻 y en el iPhone: en una esquina mientras miras la app (botón con dos rectángulos; en 💻, tecla V). En Android, botón «En pequeño», o solo con salir de la app.
 - **Cuadrar el sonido con la imagen** en películas y capítulos que vienen descuadrados (en 💻, teclas K y L).
 - **Datos técnicos en pantalla** (velocidad, reserva y reconexiones), si los quieres.
 - **Sonido Dolby/AC‑3** también en móviles que no lo traen. 📱
