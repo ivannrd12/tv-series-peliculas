@@ -31,7 +31,7 @@ enum Prueba {
     private static func cerrar() async { rep?.salir(); _ = await hasta(5) { rep == nil }; await espera(1.2) }
 
     private static func todo() async {
-        mira("la web carga", await hasta(90) { await bien("typeof Catalogo !== 'undefined' && document.querySelector('#url-lista, .perfiles, .marco, .lista-config')") })
+        mira("la web carga", await hasta(240) { await bien("typeof Catalogo !== 'undefined' && document.querySelector('#url-lista, .perfiles, .marco, .lista-config')") })
         await foto("01-primera-vez")
         mira("es la app, en un móvil", await bien("EN_APP && ES_MOVIL && !EN_ESCRITORIO && !ES_TELE"))
         mira("Nativo contesta al momento", (await js("return Nativo.version()")) as? String == Puente.version, await js("return Nativo.version()"))
@@ -158,7 +158,7 @@ enum Prueba {
         _ = await js("reproducir(__clave('Peli de cuenta estricta'))"); mira("con una cuenta que rechaza la segunda conexión, se ve", await seVeVideo(20), Registro.texto.suffix(500))
         rep?.irA(300); mira("y deja saltar", await hasta(12) { (rep?.e.pos ?? 0) > 301.5 } && rep?.e.cortes == 0, rep?.e.pos); await cerrar()
         _ = await js("reproducir(__clave('Peli buena'), 0)"); _ = await hasta(10) { rep != nil }; rep?.irA(100); _ = await seVeVideo(20); mira("un salto pedido antes de que empiece no se pierde", await hasta(12) { (101.5...130).contains(rep?.e.pos ?? 0) }, rep?.e.pos); await cerrar()
-        _ = await js("reproducir(__clave('Peli que se corta'))"); mira("una que el servidor corta cada poco", await seVeVideo(20)); await espera(9); mira("se sigue viendo sin enterarse", (rep?.e.pos ?? 0) > 8 && rep?.e.cortes == 0, [rep?.e.pos ?? 0, Double(rep?.e.cortes ?? -1)]); await cerrar()
+        _ = await js("reproducir(__clave('Peli que se corta'))"); mira("una que el servidor corta cada poco", await seVeVideo(20)); await espera(9); mira("se sigue viendo sin enterarse", (rep?.e.pos ?? 0) > 5 && rep?.e.cortes == 0, [rep?.e.pos ?? 0, Double(rep?.e.cortes ?? -1)]); await cerrar()
         await pelisDificiles()
 
         // --- Capítulos

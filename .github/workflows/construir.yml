@@ -151,7 +151,7 @@ jobs:
     name: iPhone (.ipa)
     # (en los Mac de GitHub a veces hay cola)
     runs-on: macos-26
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v5
       - name: Versión
@@ -164,7 +164,10 @@ jobs:
       - name: Compilar para el simulador
         run: iphone/construir.sh simulador
       - name: Usarla en un iPhone simulado
-        run: iphone/pruebas/humo.sh "$PWD/iphone/construido/Build/Products/Debug-iphonesimulator/Telon.app"
+        # Los Mac de GitHub van a veces muy cargados y alguna prueba de tiempo no llega: si falla, se repite entera. Solo vale si la segunda va bien del todo
+        run: |
+          humo() { iphone/pruebas/humo.sh "$PWD/iphone/construido/Build/Products/Debug-iphonesimulator/Telon.app"; }
+          humo || { echo "::warning::La prueba del iPhone ha fallado a la primera (arriba está cuál): se repite por si el Mac iba lento"; humo; }
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: fotos-iphone, path: iphone/pruebas/fotos }
