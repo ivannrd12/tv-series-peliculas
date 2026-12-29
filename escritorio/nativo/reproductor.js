@@ -752,4 +752,4 @@ function orden(o) {
 }
 
 module.exports = { configurar, abrir, minimizar, ampliar, enPequeno: () => !!mini, abierto, panelPartido, avisoPartido, cerrar, orden, rutaMpv, estadoActual: () => estado, usaLaCuenta: () => !!estado && conLaCuenta(estado), lineasAss,
-  _pulsar: tecla => mpv("keypress", tecla), _mpv: mpv, _salir: salir, panelVisible: () => !!panel, panelActual: () => panel };
+  _pid: () => proceso?.pid, _pulsar: tecla => mpv("keypress", tecla), _mpv: mpv, _salir: salir, panelVisible: () => !!panel, panelActual: () => panel };
