@@ -30,13 +30,13 @@ function tarjetaPartido(p, i) {
     <span class="d-pie"><small class="d-donde">${esc([diaSiNoHoy(p.ini), canal].filter(Boolean).join(", "))}${mas}</small></span></div></button>`;
 }
 
-/** Partidos de hoy: con datos de deportes, sus escudos; los de tus equipos, primero. (Los que ya han acabado, no, aunque al canal le quede un rato.)
+/** Partidos de hoy, en el orden de Deportes.ordenar: con datos de deportes, sus escudos. (Los que ya han acabado, no, aunque al canal le quede un rato.)
  *  Solo los de los deportes que se siguen, salvo que se pidan todos (al buscar). */
 function partidosConDatos(todos = false) {
-  return partidosDeHoy().map(p => {
+  return Deportes.ordenar(partidosDeHoy().map(p => {
     const f = Deportes.emparejar(p);
     return f && (f.estado === "post" || Marcadores._de.get(f.id)?.estado === "post") && !f.raro ? null : f ? { ...p, m: { ...f, fav: Deportes.esFavorito(f.local.id, f.deporte) || Deportes.esFavorito(f.visit.id, f.deporte) } } : p;
-  }).filter(p => p && (todos || Deportes.interesa(p))).sort((a, b) => (b.m?.fav ? 1 : 0) - (a.m?.fav ? 1 : 0) || a.ini - b.ini);
+  }).filter(p => p && (todos || Deportes.interesa(p))));
 }
 /** Partido: con datos de fútbol, su ficha; si no, si ya ha empezado se abre (con sus canales para cambiar con ▲ ▼) y si no, se dice la hora. */
 function abrirPartido(p) {

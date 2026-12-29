@@ -1,6 +1,6 @@
 /* =============================================================================
    pantallas/bienvenida.js — La primera vez que se abre la app: primero se elige lo tuyo (el idioma,
-   los géneros y los equipos; las piezas de gustos.js) y luego se explica en pocas palabras qué hay y cómo
+   los géneros, los deportes y los equipos; las piezas de gustos.js) y luego se explica en pocas palabras qué hay y cómo
    se usa. Cada paso cuenta solo lo que tiene este aparato.
    En el móvil los pasos están uno al lado de otro y se pasan con el dedo; con el mando, con los botones.
    Se puede saltar, y volver a ver en Ajustes → «Cómo funciona la app».
@@ -19,7 +19,8 @@ const Bienvenida = {
       vod ? ["peliculas", claveTmdb() ? "Con carátulas y todo" : "Ponle carátulas", "Tu lista trae poco más que los nombres. Lo demás viene de <b>TMDB</b>, una base de datos de cine gratuita: solo hay que pedirle una clave.", null, "tmdb"] : null,
       dos ? ["voz", "¿En qué idioma lo ves?", "Las películas y series saldrán en el tuyo, sin tener que filtrar. Lo que esté en los dos lo cambias en su ficha.", null, "idioma"] : null,
       vod ? ["av_corazon", "¿Qué te gusta ver?", "Elige los géneros que quieras y te recomendaré qué ver.", null, "generos"] : null,
-      Deportes.activo() ? ["deportes", "¿De qué equipos eres?", "Sus partidos saldrán los primeros" + (movil || pc ? ", y podrás pedir que te avise de ellos." : "."), null, "equipos"] : null,
+      Deportes.activo() ? ["deportes", "¿Qué deportes sigues?", "Los que elijas saldrán los primeros. Los demás se quedan recogidos debajo, sin quitar sitio.", null, "deportes"] : null,
+      Deportes.activo() ? ["estrella", "¿De qué equipos eres?", "Sus partidos saldrán los primeros" + (movil || pc ? ", y podrás pedir que te avise de ellos." : "."), null, "equipos"] : null,
       ["play", "Ver un canal", "Entra en Directo y elige un canal. Mientras lo ves:", [
         tele ? `${k("▲")} ${k("▼")} cambian de canal y los números van directos a uno.` : pc ? `${k("▲")} ${k("▼")} cambian de canal, ${k("Espacio")} para y ${k("F")} pone la pantalla completa.` : "Desliza hacia arriba o hacia abajo para cambiar de canal.",
         tele ? `${k("◀")} ${k("▶")} retroceden y avanzan, también en directo.` : pc ? `${k("◀")} ${k("▶")} retroceden y avanzan, también en directo. Con ${k("H")} ves todas las teclas.` : EN_IPHONE ? "Pellizca la imagen para que llene la pantalla. Toca dos veces a un lado para retroceder o avanzar 10 segundos, también en directo." : "Toca dos veces a un lado para retroceder o avanzar 10 segundos, también en directo.",
@@ -37,7 +38,7 @@ const Bienvenida = {
         "Las <b>películas y capítulos</b> que descargues desde su ficha.",
         graba ? "Mientras se graba no se puede ver otro canal con tu cuenta: la app te avisa antes." : "Siguen bajando aunque cierres la app. Mientras ves algo de tu lista, esperan."]] : null,
       ["deportes", "Deportes", "Partidos de hoy, clasificaciones y todo sobre tus equipos.", [
-        "Salen los más seguidos: fútbol, baloncesto y motor. ¿Te gusta otro? En la propia sección, <b>Elegir deportes</b>.",
+        "Primero, los deportes que sigues; los de los demás se despliegan debajo. En <b>Elegir deportes</b> los cambias cuando quieras, y eliges masculino, femenino o los dos.",
         "En cada partido ves cómo va, los goles, las estadísticas y las alineaciones, y en qué canal lo echan.",
         movil || pc ? "Con la <b>campana</b> de cada equipo te aviso antes de sus partidos" + (goles ? " y, si quieres, de los goles." : ".") : "",
         "¿Prefieres no ver resultados? En <b>Ajustes → Deportes</b> se ocultan todos."]],

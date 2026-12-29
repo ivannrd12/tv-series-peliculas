@@ -67,6 +67,9 @@ const POR_DEFECTO = ["esp.1", "esp.2", "esp.copa_del_rey", "esp.super_cup", "uef
  */
 const DEPORTES_A_ELEGIR = [["futbol", "Fútbol", "⚽", 1], ["baloncesto", "Baloncesto", "🏀", 1], ["motor", "Motor", "🏎️", 1], ["tenis y padel", "Tenis y pádel", "🎾"], ["futbol americano", "Fútbol americano", "🏈"], ["ciclismo", "Ciclismo", "🚴"], ["balonmano", "Balonmano", "🤾"],
   ["futbol sala", "Fútbol sala", "⚽"], ["rugby", "Rugby", "🏉"], ["boxeo y lucha", "Boxeo y lucha", "🥊"], ["hockey", "Hockey", "🏒"], ["beisbol", "Béisbol", "⚾"], ["golf", "Golf", "⛳"], ["nieve y hielo", "Nieve y hielo", "⛷️"], ["voleibol", "Voleibol", "🏐"], ["otros", "Todos los demás", "🏅"]];
+/** Los que se siguen por separado en masculino y en femenino (o los dos). Cómo se sabe: por la competición de ESPN o, en la guía, por cómo la llama. */
+const CON_FEMENINO = ["futbol", "baloncesto", "tenis y padel", "ciclismo", "balonmano", "futbol sala", "rugby", "hockey", "golf", "voleibol"];
+const LIGA_FEMENINA = /\.w\.|copa_de_la_reina|wchampions|wwc|weuro|^wnba$/, ES_FEMENINO = /femen|\bfem\b|\bfeminin|\(f\)|\bwomen|\bladies\b|\bfrauen|\bliga f\b|\blf (endesa|challenge)|de la reina|\bwta\b|\bwnba\b|\blpga\b|\bwsl\b/;
 /** Torneos de niños y juveniles con los nombres de los equipos grandes: un «Real Madrid – Atlético» que no es el que parece. */
 const DE_CANTERA = /futures|promises|infantil|alevin|cadete|juvenil|\bsub ?-?1\d|\bu1\d\b|youth|minicopa|torneo internacional laliga/;
 /** Qué deporte es, como lo dice la guía (deporteGuia); "" si no hay con qué comparar. */
@@ -177,13 +180,35 @@ const Deportes = {
     return DEPORTES_A_ELEGIR.some(([x]) => x === k) ? k : "otros";
   },
   /** ¿Sale ese deporte? Si no se ha dicho nada, los de serie y los de tus equipos y las competiciones que has elegido. */
-  sigueDeporte(k) {
+  sigueDeporte(k, fem = null) {
     const v = Perfil.D["d:" + k];
+    if (fem !== null && CON_FEMENINO.includes(k) && Perfil.D[`d:${k}:${fem ? "f" : "m"}`]?.[0] === 0) return false;       // de este deporte, solo el otro
     if (v) return !!v[0];
     return !!DEPORTES_A_ELEGIR.find(([x]) => x === k)?.[3] || (k !== "otros" && Object.keys(this.competiciones()).some(s => !POR_DEFECTO.includes(s) && this.deporteDe({ m: { liga: s } }) === k));
   },
   alternarDeporte(k) { const on = !this.sigueDeporte(k); Perfil.D["d:" + k] = [on ? 1 : 0, null, Date.now()]; Perfil.guardar(); Eventos.lanzar("deportes"); return on; },
-  interesa(p) { return !!p.m?.fav || this.sigueDeporte(this.deporteDe(p)); },
+  /** Masculino o femenino, por separado: de los dos, el que se quite. Si se quitan los dos, es que ese deporte no se quiere ver. */
+  alternarGenero(k, fem) {
+    const clave = f => `d:${k}:${f ? "f" : "m"}`, on = !this.sigueDeporte(k, fem), t = Date.now();
+    if (!on && !this.sigueDeporte(k, !fem)) { Perfil.D["d:" + k] = [0, null, t]; Perfil.D[clave(!fem)] = [1, null, t]; } else Perfil.D[clave(fem)] = [on ? 1 : 0, null, t];
+    Perfil.guardar(); Eventos.lanzar("deportes");
+  },
+  esFemenino: p => LIGA_FEMENINA.test(p.m?.liga || "") || ES_FEMENINO.test(normalizar([p.competicion, p.fase, p.equipos, p.m?.comp, p.t, p.sub].filter(Boolean).join(" "))),
+  interesa(p) { return !!(p.m?.fav || p.fav) || this.sigueDeporte(this.deporteDe(p), this.esFemenino(p)); },
+  /**
+   * En qué orden salen: por día y, dentro del día, primero lo que se está jugando. Lo que falta por empezar va por hora, pero lo que más te toca se
+   * adelanta unas horas: tu equipo de las 21:00 sale como si fuera a las 15:00. Nunca pasa por delante de lo de un día anterior.
+   */
+  adelanto(p) {
+    if (p.m?.fav || p.fav) return 6;
+    if (p.m && this.sigue(p.m.liga)) return 3;                      // una competición que sigues (de serie, las principales)
+    const k = this.deporteDe(p);
+    return Perfil.D["d:" + k]?.[0] ? 2 : this.sigueDeporte(k, this.esFemenino(p)) ? 1 : 0;
+  },
+  ordenar(l, ahora = Date.now() / 1000) {
+    const puesto = new Map(l.map(p => { const a = this.adelanto(p), vivo = p.ini <= ahora && !p.m?.raro; return [p, [vivo ? 0 : Math.max(0, diasHasta(new Date((p.ini - 6 * 3600) * 1000))), vivo ? 0 : p.m?.raro ? 2 : 1, vivo ? -a : p.ini / 3600 - a, p.ini]]; }));      // (la madrugada es del día de antes)
+    return [...l].sort((a, b) => { const x = puesto.get(a), y = puesto.get(b); return x[0] - y[0] || x[1] - y[1] || x[2] - y[2] || x[3] - y[3]; });
+  },
 
   alternarCompeticion(id) {
     // La primera vez que se toca, se apuntan las de por defecto (para que no desaparezcan)

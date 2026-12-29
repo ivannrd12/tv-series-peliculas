@@ -74,7 +74,7 @@ function mostrarAjustes() {
     ])}
     ${Deportes.activo() ? grupo("Deportes", [
       accion("deportes-competiciones", "Competiciones que sigues", esc(Object.values(Deportes.competiciones()).map(c => c.n).join(", ")) || "Ninguna"),
-      accion("deportes-elegir", "Deportes que ves", esc(DEPORTES_A_ELEGIR.filter(([k]) => Deportes.sigueDeporte(k)).map(x => x[1]).join(", "))),
+      accion("deportes-elegir", "Deportes que sigues", esc(deportesSeguidos().join(", ") || "Ninguno")),
       elegir("resultados", "Resultados", "Cómo van los partidos, en las tarjetas y en su ficha"),
       accion("deportes-favoritos", "Equipos favoritos", esc(Deportes.favoritos().map(e => e.n).join(", ")) || "Ninguno todavía"),
       Comprobar.puede() && Lista.fuente ? accion("canales-partidos", "Comprobar los canales de los partidos", "Los que no van dejan de salir en ellos un rato") : "",
