@@ -127,7 +127,8 @@ Para distribuciones que no usan `.deb` (Fedora, Arch, openSUSE…). No se instal
 4. En **Ajustes** elige idioma de audio y subtítulos, tus **competiciones y equipos favoritos** y, si quieres,
    los avisos de gol (desactivados por defecto).
 5. Si tienes la app en la tele y en el móvil, en la misma Wi‑Fi se encuentran solos: los perfiles se
-   sincronizan y puedes **enviar a la tele** o usar el móvil como **mando**.
+   sincronizan y puedes **transmitir** a la tele o usar el móvil como **mando**. La primera vez, la tele o el ordenador preguntan en su pantalla si
+   dejas que ese aparato los use: acéptalo ahí y ya no preguntan más.
 
 ## Carátulas y sinopsis: tu clave de TMDB
 
@@ -156,7 +157,7 @@ en *Ajustes → Actualizar la app*. Solo descarga de esta página, y antes de in
 
 - **Android (móvil y tele)**: la primera vez pide permiso para que la app se actualice; actívalo y vuelve: sigue sola. Desde Android 12 no pregunta
   más. Google Play Protect sí puede avisar con cada versión, porque la app no está en su tienda: pulsa **Analizar app** o *Más detalles →
-  Instalar de todas formas*. Si corta la instalación, la app la repite sola. Al acabar, ábrela desde la notificación (en la tele, si tiene
+  Instalar de todas formas*. Con una versión recién publicada, Google puede tardar unos minutos en dejarla pasar: déjala abierta y la app lo repite sola. Al acabar, ábrela desde la notificación (en la tele, si tiene
   «Mostrar sobre otras apps», se abre sola).
 - **iPhone**: desde la 3.27, la app se pone al día sola cuando lo nuevo es la interfaz, que es lo normal. Si la versión cambia también el reproductor o las grabaciones,
   te dice que instales el archivo nuevo por cable con iloader ([como la primera vez](#iphone)) o desde AltStore.
@@ -184,6 +185,11 @@ Las grabaciones y descargas no se borran al desinstalar: están en tu carpeta de
 - **«Falta el reproductor mpv»** (Linux AppImage): instálalo → `sudo apt install mpv`.
 - **El móvil no encuentra la tele o el ordenador**: tienen que estar en la misma Wi‑Fi, y en Windows hay
   que permitir la app en el Firewall (redes privadas).
+- **«Acéptalo en «…»»**: mira la pantalla de esa tele u ordenador y pulsa *Permitir*. Si dijiste que no, cámbialo en ese aparato: *Ajustes → Aparatos con
+  permiso*.
+- **Una película va con el sonido descuadrado**: suele venir así en el archivo. En los controles del vídeo, *Cuadrar el sonido con la imagen* (en el
+  ordenador, K y L).
+- **Cuánto ocupa**: *Ajustes → Mostrar opciones de desarrollador → Lo que ocupa Telón*. Lo temporal se borra solo.
 - **Un canal se corta**: en el reproductor, *Ajustes → ¿Por qué se corta?* (en el ordenador, tecla **D**) te dice si es la Wi‑Fi, internet,
   el proveedor o el canal.
 - **Sale «en uso» y nadie está viendo nada**: mira que todos los aparatos tengan la última versión y estén en la misma Wi‑Fi. Si lo dice de «fuera de casa», tu

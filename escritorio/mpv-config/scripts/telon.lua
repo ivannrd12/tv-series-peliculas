@@ -164,7 +164,7 @@ local function controles(op)
   boton("mini", d, by, 31, "En pequeño, y seguir en la app", function() tvsp("mini") end, op); d = d - 56
   boton("subtitulos", d, by, 31, "Subtítulos", function() mp.commandv("cycle", "sub"); mp.osd_message("") end, op); d = d - 56
   boton("audio", d, by, 31, "Audio", function() tvsp("audio") end, op); d = d - 56
-  if not datos.directo then boton("desfase", d, by, 31, "Ajustar el sonido con la imagen", function() ajuste = not ajuste end, op); d = d - 56 end
+  if not datos.directo then boton("desfase", d, by, 31, "Cuadrar el sonido con la imagen", function() ajuste = not ajuste end, op); d = d - 56 end
   if datos.partido then boton("deportes", d, by, 31, "Datos del partido", function() tvsp("panel") end, op); d = d - 56 end
   if datos.sig then boton("siguiente", d, by, 31, "Siguiente capítulo", function() tvsp("siguiente") end, op); d = d - 56 end
   if datos.directo and (datos.canales or 0) > 1 and ANCHO > 1000 then
