@@ -3,7 +3,9 @@
 #   1) abre la app, carga la lista de pruebas desde un servidor local y comprueba que
 #      las funciones de window.Nativo contestan;
 #   2) si hay mpv y ffmpeg: reproduce dos canales de prueba (mpv sin imagen ni sonido) y
-#      comprueba fallos, cambio de canal, «Datos del partido» y la salida.
+#      comprueba fallos, cambio de canal, «Datos del partido» y la salida;
+#   3) cuántas conexiones abre con un proveedor que solo admite una;
+#   4) el vídeo en pequeño, con la ventana de mpv de verdad.
 # Uso: escritorio/pruebas/humo.sh
 set -e
 export PYTHONUTF8=1 PYTHONIOENCODING=utf-8      # en Windows, para poder escribir ✓ y ✗
@@ -123,3 +125,11 @@ mal = [k for k, v in r.items() if not v] + (["errores: " + "; ".join(d["errores"
 print(f"✓ conexiones: todo bien ({len(r)})" if not mal and r else "✗ conexiones: " + ", ".join(mal or ["sin resultado"]))
 sys.exit(1 if mal or not r else 0)
 PY
+
+# --- 4) El vídeo en pequeño, con la ventana de mpv de verdad (pruebas/pequeno.js) ---
+MINI="$VIDEOS/mini.mkv"; ffmpeg -loglevel error -y -f lavfi -i testsrc=size=1280x720:rate=25 -f lavfi -i sine -t 60 -c:v libx264 -preset ultrafast -c:a aac "$MINI"
+SALIDA=(--vo=x11 --ao=null); command -v cygpath >/dev/null && { MINI=$(cygpath -w "$MINI"); SALIDA=(--ao=null); }
+PANTALLA=(); [ -n "$XVFB" ] && PANTALLA=(xvfb-run -a -s "-screen 0 1920x1080x24")
+r=0; TVSP_MPV_EXTRA="${SALIDA[*]}" timeout 200 "${PANTALLA[@]}" $ELECTRON --no-sandbox pruebas/pequeno.js "$MINI" > "$LOG" 2>&1 || r=$?
+grep "✓\|✗\|no hay mpv" "$LOG" || cat "$LOG"
+[ $r = 0 ] && echo "✓ en pequeño: todo bien" || { echo "✗ en pequeño (acaba con $r)"; exit 1; }

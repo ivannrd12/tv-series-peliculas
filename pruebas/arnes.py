@@ -174,7 +174,7 @@ window.Nativo = {
       r = slug === 'nba' ? { sports: [{ leagues: [{ teams: [[13, 'Lakers'], [2, 'Celtics'], [15, 'Bucks'], [9, 'Warriors'], [21, 'Suns']]
         .map(([i, n]) => ({ team: { id: String(i), shortDisplayName: n, displayName: n, logos: [{ href: 'https://a.espncdn.com/i/teamlogos/nba/500/' + i + '.png' }] } })) }] }] } : {};
     } else if (url.includes('/scoreboard?dates=')) {
-      const pide = url.match(/dates=(\d+)/)[1];
+      const pide = url.match(/dates=(\\d+)/)[1];
       const delDia = t => diaDeESPN(t).replace(/-/g, '');                     // (como ESPN: por el día de Nueva York)
       r = { ...liga, events: pide !== dia ? [] : slug === 'esp.1' ? [ev(1001, ini, [529, 'Barcelona'], [541, 'Real Madrid'])]
           : slug === 'eng.1' ? [ev(1002, ini, [33, 'Manchester United'], [40, 'Liverpool'])]

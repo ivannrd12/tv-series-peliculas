@@ -1,5 +1,49 @@
 # Novedades
 
+## 3.28 — El vídeo en pequeño, tus deportes primero y la red de casa, con permiso
+
+**Ver canales, películas y series**
+
+- **El vídeo en pequeño** en Windows, Linux y iPhone: sigue en una esquina mientras miras la guía, los deportes o lo que quieras. En Android ya se podía.
+  Si abres otra cosa, lo de antes se cierra primero: nunca hay dos conexiones a la vez.
+- **Cuadrar el sonido con la imagen**: si una película viene descuadrada, se adelanta o se retrasa el sonido hasta que cuadre, y se queda guardado para ese título.
+- **«Conectando…» se quita en cuanto se ve.**
+- **Quitar y poner el sonido** en el ordenador es al momento.
+- **Los botones de abajo**, en el móvil, caben siempre, también con la letra grande.
+- **Datos del partido** más fluidos: se abren antes, se mueven sin tirones y se refrescan más a menudo mientras los miras.
+
+**Deportes**
+
+- **Primero, los deportes que sigues**; los demás, recogidos debajo en una línea que se abre.
+- **Masculino y femenino, por separado**: en cada competición y en cada equipo sigues uno, el otro o los dos.
+- **Mejor orden**: lo que se juega ya va delante, y tus equipos y las competiciones grandes se adelantan un poco, sin saltarse el día ni pasar por
+  encima de algo que empieza mucho antes.
+- **La bienvenida** pregunta también qué deportes sigues.
+
+**Tus aparatos**
+
+- **«Transmitir»** es el nombre del botón en todas partes. En el ordenador salen solo las teles, sin tu propio ordenador.
+- **Cada aparato pide permiso una vez** para manejar otro, mandarle un vídeo o sincronizarse con él: se acepta en su pantalla y ya no pregunta más.
+  Cambiar la lista desde fuera se confirma siempre.
+- **La cuenta sigue «en uso»** todo el rato que estés viendo algo en el móvil. Antes, a los tres minutos los demás la daban por libre.
+- **Actualizar en Android**: la app espera a que Google acabe de analizar la versión nueva y sigue sola.
+
+**Detalles**
+
+Los permisos se ven y se quitan en *Ajustes → Aparatos con permiso*. Los aparatos con una versión anterior también tienen que pedirlo.
+
+En Windows, el botón que arregla el cortafuegos deja pasar solo a los aparatos de tu casa, y pregunta antes si la red en la que estás es la tuya.
+
+Si se llena el disco, las películas y los canales siguen con la memoria, sin cortarse. Y si algún dato guardado se estropea, la app arranca igual y
+aparta lo dañado.
+
+*Ajustes → Mostrar opciones de desarrollador → Lo que ocupa Telón* dice lo que ocupan la app, tus datos y las imágenes. Lo temporal tiene tope.
+
+La app abre como mucho 20 conexiones en 30 segundos para que tu proveedor no te bloquee. Si por eso hay que esperar, ahora lo dice, con los segundos.
+
+En la tele no hay vídeo en pequeño: con el mando habría que elegir a cada momento si las flechas son del vídeo o de la app, y a las cajas sencillas les
+cuesta mover las dos cosas a la vez.
+
 ## 3.27 — La reproducción, rehecha, y la conexión, de verdad
 
 **Ver canales, películas y series**

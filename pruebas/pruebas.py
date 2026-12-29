@@ -389,10 +389,12 @@ def ajustes_con_datos(nav, srv):
           Avisos.anadirRegla('Pasapalabra', 'todo'); Avisos.anadirPrograma(it.find(i => i.d).c, t + 7200, 'Algo'); Avisos.alternarPartido(Deportes.partidos[0]);
           Deportes.alternarFavorito({ id: 529, n: 'Barcelona', dep: 'soccer' }); Ajustes.poner('avisoPartido', true); Ajustes.poner('vigilarCuenta', true);
           Perfil.alternarFav(it[0].c); Perfil.P[it.find(i => i.t === 'Películas').c] = [900, 6000, Date.now()]; Perfil.visto(it[0].c); Perfil.guardar();
-          for (let i = 0; i < 4; i++) Caidos.fallo(it[1].c); Teles.ocultas.push('10.0.0.9'); Nativo.historialCuenta = () => JSON.stringify([{ t: Date.now(), n: 1 }]); })()""")
+          for (let i = 0; i < 4; i++) Caidos.fallo(it[1].c); Teles.ocultas.push('10.0.0.9'); Nativo.historialCuenta = () => JSON.stringify([{ t: Date.now(), n: 1 }]);
+          Nativo.ocupa = () => JSON.stringify({ app: 27e6, datos: 61e6, temporal: 9e6 }); })()""")
         for dev in (False, True):
             a.js(f"Ajustes.poner('desarrollador', {str(dev).lower()})"); a.ir("#/mio", .5); a.ir("#/ajustes", .8)
             t = a.js("document.querySelector('.ajustes')?.innerText || document.querySelector('#app').innerText")
+            if dev: R.comprobar(f"{que}: y dice lo que ocupa", "la app, 2" in t and "imágenes y temporales" in t, t[-900:])
             R.comprobar(f"{que}: se abre{' (con las opciones de desarrollador)' if dev else ''}", "Algo ha fallado" not in t and "Reproducción" in t, t[:200])
         if que != "tele":
             v = [a.js(f"document.querySelector('[data-accion={k}] small').innerText") for k in ("avisos", "avisos-programas")]

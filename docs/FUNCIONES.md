@@ -44,6 +44,8 @@ La interfaz es la misma en todos los aparatos. Lo que solo existe en algunos est
   género y orden (favoritos, vistos, calidad, temática, con partido…). Cada botón enseña lo elegido y se quita con su ✕.
 - **Directo con pausa y retroceso** de hasta 30 minutos (configurable, o desactivado si un canal va mal).
 - **Zapping dentro del vídeo**: canal arriba/abajo, número de canal y «canal anterior», con el programa que echan y el siguiente.
+- **El vídeo en pequeño** 💻 y en el iPhone: en una esquina mientras miras la app (botón con dos rectángulos; en 💻, tecla V). En Android, al salir a otra app o a Inicio.
+- **Cuadrar el sonido con la imagen** en películas y capítulos que vienen descuadrados (en 💻, teclas K y L).
 - **Datos técnicos en pantalla** (velocidad, reserva y reconexiones), si los quieres.
 - **Sonido Dolby/AC‑3** también en móviles que no lo traen. 📱
 - **Buscar** al instante en canales, películas, series y programas de la guía; con la **voz** en 📱 y 📺.
@@ -87,7 +89,8 @@ La interfaz es la misma en todos los aparatos. Lo que solo existe en algunos est
   *Ajustes → Deportes → Resultados*.
 - **Tus equipos** en Inicio y Deportes: cuándo juega cada uno, contra quién y en qué canal, con su campana de avisos 📱 💻 y un botón para
   añadir más.
-- **Partidos de hoy** con escudos y el canal que los emite, también los de competiciones que no sigues.
+- **Partidos de hoy** con escudos y el canal que los emite: primero los de los deportes que sigues, con tus equipos por delante, y recogidos debajo los demás.
+- **Masculino y femenino, por separado**: sigues uno, el otro o los dos, en cada competición y en cada equipo.
 - **Liga Endesa, Euroliga y EuroCup**: todos sus partidos, la clasificación y la ficha de cada equipo, aunque no los eche ningún canal tuyo.
 - **Balonmano, fútbol sala, rugby, Primera Federación…**: los que echan tus canales, sacados de la guía, sin clasificación ni resultados.
 - **Escudos de verdad** también en esos clubes; si de alguno no se encuentra, un dibujo con sus colores. Se pueden marcar como favoritos.
@@ -123,9 +126,11 @@ Todo junto en **Lo mío → Guardado**. 📱 💻
 ## Casa conectada
 
 - **Sincronización** de perfiles, favoritos, vistos y «seguir viendo» con la tele de casa, sola y rápida.
-- **Enviar a la tele** 📱 💻: eliges algo en el móvil o el ordenador y se abre en la tele (o en el ordenador). También puedes
+- **Transmitir** 📱 💻: eliges algo en el móvil o el ordenador y se abre en la tele (o, desde el móvil, en el ordenador). También puedes
   mandarlo a teles por **DLNA**.
 - **El móvil como mando** 📱 de la tele 📺 y del ordenador 💻, con teclado para escribir.
+- **Con tu permiso**: la primera vez que un aparato quiere manejar otro, mandarle algo o sincronizarse, se acepta en la pantalla de ese otro. Se ven y se quitan en
+  *Ajustes → Aparatos con permiso*.
 - **Datos compartidos**: la tele guarda los datos de fútbol y los demás aparatos los piden ahí primero.
 - Fuera de casa todo sigue funcionando, sin la tele.
 
@@ -159,11 +164,12 @@ Todo junto en **Lo mío → Guardado**. 📱 💻
 | Descargas | ✓ | ✓ | — | ✓ |
 | Avisos de equipos y programas | ✓ | ✓ | — (no molesta en la tele) | ✓ |
 | Goles y resultados al momento | ✓ | con la app abierta o el móvil bloqueado; si no, cuando iOS lo permite | — | ✓ |
-| Enviar a otra tele con Telón | ✓ | ✓ | — | ✓ |
-| Enviar por DLNA a una tele sin Telón | ✓ | — (pide un permiso especial de Apple) | — | ✓ |
+| Transmitir a una tele con Telón | ✓ | ✓ | — | ✓ |
+| Transmitir por DLNA a una tele sin Telón | ✓ | — (pide un permiso especial de Apple) | — | ✓ |
 | Recibir lo que mandas desde el móvil | — | — | ✓ | ✓ |
 | Ser el mando de la tele y del ordenador | ✓ | ✓ | — | — |
 | Buscar con la voz | ✓ | ✓ | ✓ | — (no hay reconocimiento de voz gratuito) |
 | Aviso si usan tu cuenta | ✓ | ✓ (en segundo plano, cuando iOS lo permite) | — | ✓ |
 | Diagnóstico de cortes | ✓ | ✓ | ✓ | ✓ |
-| Ventana flotante mientras usas otra cosa | ✓ | en los canales gratis | — | ✓ (el vídeo es una ventana aparte) |
+| Vídeo en pequeño mientras miras la app | ✓ | ✓ | — | ✓ |
+| Vídeo en pequeño encima de otras apps | ✓ | en los canales gratis | — | ✓ |

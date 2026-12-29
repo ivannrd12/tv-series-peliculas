@@ -193,15 +193,8 @@ jobs:
       - name: Versión
         run: echo "VERSION=${PUBLICAR#v}" >> "$GITHUB_ENV"
         if: env.PUBLICAR != ''
-      - name: Descargar mpv para Windows (va dentro del instalador)
-        env: { GH_TOKEN: "${{ github.token }}" }
-        run: |
-          URL=$(gh api repos/shinchiro/mpv-winbuild-cmake/releases/latest \
-            --jq '[.assets[] | select(.name | test("^mpv-x86_64-[0-9]{8}-git-.*\\.7z$"))][0].browser_download_url')
-          echo "mpv: $URL"
-          curl -sSL -o mpv.7z "$URL"
-          mkdir -p escritorio/mpv && 7z e -y mpv.7z -oescritorio/mpv mpv.exe >/dev/null
-          ls -l escritorio/mpv
+      - name: mpv para Windows (va dentro del instalador)
+        run: herramientas/mpv-windows.sh
       - name: Preparar
         run: |
           choco install ffmpeg -y --no-progress >/dev/null || true
