@@ -134,7 +134,7 @@ def actualizar_de_un_toque(nav, srv):
     a.pag.click(".dialogo [data-b=permiso]"); R.comprobar("y se puede volver a abrir esa pantalla", a.js("__sigue") == 1)
     paso("bajando", "42"); R.comprobar("dado el permiso, descarga sin pulsar nada", "42 %" in texto() and a.js("__act.length") == 1)
     paso("instalando"); paso("google", "23"); t = texto()
-    R.comprobar("si Google la para, no es un error", "Google está comprobando la app" in t and "sola" in t and "error" not in t.lower() and "Reintentar" not in botones() and not a.js("!!document.querySelector('#act-texto.error')"), t)
+    R.comprobar("si Google la para, no es un error", "Google está analizando la versión nueva" in t and "sola" in t and "error" not in t.lower() and "Reintentar" not in botones() and not a.js("!!document.querySelector('#act-texto.error')"), t)
     a.esperar(2.3); n = int(a.js("document.querySelector('[data-cuenta]').textContent")); R.comprobar("con su cuenta atrás", n in (20, 21, 22), n)
     paso("preguntando"); R.comprobar("con el aviso de Android delante no se dice que ha fallado", "Actualizar" in texto() and "No se ha" not in texto(), texto())
     paso("preguntando", "otra"); a.pag.click(".dialogo [data-b=aviso]"); R.comprobar("si se cerró sin contestar, se vuelve a abrir", a.js("__sigue") == 2)
