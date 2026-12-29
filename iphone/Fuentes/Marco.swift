@@ -21,7 +21,7 @@ final class Marco: UIView {
 
     /// Abajo a la derecha, por encima del menú de la app.
     func poner(en padre: UIView) {
-        let g = padre.bounds.inset(by: padre.safeAreaInsets), w = min(236, g.width * 0.58), h = (w * 9 / 16).rounded()
+        let g = padre.bounds.inset(by: padre.safeAreaInsets), w = min(236, (g.width * 0.58).rounded()), h = (w * 9 / 16).rounded()
         frame = CGRect(x: g.maxX - w - 10, y: g.maxY - h - 76, width: w, height: h)
         autoresizingMask = [.flexibleLeftMargin, .flexibleTopMargin]
         padre.addSubview(self)
