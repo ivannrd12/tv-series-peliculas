@@ -40,6 +40,7 @@ const Conexion = {
     // Al cerrar se mira cuánto tarda el proveedor en enterarse (si se ha visto un rato: al abrir y cerrar deprisa ni lo cuenta)
     if (!que && this.viendoAqui && Date.now() - this._desde > 15_000) this._suelta = { t: Date.now() };
     this.viendoAqui = !!que;
+    if (this.queAqui !== (que || "")) setTimeout(() => Eventos.lanzar("conexion", this.yaSabido()));          // (con el vídeo en pequeño, se ve arriba)
     this.queAqui = que || "";
     if (!que) { this.ultimoMio = Date.now(); setTimeout(() => this.refrescar(), 8000); }
     if (ES_TELE || !EN_APP) return;

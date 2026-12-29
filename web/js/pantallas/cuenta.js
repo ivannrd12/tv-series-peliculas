@@ -13,6 +13,7 @@
 /** "En uso: Tele salón · DAZN 1", "Conexión libre"… */
 function textoConexion(c) {
   if (!c) return "";
+  if (c.libre && Conexion.viendoAqui && Conexion.queAqui) return "Viendo aquí: " + Conexion.queAqui;          // (el vídeo en pequeño)
   if (c.libre) return c.maximo > 1 ? `Libre (${c.enUso} de ${c.maximo} en uso)` : "Conexión libre";
   return `En uso${c.maximo > 1 ? ` (${c.enUso} de ${c.maximo})` : ""}${c.quien ? ": " + c.quien : ""}`;
 }
@@ -30,7 +31,7 @@ function pintarEstadoCuenta(c = Conexion.yaSabido()) {
   if (!c || c.dudoso || Proveedor.disponible === false) { caja.innerHTML = ""; return; }
   caja.className = "estado-cuenta " + (c.libre ? "libre" : "ocupada");
   caja.innerHTML = `<span class="punto"></span><span class="texto">${esc(textoConexion(c))}</span>`;
-  caja.dataset.corto = c.libre ? "Libre" : "En uso";              // (en el móvil, que no quite sitio al título)
+  caja.dataset.corto = !c.libre ? "En uso" : Conexion.viendoAqui && Conexion.queAqui ? "Viendo" : "Libre";              // (en el móvil, que no quite sitio al título)
   if (caja.tagName === "BUTTON") caja.setAttribute("aria-label", textoConexion(c));
 }
 /** Los detalles de la conexión (al tocar el estado). */
@@ -38,7 +39,7 @@ function verConexion() {
   const c = Conexion.yaSabido(), caduca = textoCaducidad(Proveedor._estado);
   Conexion.refrescarLuego();
   abrirDialogo(`<h3>${!c || c.dudoso ? "Tu conexión" : c.libre ? "Conexión libre" : "Conexión en uso"}</h3>
-    <p>${!c ? "Comprobando…" : c.dudoso ? "Tu proveedor cuenta una conexión abierta que no es de ningún aparato de casa. Puede ser algo recién cerrado, que tarda un rato en soltar." : c.libre ? "Puedes ver lo que quieras: nadie está usando tu lista ahora mismo." :  c.quien === "fuera de casa" ? "En casa nadie ve nada, pero tu proveedor cuenta una conexión abierta: alguien la está usando <b>fuera de casa</b>." : c.quien ? `Ahora mismo: <b>${esc(c.quien)}</b>.` : "Se está usando en otro sitio."}
+    <p>${!c ? "Comprobando…" : c.dudoso ? "Tu proveedor cuenta una conexión abierta que no es de ningún aparato de casa. Puede ser algo recién cerrado, que tarda un rato en soltar." : c.libre ? Conexion.viendoAqui && Conexion.queAqui ? `Estás viendo <b>${esc(Conexion.queAqui)}</b> en este aparato. Si abres otra cosa, se cierra y se pone la nueva.` : "Puedes ver lo que quieras: nadie está usando tu lista ahora mismo." :  c.quien === "fuera de casa" ? "En casa nadie ve nada, pero tu proveedor cuenta una conexión abierta: alguien la está usando <b>fuera de casa</b>." : c.quien ? `Ahora mismo: <b>${esc(c.quien)}</b>.` : "Se está usando en otro sitio."}
       ${c?.maximo > 1 ? `<br>${c.enUso} de ${c.maximo} conexiones en uso.` : ""}${caduca ? `<br>Tu suscripción: ${esc(caduca)}.` : ""}</p>
     <div class="dlg-botones"><button class="boton primario" data-cerrar>Vale</button></div>`,
     dlg => { dlg.querySelector("[data-cerrar]").onclick = () => cerrarDialogo(); }, "[data-cerrar]");

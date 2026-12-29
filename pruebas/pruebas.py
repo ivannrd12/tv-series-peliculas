@@ -598,6 +598,9 @@ def conexion(nav, srv):
     # Viendo algo en este aparato y nadie más en casa: aunque el proveedor cuente 2 (pasa al abrir un canal), libre
     a.js("Conexion.viendoAqui = true; window.__proveedor.enUso = 2; Conexion.refrescar()"); a.esperar(0.3)
     R.comprobar("viendo aquí, lo que cuenta el proveedor es lo mío: no sale «en uso»", "Conexión libre" in linea(), linea())
+    a.js("Conexion.avisarViendo('Antena 3')"); a.esperar(0.3)
+    R.comprobar("con el vídeo en pequeño, se dice qué se ve aquí", linea() == "Viendo aquí: Antena 3", linea())
+    a.js("Conexion.avisarViendo('')"); a.esperar(0.3); R.comprobar("y al cerrarlo, libre", "Conexión libre" in linea(), linea())
     a.js("Conexion.viendoAqui = false; window.__proveedor.enUso = 1; Conexion.ultimoMio = Date.now(); Conexion.refrescar()"); a.esperar(0.3)
     R.comprobar("recién cerrado aquí: tampoco", "Conexión libre" in linea(), linea())
     a.js("Conexion.ultimoMio = 0")
