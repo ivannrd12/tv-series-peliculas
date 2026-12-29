@@ -4,8 +4,8 @@
 
 **Ver canales, películas y series**
 
-- **El vídeo en pequeño** en Windows, Linux y iPhone: sigue en una esquina mientras miras la guía, los deportes o lo que quieras. En Android ya se podía; ahora el botón se llama igual en todos, «En pequeño».
-  Si abres otra cosa, lo de antes se cierra primero: nunca hay dos conexiones a la vez.
+- **El vídeo en pequeño** en Windows, Linux y iPhone: sigue en una esquina mientras miras la guía, los deportes o lo que quieras. En Android ya se podía; ahora el
+  botón se llama igual en todos, «En pequeño». Si abres otra cosa, lo de antes se cierra primero: nunca hay dos conexiones a la vez.
 - **Cuadrar el sonido con la imagen**: si una película viene descuadrada, se adelanta o se retrasa el sonido hasta que cuadre, y se queda guardado para ese título.
 - **«Conectando…» se quita en cuanto se ve.**
 - **Quitar y poner el sonido** en el ordenador es al momento.
