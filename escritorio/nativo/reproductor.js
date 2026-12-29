@@ -187,16 +187,7 @@ async function colocar(s, luegoCompleta = false) {
     if (vez !== vezSitio || p !== proceso) return;
     await mover(p.pid, s.x, s.y);
   }
-  if (!luegoCompleta || vez !== vezSitio || p !== proceso) return;
-  mpv("set_property", "fullscreen", true);
-  // Si justo entonces entra otro vídeo, Windows a veces la deja a medias (dice que está completa y se queda como ventana): se mira y se repite
-  for (const ms of [700, 1200]) {
-    await new Promise(ok => setTimeout(ok, ms));
-    if (vez !== vezSitio || p !== proceso || mini) return;
-    if (completa && osd?.w >= s.pantalla * .97) return;
-    registro.apuntar(`La ventana no se ha puesto a pantalla completa (${osd?.w} de ${s.pantalla}, ${completa}): otra vez`);
-    mpv("set_property", "fullscreen", false); mpv("set_property", "fullscreen", true);
-  }
+  if (luegoCompleta && vez === vezSitio && p === proceso) mpv("set_property", "fullscreen", true);
 }
 function minimizar() {
   if (!estado || !abierto() || mini) return;
@@ -213,7 +204,7 @@ function ampliar() {
   mini = null;
   telon("mini", "no");
   mpv("set_property", "border", true); mpv("set_property", "ontop", false);
-  colocar(enPixeles(p, { x: a.x + (a.width - w) / 2, y: a.y + (a.height - h) / 2, w, h, pantalla: p.bounds.width }), antes.completa);     // (primero, una ventana normal: es lo que queda al salir de pantalla completa)
+  colocar(enPixeles(p, { x: a.x + (a.width - w) / 2, y: a.y + (a.height - h) / 2, w, h }), antes.completa);     // (primero, una ventana normal: es lo que queda al salir de pantalla completa)
   traerDelante();
 }
 

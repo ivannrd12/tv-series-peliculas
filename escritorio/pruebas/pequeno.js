@@ -26,7 +26,8 @@ app.whenReady().then(async () => {
   const abrir = (clave, vez) => r.abrir(JSON.stringify({ clave, titulo: "Prueba " + clave, urls: [video], inicio: 0, vez, canales: [], ajustes: { pantallaCompleta: true } }));
   const foto = n => { if (fotos) r._mpv("screenshot-to-file", path.join(fotos, `pequeno-${n}.png`), "window"); }, mide = () => ventana(r._pid());
   const enEsquina = g => g.w < W * .45 && g.w > 250 && Math.abs(g.w / g.h - 16 / 9) < .1 && der - (g.x + g.w) >= 0 && der - (g.x + g.w) < 90 && aba - (g.y + g.h) >= 0 && aba - (g.y + g.h) < 90, entera = g => g.w >= W - 2 && g.h >= H - 2 && g.x <= 0 && g.y <= 0;
-  const hasta = async (f, s = 6) => { let g; for (let i = 0; i < s * 5; i++) { g = await mide().catch(() => null); if (g && f(g)) return [true, g]; await dormir(200); } return [false, g]; };
+  // (en Windows medir para el programa un segundo: al acabar hay que dejarle leer lo que haya dicho mpv mientras)
+  const hasta = async (f, s = 6) => { let g; for (let i = 0; i < s * 5; i++) { g = await mide().catch(() => null); if (g && f(g)) { await dormir(300); return [true, g]; } await dormir(200); } return [false, g]; };
 
   abrir("A", 1); await dormir(3500); let [ok, g] = await hasta(entera, 10); mira("se abre a pantalla completa", ok, [g, W, H]);
   r.minimizar(); [ok, g] = await hasta(enEsquina); mira("en pequeño, a la esquina", ok && delante === 1, [g, der, aba, delante]); await dormir(700); foto("1");
