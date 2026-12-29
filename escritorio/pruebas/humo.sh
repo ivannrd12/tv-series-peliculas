@@ -127,7 +127,7 @@ sys.exit(1 if mal or not r else 0)
 PY
 
 # --- 4) El vídeo en pequeño, con la ventana de mpv de verdad (pruebas/pequeno.js) ---
-MINI="$VIDEOS/mini.mkv"; ffmpeg -loglevel error -y -f lavfi -i testsrc=size=1280x720:rate=25 -f lavfi -i sine -t 60 -c:v libx264 -preset ultrafast -c:a aac "$MINI"
+MINI="$VIDEOS/mini.mkv"; ffmpeg -loglevel error -y -f lavfi -i testsrc=size=1280x720:rate=25 -f lavfi -i sine -t 180 -c:v libx264 -preset ultrafast -c:a aac "$MINI"
 SALIDA=(--vo=x11 --ao=null); command -v cygpath >/dev/null && { MINI=$(cygpath -w "$MINI"); SALIDA=(--ao=null); }
 PANTALLA=(); [ -n "$XVFB" ] && PANTALLA=(xvfb-run -a -s "-screen 0 1920x1080x24")
 r=0; TVSP_MPV_EXTRA="${SALIDA[*]}" timeout 200 "${PANTALLA[@]}" $ELECTRON --no-sandbox pruebas/pequeno.js "$MINI" > "$LOG" 2>&1 || r=$?

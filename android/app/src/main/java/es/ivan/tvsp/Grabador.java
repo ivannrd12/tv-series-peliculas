@@ -106,6 +106,8 @@ public class Grabador {
         new Thread(() -> { try { if (hilo != null) hilo.join(5000); } catch (InterruptedException ignorado) { } borrar(carpeta); }).start();
     }
 
+    /** Al abrir la app: lo que quedara de un canal si Android la cerró a medias (pueden ser cientos de MB). */
+    static void limpiar(File base) { new Thread(() -> { File[] l = base.listFiles(); if (l != null) for (File v : l) borrar(v); }).start(); }
     private static void borrar(File f) {
         File[] hijos = f.listFiles();
         if (hijos != null) for (File h : hijos) borrar(h);

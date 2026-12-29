@@ -88,6 +88,7 @@ public class MainActivity extends Activity {
         ajustes = getSharedPreferences("ajustes", MODE_PRIVATE);
         descargas = new Descargas(this);
         Actualizador.limpiar(this);
+        if (!ReproductorActivity.abierto()) Grabador.limpiar(new java.io.File(getCacheDir(), "directo"));
         if (!esTele(this)) {
             try { descargas.reanudar(); } catch (Exception ignorado) { }
             Grabaciones.reprogramar(this);           // las que Android cortó o cuyas alarmas quitó al cerrar la app

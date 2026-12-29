@@ -36,7 +36,7 @@ app.whenReady().then(async () => {
   r._pulsar("f"); [ok, g] = await hasta(x => x.w < W * .95 && x.w > W * .4 && x.x >= 0 && x.x + x.w <= W + 2); mira("al quitar la pantalla completa, una ventana normal y centrada", ok, g);
   r._pulsar("v"); [ok, g] = await hasta(enEsquina); mira("en pequeño desde la ventana (tecla V)", ok, g); r._pulsar("v"); [ok, g] = await hasta(x => x.w > W * .4 && x.w < W * .95); mira("y vuelta a la ventana", ok, g);
   r._pulsar("f"); await hasta(entera); r.minimizar(); await hasta(enEsquina); abrir("B", 3); [ok, g] = await hasta(entera); await dormir(1500); mira("abrir otra cosa: grande, y es la otra", ok && r.estadoActual().clave === "B" && !r.enPequeno(), g);
-  r.minimizar(); await hasta(enEsquina); r._mpv("seek", -1, "absolute+exact"); const cierre = () => dicho.filter(x => x[0] === "alSalirDelReproductor").at(-1); for (let i = 0; i < 60 && !cierre(); i++) await dormir(200); const s = cierre(); mira("al acabarse, dice cuál era", s && s[4] === true && s[5].vez === 3, s);
+  r.minimizar(); await hasta(enEsquina); r._mpv("seek", -1, "absolute+exact"); const cierre = () => dicho.filter(x => x[0] === "alSalirDelReproductor" && x[1] === "B").at(-1); for (let i = 0; i < 60 && !cierre(); i++) await dormir(200); const s = cierre(); mira("al acabarse, dice cuál era", s && s[4] === true && s[5].vez === 3, s);
   abrir("C", 4); await dormir(2500); [ok, g] = await hasta(enEsquina); mira("el siguiente sale también en pequeño", ok, g); await dormir(500); foto("2"); r.ampliar(); [ok, g] = await hasta(entera); mira("y se puede ampliar", ok, g);
   await r.cerrar(); console.log(mal ? `${mal} mal` : "todo bien"); app.exit(mal ? 1 : 0);
 });

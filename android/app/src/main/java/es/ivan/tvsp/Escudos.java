@@ -45,6 +45,8 @@ final class Escudos {
                     for (int k = 0; x != null && k < x.length(); k++) urls.add(x.getString(k));
                 }
                 for (String u : urls) bajar(a, u);
+                File[] viejos = new File(a.getCacheDir(), "escudos").listFiles();          // los que hace dos meses que no hacen falta
+                if (viejos != null) for (File v : viejos) if (System.currentTimeMillis() - v.lastModified() > 60L * 86_400_000) v.delete();
             } catch (Exception ignorado) { }
         }, "escudos").start();
     }
