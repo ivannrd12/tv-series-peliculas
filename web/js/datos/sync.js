@@ -51,7 +51,7 @@ const Sync = {
       for (const d of destinos) {
         try { cambio = (await this.con(d)) || cambio; this.ultima = Date.now(); this.ultimoError = ""; }
         catch (e) {
-          this.ultimoError = e.message;
+          this.ultimoError = { "HTTP 401": "falta aceptar este aparato en la pantalla de la tele", "HTTP 403": "la tele no tiene permitido este aparato (se cambia allí, en Ajustes → Aparatos con permiso)" }[e.message] || e.message;
           if (e.message === "HTTP 401") { if (this._esperas++ < 20) { clearTimeout(this._t2); this._t2 = setTimeout(() => this.ahora(), 6000); } }      // allí está la pregunta en pantalla
           else if (!ES_TELE) this.fallidos.add(d);
         }

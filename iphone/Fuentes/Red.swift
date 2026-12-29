@@ -6,6 +6,8 @@
 import Foundation
 
 enum Red {
+    /// Más grande que esto no es una lista: que no llene el iPhone.
+    static let MAXIMO_LISTA: Int64 = 200_000_000
     static let AGENTE = "VLC/3.0.20 LibVLC/3.0.20"          // muchos proveedores IPTV solo contestan a reproductores
     /// Las cadenas (gratis), al revés: algunas no quieren reproductores.
     static let NAVEGADOR = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1"
@@ -58,7 +60,10 @@ enum Red {
             Web.llamar("alListaBajada", bien, error)
         }
         guard let r = peticion(Cuenta.completar(url), espera: 60) else { return fin(false, "La dirección no es válida") }
-        sesion.downloadTask(with: r) { f, x, e in
+        var mirando: NSKeyValueObservation?, larga = false
+        let bajada = sesion.downloadTask(with: r) { f, x, e in
+            mirando?.invalidate()
+            if larga { return fin(false, "Eso es demasiado grande para ser una lista") }
             if let e { return fin(false, (e as? URLError)?.code == .timedOut ? "La descarga ha tardado demasiado" : frase(e)) }
             let codigo = (x as? HTTPURLResponse)?.statusCode ?? 0
             if codigo == 401 || codigo == 403 { return fin(false, "El servidor no deja descargar la lista (usuario o contraseña incorrectos, o cuenta caducada)") }
@@ -70,7 +75,9 @@ enum Red {
                 try FileManager.default.moveItem(at: f, to: Carpetas.lista)
                 fin(true, "")
             } catch { fin(false, "No hay sitio en el iPhone para la lista") }
-        }.resume()
+        }
+        mirando = bajada.observe(\.countOfBytesReceived) { t, _ in if t.countOfBytesReceived > MAXIMO_LISTA && !larga { larga = true; t.cancel() } }
+        bajada.resume()
     }
     /// Ya leída la lista: borrarla (lleva el usuario y la contraseña dentro).
     static func borrarListaLeida() { try? FileManager.default.removeItem(at: Carpetas.lista) }

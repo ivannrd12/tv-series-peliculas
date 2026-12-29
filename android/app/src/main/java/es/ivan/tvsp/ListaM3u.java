@@ -29,6 +29,8 @@ public class ListaM3u {
 
     static File archivo(Context c) { return new File(carpeta(c), "lista.m3u"); }
 
+    static void borrar(Context c) { for (String n : new String[]{"lista.m3u", "lista.tmp"}) new File(carpeta(c), n).delete(); }
+
     /** Descarga la lista de "url" (como VLC, siguiendo redirecciones). Lanza un error legible si falla. */
     static void descargar(Context ctx, String url) throws Exception {
         HttpURLConnection c = null;
@@ -70,6 +72,7 @@ public class ListaM3u {
 
     /** Guarda exactamente "largo" bytes del flujo (lo que manda otro aparato). */
     static void guardar(Context ctx, InputStream in, long largo) throws Exception {
+        if (largo > MAXIMO) throw new Exception("Eso es demasiado grande para ser una lista");
         File tmp = new File(carpeta(ctx), "lista.tmp");
         long falta = largo;
         try (OutputStream out = new FileOutputStream(tmp)) {

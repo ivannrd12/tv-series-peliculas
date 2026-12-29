@@ -100,7 +100,7 @@ final class PanelPartido {
         web.addJavascriptInterface(new Object() { @JavascriptInterface public void cerrar() { act.runOnUiThread(PanelPartido.this::cerrar); } }, "PanelNativo");
         web.setWebViewClient(new WebViewClient() {
             @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest p) { return cargador.shouldInterceptRequest(p.getUrl()); }
-            @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest p) { return !String.valueOf(p.getUrl()).startsWith(ORIGEN + "/"); }
+            @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest p) { return !MainActivity.esDeLaApp(p.getUrl()); }
             @Override public void onPageFinished(WebView v, String u) { if (v == web) { lista = true; pintar(); } }
             /** Android ha cerrado la página (falta de memoria): el vídeo sigue; la próxima vez se abre otra. */
             @Override public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) { abierto = false; raiz.removeView(v); v.destroy(); if (v == web) { web = null; lista = false; } return true; }

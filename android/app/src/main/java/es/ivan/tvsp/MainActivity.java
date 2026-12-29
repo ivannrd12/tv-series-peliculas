@@ -126,6 +126,7 @@ public class MainActivity extends Activity {
             getWindow().setNavigationBarColor(0xFF000000);
         }
         guardarPendiente(getIntent());
+        if (listaPendiente == null) ListaM3u.borrar(this);       // (si la app se cerró a medias de leerla: lleva el usuario y la contraseña)
         if (esTele(this)) {
             ReceptorService.arrancar(this);       // para recibir lo que manden los móviles
             ReceptorService.alCambiarPerfiles = () -> runOnUiThread(() -> { if (web != null)

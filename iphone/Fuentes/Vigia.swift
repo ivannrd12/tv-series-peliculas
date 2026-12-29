@@ -99,7 +99,8 @@ final class Vigia {
     /// (se registra al arrancar la app, antes de que acabe de abrirse: lo exige iOS)
     static func registrar() {
         BGTaskScheduler.shared.register(forTaskWithIdentifier: TAREA, using: .main) { t in
-            let fin = { (b: Bool) in t.setTaskCompleted(success: b) }
+            var dicho = false                                  // (iOS solo admite que se diga una vez, y puede acabar el tiempo a la vez que el trabajo)
+            let fin = { (b: Bool) in DispatchQueue.main.async { if !dicho { dicho = true; t.setTaskCompleted(success: b) } } }
             t.expirationHandler = { fin(false) }
             shared.pedirRato(shared.activo ? shared.falta : -1)
             shared.mirarAhora { fin(true) }

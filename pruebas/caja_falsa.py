@@ -15,6 +15,7 @@ viendo = {}         # aparato -> {aparato, que}
 deportes = {}       # nombre -> {k, t, datos}
 partidos = {}       # aparato -> id del partido que ve
 soltados = {}       # aparato -> cuándo dejó de ver algo (como ReceptorService)
+permiso = {"como": "si", "pedidos": []}      # «si», «no» o «preguntando» (Permisos.java): lo pone cada prueba con POST /permiso. pedidos: rutas que se han quedado sin entrar
 
 
 class Caja(http.server.BaseHTTPRequestHandler):
@@ -30,6 +31,12 @@ class Caja(http.server.BaseHTTPRequestHandler):
         self.cabeceras(204)
 
     def do_GET(self):
+        if self.path.startswith("/permiso"):
+            self.cabeceras(200)
+            self.wfile.write(json.dumps(permiso).encode())
+            return
+        if self.headers.get("x-prueba") is None and not self.path.startswith("/mando") and self.sin_permiso():
+            return
         if self.path.startswith("/deportes"):
             from urllib.parse import unquote
             k = unquote(self.path.split("k=", 1)[-1])
@@ -47,8 +54,30 @@ class Caja(http.server.BaseHTTPRequestHandler):
             return
         self.wfile.write(json.dumps(mando if self.path.startswith("/mando") else estado).encode())
 
+    def sin_permiso(self):
+        ruta = self.path.split("?")[0]
+        if permiso["como"] == "si" or ruta not in ("/sync", "/mando", "/ver", "/lista", "/relevo"):
+            return False
+        permiso["pedidos"].append(self.path)
+        self.cabeceras(403 if permiso["como"] == "no" else 401)
+        self.wfile.write(json.dumps({"permiso": permiso["como"]}).encode())
+        return True
+
     def do_POST(self):
-        cuerpo = json.loads(self.rfile.read(int(self.headers["content-length"])))
+        crudo = self.rfile.read(int(self.headers["content-length"]))
+        if self.path.startswith("/permiso"):
+            permiso.update(json.loads(crudo), pedidos=[])
+            self.cabeceras(200)
+            self.wfile.write(b'{"ok":true}')
+            return
+        if self.sin_permiso():
+            return
+        if self.path.startswith("/lista"):
+            mando.append({"lista": crudo.decode()[:200]})
+            self.cabeceras(200)
+            self.wfile.write(b'{"ok":true}')
+            return
+        cuerpo = json.loads(crudo)
         if self.path.startswith("/viendo"):
             if cuerpo.get("que"):
                 viendo[cuerpo["aparato"]] = {"aparato": cuerpo["aparato"], "que": cuerpo["que"], "latido": bool(cuerpo.get("latido")), "t": time.time()}
@@ -68,7 +97,7 @@ class Caja(http.server.BaseHTTPRequestHandler):
             self.cabeceras(200)
             self.wfile.write(b'{"ok":true}')
             return
-        if self.path.startswith("/mando"):
+        if self.path.startswith(("/mando", "/ver")):
             mando.append(cuerpo)
             self.cabeceras(200)
             self.wfile.write(b'{"ok":true}')
