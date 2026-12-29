@@ -186,6 +186,21 @@ enum Prueba {
         // Lo que se ve se le dice a esa tele, y que se ha cerrado, también: es lo que hace que en los demás no salga «en uso»
         _ = await js("reproducir(__clave('Antena 3'))"); _ = await seVeVideo(); await espera(1); let casa1 = await enCasa(); await cerrar(); let casa2 = await enCasa()
         mira("en casa se sabe qué se ve y que se ha cerrado", casa1.contains("Antena 3") && !casa2.contains("Antena 3"), [casa1, casa2])
+        // Quién dice ser este iPhone, y que lo sigue diciendo mientras se ve algo (con el vídeo delante, la web no puede)
+        let q0 = await deCasa(); mira("la web se presenta como la app, no como una página cualquiera", (q0["origenes"] as? [String] ?? []).allSatisfy { $0 == "tvsp://app" || $0 == "(app)" }, q0["origenes"] ?? "?")
+        mira("con su firma", (q0["firmas"] as? [String] ?? []).contains { $0.hasPrefix("t=") && $0.contains("&n=") }, q0["firmas"] ?? "?")
+        _ = await js("reproducir(__clave('Antena 3'))"); _ = await seVeVideo(); Casa.latido(); await espera(1)
+        let q1 = await deCasa(); mira("y repite que la cuenta sigue en uso", (q1["latidos"] as? [String] ?? []).last?.contains("Antena 3") == true, q1["latidos"] ?? "?")
+        // --- En pequeño: el vídeo sigue, sin tocar la conexión, y se puede usar la app
+        rep?.minimizar(); mira("el vídeo se queda en pequeño", await hasta(6) { rep?.marco != nil }); await ir("#/s/Películas", 1.5); await foto("45-en-pequeno")
+        let p0 = rep?.e.pos ?? 0, k0 = await conexiones(); await espera(4); let k1 = await conexiones()
+        mira("sin cortarse ni volver a pedirlo", (rep?.e.pos ?? 0) > p0 + 2 && rep?.e.cortes == 0 && k0["pedidas"] as? Int == k1["pedidas"] as? Int, [p0, rep?.e.pos ?? -1, k0["pedidas"] ?? "?", k1["pedidas"] ?? "?"] as [Any])
+        _ = await js("reproducir(__clave('Peli buena'), 0)"); mira("al abrir otra cosa, se ve a pantalla completa", await hasta(12) { rep?.marco == nil && rep?.presentingViewController != nil && rep?.e.titulo.contains("Peli buena") == true }); mira("y la película se ve", await seVeVideo())
+        rep?.desfasar(0.3); await espera(0.5); mira("el sonido movido a mano se guarda para esa película", await bien("leerJSON('desfases', {})[__clave('Peli buena')] === 0.3"), await js("return localStorage.getItem('desfases')")); rep?.desfasar(0)
+        rep?.minimizar(); _ = await hasta(6) { rep?.marco != nil }; await espera(1); let p1 = rep?.e.pos ?? 0; rep?.ampliar()
+        mira("un toque la devuelve a su tamaño", await hasta(6) { rep?.marco == nil && rep?.presentingViewController != nil }); await espera(2.5); mira("sin haber parado", (rep?.e.pos ?? 0) > p1 + 1.2 && rep?.e.visto != nil, [p1, rep?.e.pos ?? -1]); await foto("46-otra-vez-grande")
+        rep?.minimizar(); _ = await hasta(6) { rep?.marco != nil }; rep?.salir(); mira("se cierra desde el recuadro", await hasta(6) { rep == nil }); await espera(1.5)
+        mira("y la conexión queda libre", (await conexiones())["vivas"] as? Int == 0 && !PantallaWeb.shared.view.subviews.contains { $0 is Marco })
         mira("busca por toda la red de casa", Registro.texto.contains("Aparatos de casa:"), Registro.texto.components(separatedBy: "\n").filter { $0.contains("Aparatos") })
         // --- Volver con el gesto
         await ir("#/inicio"); await ir("#/ajustes"); PantallaWeb.shared.volver(); await espera(1); mira("volver desde el borde", await bien("location.hash === '#/inicio'"), await js("return location.hash"))
@@ -263,13 +278,17 @@ enum Prueba {
     /// Ponerse al día sin volver a instalar la app; y si la nueva no arranca, volver a la de siempre.
     private static func alDia() async {
         func pide(_ v: String, _ sha: String? = nil) async {
-            let f = "TVSP-\(v)-interfaz-3.27.bin", h = (try? await Red.sesion.data(from: URL(string: base + "/interfaz/\(f).sha")!)).map { String(decoding: $0.0, as: UTF8.self) } ?? ""
+            let f = "TVSP-\(v)-interfaz-3.28.bin", h = (try? await Red.sesion.data(from: URL(string: base + "/interfaz/\(f).sha")!)).map { String(decoding: $0.0, as: UTF8.self) } ?? ""
             _ = await js("window.__pasos = []; Eventos.escuchar('actualizando', p => __pasos.push(p)); progresoActualizar({ version: '\(v)', url: '\(base)/interfaz/\(f)', sha256: '\(sha ?? h)', tam: 1 })")
         }
         await pide("9.8", String(repeating: "0", count: 64)); mira("una interfaz con otra huella no se pone", await hasta(15) { await bien("__pasos.some(p => p.estado === 'error' && /dañado/.test(p.valor))") }, await js("return JSON.stringify(__pasos)"))
         await pide("9.8"); mira("la buena se pone y la app vuelve a empezar con ella", await hasta(40) { await bien("document.querySelector('meta[name=prueba]') && Nativo.version() === '9.8' && Catalogo.items.length > 40") }, [await js("return [Nativo.version(), typeof Catalogo, document.body?.innerText.slice(0, 200)].join()") ?? "", Registro.texto.suffix(400)] as [Any])
         await espera(2); mira("y dice que ha arrancado", UserDefaults.standard.integer(forKey: "interfaz-intentos") == 0 && Interfaz.propia != "9.8"); await foto("60-al-dia")
         await pide("9.9"); mira("una que no arranca: a los pocos segundos, la de la app", await hasta(60) { await bien("typeof Catalogo !== 'undefined' && Nativo.version() === Nativo.versionInstalada() && Catalogo.items.length > 40") }, [Interfaz.version, Registro.texto.suffix(400)] as [Any])
+    }
+    private static func deCasa() async -> [String: Any] {
+        guard let (d, _) = try? await Red.sesion.data(from: URL(string: "http://127.0.0.1:8738/casa")!) else { return [:] }
+        return (try? JSONSerialization.jsonObject(with: d) as? [String: Any]) ?? [:]
     }
     /// Lo que dice la tele de casa que se está viendo.
     private static func enCasa() async -> String {

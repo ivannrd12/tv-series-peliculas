@@ -35,6 +35,11 @@ final class Estado {
     /// Cuál de las direcciones es la emisión gratuita de la cadena (-1: ninguna).
     var gi: Int
     let canales: [Canal], ajustes: [String: Any], teles: [[String: Any]], subtitulos: [[String: Any]]
+    /// A quién decirle en casa que la cuenta está en uso (Casa.swift), y cuál es este vídeo para la web (puede haberse abierto ya otro cuando este acabe de cerrarse).
+    let casa: Casa.Donde?
+    var vez: Int
+    /// El sonido, movido a mano porque la película lo trae descuadrado (segundos; más de 0: suena más tarde).
+    var desfase: Double
     var actual = 0, intento = 0, inicio = 0.0, pos = 0.0, dur = 0.0, cortes = 0
     var visto: Date?, bien = Set<String>(), fallos = Set<String>(), va = -1, sinManera: [String: Any]?
     /// En un canal: cuánto se va por detrás del directo y cuánto se puede retroceder (segundos; 0: no se puede).
@@ -59,6 +64,9 @@ final class Estado {
         ajustes = d["ajustes"] as? [String: Any] ?? [:]
         teles = d["teles"] as? [[String: Any]] ?? []
         subtitulos = d["subtitulos"] as? [[String: Any]] ?? []
+        let c = d["casa"] as? [String: Any]
+        casa = Casa.Donde(c?["puntos"], c?["aparato"], c?["firma"])
+        vez = d["vez"] as? Int ?? 0; desfase = d["desfase"] as? Double ?? 0
         actual = canales.firstIndex { $0.clave == clave } ?? 0
     }
     var canal: Canal? { directo && canales.indices.contains(actual) ? canales[actual] : nil }
@@ -105,7 +113,14 @@ final class Reproductor: UIViewController, VLCMediaPlayerDelegate, UIGestureReco
     static func abrir(_ d: [String: Any]) {
         let e = Estado(d)
         guard !e.urls.isEmpty else { return }
-        if let r = actual { r.cambiarA(e); return }
+        if let r = actual {
+            // En pequeño y es lo mismo que se está viendo: a su tamaño, sin volver a abrirlo. Otra cosa: se cierra lo de antes (la conexión, lo primero) y se
+            // abre grande. El capítulo que sigue solo, en el tamaño que esté
+            let seguido = r.saliendo
+            if r.marco != nil && !seguido && r.e.clave == e.clave && r.e.visto != nil { r.e.vez = e.vez } else { r.cambiarA(e) }
+            if !seguido { r.ampliar() }
+            return
+        }
         let r = Reproductor(e), web = PantallaWeb.shared
         actual = r
         r.tumbado = web.view.bounds.width > web.view.bounds.height
@@ -164,6 +179,47 @@ final class Reproductor: UIViewController, VLCMediaPlayerDelegate, UIGestureReco
         vigila?.invalidate()
         vigila = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in self?.vigilar() }
     }
+
+    // MARK: En pequeño
+
+    /// El recuadro donde está mientras se sigue mirando por la app (Marco.swift); nil: a pantalla completa.
+    private(set) var marco: Marco?
+    private var mudandose = false
+    func minimizar() {
+        guard marco == nil, !mudandose, !saliendo, !controles.bloqueado, let detras = presentingViewController else { return }
+        mudandose = true
+        controles.cerrarPanel()
+        let web = PantallaWeb.shared, escena = view.window?.windowScene
+        detras.dismiss(animated: false) {
+            self.mudandose = false
+            guard !self.saliendo else { return }
+            let m = Marco(self)
+            self.marco = m
+            self.controles.isHidden = true
+            web.addChild(self)
+            m.poner(en: web.view)
+            self.didMove(toParent: web)
+            m.reproduciendo(self.e.pausaDesde == nil); m.esperando(self.e.visto == nil)
+            if !self.tumbado && UIDevice.current.userInterfaceIdiom == .phone { escena?.requestGeometryUpdate(.iOS(interfaceOrientations: .portrait)) }
+            web.setNeedsUpdateOfSupportedInterfaceOrientations()
+            Web.llamar("alVolverALaApp")
+        }
+    }
+    func ampliar() {
+        guard marco != nil, !mudandose, !saliendo else { return }
+        mudandose = true
+        let web = PantallaWeb.shared
+        tumbado = web.view.bounds.width > web.view.bounds.height
+        quitarMarco()
+        controles.isHidden = false
+        web.encima.present(self, animated: false) { self.mudandose = false; self.controles.mostrar() }
+    }
+    private func quitarMarco() {
+        willMove(toParent: nil); view.removeFromSuperview(); removeFromParent()
+        marco?.removeFromSuperview(); marco = nil
+    }
+    /// ¿Está gastando la conexión de la cuenta ahora mismo?
+    var gastaLaCuenta: Bool { !saliendo && !enSegundoPlano && e.usaLaCuenta }
 
     // MARK: VLC
 
@@ -406,6 +462,7 @@ final class Reproductor: UIViewController, VLCMediaPlayerDelegate, UIGestureReco
         haciaAtras = nil
         guard let p else { return ajustarImagen() }
         for s in e.subtitulos { if let t = s["u"] as? String, let u = Red.url(t) { p.addPlaybackSlave(u, type: .subtitle, enforce: false) } }
+        if e.desfase != 0 { p.currentAudioPlaybackDelay = Int(e.desfase * 1_000_000) }
         if ["no", ""].contains(e.ajustes["subs"] as? String ?? "no") { p.currentVideoSubTitleIndex = -1 }
         ajustarImagen()
         #if DEBUG
@@ -625,6 +682,7 @@ final class Reproductor: UIViewController, VLCMediaPlayerDelegate, UIGestureReco
         if Grabadora.shared.estaGrabando { return controles.aviso("Ya se está grabando otra cosa") }
         let ahora = Date().timeIntervalSince1970, conGuia = c.fin > ahora + 60 && c.fin - ahora < 4 * 3600
         let error = Grabadora.shared.programar(["id": "g\(Int(ahora))", "titulo": conGuia && !c.programa.isEmpty ? c.programa : c.nombre, "canal": c.nombre, "clave": c.clave, "urls": e.urls.map(Cuenta.proteger),
+            "cajas": e.casa?.puntos ?? [], "aparato": e.casa?.aparato ?? "", "firma": e.casa?.firma ?? "",
             "ini": conGuia ? max(c.ini, ahora - 3 * 3600) : ahora, "fin": conGuia ? c.fin : ahora + 2 * 3600])
         controles.aviso(error.isEmpty ? (conGuia ? "Grabando hasta que acabe el programa" : "Grabando (dos horas como mucho)") : error)
         cambiaLaGrabacion()
@@ -664,6 +722,14 @@ final class Reproductor: UIViewController, VLCMediaPlayerDelegate, UIGestureReco
             return antes.isEmpty || antes.hasPrefix("Pista") ? idioma + (antes.isEmpty ? "" : " (\(antes.lowercased()))") : "\(antes), \(idioma)"
         }
         return r
+    }
+    /// Mover el sonido (segundos) hasta que la voz cuadre con los labios. La web lo guarda para ese título.
+    func desfasar(_ s: Double) {
+        guard let p = vlc, !e.directo else { return }
+        e.desfase = max(-5, min(5, (s * 100).rounded() / 100))
+        p.currentAudioPlaybackDelay = Int(e.desfase * 1_000_000)
+        Web.llamar("alAjustarSonido", e.clave, e.desfase)
+        controles.aviso(e.desfase == 0 ? "El sonido, como viene en el vídeo" : String(format: "El sonido va %.2f s más %@", abs(e.desfase), e.desfase > 0 ? "tarde" : "pronto").replacingOccurrences(of: ".", with: ","))
     }
     var velocidad: Float { get { vlc?.rate ?? 1 } set { vlc?.rate = newValue } }
     var llena: Bool { get { llenar } set { llenar = newValue; ajustarImagen() } }
@@ -774,7 +840,7 @@ final class Reproductor: UIViewController, VLCMediaPlayerDelegate, UIGestureReco
         let e = self.e, seguira = e.terminado || e.siguiente
         soltar()
         if !seguira { cerrarPantalla() } else { controles.esperando("") }
-        var r: [String: Any] = ["bien": Array(e.bien), "fallos": Array(e.fallos), "va": e.directo ? -1 : e.va, "siguiente": e.siguiente]
+        var r: [String: Any] = ["bien": Array(e.bien), "fallos": Array(e.fallos), "va": e.directo ? -1 : e.va, "siguiente": e.siguiente, "vez": e.vez]
         r["fallo"] = e.sinManera ?? NSNull()
         Web.llamar("alSalirDelReproductor", e.clave, e.pos, e.dur, e.terminado, r) {
             if seguira && self.saliendo { self.cerrarPantalla() }                // (si ha puesto otra cosa, «saliendo» ya es false)
@@ -799,6 +865,6 @@ final class Reproductor: UIViewController, VLCMediaPlayerDelegate, UIGestureReco
             Prueba.cerrado()
             #endif
         }
-        if presentingViewController != nil { presentingViewController?.dismiss(animated: true, completion: fin) } else { fin() }
+        if marco != nil { quitarMarco(); fin() } else if presentingViewController != nil { presentingViewController?.dismiss(animated: true, completion: fin) } else { fin() }
     }
 }

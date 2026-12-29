@@ -28,7 +28,7 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         Registro.apuntar("Telón \(Puente.version) en iOS \(UIDevice.current.systemVersion)")
         UNUserNotificationCenter.current().delegate = Avisos.shared
         Descargas.shared.empezar()
-        Directo.limpiar(); Red.borrarListaLeida()
+        Directo.limpiar(); Red.borrarListaLeida(); Casa.empezar()
         Vigia.registrar()
         Grabadora.shared.empezar()
         Vigia.shared.empezar()

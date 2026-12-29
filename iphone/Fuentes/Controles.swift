@@ -101,7 +101,10 @@ final class Controles: UIView, UITableViewDataSource, UITableViewDelegate {
         titulo.font = Letra.titulo(27); titulo.textColor = .white
         sub.font = Letra.texto(14); sub.textColor = UIColor(white: 1, alpha: 0.85)
         let textos = UIStackView(arrangedSubviews: [titulo, sub]); textos.axis = .vertical; textos.spacing = 1
-        let arriba = UIStackView(arrangedSubviews: [volver, textos]); arriba.alignment = .center; arriba.spacing = 6
+        let pequeno = icono("pip.enter", 20, "Verlo en pequeño y seguir en la app") { [weak self] in self?.r.minimizar() }
+        pequeno.widthAnchor.constraint(equalToConstant: 48).isActive = true; pequeno.heightAnchor.constraint(equalToConstant: 48).isActive = true
+        textos.setContentHuggingPriority(.init(1), for: .horizontal); titulo.setContentCompressionResistancePriority(.defaultLow, for: .horizontal); sub.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        let arriba = UIStackView(arrangedSubviews: [volver, textos, pequeno]); arriba.alignment = .center; arriba.spacing = 6
         volver.widthAnchor.constraint(equalToConstant: 48).isActive = true; volver.heightAnchor.constraint(equalToConstant: 48).isActive = true
 
         // --- Centro ---
@@ -134,13 +137,13 @@ final class Controles: UIView, UITableViewDataSource, UITableViewDelegate {
 
         bDirecto = conNombre("forward.end.alt.fill", "Al directo") { [weak self] in self?.r.alDirecto() }
         bGrabar = conNombre("record.circle", "Grabar") { [weak self] in self?.r.grabar() }
-        bSiguiente = conNombre("forward.end.fill", "Siguiente capítulo") { [weak self] in self?.r.siguiente() }
+        bSiguiente = conNombre("forward.end.fill", "Siguiente") { [weak self] in self?.r.siguiente() }
         bCanales = conNombre("list.bullet", "Canales") { [weak self] in self?.abrirCanales() }
         bPartido = conNombre("soccerball", "Partido") { [weak self] in self?.abrirPartido() }
         bMas = conNombre("slider.horizontal.3", "Audio y más") {}
         bMas.showsMenuAsPrimaryAction = true
         bMas.menu = UIMenu(children: [UIDeferredMenuElement.uncached { [weak self] ok in ok(self?.opciones() ?? []) }])
-        bTele = conNombre("tv", "En la tele") {}
+        bTele = conNombre("tv.badge.wifi", "Transmitir") {}
         bTele.showsMenuAsPrimaryAction = true
         bBloquear = conNombre("lock", "Bloquear") { [weak self] in self?.bloquear(true) }
         let hueco = UIView(); hueco.setContentHuggingPriority(.init(1), for: .horizontal)
@@ -223,7 +226,7 @@ final class Controles: UIView, UITableViewDataSource, UITableViewDelegate {
         bDirecto.isHidden = true; bGrabar.isHidden = !e.directo || !e.usaLaCuenta; bCanales.isHidden = !varios; bPartido.isHidden = !panel || !e.directo; bSiguiente.isHidden = e.sig.isEmpty || e.directo
         let teles = e.gratis && e.archivo ? [] : e.teles.filter { ($0["dlna"] as? String ?? "").isEmpty }
         bTele.isHidden = teles.isEmpty
-        bTele.menu = UIMenu(title: "Ver en…", children: teles.map { t in
+        bTele.menu = UIMenu(title: "Transmitir a…", children: teles.map { t in
             UIAction(title: t["nombre"] as? String ?? "Tele", image: UIImage(systemName: t["pc"] as? Bool == true ? "desktopcomputer" : "tv")) { [weak self] _ in self?.r.mandar(a: t) } })
         tarjeta.isHidden = true
         tiempo(e)
@@ -235,6 +238,7 @@ final class Controles: UIView, UITableViewDataSource, UITableViewDelegate {
     func reproduciendo(_ si: Bool) {
         play.setImage(UIImage(systemName: si ? "pause.fill" : "play.fill"), for: .normal)
         play.accessibilityLabel = si ? "Pausa" : "Seguir"
+        r.marco?.reproduciendo(si)
         if !si && r.e.pausaDesde != nil { mostrar() }
     }
     /// En un canal, la barra es lo que se tiene guardado: a la derecha del todo, el directo.
@@ -274,10 +278,11 @@ final class Controles: UIView, UITableViewDataSource, UITableViewDelegate {
 
     /// Conectando… ("" = solo la rueda; nil = quitarlo)
     func esperando(_ t: String?) {
+        r.marco?.esperando(t != nil)
         guard let t else { rueda.stopAnimating(); mensaje.text = ""; centro.alpha = 1; return }
         mensaje.text = t; rueda.startAnimating(); centro.alpha = 0
     }
-    func fallo(_ t: String) { rueda.stopAnimating(); mensaje.text = t; centro.alpha = 0; mostrar() }
+    func fallo(_ t: String) { r.marco?.noSeVe(); rueda.stopAnimating(); mensaje.text = t; centro.alpha = 0; mostrar() }
     func aviso(_ t: String) { nota.text = t; fundir(nota, 2.6) }
     func avisoPartido(_ html: String) { avisoArriba.attributedText = Html.texto(html, base: 16); avisoArriba.textAlignment = .center; fundir(avisoArriba, 10) }
     private func fundir(_ v: UIView, _ s: TimeInterval) {
@@ -350,6 +355,9 @@ final class Controles: UIView, UITableViewDataSource, UITableViewDelegate {
             let v = r.velocidad
             l.append(UIMenu(title: "Velocidad", image: UIImage(systemName: "speedometer"), children: [(Float(0.75), "0,75×"), (1, "Normal"), (1.25, "1,25×"), (1.5, "1,5×"), (2, "2×")].map { x in
                 UIAction(title: x.1, state: abs(x.0 - v) < 0.01 ? .on : .off) { [weak self] _ in self?.r.velocidad = x.0 } }))
+            // La voz no cuadra con los labios: se mueve a toques, sin que el menú se cierre
+            l.append(UIMenu(title: "Cuadrar el sonido con la imagen", image: UIImage(systemName: "arrow.left.arrow.right"), children: [("Sonido antes", "minus", -0.1), ("Sonido después", "plus", 0.1), ("A cero", "arrow.counterclockwise", 0.0)].map { (t: String, i: String, d: Double) in
+                UIAction(title: t, image: UIImage(systemName: i), attributes: .keepsMenuPresented) { [weak self] _ in guard let r = self?.r else { return }; r.desfasar(d == 0 ? 0 : r.e.desfase + d) } }))
         }
         l.append(UIAction(title: "¿Por qué se corta?", image: UIImage(systemName: "stethoscope")) { [weak self] _ in self?.abrirDiagnostico() })
         return l

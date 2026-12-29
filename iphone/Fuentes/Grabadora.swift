@@ -68,7 +68,7 @@ final class Grabadora {
         let canal = d["canal"] as? String ?? "", titulo = d["titulo"] as? String ?? ""
         let dia = DateFormatter(); dia.dateFormat = "yyyy-MM-dd HH.mm"
         let nombre = "\(titulo), \(canal), \(dia.string(from: Date(timeIntervalSince1970: i)))".components(separatedBy: CharacterSet(charactersIn: "/\\:*?\"<>|\n")).joined(separator: " ")
-        var g = d.filter { ["id", "titulo", "canal", "clave", "urls", "cajas", "aparato", "desdeAntes"].contains($0.key) }
+        var g = d.filter { ["id", "titulo", "canal", "clave", "urls", "cajas", "aparato", "firma", "desdeAntes"].contains($0.key) }
         g["ini"] = ini; g["fin"] = fin; g["estado"] = "programada"; g["bytes"] = 0; g["archivo"] = String(nombre.prefix(110)) + ".ts"
         todas = todas + [g]
         if ini - Self.ANTES > ahora { avisar(id, titulo, canal, ini) }
@@ -191,6 +191,8 @@ final class Grabadora {
     }
     func grabando(_ clave: String) -> Bool { !enCurso.isEmpty && esta?["clave"] as? String == clave }
     var estaGrabando: Bool { !enCurso.isEmpty }
+    /// Lo que se está grabando, para decirlo en casa (Casa.swift): la cuenta está en uso aunque no se vea nada.
+    var enCasa: (Casa.Donde, String)? { esta.flatMap { g in Casa.Donde(g["cajas"], g["aparato"], g["firma"]).map { ($0, g["canal"] as? String ?? "") } } }
 }
 
 /// Que iOS no duerma la app al bloquear el iPhone o al pasar a otra, solo mientras haga falta (grabar, un partido de tus equipos): suena un silencio, mezclado con lo que haya.

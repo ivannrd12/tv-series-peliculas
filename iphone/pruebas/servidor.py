@@ -15,6 +15,7 @@ T0 = time.time()
 abiertas = {}                       # conexiones con un vídeo a medias: enchufe → dirección
 candado, maximo, registro, dobles = threading.Lock(), 0, [], []
 dadas, libre = {}, 0.0              # cuántas conexiones se han dado de cada peli · cuándo acaba de soltarse la última de la 2005
+origenes, firmas, latidos = set(), set(), []          # de qué página dice el iPhone que salen sus peticiones, quién dice ser y lo que repite mientras se ve algo
 casa, ordenes = {}, []              # lo que ha dicho cada aparato que ve, y todo lo que ha ido diciendo
 
 
@@ -48,7 +49,8 @@ class H(http.server.BaseHTTPRequestHandler):
         self.send_header("Content-Length", "0"); self.end_headers()
     def do_POST(self):
         c = self.rfile.read(int(self.headers.get("Content-Length") or 0))
-        if self.path.startswith("/viendo"): d = json.loads(c); casa[d.get("aparato")] = d.get("que", ""); ordenes.append(d.get("que", ""))
+        origenes.add(self.headers.get("Origin") or "(app)"); firmas.add(self.path.partition("?")[2])
+        if self.path.startswith("/viendo"): d = json.loads(c); latidos.extend([d.get("que")] if d.get("latido") else []); casa[d.get("aparato")] = d.get("que", ""); ordenes.append(d.get("que", ""))
         self.corto(200, b'{"ok":true}', "application/json")
 
     def do_GET(self):
@@ -56,6 +58,7 @@ class H(http.server.BaseHTTPRequestHandler):
         r = self.path.split("?")[0]
         if r == "/hola": return self.corto(200, json.dumps({"nombre": "Tele salón"}).encode(), "application/json")
         if r == "/viendo": return self.corto(200, json.dumps([{"aparato": a, "que": q, "edad": 0} for a, q in casa.items() if q]).encode(), "application/json")
+        if r == "/casa": return self.corto(200, json.dumps({"origenes": sorted(origenes), "firmas": sorted(firmas), "latidos": latidos[-40:]}).encode(), "application/json")
         if r == "/ordenes": return self.corto(200, json.dumps(ordenes).encode(), "application/json")
         m = re.fullmatch(r"/interfaz/([\w.-]+?)(\.sha)?", r)           # la interfaz nueva (iphone/interfaz.py) y su huella
         if m:

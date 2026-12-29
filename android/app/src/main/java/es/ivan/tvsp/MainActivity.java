@@ -319,9 +319,14 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void reproducir(String datosJson) {
             runOnUiThread(() -> {
-                ReproductorActivity.cerrarElDeAntes();          // (el de la ventana flotante: su conexión se suelta antes de pedir la otra)
+                String datos = Cuenta.completar(MainActivity.this, datosJson);
+                if (ReproductorActivity.abierto()) try {                // el de la ventana flotante: su conexión se suelta antes de pedir la otra
+                    JSONObject d = new JSONObject(datos);
+                    long iba = ReproductorActivity.cerrarElDeAntes(d.optString("clave"));
+                    if (iba > 0) datos = d.put("inicio", iba).toString();
+                } catch (Exception raro) { ReproductorActivity.cerrarElDeAntes(""); }
                 Intent i = new Intent(MainActivity.this, ReproductorActivity.class);
-                i.putExtra("datos", Cuenta.completar(MainActivity.this, datosJson));
+                i.putExtra("datos", datos);
                 startActivityForResult(i, PEDIR_VIDEO);
             });
         }

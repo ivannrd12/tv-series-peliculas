@@ -23,7 +23,7 @@ enum Interfaz {
     private static var memoria: UserDefaults { .standard }
     private static var descarga: URLSessionDownloadTask?, ojo: NSKeyValueObservation?
 
-    /// ¿a es más nueva que b? "3.27" > "3.9"
+    /// ¿a es más nueva que b? "3.28" > "3.9"
     static func mayor(_ a: String, _ b: String) -> Bool {
         let n = { (v: String) in v.split(separator: ".").map { Int($0) ?? 0 } }, x = n(a), y = n(b)
         for i in 0..<3 { let p = i < x.count ? x[i] : 0, q = i < y.count ? y[i] : 0; if p != q { return p > q } }

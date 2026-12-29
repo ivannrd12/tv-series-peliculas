@@ -1139,8 +1139,15 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
     /** Último panel de cada canal: clave → HTML ("" = ese canal no tiene partido). */
     private static final java.util.Map<String, String> PANELES = new java.util.HashMap<>();
     /** Va a abrirse otro vídeo y hay uno puesto (en la ventana flotante): se cierra, guardando por dónde iba. Su conexión se suelta aquí mismo;
-     *  el siguiente espera su turno como al cambiar de canal. Si no, serían dos vídeos y dos conexiones a la vez. */
-    static void cerrarElDeAntes() { ReproductorActivity r = actual; if (r != null && !r.isFinishing()) r.finish(); }
+     *  el siguiente espera su turno como al cambiar de canal. Si no, serían dos vídeos y dos conexiones a la vez.
+     *  Devuelve por dónde iba (segundos) si es la misma película o capítulo que se va a abrir, o -1. */
+    static long cerrarElDeAntes(String clave) {
+        ReproductorActivity r = actual;
+        if (r == null || r.isFinishing()) return -1;
+        long pos = !r.directo && r.player != null && r.listoAbierto && clave.equals(r.clave) ? r.player.getCurrentPosition() / 1000 : -1;
+        r.finish();
+        return pos;
+    }
     /** El reproductor abierto (para que la web le pase datos), o null. */
     private static ReproductorActivity actual;
     /** ¿Hay un vídeo puesto? (también en la ventana flotante) */
