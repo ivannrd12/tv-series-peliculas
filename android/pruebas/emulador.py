@@ -218,6 +218,26 @@ try:
     tecla("BACK", s=1.5)
     if delante(): tecla("BACK", s=1.5)
     mira("y al salir se guarda por dónde ibas", w.hasta("Perfil.progreso(Catalogo.items.find(i => i.n.startsWith('Peli buena')).c)?.pos > 100", 5), w.js("return JSON.stringify(Perfil.P)"))
+    if not TELE:
+        # --- En casa se sabe que la cuenta está en uso todo el rato (con el vídeo delante, Android duerme la web: lo repite la propia app)
+        casa = lambda: json.load(urllib.request.urlopen("http://127.0.0.1:8738/casa", timeout=5)); viendo = lambda: json.load(urllib.request.urlopen("http://127.0.0.1:8738/viendo", timeout=5))
+        w.js("Teles.app = [{ nombre: 'Tele salón', ip: '10.0.2.2', puerto: 8738 }]; reproducir(Catalogo.items.find(i => i.n === 'Antena 3').c)"); hasta(delante); hasta(lambda: conexiones()["vivas"] == 1); time.sleep(4); foto("21-se-ve")
+        mira("en casa se sabe qué se ve en el móvil", hasta(lambda: any("Antena 3" in v["que"] for v in viendo()), 5), viendo()); n = len(casa()["latidos"])
+        mira("y se repite mientras se ve", hasta(lambda: len(casa()["latidos"]) > n, 65), casa()["latidos"]); mira("con la firma de este móvil", any(f.startswith("t=") and "&n=" in f for f in casa()["firmas"]), casa()["firmas"])
+        # --- En una ventanita, y se abre otra cosa: la de antes se cierra, y su conexión
+        adb("shell", "input", "keyevent", "KEYCODE_HOME"); time.sleep(3); foto("22-ventanita"); mira("al salir sigue en una ventanita, con la misma conexión", conexiones()["vivas"] == 1 and "PINNED" in adb("shell", "dumpsys activity activities | grep -iE 'windowingMode=pinned|mode=pinned'").upper(), conexiones())
+        adb("shell", "monkey", "-p", APP, "-c", "android.intent.category.LAUNCHER", "1"); time.sleep(3); foto("23-app-y-ventanita"); mira("y se puede usar la app debajo", w.js("ir('#/s/Películas'); return true") is True and conexiones()["vivas"] == 1, conexiones()); time.sleep(1.5); foto("24-otra-seccion")
+        w.js("reproducir(Catalogo.items.find(i => i.n.includes('LaLiga')).c)"); time.sleep(6); foto("25-otro-desde-la-ventanita"); mira("se abre otro canal: a pantalla completa y con una sola conexión", delante() and conexiones()["vivas"] == 1 and conexiones()["maximo"] <= 1, conexiones())
+        tecla("BACK", s=1.5)
+        if delante(): tecla("BACK", s=1.5)
+        mira("al salir no queda nada abierto, tampoco en pequeño", hasta(lambda: conexiones()["vivas"] == 0, 5) and "PINNED" not in adb("shell", "dumpsys activity activities | grep -iE 'windowingMode=pinned|mode=pinned'").upper(), conexiones())
+        mira("y en casa se sabe", hasta(lambda: not viendo(), 6), viendo())
+    else:
+        # --- Otro aparato de casa quiere usar esta tele: se acepta aquí, una vez
+        pide = lambda: adb("shell", "printf 'GET /sync?t=0123456789abcdef0123456789abcdef&n=M%%C3%%B3vil HTTP/1.1\\r\\nHost: 10.0.2.15:8738\\r\\nConnection: close\\r\\n\\r\\n' | nc -w 5 10.0.2.15 8738")
+        r = pide(); mira("la tele no se deja usar por un aparato que no conoce", " 401 " in r[:40], r[:300]); time.sleep(1.5); foto("21-permiso"); p = [x[0] for x in pantalla()]
+        mira("y lo pregunta", any("¿Dejas que «Móvil» use esta tele?" in x for x in p), p); tecla("DPAD_CENTER", s=1.5); r = pide(); mira("aceptado, ya puede", " 200 " in r[:40], r[:300]); foto("22-aceptado")
+        w.js("ir('#/ajustes')"); time.sleep(1); mira("y sale en Ajustes", w.js("return document.body.innerText.includes('1 aparato de casa puede usar esta tele')") is True, w.js("return document.querySelector('[data-accion=permisos]')?.innerText"))
     # --- Avisos: cada clase con su canal de notificación
     if not TELE:
         w.js("const t = Date.now() + 4000; Nativo.programarAvisos(JSON.stringify([{ id: 'a1', t, titulo: 'Barcelona – Real Madrid', texto: 'Empieza a las 21:00', clave: '', partido: 1001 }, { id: 'a2', t, titulo: 'Pasapalabra', texto: 'En Antena 3', clave: '' }]))")
@@ -225,6 +245,14 @@ try:
         adb("shell", "cmd", "statusbar", "expand-notifications"); time.sleep(1.5); foto("30-avisos"); adb("shell", "cmd", "statusbar", "collapse")
     mira("nunca dos conexiones a la vez", conexiones()["maximo"] <= 1, conexiones())
     con_uno_estricto(w)
+    if not TELE:
+        # --- Con la letra del móvil al máximo, los botones de abajo caben
+        adb("shell", "settings", "put", "system", "font_scale", "1.3"); time.sleep(4); w = Pagina("/web/index.html"); w.hasta("Catalogo.items?.length > 40 && Perfil.id", 20)
+        w.js("reproducir(Catalogo.items.find(i => i.n === 'Antena 3').c)"); hasta(delante); time.sleep(6); adb(*medio); time.sleep(.8); foto("50-letra-grande"); tecla("BACK", s=1.5)
+        if delante(): tecla("BACK", s=1.5)
+        w.js("reproducir(Catalogo.items.find(i => i.n.startsWith('Peli buena')).c, 30)"); hasta(delante); time.sleep(6); adb(*medio); time.sleep(.8); foto("51-letra-grande-peli"); tecla("BACK", s=1.5)
+        if delante(): tecla("BACK", s=1.5)
+        adb("shell", "settings", "put", "system", "font_scale", "1.0"); time.sleep(2); w = Pagina("/web/index.html")
     e = w.js("return Registro?.errores?.join?.(' · ') || ''") if w.js("return typeof Registro !== 'undefined'") else ""
     mira("sin errores en la web", not e, e)
 except Exception as e:
