@@ -46,6 +46,8 @@ final class Marco: UIView {
         if let i = b.imageView { b.bringSubviewToFront(i) }
     }
 
+    override func layoutSubviews() { super.layoutSubviews(); if r.view.superview === self, r.view.frame != bounds { r.view.frame = bounds } }
+
     func esperando(_ si: Bool) { nota.text = ""; if si { rueda.startAnimating() } else { rueda.stopAnimating() } }
     func noSeVe() { rueda.stopAnimating(); nota.text = "No se ve" }
     func reproduciendo(_ si: Bool) {

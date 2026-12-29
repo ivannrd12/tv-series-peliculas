@@ -745,8 +745,8 @@ final class Reproductor: UIViewController, VLCMediaPlayerDelegate, UIGestureReco
     }
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
-        // La vista de VLC se queda centrada, con el tamaño que tenía al nacer: en el recuadro pequeño solo se veía el centro de la imagen
-        if let t = lienzo { for v in t.subviews where v.frame != t.bounds { v.frame = t.bounds } }
+        // En el recuadro pequeño: al acabar de quitar la pantalla completa, iOS le devuelve su tamaño de antes, y solo se veía el centro de la imagen
+        if let m = marco, view.frame != m.bounds { view.transform = .identity; view.frame = m.bounds }
         if llenar { ajustarImagen() }
     }
     #if DEBUG
