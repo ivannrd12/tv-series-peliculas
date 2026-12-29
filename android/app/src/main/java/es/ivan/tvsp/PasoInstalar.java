@@ -28,6 +28,12 @@ final class PasoInstalar {
 
     /** Cuántas veces se repite sola antes de decir que no se puede. */
     static final int REPETIR = 2;
+    /**
+     * Si la ha parado Google, más veces y dándole tiempo (segundos antes de cada una). Una versión recién publicada no la ha visto nunca: Play
+     * Protect pide analizarla, tarda de medio minuto a un par de minutos y mientras tanto dice que no. Repitiéndola enseguida se gastaban las
+     * veces antes de que acabara, y había que pulsar «Reintentar» a mano.
+     */
+    static final int[] ESPERA_GOOGLE = {15, 25, 40, 60, 60, 60};
     /** Android solo deja una instalación sin preguntar cada 30 s: antes de eso, volvería a salir su aviso. */
     static final long ENTRE_SILENCIOSAS = 31_000, RESPIRO = 1_500;
     /** Una actualización a medias se olvida pasado este rato (no se instala nada por sorpresa horas después). */
@@ -39,7 +45,7 @@ final class PasoInstalar {
         if (estado == PENDIENTE) return Que.PREGUNTAR;
         if (estado == ABORTADA && !google(estado, dentro, mensaje) && (m.contains("user rejected") || m.contains("user cancel") || m.contains("canceled by user"))) return Que.DIJO_NO;
         boolean pasajero = google(estado, dentro, mensaje) || estado == ABORTADA || estado == TARDO || estado == FALLO;
-        return pasajero && repetidas < REPETIR ? Que.OTRA_VEZ : Que.FALLO;
+        return pasajero && repetidas < (google(estado, dentro, mensaje) ? ESPERA_GOOGLE.length : REPETIR) ? Que.OTRA_VEZ : Que.FALLO;
     }
 
     /** ¿La ha parado la comprobación de Google (Play Protect)? */
@@ -52,6 +58,7 @@ final class PasoInstalar {
     static long espera(boolean sinPreguntar, long hace) {
         return sinPreguntar ? Math.max(RESPIRO, ENTRE_SILENCIOSAS - Math.max(0, hace)) : RESPIRO;
     }
+    static long esperaGoogle(boolean sinPreguntar, long hace, int repetidas) { return Math.max(espera(sinPreguntar, hace), ESPERA_GOOGLE[Math.min(repetidas, ESPERA_GOOGLE.length - 1)] * 1000L); }
 
     /** Lo que se le dice a la persona cuando de verdad no se puede, con lo que hay que hacer. */
     static String texto(int estado, int dentro, String mensaje) {

@@ -14,7 +14,8 @@ public class PasoInstalarTest {
         assertEquals("aunque no venga el código de dentro", Que.OTRA_VEZ, decidir(ABORTADA, 0, VERIFICA, 1));
         assertEquals("tardó en mirarla", Que.OTRA_VEZ, decidir(ABORTADA, V_TARDO, "INSTALL_FAILED_VERIFICATION_TIMEOUT", 0));
         assertEquals("bloqueada por un comprobador", Que.OTRA_VEZ, decidir(BLOQUEADA, 0, null, 0));
-        assertEquals("pero no para siempre", Que.FALLO, decidir(ABORTADA, V_NO, VERIFICA, REPETIR));
+        assertEquals("más veces que por otras cosas: puede tardar en analizarla", Que.OTRA_VEZ, decidir(ABORTADA, V_NO, VERIFICA, REPETIR + 2));
+        assertEquals("pero no para siempre", Que.FALLO, decidir(ABORTADA, V_NO, VERIFICA, ESPERA_GOOGLE.length));
         assertTrue("y entonces dice qué hacer", texto(ABORTADA, V_NO, VERIFICA).contains("Instalar de todas formas"));
     }
     @Test public void decirQueNoNoEsUnFallo() {
@@ -45,5 +46,13 @@ public class PasoInstalarTest {
         assertEquals("si Google ha tardado más de 30 s, enseguida", RESPIRO, espera(true, 45_000));
         assertEquals("si ya preguntó, no hay nada que esperar", RESPIRO, espera(false, 2_000));
         assertEquals(31_000, espera(true, -5));
+    }
+    /** Lo que pasaba: Google tarda más de 30 s en analizarla, se repetía al momento, volvía a decir que no y se acababan las veces. */
+    @Test public void aGoogleSeLeDaTiempoDeAnalizarla() {
+        assertEquals(15_000, esperaGoogle(true, 45_000, 0));
+        assertEquals("cada vez más", 40_000, esperaGoogle(false, 45_000, 2));
+        assertEquals("y nunca antes de que Android vuelva a dejar instalar sin preguntar", 29_000, esperaGoogle(true, 2_000, 1));
+        long total = 0; for (int s : ESPERA_GOOGLE) total += s;
+        assertTrue("en total, varios minutos sin tener que tocar nada", total >= 240 && total * 1000 < CADUCA);
     }
 }

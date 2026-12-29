@@ -83,7 +83,7 @@ const PASOS = {
   instalando: () => [EN_IPHONE ? "Descarga comprobada. Telón vuelve a empezar con la versión nueva…" : EN_ESCRITORIO ? (Nativo.tipoInstalacion() === "deb" ? "Descarga comprobada. Escribe la contraseña del ordenador en la ventana que ha salido: la app se cerrará y se abrirá sola." : "Descarga comprobada. Instalando: la app se cerrará y se abrirá sola.")
     : "Instalando… Si Google pregunta, pulsa «Analizar» o «Instalar». La app se cierra un momento: si no vuelve sola, ábrela tú.", ["seguir"]],
   preguntando: otra => otra ? ["Falta contestar al aviso de Android. Si ya has pulsado «Actualizar», espera un momento.", ["dejar", "aviso"]] : ["Pulsa «Actualizar» en el aviso de Android.", ["seguir"]],
-  google: s => [`Google está comprobando la app. No hay que hacer nada: se vuelve a intentar sola en <b data-cuenta="${parseInt(s) || 0}">${parseInt(s) || 0}</b> s.`, ["dejar"]],
+  google: s => [`Google está analizando la versión nueva: al ser recién publicada, aún no la conoce y puede tardar un par de minutos. No hay que hacer nada: se vuelve a intentar sola en <b data-cuenta="${parseInt(s) || 0}">${parseInt(s) || 0}</b> s.`, ["dejar"]],
   repite: s => [`Se vuelve a intentar sola en <b data-cuenta="${parseInt(s) || 0}">${parseInt(s) || 0}</b> s.`, ["dejar"]],
   cancelada: () => ["No se ha instalado. Puedes hacerlo cuando quieras.", ["cerrar", "actualizar"]],
   error: texto => [esc(texto), ["web", "otra"]],

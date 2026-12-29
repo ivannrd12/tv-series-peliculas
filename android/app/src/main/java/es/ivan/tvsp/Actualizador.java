@@ -360,8 +360,9 @@ public final class Actualizador extends BroadcastReceiver {
                 return;
             case OTRA_VEZ:
                 p.edit().putInt("repetidas", repetidas + 1).commit();
-                long s = p.getLong("silenciosa", 0);
-                esperar(c, PasoInstalar.espera(s > 0, System.currentTimeMillis() - s), PasoInstalar.google(estado, dentro, mensaje) ? "google" : "repite");
+                long s = p.getLong("silenciosa", 0), hace = System.currentTimeMillis() - s;
+                boolean google = PasoInstalar.google(estado, dentro, mensaje);
+                esperar(c, google ? PasoInstalar.esperaGoogle(s > 0, hace, repetidas) : PasoInstalar.espera(s > 0, hace), google ? "google" : "repite");
                 return;
             case DIJO_NO: olvidar(c); decir("cancelada", ""); return;
             default:
