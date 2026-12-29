@@ -23,6 +23,10 @@
     "appId": "es.ivan.tvsp",
     "productName": "TVSP",
     "artifactName": "TVSP-${version}-${os}-${arch}.${ext}",
+    "electronLanguages": [
+      "es",
+      "en-US"
+    ],
     "files": [
       "principal.js",
       "puente.js",

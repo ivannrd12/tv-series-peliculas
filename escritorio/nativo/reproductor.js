@@ -192,7 +192,7 @@ async function colocar(s, luegoCompleta = false) {
 function minimizar() {
   if (!estado || !abierto() || mini) return;
   mini = { completa };
-  quitarPanel();
+  quitarPanel(); if (dicho?.t?.startsWith("Pulsa H")) texto("", 1);
   mpv("set_property", "fullscreen", false); mpv("set_property", "window-maximized", false); mpv("set_property", "border", false); mpv("set_property", "ontop", true);
   colocar(sitioMini());
   telon("mini", "si");
@@ -351,7 +351,7 @@ function evento(m) {
     e.reconectando = false;
     for (const s of e.datos.subtitulos || []) mpv("sub-add", s.u, "auto", s.n || "Subtítulos");        // archivos .srt aparte (tu servidor)
     if (e.directo && e.datos.ajustes?.stats && !e.conDatos) { e.conDatos = true; mpv("script-binding", "stats/display-stats-toggle"); }
-    if (memoria.ayudas < 3) { memoria.ayudas++; almacen.guardar("reproductor", memoria); setTimeout(() => { if (estado === e && !panel) texto("Pulsa H para ver todas las teclas", 4000); }, 5000); }
+    if (memoria.ayudas < 3) { memoria.ayudas++; almacen.guardar("reproductor", memoria); setTimeout(() => { if (estado === e && !panel && !mini) texto("Pulsa H para ver todas las teclas", 4000); }, 5000); }
   } else if (m.event === "end-file") {
     if (e.entrada === null || (m.playlist_entry_id !== undefined && m.playlist_entry_id !== e.entrada)) return;   // es de lo anterior
     if (m.reason === "error" || m.reason === "eof") alAcabarse(e, m.reason);
