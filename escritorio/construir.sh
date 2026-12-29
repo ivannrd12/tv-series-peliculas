@@ -3,7 +3,7 @@
 #   ./construir.sh            → Linux: AppImage y .deb (en dist/)
 #   ./construir.sh --win      → Windows: instalador .exe (mejor en Windows o en GitHub)
 # Antes: npm ci. En Windows, mpv se mete dentro del instalador: tiene que estar en mpv/mpv.exe
-# (GitHub lo descarga solo; a mano: https://github.com/shinchiro/mpv-winbuild-cmake/releases).
+# (en GitHub lo pone herramientas/mpv-windows.sh, que también vale aquí si hay 7z).
 set -e
 cd "$(dirname "$0")"
 ../herramientas/preparar-web.sh
