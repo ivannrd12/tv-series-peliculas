@@ -257,10 +257,18 @@ portadas; en Películas y en Buscar están las dos, y la latina lleva su etiquet
 **Grabar en HLS** (`nativo/hls.js` y `Hls.java`): se lee la lista, se bajan los trozos nuevos y se pegan. La cuenta
 (`{U}`/`{P}`) se pone al pedir cada dirección; en los archivos de grabaciones y descargas nunca se guarda.
 
-**Quién puede mandar órdenes** a la tele o al ordenador (puerto 8738): `origenValido` rechaza las páginas de internet
-(cabecera `Origin`); valen la app y las direcciones de la red de casa.
+**Quién puede mandar órdenes** a la tele o al ordenador (puerto 8738). Primero, `origenValido` y `sitioValido` rechazan las páginas de internet (cabeceras
+`Origin` y `Host`). Después, el permiso: cada aparato tiene un número propio (`soy`, en `datos/teles.js`) que va en la dirección (`Teles.firma()`), y la primera
+vez se acepta en la pantalla del que recibe (`Permisos.java`, `nativo/permisos.js`). Mientras no se contesta, 401 (`Teles.conPermiso` lo repite); si se ha dicho
+que no, 403. Las versiones anteriores a la 3.28 no mandan número: se conocen por su IP. Hace falta para `/sync`, `/mando`, `/ver`, `/lista` y `/relevo`; el código
+QR de la lista lleva dentro un pase de un solo uso. `/viendo` está abierto, pero a quien no tiene permiso no le dice los títulos.
 
-**Mientras se ve algo** Android y el ordenador llaman a la web con `alGuardarSitio` (por dónde vas, cada minuto),
+**En pequeño**: en el ordenador es la misma ventana de mpv (`minimizar`, `ampliar`; en X11 la mueve `moverx11.js`, porque `geometry` solo cambia el tamaño); en el
+iPhone, la misma pantalla metida en un recuadro (`Marco.swift`); en Android, su ventanita (PiP). Lo que se abre lleva un número (`vez`): si lo que se cierra es lo
+de antes, `alSalirDelReproductor` no toca nada de lo nuevo. En la tele no lo hay a propósito: el mando no puede ser a la vez del vídeo y de la app.
+
+**Mientras se ve algo** el reproductor del móvil repite en casa cada 50 s que la cuenta está en uso (`Casa.java`, `Casa.swift`: con el vídeo delante, el sistema
+duerme la web). Android y el ordenador llaman a la web con `alGuardarSitio` (por dónde vas, cada minuto),
 `alSoltarConexion` (peli en segundo plano: ya no ocupa la cuenta) y `alCanalReproductor` (canal nuevo).
 
 ### Aspecto
@@ -363,7 +371,7 @@ GitHub pasa todas estas pruebas en cada cambio (también en Windows) antes de co
 cd android && ./construir.sh                  # APK en app/build/outputs/apk/release/ (Android SDK + Gradle 8.14)
 cd escritorio && npm ci && npm run empezar   # probar la app de escritorio sin compilar
 cd escritorio && ./construir.sh               # Linux: .deb y AppImage en dist/
-cd escritorio && ./construir.sh --win         # Windows: instalador .exe (necesita mpv/mpv.exe)
+cd escritorio && ./construir.sh --win         # Windows: instalador .exe (antes, herramientas/mpv-windows.sh)
 iphone/construir.sh                           # iPhone: .ipa sin firmar en iphone/salida/ (en un Mac con Xcode y XcodeGen)
 ```
 
