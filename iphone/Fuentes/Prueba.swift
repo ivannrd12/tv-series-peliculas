@@ -158,7 +158,8 @@ enum Prueba {
         _ = await js("reproducir(__clave('Peli de cuenta estricta'))"); mira("con una cuenta que rechaza la segunda conexión, se ve", await seVeVideo(20), Registro.texto.suffix(500))
         rep?.irA(300); mira("y deja saltar", await hasta(12) { (rep?.e.pos ?? 0) > 301.5 } && rep?.e.cortes == 0, rep?.e.pos); await cerrar()
         _ = await js("reproducir(__clave('Peli buena'), 0)"); _ = await hasta(10) { rep != nil }; rep?.irA(100); _ = await seVeVideo(20); mira("un salto pedido antes de que empiece no se pierde", await hasta(12) { (101.5...130).contains(rep?.e.pos ?? 0) }, rep?.e.pos); await cerrar()
-        _ = await js("reproducir(__clave('Peli que se corta'))"); mira("una que el servidor corta cada poco", await seVeVideo(20)); await espera(9); mira("se sigue viendo sin enterarse", (rep?.e.pos ?? 0) > 5 && rep?.e.cortes == 0, [rep?.e.pos ?? 0, Double(rep?.e.cortes ?? -1)]); await cerrar()
+        _ = await hasta(32) { Turno.mia.recientes < 6 }                                // (siete películas en 25 segundos: el freno haría esperar a esta)
+        _ = await js("reproducir(__clave('Peli que se corta'))"); mira("una que el servidor corta cada poco", await seVeVideo(20)); await espera(9); mira("se sigue viendo sin enterarse", (rep?.e.pos ?? 0) > 6 && rep?.e.cortes == 0, [rep?.e.pos ?? 0, Double(rep?.e.cortes ?? -1)]); await cerrar()
         await pelisDificiles()
 
         // --- Capítulos
@@ -242,7 +243,7 @@ enum Prueba {
         await caso("canal", [canal(1001, "ts")], 1, 0, s: 5, tarda: 5, directo: true); await caso("canal que corta cada 5 s", [canal(1003, "ts")], 6, 6, s: 18, suelta: 0.2, directo: true)
         await caso("canal que se queda mudo", [canal(1011, "ts")], 2, 0, s: 30, suelta: 0.2, directo: true, { rep?.e.visto != nil }); await caso("canal que redirige", [canal(1007, "ts")], 1, 0, s: 4, tarda: 5, directo: true)
         await caso("HLS sin decirlo", [canal(1008, "ts")], 0, 0, s: 4, directo: true); await caso("no contesta, y por otra dirección sí", [canal(1005, "ts"), canal(1001, "ts")], 1, 0, s: 4, directo: true)
-        await caso("no lo da, con emisión gratuita", [canal(1004, "ts"), canal(1004, "m3u8"), B + "/libre/cadena.m3u8"], 0, 3, s: 4, tarda: 6, directo: true, gi: 2)
+        await caso("no lo da, con emisión gratuita", [canal(1004, "ts"), canal(1004, "m3u8"), B + "/libre/cadena.m3u8"], 0, 4, s: 4, tarda: 6, directo: true, gi: 2)
         // Otro aparato de casa acaba de cerrar, y el proveedor aún cuenta la suya cuatro segundos
         _ = await pide("/cero?suelta=4"); do { let x = Red.sesion.dataTask(with: URL(string: canal(1001, "ts"))!) { _, _, _ in }; x.resume(); await espera(0.5); x.cancel(); await espera(0.3) }
         Reproductor.abrir(["clave": "x", "titulo": "Otro", "directo": true, "urls": [canal(1002, "ts")], "gi": -1, "canales": [] as [Any], "ajustes": [:] as [String: Any], "soltado": Date().timeIntervalSince1970 * 1000])

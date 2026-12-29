@@ -73,6 +73,10 @@ final class Turno {
         }
         cola.async { mirar() }
     }
+    #if DEBUG
+    /// Aperturas en los últimos 30 segundos. (Las pruebas ven más películas seguidas que una persona, y no deben tropezar con el freno.)
+    var recientes: Int { con { aperturas.filter { Date().timeIntervalSince($0) < 30 }.count } }
+    #endif
     /// Cuando no quede nada cerrándose.
     func alCerrarse(_ ok: @escaping () -> Void, tope: Date = Date().addingTimeInterval(3)) {
         if con({ cerrandose == 0 }) || Date() > tope { return DispatchQueue.main.async(execute: ok) }
