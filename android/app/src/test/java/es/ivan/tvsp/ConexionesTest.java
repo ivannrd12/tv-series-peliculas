@@ -126,4 +126,51 @@ public class ConexionesTest {
         Grabador i = new Grabador(canal(1005), new Turno(), carpeta, 5); i.tope = 2000; i.empezar(); long a = Turno.ya(); assertTrue(hasta(i::fallo, 6000)); assertEquals(Turno.RED, i.porque().causa); assertTrue(Turno.ya() - a < 3000);
         g.detener(); h.detener(); i.detener(); Thread.sleep(300); cuenta("canal que no da", 0, 1);
     }
+
+    // ------------------------------------------------------------------ sin sitio en el aparato (TVSP_LLENO: una carpeta en un disco de 120 MB)
+
+    private static final File LLENO = System.getenv("TVSP_LLENO") == null ? null : new File(System.getenv("TVSP_LLENO"));
+    /** Llena el disco hasta el último byte. */
+    private static File llenar() throws Exception {
+        File r = new File(LLENO, "relleno"); byte[] b = new byte[60_001];
+        try (java.io.FileOutputStream o = new java.io.FileOutputStream(r)) { while (true) o.write(b); } catch (java.io.IOException lleno) { }
+        try (java.io.FileOutputStream o = new java.io.FileOutputStream(r, true)) { while (true) o.write(1); } catch (java.io.IOException lleno) { }
+        return r;
+    }
+    /** Se llena a mitad de la película: sigue en la memoria, con la misma conexión y sin que falte un byte. */
+    @Test public void peliculaYSeLlena() throws Exception {
+        assumeTrue(LLENO != null); cero(1); Turno t = new Turno(); File r = null;
+        try (RandomAccessFile f = new RandomAccessFile(VIDEOS + "/rapida.mp4", "r")) {
+            Colchon c = new Colchon(peli(2001, "mp4"), t, new File(LLENO, "p"), 7000, (x, n) -> { });
+            lee(c, f, 0, 1_000_000, 8); r = llenar(); lee(c, f, 1_000_000, 45_000_000, 60);
+            c.cerrar(); Thread.sleep(300);
+        } finally { if (r != null) r.delete(); }
+        cuenta("película y se llena el disco", 1, 0);
+    }
+    /** No hay sitio ni al empezar. */
+    @Test public void peliculaSinSitio() throws Exception {
+        assumeTrue(LLENO != null); cero(1); Turno t = new Turno(); File r = llenar();
+        try (RandomAccessFile f = new RandomAccessFile(VIDEOS + "/rapida.mp4", "r")) {
+            Colchon c = new Colchon(peli(2001, "mp4"), t, new File(LLENO, "p"), 7000, (x, n) -> { });
+            lee(c, f, 0, 40_000_000, 60); lee(c, f, 39_000_000, 3_000_000, 60); c.cerrar(); Thread.sleep(300);
+        } finally { r.delete(); }
+        cuenta("película sin sitio", 1, 0);
+    }
+    /** Un canal: se guarda menos, pero no se corta. */
+    @Test public void canalSinSitio() throws Exception {
+        assumeTrue(LLENO != null);
+        for (boolean desdeElPrincipio : new boolean[]{ true, false }) {
+            cero(1); Turno t = new Turno(); File r = desdeElPrincipio ? llenar() : null;
+            Grabador g = new Grabador(canal(1001), t, new File(LLENO, "d"), 10); g.empezar();
+            byte[] b = new byte[64 * 1024]; long pos = 0, t0 = Turno.ya();
+            while (Turno.ya() - t0 < 12_000) {
+                if (r == null && Turno.ya() - t0 > 3000) r = llenar();
+                int k = g.leer(pos, 0, b, 0, b.length); assertTrue("no llega nada", k > 0);
+                assertEquals("se ha perdido el paso", 0x47, b[(int) ((188 - pos % 188) % 188)]); pos += k; g.marcarEnUso(pos);
+            }
+            assertTrue("poco: " + pos, pos > 2_000_000); assertFalse(g.fallo());
+            g.detener(); Thread.sleep(400); r.delete();
+            cuenta("canal sin sitio" + (desdeElPrincipio ? "" : ", y se llena a mitad"), 1, 0);
+        }
+    }
 }

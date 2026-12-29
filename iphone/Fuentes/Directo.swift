@@ -6,6 +6,7 @@
      · volver al directo al momento, sin pedir nada otra vez al proveedor;
      · grabar lo que se ve (y lo que ya se ha visto del programa) con la misma conexión;
      · soltar la conexión al instante al salir, tarde VLC lo que tarde en cerrarse.
+   Si el iPhone se queda sin sitio, se guarda menos y, si ni eso, un poco en la memoria: el canal no se corta.
    Si el servidor corta, se vuelve a pedir y se sigue guardando detrás: lo de antes del corte no se pierde. (De la conexión se encarga Conducto.swift.)
    ============================================================================= */
 import Foundation
@@ -18,6 +19,8 @@ final class Directo: Conducto {
 
     // Lo guardado: del byte «primero» al «total». El trozo n tiene los bytes [n·TROZO, (n+1)·TROZO)
     private var primero = 0, total = 0, archivos: [Int: FileHandle] = [:]
+    private var ram: [Int: UnsafeMutableRawPointer] = [:], lleno = false            // sin sitio en el iPhone: los trozos nuevos, en la memoria
+    private var maximo = 0
     /// Por dónde se puede empezar a leer: byte, cuándo llegó y si es una imagen entera.
     private var marcas: [(byte: Int, t: TimeInterval)] = []
     /// Cortes: donde empieza lo de cada conexión nueva (VLC lee hasta ahí y se vuelve a abrir detrás).
@@ -33,6 +36,10 @@ final class Directo: Conducto {
         minutos = Double(a["minutos"] as? Int ?? Int(a["minutos"] as? String ?? "") ?? 30); retroceso = a["retroceso"] as? Bool ?? true
         carpeta = FileManager.default.temporaryDirectory.appendingPathComponent("directo-\(UUID().uuidString)")
         super.init(u, t, nombre: "directo")
+        // Como mucho 4 GB, y nunca más de la cuarta parte de lo que queda libre
+        let libre = (try? Carpetas.videos.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]).volumeAvailableCapacityForImportantUsage) ?? 4_000_000_000
+        maximo = min(4_000_000_000, Int(libre / 4))
+        if maximo < 4 * Self.TROZO { enMemoria() }
         try? FileManager.default.createDirectory(at: carpeta, withIntermediateDirectories: true)
     }
     /// Lo que quedara de otra vez (si iOS cerró la app a medias).
@@ -78,6 +85,8 @@ final class Directo: Conducto {
         terminarCopia()
         for h in archivos.values { try? h.close() }
         archivos = [:]
+        for r in ram.values { r.deallocate() }
+        ram = [:]; primero = total
         try? FileManager.default.removeItem(at: carpeta)
     }
 
@@ -95,29 +104,56 @@ final class Directo: Conducto {
         var hecho = 0
         while hecho < d.count {
             let n = total / Self.TROZO, cabe = Self.TROZO - total % Self.TROZO, k = min(cabe, d.count - hecho)
-            if let h = archivo(n) { try? h.seek(toOffset: UInt64(total % Self.TROZO)); try? h.write(contentsOf: d.subdata(in: (d.startIndex + hecho)..<(d.startIndex + hecho + k))) }
+            poner(d.subdata(in: (d.startIndex + hecho)..<(d.startIndex + hecho + k)), n, total % Self.TROZO)
             total += k; hecho += k
         }
+        quitarViejos()
+    }
+    private func poner(_ d: Data, _ n: Int, _ o: Int) {
+        if !lleno {
+            if escribe(d, n, o) { return }
+            if total - primero > 4 * Self.TROZO {                                  // se guarda menos hacia atrás
+                maximo = (total - primero) / 2
+                Registro.apuntar("Sin sitio en el iPhone: se podrá retroceder menos")
+                quitarViejos()
+                if escribe(d, n, o) { return }
+            }
+            enMemoria()
+        }
+        if ram[n] == nil {
+            let r = UnsafeMutableRawPointer.allocate(byteCount: Self.TROZO, alignment: 16)
+            if o > 0, let h = archivos[n] { try? h.seek(toOffset: 0); if let ya = try? h.read(upToCount: o) { ya.copyBytes(to: UnsafeMutableRawBufferPointer(start: r, count: Self.TROZO)) } }
+            ram[n] = r
+        }
+        d.copyBytes(to: UnsafeMutableRawBufferPointer(start: ram[n]! + o, count: Self.TROZO - o))
+    }
+    private func escribe(_ d: Data, _ n: Int, _ o: Int) -> Bool {
+        #if DEBUG
+        if Conducto.sinDisco { return false }
+        #endif
+        guard let h = archivo(n) else { return false }
+        do { try h.seek(toOffset: UInt64(o)); try h.write(contentsOf: d); return true } catch { return false }
+    }
+    private func enMemoria() { lleno = true; maximo = 3 * Self.TROZO; Registro.apuntar("Sin sitio en el iPhone: el canal se guarda en la memoria") }
+    private func quitarViejos() {
         // Lo que ya no hace falta: más viejo que los minutos elegidos, o si queda poco sitio (sin retroceso, solo lo justo para que VLC no se quede sin nada)
         let tope = Date().timeIntervalSince1970 - (retroceso ? minutos * 60 : 25)
         while (primero / Self.TROZO + 2) * Self.TROZO < total {
             let n = primero / Self.TROZO, fin = (n + 1) * Self.TROZO
-            guard let t = marcas.last(where: { $0.byte <= fin })?.t, t < tope || total - primero > Self.maximo else { break }
+            guard let t = marcas.last(where: { $0.byte <= fin })?.t, t < tope || total - primero > maximo else { break }
             if let h = archivos.removeValue(forKey: n) { try? h.close() }
+            if let r = ram.removeValue(forKey: n) { r.deallocate() }
             try? FileManager.default.removeItem(at: carpeta.appendingPathComponent("\(n)"))
             primero = fin
             marcas.removeAll { $0.byte < fin }
             while cortes.count > 1, cortes[1] <= fin { cortes.removeFirst() }
         }
     }
-    /// Como mucho 4 GB, y nunca más de la cuarta parte de lo que queda libre.
-    private static let maximo: Int = {
-        let libre = (try? Carpetas.videos.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]).volumeAvailableCapacityForImportantUsage) ?? 4_000_000_000
-        return max(60_000_000, min(4_000_000_000, Int(libre / 4)))
-    }()
     private func leer(_ pos: Int, _ n: Int) -> Data? {
         let t = pos / Self.TROZO, k = min(n, Self.TROZO - pos % Self.TROZO, total - pos)
-        guard k > 0, let h = archivo(t) else { return nil }
+        guard k > 0 else { return nil }
+        if let r = ram[t] { return Data(bytes: r + pos % Self.TROZO, count: k) }
+        guard let h = archivo(t) else { return nil }
         try? h.seek(toOffset: UInt64(pos % Self.TROZO))
         return try? h.read(upToCount: k)
     }

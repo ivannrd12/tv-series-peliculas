@@ -11,7 +11,8 @@
      · se guarda por adelantado lo que viene, en un archivo temporal que rueda: varios minutos;
      · VLC lee de ahí. Un salto a algo ya guardado no toca la conexión;
      · si va y viene entre dos sitios, se adelantan los dos;
-     · si el servidor corta o dice que no, se vuelve a pedir desde el mismo byte mientras se ve lo guardado.
+     · si el servidor corta o dice que no, se vuelve a pedir desde el mismo byte mientras se ve lo guardado;
+     · si el iPhone no tiene sitio (o se llena a mitad), sigue con un poco de memoria. No es un corte: al servidor no se le pide nada otra vez.
    Lo mismo, con las mismas cuentas, que Peli en conducto.js (ordenador) y Colchon.java (Android).
    ============================================================================= */
 import Foundation
@@ -27,8 +28,10 @@ final class Intermediario: Conducto {
     private let camino = NWPathMonitor()
     private var conDatos = false                                                    // con los datos del móvil se guarda menos por adelantado
 
-    // Lo guardado: en qué hueco del archivo está cada bloque y cuántos bytes tiene
+    // Lo guardado: en qué hueco está cada bloque y cuántos bytes tiene. Los huecos del archivo son 0, 1, 2…; los de la memoria, -1, -2, -3…
     private var archivo: Int32 = -1, bloques: [Int: (hueco: Int, n: Int)] = [:], huecos = 0, caben = 0
+    private var memoria: [UnsafeMutableRawPointer] = [], lleno = false
+    private static let EN_MEMORIA = 32 * MB / BLOQUE
     /// Colchón bueno, colchón escaso, cuánto se adelanta como mucho y cuánto se conserva por detrás (bytes).
     private var bueno = 0, poco = 0, adelanto = 0, detras = 0
 
@@ -61,13 +64,14 @@ final class Intermediario: Conducto {
     override func preparar() -> Bool {
         let libre = (try? Carpetas.videos.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]).volumeAvailableCapacityForImportantUsage) ?? 2_000_000_000
         let f = FileManager.default.temporaryDirectory.appendingPathComponent("pelicula-\(UUID().uuidString)").path
-        archivo = open(f, O_RDWR | O_CREAT | O_EXCL, 0o600)
-        guard archivo >= 0 else { return false }
-        unlink(f)
-        medidas(max(24 * Self.MB, min(480 * Self.MB, Int(libre / 4))))
+        let cabe = min(480 * Self.MB, Int(libre / 4))
+        if cabe >= Self.EN_MEMORIA * Self.BLOQUE { archivo = open(f, O_RDWR | O_CREAT | O_EXCL, 0o600) }
+        if archivo >= 0 { unlink(f); caben = cabe / Self.BLOQUE; medidas(cabe); return true }
+        Registro.apuntar("Queda muy poco sitio en el iPhone: la película se guarda en la memoria")
+        lleno = true; medidas(Self.EN_MEMORIA * Self.BLOQUE)
         return true
     }
-    private func medidas(_ cabe: Int) { caben = cabe / Self.BLOQUE; bueno = min(24 * Self.MB, cabe / 8); poco = bueno / 4; adelanto = cabe * 2 / 5; detras = cabe / 12 }
+    private func medidas(_ cabe: Int) { bueno = min(24 * Self.MB, cabe / 8); poco = bueno / 4; adelanto = cabe * 2 / 5; detras = cabe / 12 }
     /// El primer byte que falta, contando desde «pos».
     private func falta(_ pos: Int) -> Int {
         var b = pos / Self.BLOQUE
@@ -78,13 +82,14 @@ final class Intermediario: Conducto {
         guard let x = bloques[pos / Self.BLOQUE] else { return nil }
         let o = pos % Self.BLOQUE, n = min(x.n - o, hasta - pos, cuanto)
         guard n > 0 else { return nil }
+        if x.hueco < 0 { return Data(bytes: memoria[-x.hueco - 1] + o, count: n) }
         var d = Data(count: n)
         let leidos = d.withUnsafeMutableBytes { pread(archivo, $0.baseAddress, n, off_t(x.hueco * Self.BLOQUE + o)) }
         return leidos == n ? d : nil
     }
-    /// Guarda lo que llega (desde el byte «va»). false: no se puede escribir.
-    private func guardar(_ d: Data) -> Bool {
-        d.withUnsafeBytes { (p: UnsafeRawBufferPointer) -> Bool in
+    /// Guarda lo que llega (desde el byte «va»).
+    private func guardar(_ d: Data) {
+        d.withUnsafeBytes { (p: UnsafeRawBufferPointer) in
             var i = 0
             while i < p.count {
                 let b = va / Self.BLOQUE, o = va % Self.BLOQUE, k = min(Self.BLOQUE - o, p.count - i)
@@ -92,17 +97,36 @@ final class Intermediario: Conducto {
                 let x = bloques[b]!
                 if o <= x.n && o + k > x.n {                                        // (lo que ya se tenía no se vuelve a escribir)
                     let sobra = x.n - o, n = k - sobra
-                    guard pwrite(archivo, p.baseAddress! + i + sobra, n, off_t(x.hueco * Self.BLOQUE + x.n)) == n else { return false }
+                    if x.hueco >= 0, !escribe(p.baseAddress! + i + sobra, n, x.hueco * Self.BLOQUE + x.n) { sinSitio(b) }
+                    let h = bloques[b]!.hueco
+                    if h < 0 { memcpy(memoria[-h - 1] + x.n, p.baseAddress! + i + sobra, n) }
                     bloques[b]!.n = o + k
                 }
                 va += k; i += k
             }
-            return true
         }
+    }
+    private func escribe(_ p: UnsafeRawPointer, _ n: Int, _ donde: Int) -> Bool {
+        #if DEBUG
+        if Conducto.sinDisco { return false }
+        #endif
+        return pwrite(archivo, p, n, off_t(donde)) == n
+    }
+    /// El iPhone se ha quedado sin sitio a mitad de este bloque: pasa a la memoria, y los que vengan van ahí o donde los más antiguos.
+    private func sinSitio(_ b: Int) {
+        if !lleno { Registro.apuntar("Sin sitio en el iPhone: se sigue con la memoria y se guarda menos por adelantado") }
+        lleno = true; caben = huecos
+        var h: Int
+        repeat { h = hueco(b) } while h >= 0                                        // (el hueco del archivo se da por perdido)
+        let x = bloques[b]!
+        if x.n > 0 { _ = pread(archivo, memoria[-h - 1], x.n, off_t(x.hueco * Self.BLOQUE)) }
+        bloques[b]!.hueco = h
+        medidas((bloques.count - memoria.count + Self.EN_MEMORIA) * Self.BLOQUE)
     }
     /// Dónde poner un bloque nuevo. Si no cabe, en el sitio del más antiguo que no le haga falta a nadie.
     private func hueco(_ ahora: Int) -> Int {
         if huecos < caben { huecos += 1; return huecos - 1 }
+        if lleno, memoria.count < Self.EN_MEMORIA { memoria.append(.allocate(byteCount: Self.BLOQUE, alignment: 16)); return -memoria.count }
         let utiles = (vivos + antes).map { (max(0, $0.pos - detras) / Self.BLOQUE)...(falta($0.pos) / Self.BLOQUE) }
         let sobra = bloques.keys.filter { b in abs(b - ahora) > 2 && !utiles.contains { $0.contains(b) } }.min() ?? bloques.keys.filter { abs($0 - ahora) > 2 }.min() ?? bloques.keys.filter { $0 != ahora }.min()!
         return bloques.removeValue(forKey: sobra)!.hueco
@@ -129,11 +153,7 @@ final class Intermediario: Conducto {
             if t.hasPrefix("<!doctype") || t.hasPrefix("<html") || t.hasPrefix("{\"") { return noEsVideo() }
         }
         buena(); recibidos += d.count
-        guard guardar(d) else {                                                     // no queda sitio en el iPhone: a partir de ahora, con lo que hay
-            medidas(max(8, bloques.count - 8) * Self.BLOQUE)
-            for b in bloques.keys.filter({ bloques[$0]!.n == 0 }) { bloques[b] = nil }
-            return irse()
-        }
+        guardar(d)
         vivos.forEach(mandar)
         if rangos, recibidos - mirado > Self.MB {
             mirado = recibidos
@@ -159,6 +179,7 @@ final class Intermediario: Conducto {
         for l in vivos { l.muerto = true; l.c.cancel() }
         vivos = []; antes = []; destino = nil
         if archivo >= 0 { close(archivo); archivo = -1 }
+        bloques = [:]; memoria.forEach { $0.deallocate() }; memoria = []
     }
 
     // MARK: Qué se baja ahora

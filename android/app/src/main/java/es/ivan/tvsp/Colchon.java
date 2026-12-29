@@ -18,7 +18,8 @@ import java.util.Map;
  * se abre. Aquí un hilo descarga por adelantado a un archivo que rueda, y ExoPlayer lee de lo guardado (FuentePeli):
  *   · un salto a algo que ya se tiene no toca la conexión, y si va y viene entre dos sitios, se adelantan los dos;
  *   · si el servidor corta, se vuelve a pedir desde el mismo byte mientras se ve lo guardado;
- *   · al cerrar, la conexión se suelta al momento.
+ *   · al cerrar, la conexión se suelta al momento;
+ *   · si el aparato no tiene sitio (o se llena a mitad), sigue con un poco de memoria. No es un corte: al servidor no se le vuelve a pedir nada.
  * Lo mismo que nativo/conducto.js (Peli) en el ordenador e Intermediario.swift en el iPhone.
  */
 final class Colchon {
@@ -38,9 +39,11 @@ final class Colchon {
     private final int tope;
     private final Aviso aviso;
     private final File f;
-    private RandomAccessFile disco;
-    private final Map<Long, int[]> bloques = new HashMap<>();        // número de bloque → { hueco del archivo, bytes que tiene }
-    private int huecos, caben;
+    private RandomAccessFile disco;                                  // (null: no hay sitio en el aparato, solo memoria)
+    private final Map<Long, int[]> bloques = new HashMap<>();        // número de bloque → { hueco, bytes que tiene }
+    private int huecos, caben;                                       // huecos del archivo: los que se han usado y los que puede haber
+    private final List<byte[]> memoria = new ArrayList<>();          // el hueco -1 es el primero de estos, el -2 el segundo…
+    private static final int EN_MEMORIA = (int) (Math.max(8, Math.min(24, Runtime.getRuntime().maxMemory() / MB / 8)) * MB / BLOQUE);
     private long bueno, poco, adelanto, detras;
 
     private Sitio p;                                                 // el que manda: lo último que ha pedido el reproductor
@@ -61,12 +64,16 @@ final class Colchon {
         if (viejas != null) for (File v : viejas) if (Turno.ya() - v.lastModified() > 60_000) v.delete();
         carpeta.mkdirs();
         f = new File(carpeta, "p" + System.nanoTime());
-        disco = new RandomAccessFile(f, "rw");
-        f.delete();                                                  // (sin nombre: al cerrarlo, o si la app se cierra sola, el sitio queda libre)
-        medidas(Math.max(24 * MB, Math.min(480 * MB, carpeta.getUsableSpace() / 4)));
+        long cabe = Math.min(480 * MB, carpeta.getUsableSpace() / 4);
+        if (cabe >= EN_MEMORIA * (long) BLOQUE) try {
+            disco = new RandomAccessFile(f, "rw");
+            f.delete();                                              // (sin nombre: al cerrarlo, o si la app se cierra sola, el sitio queda libre)
+            caben = (int) (cabe / BLOQUE);
+        } catch (IOException lleno) { disco = null; }
+        if (disco == null) Diagnostico.apuntar("Queda muy poco sitio en el aparato: la película se guarda en la memoria");
+        medidas(disco == null ? EN_MEMORIA * (long) BLOQUE : cabe);
     }
     private void medidas(long cabe) {
-        caben = (int) (cabe / BLOQUE);
         bueno = Math.min(24 * MB, cabe / 8); poco = bueno / 4; adelanto = cabe * 2 / 5; detras = cabe / 12;
     }
 
@@ -104,7 +111,8 @@ final class Colchon {
         }
         s.espera = false;
         int k = Math.min(n, x[1] - o);
-        disco.seek((long) x[0] * BLOQUE + o); disco.readFully(b, off, k);
+        if (x[0] < 0) System.arraycopy(memoria.get(-x[0] - 1), o, b, off, k);
+        else { disco.seek((long) x[0] * BLOQUE + o); disco.readFully(b, off, k); }
         s.pos += k; s.t = Turno.ya();
         return k;
     }
@@ -116,7 +124,7 @@ final class Colchon {
         Enlace e = enlace; if (e != null) e.cerrar();
         synchronized (this) { notifyAll(); if (conexiones > 3) Diagnostico.apuntar("Película: " + conexiones + " conexiones con el servidor"); if (hilo == null) soltarDisco(); }
     }
-    private synchronized void soltarDisco() { try { if (disco != null) disco.close(); } catch (IOException ignorado) { } disco = null; bloques.clear(); }
+    private synchronized void soltarDisco() { try { if (disco != null) disco.close(); } catch (IOException ignorado) { } disco = null; bloques.clear(); memoria.clear(); }
 
     // ------------------------------------------------------------------ lo guardado
 
@@ -135,13 +143,16 @@ final class Colchon {
         if (x == null && s.pos == s.ini && !s.muerto) for (int k = 0; k < 2 && b > 0 && !bloques.containsKey(b - 1); k++) b--;
         return b * BLOQUE + (x == null ? 0 : x[1]);
     }
-    private void guardar(byte[] b, int n) throws IOException {
+    private void escribir(byte[] b, int n) throws IOException {
         for (int i = 0; i < n; ) {
             long q = va / BLOQUE; int o = (int) (va % BLOQUE), k = Math.min(BLOQUE - o, n - i);
             int[] x = bloques.get(q);
             if (x == null) bloques.put(q, x = new int[]{ hueco(q), 0 });
             if (o <= x[1] && o + k > x[1]) {                         // (lo que ya se tenía no se vuelve a escribir)
-                disco.seek((long) x[0] * BLOQUE + x[1]); disco.write(b, i + x[1] - o, o + k - x[1]); x[1] = o + k;
+                if (x[0] >= 0) try { disco.seek((long) x[0] * BLOQUE + x[1]); disco.write(b, i + x[1] - o, o + k - x[1]); }
+                catch (IOException e) { if (cerrado) throw new InterruptedIOException(); sinSitio(q, x); }
+                if (x[0] < 0) System.arraycopy(b, i + x[1] - o, memoria.get(-x[0] - 1), x[1], o + k - x[1]);
+                x[1] = o + k;
             }
             va += k; i += k;
         }
@@ -149,6 +160,7 @@ final class Colchon {
     /** Dónde poner un bloque nuevo. Si no cabe, en el sitio del más antiguo que no le haga falta a nadie. */
     private int hueco(long ahora) {
         if (huecos < caben) return huecos++;
+        if ((disco == null || lleno) && memoria.size() < EN_MEMORIA) { memoria.add(new byte[BLOQUE]); return -memoria.size(); }
         long mejor = -1, peor = -1;
         for (long b : bloques.keySet()) {
             if (Math.abs(b - ahora) <= 2) continue;
@@ -159,6 +171,17 @@ final class Colchon {
             if (!util) mejor = b;
         }
         return bloques.remove(mejor >= 0 ? mejor : peor)[0];
+    }
+
+    private boolean lleno;
+    /** El aparato se ha quedado sin sitio a mitad de este bloque: pasa a la memoria, y los que vengan van ahí o donde los más antiguos. */
+    private void sinSitio(long q, int[] x) throws IOException {
+        if (!lleno) Diagnostico.apuntar("Sin sitio en el aparato: se sigue con la memoria y se guarda menos por adelantado");
+        lleno = true; caben = huecos;
+        int h; do h = hueco(q); while (h >= 0);                      // (el hueco del archivo se da por perdido)
+        disco.seek((long) x[0] * BLOQUE); disco.readFully(memoria.get(-h - 1), 0, x[1]);
+        x[0] = h;
+        medidas((bloques.size() - memoria.size() + EN_MEMORIA) * (long) BLOQUE);
     }
 
     // ------------------------------------------------------------------ qué se baja
@@ -262,16 +285,5 @@ final class Colchon {
             }
         } catch (InterruptedException ignorado) {
         } finally { if (cerrado) soltarDisco(); else synchronized (this) { hilo = null; } }
-    }
-    /** Guarda lo que llega. Si el aparato se queda sin sitio, con el que hay. */
-    private void escribir(byte[] b, int n) throws IOException {
-        long antesVa = va;
-        try { guardar(b, n); }
-        catch (IOException lleno) {
-            if (disco == null) throw new InterruptedIOException();
-            medidas(Math.max(8L, bloques.size() - 8) * BLOQUE);
-            bloques.values().removeIf(x -> x[1] == 0);
-            va = antesVa; guardar(b, n);
-        }
     }
 }

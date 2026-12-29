@@ -244,6 +244,12 @@ enum Prueba {
         await caso("canal que se queda mudo", [canal(1011, "ts")], 2, 0, s: 30, suelta: 0.2, directo: true, { rep?.e.visto != nil }); await caso("canal que redirige", [canal(1007, "ts")], 1, 0, s: 4, tarda: 5, directo: true)
         await caso("HLS sin decirlo", [canal(1008, "ts")], 0, 0, s: 4, directo: true); await caso("no contesta, y por otra dirección sí", [canal(1005, "ts"), canal(1001, "ts")], 1, 0, s: 4, directo: true)
         await caso("no lo da, con emisión gratuita", [canal(1004, "ts"), canal(1004, "m3u8"), B + "/libre/cadena.m3u8"], 0, 4, s: 4, tarda: 6, directo: true, gi: 2)
+        // El iPhone se queda sin sitio: se sigue con la memoria, sin cortes y sin pedirle nada más al servidor
+        _ = await hasta(32) { Turno.mia.recientes < 6 }
+        Conducto.sinDisco = true
+        await caso("sin sitio en el iPhone", [peli(2001, "mp4")], 4, 8, saltar(150)); await caso("canal sin sitio en el iPhone", [canal(1001, "ts")], 1, 0, s: 8, tarda: 6, directo: true)
+        Conducto.sinDisco = false; Task { await espera(5); Conducto.sinDisco = true }
+        await caso("y se llena a mitad", [peli(2001, "mp4")], 4, 8); Conducto.sinDisco = false
         // Otro aparato de casa acaba de cerrar, y el proveedor aún cuenta la suya cuatro segundos
         _ = await pide("/cero?suelta=4"); do { let x = Red.sesion.dataTask(with: URL(string: canal(1001, "ts"))!) { _, _, _ in }; x.resume(); await espera(0.5); x.cancel(); await espera(0.3) }
         Reproductor.abrir(["clave": "x", "titulo": "Otro", "directo": true, "urls": [canal(1002, "ts")], "gi": -1, "canales": [] as [Any], "ajustes": [:] as [String: Any], "soltado": Date().timeIntervalSince1970 * 1000])

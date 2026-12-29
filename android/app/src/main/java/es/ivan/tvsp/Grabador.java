@@ -25,12 +25,14 @@ public class Grabador {
 
     private final int minutos;                             // cuánto se puede retroceder (Ajustes)
     private static final long BYTES_TROZO = 8L * 1024 * 1024;
+    private static final long MAX_RAM = Math.max(8, Math.min(24, Runtime.getRuntime().maxMemory() >> 23)) << 20;
     private static final int TS = 188;                     // tamaño de un paquete de un flujo .ts
 
     /** Un archivo de la grabación y en qué byte (del total) empieza. */
     private static class Trozo {
         final File archivo; final long inicio; long largo;
-        Trozo(File a, long i) { archivo = a; inicio = i; }
+        final byte[] ram;                                    // sin sitio en el aparato: en la memoria, en trozos pequeños
+        Trozo(File a, long i, byte[] m) { archivo = a; inicio = i; ram = m; }
     }
 
     private final String url;
@@ -56,7 +58,8 @@ public class Grabador {
     private long ultimoInforme, bytesInforme;
     private volatile Enlace conexion;
     private long total;                                      // bytes grabados en total
-    private long caben = Long.MAX_VALUE;                     // cuánto se puede guardar (se sabe si el aparato se queda sin sitio)
+    private long caben = MAX_RAM * 3 / 4;                    // cuánto se puede guardar: como mucho la mitad de lo que quede libre
+    private boolean enRam;                                   // no queda sitio en el aparato: un poco, en la memoria
     private long enUso = Long.MAX_VALUE;                     // byte que está leyendo el reproductor (no borrar)
     private volatile boolean parar;
     private volatile String error;
@@ -87,6 +90,8 @@ public class Grabador {
         File[] viejas = base.listFiles();                  // restos de grabaciones anteriores (la que se acaba de cerrar se borra sola)
         if (viejas != null) for (File v : viejas) if (Turno.ya() - v.lastModified() > 60_000) borrar(v);
         carpeta.mkdirs();
+        long libre = carpeta.getUsableSpace() / 2;
+        if (libre < 2 * BYTES_TROZO) sinSitio(); else caben = Math.min(4L << 30, libre);
         hilo = new Thread(this::grabar, "grabador-directo");
         hilo.start();
     }
@@ -175,7 +180,7 @@ public class Grabador {
         if (sobra != 0 && !trozos.isEmpty()) {
             Trozo t = trozos.get(trozos.size() - 1);
             long nuevo = Math.max(0, t.largo - sobra);
-            try (RandomAccessFile f = new RandomAccessFile(t.archivo, "rw")) { f.setLength(nuevo); }
+            if (t.ram == null) try (RandomAccessFile f = new RandomAccessFile(t.archivo, "rw")) { f.setLength(nuevo); }
             total -= t.largo - nuevo;
             t.largo = nuevo;
         }
@@ -294,18 +299,17 @@ public class Grabador {
         Trozo t;
         synchronized (this) {
             t = trozos.isEmpty() ? null : trozos.get(trozos.size() - 1);
-            if (t == null || t.largo >= BYTES_TROZO) {
-                // Nombre siempre nuevo: con "trozos.size()" se repetían nombres al borrar
-                // los trozos viejos (a los 10 min) y se mezclaba el vídeo nuevo con el viejo
-                t = new Trozo(new File(carpeta, "trozo_" + (numTrozo++)), total);
-                trozos.add(t);
-            }
+            if (t == null || (t.ram != null ? t.largo + n > t.ram.length : t.largo >= BYTES_TROZO)) t = otroTrozo();
         }
         try { alFinal(t, buf, off, n); }
         catch (java.io.IOException lleno) {                        // el aparato se ha quedado sin sitio: se retrocede menos, pero no se corta
-            Diagnostico.apuntar("Sin sitio en el aparato: se podrá retroceder menos");
-            synchronized (this) { caben = Math.max(BYTES_TROZO, (total - trozos.get(0).inicio) * 3 / 4); borrarViejos(System.currentTimeMillis()); }
-            alFinal(t, buf, off, n);
+            synchronized (this) {
+                caben = Math.min(caben, (total - trozos.get(0).inicio) * 3 / 4);
+                if (caben < BYTES_TROZO) sinSitio(); else Diagnostico.apuntar("Sin sitio en el aparato: se podrá retroceder menos");
+                borrarViejos(System.currentTimeMillis());
+            }
+            try { if (enRam) throw lleno; alFinal(t, buf, off, n); }
+            catch (java.io.IOException otraVez) { synchronized (this) { if (!enRam) sinSitio(); if (t.largo == 0) trozos.remove(t); t = otroTrozo(); borrarViejos(System.currentTimeMillis()); } alFinal(t, buf, off, n); }
         }
         synchronized (this) {
             t.largo += n;
@@ -327,8 +331,18 @@ public class Grabador {
         }
     }
 
+    private void sinSitio() { enRam = true; caben = MAX_RAM * 3 / 4; Diagnostico.apuntar("Sin sitio en el aparato: el canal se guarda en la memoria"); }
+
+    /** Uno nuevo por detrás. Nombre siempre distinto: repitiéndolos al borrar los viejos se mezclaba el vídeo nuevo con el de antes. */
+    private Trozo otroTrozo() {
+        Trozo t = new Trozo(new File(carpeta, "trozo_" + (numTrozo++)), total, enRam ? new byte[1 << 20] : null);
+        trozos.add(t);
+        return t;
+    }
+
     /** Lo escribe donde acaba el trozo (y no al final del archivo: un intento a medias puede haber dejado algo). */
     private static void alFinal(Trozo t, byte[] buf, int off, int n) throws java.io.IOException {
+        if (t.ram != null) { System.arraycopy(buf, off, t.ram, (int) t.largo, n); return; }
         try (RandomAccessFile f = new RandomAccessFile(t.archivo, "rw")) { f.seek(t.largo); f.write(buf, off, n); }
     }
 
@@ -337,8 +351,9 @@ public class Grabador {
         long limite = Math.max(byteEnHora(ahora - minutos * 60_000L), total - caben);
         while (trozos.size() > 1) {
             Trozo t = trozos.get(0);
-            if (t.inicio + t.largo > Math.min(limite, enUso)) break;
-            t.archivo.delete();
+            // (en pausa no se borra lo que falta por ver, salvo que ya no quepa: entonces se sigue desde lo más antiguo que haya)
+            if (t.inicio + t.largo > Math.max(Math.min(limite, enUso), total - caben)) break;
+            if (t.ram == null) t.archivo.delete();
             trozos.remove(0);
         }
         while (marcas.size() > 1 && marcas.get(1)[1] <= trozos.get(0).inicio) marcas.remove(0);
@@ -423,6 +438,7 @@ public class Grabador {
             if (t == null) throw new Exception("ese momento ya no está guardado");
             largo = (int) Math.min(largo, t.inicio + t.largo - pos);
         }
+        if (t.ram != null) { System.arraycopy(t.ram, (int) (pos - t.inicio), destino, off, largo); return largo; }
         try (RandomAccessFile f = new RandomAccessFile(t.archivo, "r")) {
             f.seek(pos - t.inicio);
             return f.read(destino, off, largo);

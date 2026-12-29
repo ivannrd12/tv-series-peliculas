@@ -138,6 +138,10 @@ class Conducto {
         DispatchQueue.main.asyncAfter(deadline: .now() + 2) { decir(false) }
     }
 
+    #if DEBUG
+    static var sinDisco = false                                                     // (las pruebas: como si el iPhone se acabara de llenar)
+    #endif
+
     // Lo que cambia de uno a otro (todo, en «cola»)
     func preparar() -> Bool { true }
     /// El primer byte que se pide (nil: sin decir trozo).
