@@ -116,7 +116,7 @@ def con_uno_estricto(w):
         pide(f"/cero?suelta={suelta}"); mas = {"clave": "x", "titulo": nombre, "directo": directo, "urls": urls, "gi": -1, "inicio": 0, "canales": [], "ajustes": {}, **mas}; w.js("window.__sal = null; Nativo.reproducir(JSON.stringify(" + json.dumps(mas) + "))"); hasta(delante, 10); viva = 1
         if fallo: w.hasta("window.__sal", s)
         else:
-            time.sleep(s); viva = informe()["vivas"]; tecla("BACK", s=.6)
+            time.sleep(s); viva = int(not directo or hasta(lambda: informe()["vivas"] == 1, 4)); tecla("BACK", s=.6)          # (si justo está volviendo a conectar, se le deja)
             if delante(): tecla("BACK", s=.6)
         w.hasta("window.__sal", 5); sal = w.js("return window.__sal") or [None, -1, 0, False, {}]; hasta(lambda: informe()["vivas"] == 0, 2); i = informe(); f = (sal[4] or {}).get("fallo") or {}
         ok = i["max"] <= 1 and i["vivas"] == 0 and i["abiertas"] <= abiertas and i["negadas"] <= negadas and (fallo is None or fallo in f.get("texto", "")) and (llega is None or sal[1] >= llega) and (not directo or viva == 1 or "gi" in mas and mas["gi"] >= 0)
