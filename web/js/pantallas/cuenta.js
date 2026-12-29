@@ -51,6 +51,7 @@ async function permitirConexion(clave = "") {
   const g = Grabaciones.enCurso();
   if (g && EN_IPHONE && g.clave === clave) return true;        // el mismo que se graba: se ve con la misma conexión
   if (g) return preguntarConexion(`${ESTE_APARATO[0].toUpperCase() + ESTE_APARATO.slice(1)} está grabando <b>«${esc(g.titulo)}»</b>. Si ves otra cosa, la grabación se parará.`);
+  if (Conexion.viendoAqui) return true;                         // lo que la ocupa es el vídeo de aquí, minimizado: se cierra al abrir el otro
   const c = Conexion.yaSabido();                                // lo último medido: sin esperar a nadie
   Conexion.refrescarLuego();                                    // (y se vuelve a medir para la próxima)
   if (!c || c.libre) return true;                              // libre, o no se sabe: no molestar

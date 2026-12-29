@@ -47,7 +47,7 @@ def ass(d):
             q, fin = a[0], a[-1]
             s.append("b " + n((u[0] + 2 / 3 * (q[0] - u[0]), u[1] + 2 / 3 * (q[1] - u[1])), (fin[0] + 2 / 3 * (q[0] - fin[0]), fin[1] + 2 / 3 * (q[1] - fin[1])), fin)); u = fin
     return " ".join(s)
-MPV = ["play", "pausa", "atras10", "adelante10", "siguiente", "volumen", "silencio", "subtitulos", "completa", "salir_completa", "volver", "audio", "desfase", "deportes", "flecha_arriba", "flecha_abajo", "anterior"]
+MPV = ["play", "pausa", "atras10", "adelante10", "siguiente", "volumen", "silencio", "subtitulos", "completa", "salir_completa", "volver", "audio", "desfase", "deportes", "flecha_arriba", "flecha_abajo", "anterior", "mini", "ampliar", "cerrar"]
 if os.path.isdir(ruta("escritorio/mpv-config")):
     open(ruta("escritorio/mpv-config/controles-iconos.lua"), "w").write("-- Hecho por herramientas/graficos.py con los iconos de la web (Phosphor, MIT): no editar.\nreturn {\n"
         + "".join(f'  {k} = "{ass(ICONOS[k])}",\n' for k in MPV) + "}\n")

@@ -9,6 +9,7 @@
 
   nativo/reproductor.js le manda los datos con script-message-to telon:
     datos {json}   qué se está viendo       canal {json}   enseñar el faldón       desfase n   cuánto se retrasa el sonido
+    mini si|no     el vídeo está en pequeño, en una esquina
     aviso texto ms un aviso (sin texto: quitarlo)      hoja si|no   los datos del partido están puestos a la derecha (hojapartido.js):
                    los clics de ese lado y ◀ ▶ son suyos
   Lo que pulsan los botones vuelve como «script-message tvsp …», igual que las teclas (input.conf).
@@ -28,6 +29,7 @@ local raton = { x = -1, y = -1, dentro = false }
 local visto, alfa, faldon, aviso = 0, 0, 0, nil                     -- hasta cuándo se enseñan (hora de mp.get_time)
 local arrastra, arrastra_x, arrastra_w, zonas = nil, 0, 1, {}
 local ajuste, desfase = false, 0                                    -- el cuadro de ajustar el sonido · lo que se retrasa (s)
+local mini = false                                                  -- en pequeño, en una esquina
 local hoja, TODO = false, 1280                                      -- ¿están puestos los datos del partido? · el ancho con ellos
 --- Lo que ocupan a la derecha (las mismas cuentas que medidas() en hojapartido.js), en nuestra escala.
 local function hojaAncho(w, h) return hoja and math.min(430 * math.max(.8, math.min(3, h / 900)), w * .55) * ALTO / h or 0 end
@@ -50,7 +52,7 @@ local function caja(x, y, w, h, color, op, r)
 end
 local function texto(x, y, t, tam, o)
   o = o or {}
-  ev[#ev + 1] = string.format("{\\an%d\\pos(%.1f,%.1f)\\q2\\bord0\\shad0\\fn%s\\fs%d\\1c&H%s&\\1a&H%s&%s}%s", o.an or 7, x, y, o.grande and GRANDE or NORMAL, tam,
+  ev[#ev + 1] = string.format("{\\an%d\\pos(%.1f,%.1f)\\q2\\bord0\\shad0\\fn%s\\fs%.0f\\1c&H%s&\\1a&H%s&%s}%s", o.an or 7, x, y, o.grande and GRANDE or NORMAL, tam,
     o.color or BLANCO, a((o.op or 1)), o.ancho and string.format("\\clip(%d,0,%d,%d)", x - 4, x + o.ancho, ALTO) or "", limpio(t))
 end
 local function icono(n, x, y, lado, color, op)
@@ -73,11 +75,12 @@ local reloj = function(t) return os.date("%H:%M", t) end
 
 --- Un botón: su icono (o etiqueta), lo que hace y su nombre, que sale encima al poner el ratón.
 local function boton(n, x, y, lado, nombre, hacer, op)
-  local en = raton.dentro and math.abs(raton.x - x) < lado * .75 and math.abs(raton.y - y) < 28
+  local alto = math.max(28, lado * .5)
+  local en = raton.dentro and math.abs(raton.x - x) < lado * .75 and math.abs(raton.y - y) < alto
   if en then caja(x - lado * .75, y - lado * .75, lado * 1.5, lado * 1.5, BLANCO, .16 * op, lado) end
   icono(n, x, y, lado * (en and 1.08 or 1), BLANCO, op)
   if en and nombre then texto(x, y - lado * .75 - 8, nombre, 19, { an = 2, op = op }) end
-  zonas[#zonas + 1] = { x - lado * .75, y - 28, x + lado * .75, y + 28, hacer }
+  zonas[#zonas + 1] = { x - lado * .75, y - alto, x + lado * .75, y + alto, hacer }
 end
 
 local tvsp = function(...) mp.commandv("script-message", "tvsp", ...) end
@@ -158,6 +161,7 @@ local function controles(op)
   -- …y a la derecha
   local d = ANCHO - MARGEN - 16
   boton(prop.completa and "salir_completa" or "completa", d, by, 31, prop.completa and "Salir" or "Pantalla completa", function() mp.commandv("cycle", "fullscreen") end, op); d = d - 56
+  boton("mini", d, by, 31, "En pequeño, y seguir en la app", function() tvsp("mini") end, op); d = d - 56
   boton("subtitulos", d, by, 31, "Subtítulos", function() mp.commandv("cycle", "sub"); mp.osd_message("") end, op); d = d - 56
   boton("audio", d, by, 31, "Audio", function() tvsp("audio") end, op); d = d - 56
   if not datos.directo then boton("desfase", d, by, 31, "Ajustar el sonido con la imagen", function() ajuste = not ajuste end, op); d = d - 56 end
@@ -166,6 +170,18 @@ local function controles(op)
   if datos.directo and (datos.canales or 0) > 1 and ANCHO > 1000 then
     boton("flecha_abajo", d, by, 26, "Canal anterior", function() tvsp("canal", "-1") end, op); d = d - 48
     boton("flecha_arriba", d, by, 26, "Canal siguiente", function() tvsp("canal", "1") end, op)
+  end
+end
+
+--- En pequeño: al pasar el ratón, parar, volver a su tamaño y cerrar. De lo demás se arrastra la ventana.
+local function pintarMini(op)
+  caja(0, 0, ANCHO, ALTO, NEGRO, .55 * op)
+  boton("ampliar", 92, 92, 84, nil, function() tvsp("ampliar") end, op)
+  boton("cerrar", ANCHO - 92, 92, 84, nil, function() tvsp("cerrar") end, op)
+  boton(prop.pausa and "play" or "pausa", ANCHO / 2, ALTO / 2, 150, nil, function() mp.commandv("cycle", "pause") end, op)
+  texto(46, ALTO - 50, datos.titulo or "", 58, { an = 1, grande = true, op = op, ancho = ANCHO - 92 })
+  if not datos.directo and prop.dur > 0 then
+    caja(0, ALTO - 14, ANCHO, 14, BLANCO, .3 * op); caja(0, ALTO - 14, ANCHO * math.min(1, prop.pos / prop.dur), 14, ROJO, op)
   end
 end
 
@@ -191,7 +207,7 @@ local function toca()
   local falta = prop.dur - prop.pos
   local si = datos.sig and not datos.directo and prop.dur > 480 and falta <= ANTES and falta >= 0
   if not si then quitada = false end                                -- (si se vuelve atrás, podrá salir otra vez)
-  return si and not quitada and not prop.quieto
+  return si and not quitada and not prop.quieto and not mini
 end
 local function tarjeta(op)
   local w, h = 420, 92
@@ -238,23 +254,25 @@ local function pintar()
   local ver = (t < visto or prop.pausa or arrastra) and not prop.quieto
   local meta = ver and 1 or 0
   alfa = alfa + (meta - alfa) * .45; if math.abs(meta - alfa) < .04 then alfa = meta end
-  if alfa == 0 or datos.directo then ajuste = false end
-  if alfa > 0 then controles(alfa); if ajuste then pintarAjuste(alfa) end
+  if alfa == 0 or datos.directo or mini then ajuste = false end
+  if mini then if alfa > 0 then pintarMini(alfa) end
+  elseif alfa > 0 then controles(alfa); if ajuste then pintarAjuste(alfa) end
   elseif t < faldon and datos.titulo then pintarFaldon(math.min(1, (faldon - t) * 3)) end
   local siguiente = toca()
   sale = siguiente and math.min(1, sale + .2) or 0
   if siguiente then tarjeta(sale) end
-  if prop.pausa and alfa > .5 and not arrastra then
+  if prop.pausa and alfa > .5 and not arrastra and not mini then
     caja(ANCHO / 2 - 46, ALTO / 2 - 46, 92, 92, BLANCO, .95, 46); icono("play", ANCHO / 2 + 3, ALTO / 2, 42, NEGRO, 1)
     zonas[#zonas + 1] = { ANCHO / 2 - 46, ALTO / 2 - 46, ANCHO / 2 + 46, ALTO / 2 + 46, function() mp.commandv("set", "pause", "no") end }
   end
   if aviso and t < aviso.hasta then
     local lineas, ancho = {}, 0
     for l in (aviso.texto .. "\n"):gmatch("(.-)\n") do if l ~= "" then lineas[#lineas + 1] = l; ancho = math.max(ancho, utf8 and utf8.len(l) or #l) end end
-    ancho = math.min(ANCHO - 80, ancho * 11.6 + 44)
-    local y0 = alfa > .5 and 118 or 34
-    caja(ANCHO / 2 - ancho / 2, y0, ancho, 24 + #lineas * 27, NEGRO, .84, 8)
-    for i, l in ipairs(lineas) do texto(ANCHO / 2, y0 + 12 + (i - .5) * 27, l, 22, { an = 5 }) end
+    local k = mini and 2.2 or 1                                     -- (en pequeño, la letra más grande: la ventana mide la tercera parte)
+    ancho = math.min(ANCHO - 80, ancho * 11.6 * k + 44)
+    local y0 = mini and ALTO - 60 - #lineas * 27 * k or alfa > .5 and 118 or 34
+    caja(ANCHO / 2 - ancho / 2, y0, ancho, 24 + #lineas * 27 * k, NEGRO, .84, 8)
+    for i, l in ipairs(lineas) do texto(ANCHO / 2, y0 + 12 + (i - .5) * 27 * k, l, 22 * k, { an = 5 }) end
   end
   capa.res_x, capa.res_y, capa.data = TODO, ALTO, table.concat(ev, "\n")
   if capa.data == antes and medida == TODO then return end
@@ -305,6 +323,11 @@ mp.add_forced_key_binding("mbtn_left", "telon-clic", function(e)
     local z = enZona()
     if z and z[6] then arrastra = z[6]; arrastra_x, arrastra_w = z[7], z[8]; arrastrar(); return ya() end
     if z and z[5] then z[5](); visto = mp.get_time() + (ajuste and 8 or OCULTAR); return ya() end
+    if mini then                                                     -- de aquí se arrastra la ventana (desde mpv 0.38 hay que pedírselo); con dos clics, a su tamaño
+      local t = mp.get_time()
+      if t - ultimo < .35 then ultimo = 0; return tvsp("ampliar") end
+      ultimo = t; return mp.command_native_async({ "begin-vo-dragging" }, function() end)
+    end
     local t = mp.get_time()                                          -- fuera de los botones: un clic enseña los controles; dos, pantalla completa
     if t - ultimo < .35 then mp.commandv("cycle", "fullscreen"); ultimo = 0 else ultimo = t; visto = t + OCULTAR; ya() end
   elseif e.event == "up" and arrastra then
@@ -355,6 +378,7 @@ mp.register_script_message("hoja", function(si)
   end
   visto = 0; ya()
 end)
+mp.register_script_message("mini", function(si) mini = si == "si"; visto = mini and 0 or mp.get_time() + OCULTAR; raton.dentro = false; faldon = 0; antes = nil; ya() end)
 mp.register_script_message("desfase", function(s) desfase = tonumber(s) or 0; ya() end)
 mp.register_script_message("canal", function() faldon = mp.get_time() + 4.5; ya() end)
 mp.register_script_message("controles", function() visto = mp.get_time() + 3; ya() end)

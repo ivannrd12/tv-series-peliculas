@@ -30,7 +30,7 @@ async function reproducir(clave, inicio = 0, canales = null) {
   if (EN_APP && Abierto.urlDe(clave)) {
     const c = Conexion.yaSabido();
     Conexion.refrescarLuego();
-    const ocupada = !reproductorAbierto() && (!!Grabaciones.enCurso() || !!(c && !c.libre));
+    const ocupada = !reproductorAbierto() && !Conexion.viendoAqui && (!!Grabaciones.enCurso() || !!(c && !c.libre));
     if (ocupada) nota("Tu cuenta está en uso: se ve la emisión gratuita oficial");
     return reproducirNativo(clave, inicio, canales, ocupada);
   }

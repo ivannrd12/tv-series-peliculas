@@ -131,7 +131,7 @@ function llamar(metodo, args) {
 
 function empezar(opciones) {
   mostrar = opciones.mostrar;
-  reproductor.configurar({ sinMpv: opciones.avisoSinMpv, notificar,
+  reproductor.configurar({ sinMpv: opciones.avisoSinMpv, notificar, mostrar,
     alAbrirCanal: () => { if (grabaciones.grabando()) grabaciones.parar("video"); descargas.pausar(true, "ver"); },
     alCerrarse: () => { partidoActual = 0; vigilancia.heCerrado(); descargas.pausar(false, "ver"); } });
   descargas.configurar({ notificar });

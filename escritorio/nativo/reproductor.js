@@ -13,7 +13,7 @@
    completa, A audio, S subtítulos…). Al cerrar mpv se avisa a la web con
    alSalirDelReproductor (por dónde iba, si terminó, qué canales han fallado).
    ============================================================================= */
-const { app } = require("electron");
+const { app, screen } = require("electron");
 const { spawn } = require("child_process");
 const net = require("net");
 const fs = require("fs");
@@ -29,6 +29,7 @@ const { FalloPeli, causaDe } = require("./fallopeli");
 const conducto = require("./conducto");
 const turno = require("./turno");
 const hoja = require("./hojapartido");
+const { mover } = require("./moverx11");
 
 const WIN = process.platform === "win32";
 
@@ -55,12 +56,13 @@ let numero = "", tNumero = null, tAviso = null;
 let osd = { w: 1280, h: 720 };
 let alFaltarMpv = () => {}, notificar = () => {};
 let alAbrirCanal = () => {};  // grabaciones y descargas: ver algo de la cuenta las para
-let alCerrarse = () => {};
+let alCerrarse = () => {}, mostrarApp = () => {};
+let mini = null, seguiaMini = 0, completa = true;      // el vídeo en pequeño (ver minimizar): { completa: cómo estaba antes } · cuándo acabó un capítulo estando así · ¿a pantalla completa?
 const memoria = almacen.leer("reproductor", { volumen: 100, ayudas: 0 });   // volumen de la última vez y veces que se ha enseñado la ayuda
 
 function configurar(o) {
   alFaltarMpv = o.sinMpv || alFaltarMpv; alAbrirCanal = o.alAbrirCanal || alAbrirCanal;
-  alCerrarse = o.alCerrarse || alCerrarse; notificar = o.notificar || notificar;
+  alCerrarse = o.alCerrarse || alCerrarse; mostrarApp = o.mostrar || mostrarApp; notificar = o.notificar || notificar;
 }
 
 const abierto = () => !!proceso && !cerrandose;
@@ -87,9 +89,10 @@ const texto = (t, ms = 3000) => {
  */
 function abrir(datosJson) {
   if (proceso && cerrandose) { porAbrir = datosJson; return; }
+  const d = JSON.parse(cuenta.completar(datosJson));
+  if (mini && proceso && estado?.vistoDesde && estado.clave === d.clave) { estado.datos.vez = d.vez; return ampliar(); }        // es lo mismo que se ve en pequeño: a su tamaño, sin volver a abrirlo
   guardarSitio();                                    // si había otra cosa puesta, por dónde iba
   if (estado) soltarFuente(estado);
-  const d = JSON.parse(cuenta.completar(datosJson));
   const canales = (d.canales || []).filter(c => c.u && c.u.length);
   estado = {
     datos: d, clave: d.clave, titulo: d.titulo + (d.sub ? ", " + d.sub : ""), urls: d.urls || [], intento: 0,
@@ -103,7 +106,7 @@ function abrir(datosJson) {
   if (!estado.urls.length) return;
   usaLaCuenta();
   prepararFuente(estado);                            // (ya: mientras arranca mpv, el servidor va contestando)
-  if (proceso) { cargar(); traerDelante(); return; }
+  if (proceso) { cargar(); if (mini) ampliar(); else traerDelante(); return; }
   const exe = rutaMpv();
   if (!exe) { alFaltarMpv(); terminar(); return; }
   const tuberia = WIN ? `\\\\.\\pipe\\tvsp-mpv-${process.pid}-${Date.now()}` : path.join(os.tmpdir(), `tvsp-mpv-${process.pid}.sock`);
@@ -121,7 +124,11 @@ function abrir(datosJson) {
     ...(a.audio === "orig" ? [] : [`--alang=${idiomas(a.audio || "es")}`]), "--sub-auto=fuzzy",
     ...(a.subs && a.subs !== "no" ? [`--slang=${idiomas(a.subs)}`] : ["--sid=no"]),      // subtítulos: solo si se quieren
   ];
-  if (a.pantallaCompleta !== false) args.push("--fs");
+  completa = a.pantallaCompleta !== false;
+  if (!d.directo && Date.now() - seguiaMini < 8000) {                                        // el capítulo siguiente de uno que se veía en pequeño: igual
+    const s = sitioMini();
+    mini = { completa }; completa = false; args.push("--no-border", "--ontop", `--geometry=${s.w}x${s.h}+${s.x}+${s.y}`);
+  } else if (completa) args.push("--fs");
   if (process.env.TVSP_MPV_EXTRA) args.push(...process.env.TVSP_MPV_EXTRA.split(" "));     // pruebas: sin imagen ni sonido
   registro.apuntar(`Abriendo mpv: ${estado.titulo}`);
   const p = proceso = spawn(exe, args, { stdio: ["ignore", "pipe", "pipe"], windowsHide: false });
@@ -161,13 +168,53 @@ function traerDelante() {
   setTimeout(() => mpv("set_property", "ontop", false), 300);
 }
 
+/**
+ * Seguir viéndolo en pequeño, en una esquina y siempre encima, mientras se usa la app. Es la misma ventana de mpv: ni se corta ni se toca la conexión.
+ * Al abrir otra cosa se vuelve al tamaño de antes, y lo que se veía se cierra primero, como al cambiar de canal.
+ */
+function sitioMini() {
+  const v = web.ventana(), p = v ? screen.getDisplayMatching(v.getBounds()) : screen.getPrimaryDisplay(), a = p.workArea, w = Math.max(320, Math.min(520, a.width * 0.27)), h = w * 9 / 16;
+  return enPixeles(p, { x: a.x + a.width - w - 24, y: a.y + a.height - h - 24, w, h });
+}
+/** (mpv cuenta en píxeles de verdad, y Electron en los suyos, que en una pantalla ampliada son más grandes) */
+const enPixeles = (p, r) => Object.fromEntries(Object.entries(r).map(([k, n]) => [k, Math.round(n * p.scaleFactor)]));
+let vezSitio = 0;
+async function colocar(s, luegoCompleta = false) {
+  const vez = ++vezSitio, p = proceso;
+  mpv("set_property", "geometry", WIN ? `${s.w}x${s.h}+${s.x}+${s.y}` : `${s.w}x${s.h}`);
+  if (!WIN) for (const ms of luegoCompleta ? [80] : [80, 400]) {                              // (en Linux el gestor de ventanas puede tardar un poco en hacer caso)
+    await new Promise(ok => setTimeout(ok, ms));
+    if (vez !== vezSitio || p !== proceso) return;
+    await mover(p.pid, s.x, s.y);
+  }
+  if (luegoCompleta && vez === vezSitio && p === proceso) mpv("set_property", "fullscreen", true);
+}
+function minimizar() {
+  if (!estado || !abierto() || mini) return;
+  mini = { completa };
+  quitarPanel();
+  mpv("set_property", "fullscreen", false); mpv("set_property", "window-maximized", false); mpv("set_property", "border", false); mpv("set_property", "ontop", true);
+  colocar(sitioMini());
+  telon("mini", "si");
+  mostrarApp();
+}
+function ampliar() {
+  if (!mini) return;
+  const antes = mini, v = web.ventana(), p = v ? screen.getDisplayMatching(v.getBounds()) : screen.getPrimaryDisplay(), a = p.workArea, w = a.width * 0.7, h = a.height * 0.7;
+  mini = null;
+  telon("mini", "no");
+  mpv("set_property", "border", true); mpv("set_property", "ontop", false);
+  colocar(enPixeles(p, { x: a.x + (a.width - w) / 2, y: a.y + (a.height - h) / 2, w, h }), antes.completa);     // (primero, una ventana normal: es lo que queda al salir de pantalla completa)
+  traerDelante();
+}
+
 /** "es" → "spa,es,esp,es-ES" (mpv elige la primera pista que coincida). */
 function idiomas(c) {
   const m = { es: "spa,es,esp,es-ES,cas", en: "eng,en", ca: "cat,ca", fr: "fra,fre,fr", de: "deu,ger,de", it: "ita,it", pt: "por,pt" };
   return m[c] || c;
 }
 
-const OBSERVAR = ["time-pos", "duration", "volume", "osd-dimensions", "cache-speed", "video-bitrate", "paused-for-cache", "track-list"];
+const OBSERVAR = ["time-pos", "duration", "volume", "osd-dimensions", "cache-speed", "video-bitrate", "paused-for-cache", "track-list", "fullscreen"];
 
 function conectar(p, tuberia, intento) {
   const s = net.connect(tuberia);
@@ -281,6 +328,7 @@ function evento(m) {
     if (m.name === "volume" && typeof m.data === "number") return recordarVolumen(m.data);
     if (m.name === "osd-dimensions" && m.data && m.data.w > 0 && m.data.h > 0) { osd = m.data; if (hoja.abierto()) hoja.medir(osd); else if (panel) pintarPanel(); return; }
     if (m.name === "track-list") { e.pistas = (Array.isArray(m.data) ? m.data : []).filter(p => p.type === "audio"); return; }
+    if (m.name === "fullscreen") { completa = m.data === true; if (completa && mini) ampliar(); return; }
     if (m.name === "paused-for-cache") { e.esperando = m.data === true; if (e.esperando && e.sinDatos) decirCorte(e); return; }
     if (e.entrada === null || typeof m.data !== "number") return;
     if (m.name === "time-pos") { e.pos = m.data; apuntarSitioDeVezEnCuando(e); }
@@ -480,7 +528,7 @@ function desfasar(e, s) {
 /** Teclas de mpv-config/input.conf (y órdenes del mando del móvil). */
 function tecla(accion, valor) {
   const e = estado;
-  if (accion === "listo") { if (!conTelon) { conTelon = true; if (enMpv) texto(dicho.t, Math.max(1, dicho.hasta - Date.now())); decirDatos(); if (e && e.directo && !e.vistoDesde) telon("canal"); } return; }
+  if (accion === "listo") { if (!conTelon) { conTelon = true; if (enMpv) texto(dicho.t, Math.max(1, dicho.hasta - Date.now())); decirDatos(); if (mini) telon("mini", "si"); else if (e && e.directo && !e.vistoDesde) telon("canal"); } return; }
   if (!e) return;
   if (panel && panel.tipo === "partido") {
     const [x, y] = String(valor || "").split(",").map(Number);
@@ -505,7 +553,9 @@ function tecla(accion, valor) {
       break;
     case "siguiente": if (e.datos.sig && !e.directo) { e.siguiente = true; salir(); } break;            // el capítulo que viene, ya
     case "anterior": if (e.previo >= 0) irACanal(e.previo); break;
-    case "info": if (e.directo) infoCanal(); else if (!telon("controles")) mpv("show-progress"); break;
+    case "mini": mini ? ampliar() : minimizar(); break;
+    case "ampliar": ampliar(); break;
+    case "info": if (mini) ampliar(); else if (e.directo) infoCanal(); else if (!telon("controles")) mpv("show-progress"); break;
     case "audio": otroAudio(e); break;
     case "desfase": desfasar(e, valor === "0" ? 0 : (e.desfase || 0) + Number(valor)); break;
     case "panel": panel && panel.tipo === "partido" ? quitarPanel() : ponerPanel(); break;
@@ -613,7 +663,7 @@ const AYUDA = "<b>Teclas</b><br><br>"
   + t("Espacio", "Pausa") + t("◀ ▶", "10 segundos atrás / adelante") + t("▲ ▼", "Canal (en pelis, 1 minuto)")
   + t("0–9", "Ir a un canal por su número") + t("Retroceso", "Canal anterior") + t("Intro", "Qué estoy viendo") + t("N", "Siguiente capítulo")
   + "<br>" + t("I", "Datos del partido") + t("A", "Cambiar el audio") + t("S", "Subtítulos") + t("P", "Forma de la imagen (16:9, 4:3)")
-  + t("F", "Pantalla completa (o doble clic)") + t("+ −", "Volumen (o la rueda del ratón)") + t("M", "Silencio")
+  + t("V", "Verlo en pequeño y seguir usando la app") + t("F", "Pantalla completa (o doble clic)") + t("+ −", "Volumen (o la rueda del ratón)") + t("M", "Silencio")
   + t("K / L", "El sonido va mal: adelantarlo / retrasarlo")
   + "<br>" + t("D", "¿Por qué se corta?") + t("H", "Esta ayuda") + t("Esc", "Cerrar el vídeo");
 
@@ -650,11 +700,12 @@ function terminar() {
   if (e) soltarFuente(e);
   if (otra) guardarSitio();
   hoja.cerrar();
-  proceso = null; tubo = null; conTelon = false; enMpv = false; buffer = ""; panel = null; cerrandose = false; porAbrir = null; estado = null;
+  if (mini && e?.terminado) seguiaMini = Date.now();
+  mini = null; proceso = null; tubo = null; conTelon = false; enMpv = false; buffer = ""; panel = null; cerrandose = false; porAbrir = null; estado = null;
   if (otra) return abrir(otra);                             // se pidió otra cosa mientras se cerraba
   alCerrarse();
   let hecho = Promise.resolve();
-  if (e) hecho = web.llamar("alSalirDelReproductor", e.clave, e.pos || 0, e.dur || 0, e.terminado, { bien: [...e.bien], fallos: [...e.fallos], va: e.directo ? -1 : e.va, siguiente: !!e.siguiente, fallo: e.sinManera || null });
+  if (e) hecho = web.llamar("alSalirDelReproductor", e.clave, e.pos || 0, e.dur || 0, e.terminado, { bien: [...e.bien], fallos: [...e.fallos], va: e.directo ? -1 : e.va, siguiente: !!e.siguiente, fallo: e.sinManera || null, vez: e.datos.vez });
   if (!saliendoDeLaApp) {
     web.llamar("alVolverALaApp");
     const v = web.ventana();
@@ -686,7 +737,7 @@ function cerrar() {
 
 /** Mando del móvil con el vídeo abierto. Devuelve false si no hay vídeo. */
 function orden(o) {
-  if (!abierto()) return false;
+  if (!abierto() || (mini && /^(arriba|abajo|izq|der|ok|atras|menu-ok)$/.test(o))) return false;        // (en pequeño, las flechas mueven la app)
   const m = { arriba: ["canal", 1], abajo: ["canal", -1], "canal+": ["canal", 1], "canal-": ["canal", -1], anterior: ["anterior"],
     atras: ["atras"], "menu-ok": ["panel"] };
   if (m[o]) tecla(...m[o]);
@@ -700,5 +751,5 @@ function orden(o) {
   return true;
 }
 
-module.exports = { configurar, abrir, abierto, panelPartido, avisoPartido, cerrar, orden, rutaMpv, estadoActual: () => estado, usaLaCuenta: () => !!estado && conLaCuenta(estado), lineasAss,
+module.exports = { configurar, abrir, minimizar, ampliar, enPequeno: () => !!mini, abierto, panelPartido, avisoPartido, cerrar, orden, rutaMpv, estadoActual: () => estado, usaLaCuenta: () => !!estado && conLaCuenta(estado), lineasAss,
   _pulsar: tecla => mpv("keypress", tecla), _mpv: mpv, _salir: salir, panelVisible: () => !!panel, panelActual: () => panel };
