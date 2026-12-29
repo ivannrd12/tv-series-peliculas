@@ -27,7 +27,7 @@ function iguales(a, b) {
 }
 
 const Sync = {
-  trabajando: false, otraVez: false, ultima: 0, ultimoError: "",
+  trabajando: false, otraVez: false, _esperas: 0, ultima: 0, ultimoError: "",
   fallidos: new Set(),       // cajas que no han respondido (no se insiste hasta volver a buscar teles)
 
   /** Sincronizar dentro de un momento (se juntan varios cambios seguidos en uno). */
@@ -50,7 +50,11 @@ const Sync = {
     try {
       for (const d of destinos) {
         try { cambio = (await this.con(d)) || cambio; this.ultima = Date.now(); this.ultimoError = ""; }
-        catch (e) { if (!ES_TELE) this.fallidos.add(d); this.ultimoError = e.message; }
+        catch (e) {
+          this.ultimoError = e.message;
+          if (e.message === "HTTP 401") { if (this._esperas++ < 20) { clearTimeout(this._t2); this._t2 = setTimeout(() => this.ahora(), 6000); } }      // allí está la pregunta en pantalla
+          else if (!ES_TELE) this.fallidos.add(d);
+        }
       }
     } finally { this.trabajando = false; }
     if (this.otraVez) { this.otraVez = false; this.pronto(); }
@@ -61,11 +65,11 @@ const Sync = {
   /** Un intercambio con una caja: pedir su copia, juntar, devolverla (si otro escribió a la vez, repetir). */
   async con(destino) {
     for (let intento = 0; intento < 3; intento++) {
-      const remoto = await this.pedir(destino + "/sync");                    // { v, datos }
+      const remoto = await this.pedir(Teles.dir(destino, "/sync"));                    // { v, datos }
       const local = await this.local();
       const junto = this.juntar(local, remoto.datos || {});
       if (!iguales(junto, remoto.datos || {})) {
-        const r = await this.pedir(destino + "/sync", { base: remoto.v || 0, datos: junto });
+        const r = await this.pedir(Teles.dir(destino, "/sync"), { base: remoto.v || 0, datos: junto });
         if (r.conflicto) continue;
       }
       return this.aplicar(junto, local);

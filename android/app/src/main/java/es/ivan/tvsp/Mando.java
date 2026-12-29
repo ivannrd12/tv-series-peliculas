@@ -6,8 +6,6 @@ import android.content.Intent;
 import android.media.AudioManager;
 import android.os.Handler;
 import android.os.Looper;
-import android.os.Handler;
-import android.os.Looper;
 import android.os.SystemClock;
 import android.view.KeyEvent;
 
@@ -27,7 +25,8 @@ final class Mando {
     /** Pantalla de la app que se está viendo (la apuntan MainActivity y ReproductorActivity). */
     private static WeakReference<Activity> delante = new WeakReference<>(null);
 
-    static void estaDelante(Activity a) { delante = new WeakReference<>(a); }
+    static void estaDelante(Activity a) { delante = new WeakReference<>(a); new Handler(Looper.getMainLooper()).postDelayed(Permisos::preguntar, 600); }
+    static Activity delante() { return delante.get(); }
     static void yaNoEstaDelante(Activity a) { if (delante.get() == a) delante = new WeakReference<>(null); }
 
     /** Devuelve false si la orden no se entiende. */
@@ -62,7 +61,7 @@ final class Mando {
     private static WeakReference<android.app.Dialog> ventana = new WeakReference<>(null);
     static <T extends android.app.Dialog> T ventana(T d) { ventana = new WeakReference<>(d); return d; }
 
-    private static void abrirApp(Context ctx) {
+    static void abrirApp(Context ctx) {
         ctx.startActivity(new Intent(ctx, MainActivity.class)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));
     }

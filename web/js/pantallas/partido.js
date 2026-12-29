@@ -246,10 +246,7 @@ function textoEstado(f) {
   if (terminado(f)) return "Terminado";
   const ahora = Date.now() / 1000;
   if (f.ini <= ahora) return "● En directo";
-  const d = new Date(f.ini * 1000), hoy = new Date();
-  const dia = d.toDateString() === hoy.toDateString() ? "Hoy" : d.toDateString() === new Date(Date.now() + 864e5).toDateString() ? "Mañana"
-    : d.toLocaleDateString("es-ES", { weekday: "long", day: "numeric" });
-  return `${dia}, ${horaDe(f)}`;
+  return `${nombreDia(f.ini * 1000, { weekday: "long", day: "numeric" })}, ${horaDe(f)}`;
 }
 
 /** El de la cabecera: la hora en grande con el día encima, o la marca de directo. */

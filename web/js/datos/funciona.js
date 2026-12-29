@@ -15,7 +15,7 @@
 const Funciona = {
   CAIDO: 90 * 60e3,                                              // cuánto deja de salir en los partidos uno que no va
   VALE: { g: 3 * 864e5, h: 12 * 3600e3, H: 12 * 3600e3, o: 30 * 864e5, x: 90 * 60e3 },      // hasta cuándo se le hace caso (luego se prueba otra vez desde el principio)
-  _de: (() => { try { const g = JSON.parse(localStorage.getItem("canales-via") || "{}"); localStorage.removeItem("canales-van"); return g; } catch (e) { return {}; } })(),
+  _de: leerJSON("canales-via", {}),
 
   apuntar(c, via, hora = Date.now()) {
     this._de[c] = [via, hora];

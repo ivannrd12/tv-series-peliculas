@@ -20,8 +20,9 @@ async function arrancar() {
   if (ES_TELE) Sync.ahora(); else Teles.buscar();
 
   const pendiente = EN_APP && Nativo.listaPendiente ? Nativo.listaPendiente() : "";
-  if (pendiente) { await iniciarDatos(); esperarPerfil(); return recibirLista(JSON.parse(pendiente)); }   // un móvil mandó su lista
-  if (!(await iniciarDatos())) { esperarPerfil(); return pantallaLista(true); }          // primera vez
+  const hayLista = await iniciarDatos(), mandada = pendiente && JSON.parse(pendiente);
+  if (mandada && (!hayLista || await aceptarLista(mandada))) { esperarPerfil(); return recibirLista(mandada); }      // un móvil mandó su lista
+  if (!hayLista) { esperarPerfil(); return pantallaLista(true); }          // primera vez
 
   if (estado.perfil) await Perfil.abrir(estado.perfil);
   await enrutar();

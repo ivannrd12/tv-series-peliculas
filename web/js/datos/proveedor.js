@@ -202,7 +202,7 @@ const Proveedor = {
     if (r.cambiadas) { await Lista.corregir(cambios); const v = this.viejas(); v[grupo] = Date.now(); localStorage.setItem("grupos_viejos", JSON.stringify(v)); }
     return r;
   },
-  viejas: () => { try { return JSON.parse(localStorage.getItem("grupos_viejos") || "{}"); } catch (e) { return {}; } },
+  viejas: () => leerJSON("grupos_viejos", {}),
   /** Lista recién leída: si la que se lee está vieja (un archivo, una copia en la nube), los grupos que ya hubo que corregir, otra vez. */
   async repasarViejas() {
     for (const g of Object.keys(this.viejas())) {

@@ -41,7 +41,7 @@ const Actualizar = {
     return [...trozo.matchAll(/^- +(.+)$/gm)].map(m => m[1].replace(/\*\*|`/g, "").replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")).slice(0, 8);
   },
 
-  get sabida() { try { return JSON.parse(localStorage.getItem("version-nueva") || "null"); } catch (e) { return null; } },
+  get sabida() { return leerJSON("version-nueva"); },
   /** La versión que se puede instalar ya (o null si esta es la última). */
   nueva() { const s = this.sabida; return s?.v && s.tipo === this.tipo() && this.mayor(s.v.version, Nativo.version()) ? s.v : null; },
 

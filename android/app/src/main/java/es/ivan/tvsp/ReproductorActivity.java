@@ -112,6 +112,9 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
     private int repetidas, vuelta;
     private Enlace.NoDa respuesta;
     private long posPedida, soltadoEnCasa;        // (soltadoEnCasa: cuándo dejó de usar la cuenta el último aparato de casa; lo dice la web)
+    private int vez;                              // cuál es este reproductor para la web (puede haberse abierto ya otro cuando este acabe de cerrarse)
+    private JSONArray casaPuntos; private String casaAparato = "", casaFirma = "";      // a quién decirle cada minuto que se sigue viendo algo
+    private volatile long desfaseUs;              // el sonido, movido a mano (microsegundos; más de 0: suena más tarde)
     private int recargas;                         // veces seguidas que se ha tenido que volver a abrir lo que ya se veía
     private long vistoDesde;                      // desde cuándo se ve sin parar (0: aún no)
     private boolean esperando;                    // hay un aviso puesto de lo que se está esperando
@@ -190,6 +193,9 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
             inicioMs = (long) (d.optDouble("inicio", 0) * 1000);
             urls = lista(d.getJSONArray("urls"));
             gratis = d.optBoolean("gratis"); libre = d.optBoolean("libre"); gi = d.optInt("gi", -1); soltadoEnCasa = d.optLong("soltado");
+            vez = d.optInt("vez"); desfaseUs = Math.round(d.optDouble("desfase", 0) * 1e6);
+            JSONObject casa = d.optJSONObject("casa");
+            if (casa != null) { casaPuntos = casa.optJSONArray("puntos"); casaAparato = casa.optString("aparato"); casaFirma = casa.optString("firma"); }
             JSONArray ss = d.optJSONArray("subtitulos");
             for (int i = 0; ss != null && i < ss.length(); i++) subtitulos.add(ss.getJSONObject(i));
             JSONArray cs = d.optJSONArray("canales");
@@ -226,6 +232,7 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
         else abrirNormal(0, inicioMs);
         reloj.post(refresco);
         if (!directo) reloj.postDelayed(apuntarSitio, 60_000);
+        if (!enTele) reloj.postDelayed(latido, LATIDO);
         if (enTele) avisar(null, "Mantén OK: audio, subtítulos e imagen");
     }
 
@@ -327,7 +334,14 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
 
         // EXTENSION_RENDERER_MODE_ON: primero los decodificadores de la caja/móvil; si alguno
         // no sabe (Dolby en muchos móviles, MP2…), FFmpeg decodifica ese sonido.
-        DefaultRenderersFactory decodificadores = new DefaultRenderersFactory(this)
+        DefaultRenderersFactory decodificadores = new DefaultRenderersFactory(this) {
+            // Películas con el sonido descuadrado: el vídeo sigue el reloj del sonido, así que basta con adelantar o atrasar ese reloj
+            @Override protected androidx.media3.exoplayer.audio.AudioSink buildAudioSink(android.content.Context c, boolean flotante, boolean velocidad) {
+                return new androidx.media3.exoplayer.audio.ForwardingAudioSink(super.buildAudioSink(c, flotante, velocidad)) {
+                    @Override public long getCurrentPositionUs(boolean fin) { long p = super.getCurrentPositionUs(fin); return p == CURRENT_POSITION_NOT_SET ? p : p + desfaseUs; }
+                };
+            }
+        }
                 .setEnableDecoderFallback(true)
                 .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON);
 
@@ -377,7 +391,7 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
                     listoAbierto = true; bien.add(claveActual()); fallos.remove(claveActual());
                     if (!directo) { deCero(); vaPor = intento; }
                     if (vistoDesde == 0) vistoDesde = System.currentTimeMillis();
-                    if (esperando) { esperando = false; reloj.removeCallbacks(ocultarTodo); reloj.postDelayed(ocultarTodo, 2_000); }
+                    if (esperando) quitarEspera();
                     if (turnoHls != null) turnoHls.dicho("", urls.get(intento));
                 }
             }
@@ -635,6 +649,13 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
     }
     private static final String AUN_LA_CUENTA = "Tu proveedor aún cuenta la conexión de antes. Esperando a que la suelte…";
     private void decirEspera(String t) { esperando = true; avisar(titulo, t); reloj.removeCallbacks(ocultarTodo); }
+    /** Ya se ve: el aviso se quita al momento (en la tele, el nombre del canal se queda un poco más). */
+    private void quitarEspera() {
+        esperando = false;
+        estado.setVisibility(View.GONE);
+        if (rotulo != null && rotulo.visible()) rotulo.ponerMarca("", false);
+        reloj.removeCallbacks(ocultarTodo); reloj.postDelayed(ocultarTodo, 2_000);
+    }
     /** Abrir (otra vez) lo que toca. */
     private final Runnable abrirIntento = this::abrirIntento;
     private void abrirIntento() { if (player == null || soltado || parado) return; if (directo) abrirCanal(); else abrirNormal(intento, posPedida); }
@@ -713,6 +734,13 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
         if (enTele) ReceptorService.marcarPartido(ReceptorService.nombreTele(this), viendoAlgo ? partidoActual : 0);
     }
 
+    /** Móvil: que en casa se siga sabiendo que la cuenta está en uso. La web no puede repetirlo: con el vídeo delante, Android la duerme, y
+     *  a los tres minutos sin noticias los demás aparatos daban la conexión por libre. */
+    private static final long LATIDO = 50_000;
+    private final Runnable latido = new Runnable() {
+        @Override public void run() { if (usandoCuenta) Casa.decir(casaPuntos, casaAparato, casaFirma, titulo, () -> usandoCuenta); reloj.postDelayed(this, LATIDO); }
+    };
+
     private void abrirDirecto() {
         deCero(); seVeia = false; vistoPor = ""; comoHls = false; recargas = 0; vistoDesde = 0; esperando = false;
         intento = 0;
@@ -723,7 +751,7 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
         }
         if (panel != null) ponerTituloPanel();
         abrirCanal();
-        if (intento == gi) avisar(titulo, "Emisión gratuita: no gasta tu cuenta"); else avisar(titulo, "Conectando…");
+        if (intento == gi) avisar(titulo, "Emisión gratuita: no gasta tu cuenta"); else decirEspera("Conectando…");
     }
     /** El canal, por la dirección que toca: el Grabador lo descarga y el reproductor lee de ahí; si es HLS, directamente. */
     private void abrirCanal() {
@@ -948,7 +976,7 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
         Canal c = canales.get(canalActual);
         clave = c.clave; titulo = c.nombre; urls = c.urls; ahora = c.ahora; gratis = c.gratis; libre = c.libre; gi = c.gi;
         player.stop(); soltarFuente();
-        avisar(titulo, "Conectando…");
+        decirEspera("Conectando…");
         if (panel != null) ponerTituloPanel();
         reloj.removeCallbacks(abrirCanalElegido);
         boolean seguido = System.currentTimeMillis() - ultimoCambio < 1500;
@@ -1025,7 +1053,7 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
         for (int i = 0; i < nombres.length; i++) nombres[i] = teles.get(i).nombre;
         int[] iconos = new int[nombres.length];
         java.util.Arrays.fill(iconos, R.drawable.ic_tele);
-        Mando.ventana(new AlertDialog.Builder(this).setTitle("Ver en…")
+        Mando.ventana(new AlertDialog.Builder(this).setTitle("Transmitir a…")
                 .setAdapter(conIconos(nombres, iconos), (d, i) -> mandarA(teles.get(i))).show());
     }
 
@@ -1041,7 +1069,7 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
             new Thread(() -> {
                 List<String> cajas = new ArrayList<>();          // las Xiaomi hacen de intermediario
                 for (Tele x : teles) if (x.dlna == null || x.dlna.isEmpty()) cajas.add("http://" + x.ip + ":" + x.puerto);
-                boolean ok = Dlna.enviar(t.dlna, us, tit, inicio, directo, cajas);
+                boolean ok = Dlna.enviar(t.dlna, us, tit, inicio, directo, cajas, casaFirma);
                 runOnUiThread(() -> {
                     Toast.makeText(this, ok ? "Viéndose en " + t.nombre
                             : t.nombre + " no puede abrir este vídeo", Toast.LENGTH_LONG).show();
@@ -1052,20 +1080,16 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
         }
         soltarParaOtro();
         new Thread(() -> {
-            boolean ok = false;
-            try {
-                HttpURLConnection con = (HttpURLConnection) new URL("http://" + t.ip + ":" + t.puerto + "/ver").openConnection();
-                con.setRequestMethod("POST"); con.setDoOutput(true);
-                con.setConnectTimeout(4000); con.setReadTimeout(4000);
-                con.setRequestProperty("Content-Type", "application/json");
-                con.getOutputStream().write(new JSONObject().put("clave", c).put("inicio", inicio)
-                        .toString().getBytes(StandardCharsets.UTF_8));
-                ok = con.getResponseCode() == 200;
-                con.disconnect();
-            } catch (Exception ignorado) { }
-            final boolean enviado = ok;
+            int r = 0;
+            for (int i = 0; i < 40 && !isFinishing(); i++) {               // 401: allí aún no conocen a este móvil y lo está preguntando en su pantalla
+                try { r = Casa.mandar(Casa.dir("http://" + t.ip + ":" + t.puerto, "/ver", casaFirma), new JSONObject().put("clave", c).put("inicio", inicio), 4000); } catch (Exception e) { r = 0; }
+                if (r != 401) break;
+                if (i == 0) runOnUiThread(() -> Toast.makeText(this, "Acéptalo en «" + t.nombre + "»: solo hace falta una vez", Toast.LENGTH_LONG).show());
+                android.os.SystemClock.sleep(1500);
+            }
+            final boolean enviado = r == 200, dicho = r == 401 || r == 403;
             runOnUiThread(() -> {
-                Toast.makeText(this, enviado ? "Enviado a " + t.nombre
+                Toast.makeText(this, enviado ? "Enviado a " + t.nombre : dicho ? "En «" + t.nombre + "» no lo han aceptado"
                         : t.nombre + " no responde. ¿Está encendida?", Toast.LENGTH_SHORT).show();
                 if (enviado) finish(); else volverTrasSoltar(inicio);
             });
@@ -1099,6 +1123,7 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
         if (conAnterior) { ops.add("Canal anterior: " + canales.get(canalPrevio).nombre); ics.add(R.drawable.ic_anterior); hacer.add(this::canalAnterior); }
         ops.add("Audio"); ics.add(R.drawable.ic_audio); hacer.add(() -> elegirPista(C.TRACK_TYPE_AUDIO));
         ops.add("Subtítulos"); ics.add(R.drawable.ic_subtitulos); hacer.add(() -> elegirPista(C.TRACK_TYPE_TEXT));
+        if (!directo) { ops.add("Cuadrar el sonido con la imagen"); ics.add(R.drawable.ic_desfase); hacer.add(this::cuadrarSonido); }
         ops.add("Imagen"); ics.add(R.drawable.ic_imagen); hacer.add(this::elegirImagen);
         if (directo) { ops.add("¿Por qué se corta?"); ics.add(R.drawable.ic_diagnostico); hacer.add(this::diagnosticar); }
         String[] opciones = ops.toArray(new String[0]);
@@ -1113,6 +1138,9 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
 
     /** Último panel de cada canal: clave → HTML ("" = ese canal no tiene partido). */
     private static final java.util.Map<String, String> PANELES = new java.util.HashMap<>();
+    /** Va a abrirse otro vídeo y hay uno puesto (en la ventana flotante): se cierra, guardando por dónde iba. Su conexión se suelta aquí mismo;
+     *  el siguiente espera su turno como al cambiar de canal. Si no, serían dos vídeos y dos conexiones a la vez. */
+    static void cerrarElDeAntes() { ReproductorActivity r = actual; if (r != null && !r.isFinishing()) r.finish(); }
     /** El reproductor abierto (para que la web le pase datos), o null. */
     private static ReproductorActivity actual;
     /** ¿Hay un vídeo puesto? (también en la ventana flotante) */
@@ -1320,6 +1348,29 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
         return s.toString();
     }
 
+    /** Una película que trae la voz descuadrada: se mueve el sonido hasta que cuadra, viendo el vídeo. Se queda guardado para ese título. */
+    private void cuadrarSonido() {
+        AlertDialog d = Mando.ventana(new AlertDialog.Builder(this).setTitle("Cuadrar el sonido con la imagen").setMessage(textoDesfase())
+                .setNeutralButton("A cero", null).setNegativeButton("Sonido antes", null).setPositiveButton("Sonido después", null).show());
+        android.view.Window w = d.getWindow();
+        if (w != null) { w.setGravity(Gravity.BOTTOM); w.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND); }       // que se vea el vídeo
+        int[] botones = {AlertDialog.BUTTON_NEUTRAL, AlertDialog.BUTTON_NEGATIVE, AlertDialog.BUTTON_POSITIVE};
+        for (int k = 0; k < 3; k++) {
+            final int sentido = k == 0 ? 0 : k == 1 ? -1 : 1;
+            View b = d.getButton(botones[k]);
+            b.setOnClickListener(v -> { mover(sentido * 50_000L, sentido == 0); d.setMessage(textoDesfase()); });       // (así no se cierra al pulsar)
+            b.setOnLongClickListener(v -> { mover(sentido * 500_000L, sentido == 0); d.setMessage(textoDesfase()); return true; });
+        }
+    }
+    private void mover(long us, boolean aCero) {
+        desfaseUs = aCero ? 0 : Math.max(-5_000_000L, Math.min(5_000_000L, desfaseUs + us));
+        MainActivity.ejecutarEnWeb("window.alAjustarSonido && alAjustarSonido(" + JSONObject.quote(clave) + "," + desfaseUs / 1e6 + ")");
+    }
+    private String textoDesfase() {
+        String t = desfaseUs == 0 ? "El sonido va como viene en el vídeo." : String.format(new Locale("es"), "El sonido va %.2f s más %s.", Math.abs(desfaseUs) / 1e6, desfaseUs > 0 ? "tarde" : "pronto");
+        return t + "\nMuévelo hasta que la voz cuadre con los labios. Manteniendo pulsado, de medio en medio segundo.";
+    }
+
     private void elegirImagen() {
         String[] modos = {"Ajustar (sin cortar)", "Rellenar la pantalla (recorta bordes)", "Estirar"};
         int[] valores = {AspectRatioFrameLayout.RESIZE_MODE_FIT, AspectRatioFrameLayout.RESIZE_MODE_ZOOM,
@@ -1426,6 +1477,7 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
     private void ocultarTodo() {
         boolean seVe = player != null && player.isPlaying();
         if (seVe || rotulo != null) estado.setVisibility(View.GONE);
+        else if (estado.getVisibility() == View.VISIBLE) reloj.postDelayed(ocultarTodo, 1_000);      // en cuanto se vea
         if (rotulo != null) rotulo.esconder();
         vista.hideController();
     }
@@ -1481,7 +1533,7 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
             r.putExtra("terminado", terminado);
             try {
                 r.putExtra("estado", new JSONObject()
-                        .put("bien", new org.json.JSONArray(bien)).put("fallos", new org.json.JSONArray(fallos)).put("va", vaPor).put("siguiente", irAlSiguiente).put("fallo", sinManera).toString());
+                        .put("bien", new org.json.JSONArray(bien)).put("fallos", new org.json.JSONArray(fallos)).put("va", vaPor).put("siguiente", irAlSiguiente).put("vez", vez).put("fallo", sinManera).toString());
             } catch (Exception ignorado) { }
             setResult(RESULT_OK, r);
         }

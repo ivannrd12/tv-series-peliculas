@@ -10,7 +10,7 @@
 
 /** El color de un equipo: el que traen sus partidos (se recuerda para cuando no hay ninguno a la vista). */
 function colorDeEquipo(e, p) {
-  let l = {}; try { l = JSON.parse(localStorage.getItem("dep-colores") || "{}"); } catch (x) { /* vacío */ }
+  const l = leerJSON("dep-colores", {});
   const k = Deportes.claveEquipo(e.id, e.dep), x = p && (p.local.id === e.id ? p.local : p.visit), club = e.dep === "club" && Clubes.porId.get(e.id);
   const c = x?.co || x?.co2 ? colorEquipo(x.co, x.co2) : club ? colorEquipo(club.co, club.co2) : l[k] || "";
   if (c && l[k] !== c) try { l[k] = c; localStorage.setItem("dep-colores", JSON.stringify(l)); } catch (x2) { /* sin sitio: otra vez será */ }
@@ -18,8 +18,7 @@ function colorDeEquipo(e, p) {
 }
 /** Hoy, mañana, "sáb 26" */
 function diaCorto(ini) {
-  const d = new Date(ini * 1000), k = d.toDateString();
-  return k === new Date().toDateString() ? "Hoy" : k === new Date(Date.now() + 864e5).toDateString() ? "Mañana" : d.toLocaleDateString("es-ES", { weekday: "short", day: "numeric" }).replace(/[.,]/g, "").replace(/^./, x => x.toUpperCase());
+  return nombreDia(ini * 1000, { weekday: "short", day: "numeric" }).replace(/[.,]/g, "").replace(/^./, x => x.toUpperCase());
 }
 /** Lo que pone la tarjeta debajo del nombre: cuándo juega (o cómo va) y contra quién. */
 function cuandoJuega(e, p) {

@@ -100,7 +100,9 @@ jobs:
           # (un proveedor de mentira, de una sola conexión: cuántas abre la app)
           command -v ffmpeg > /dev/null || { sudo apt-get update -q && sudo apt-get install -y -q ffmpeg; } > /dev/null
           python3 pruebas/proveedor.py --videos "$RUNNER_TEMP/videos"; python3 pruebas/proveedor.py 9557 "$RUNNER_TEMP/videos" & sleep 1
-          export TVSP_PROVEEDOR=http://127.0.0.1:9557 TVSP_VIDEOS="$RUNNER_TEMP/videos"
+          # (y un disco de 120 MB, para llenarlo)
+          mkdir -p "$RUNNER_TEMP/lleno" && sudo mount -t tmpfs -o size=120m,mode=1777 tmpfs "$RUNNER_TEMP/lleno"
+          export TVSP_PROVEEDOR=http://127.0.0.1:9557 TVSP_VIDEOS="$RUNNER_TEMP/videos" TVSP_LLENO="$RUNNER_TEMP/lleno"
           cd android
           gradle --no-daemon -q testReleaseUnitTest
           ./construir.sh

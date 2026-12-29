@@ -101,7 +101,7 @@ const idStream = url => { const m = url.match(RE_ID); return m ? +m[1] : 0; };
 // -----------------------------------------------------------------------------
 const Lista = {
   /** De dónde sale la lista: {tipo: "url"|"archivo", url, nombre, fecha, entradas} */
-  get fuente() { try { return JSON.parse(localStorage.getItem("lista-fuente") || "null"); } catch (e) { return null; } },
+  get fuente() { return leerJSON("lista-fuente"); },
   set fuente(f) { localStorage.setItem("lista-fuente", JSON.stringify(f)); },
 
   /**

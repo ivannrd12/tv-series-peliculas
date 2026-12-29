@@ -24,7 +24,7 @@ const Vigilancia = {
     Nativo.vigilarCuenta(JSON.stringify({
       activa: !!Ajustes.valores.vigilarCuenta && !!base,
       api: base ? `${base}/player_api.php?username={U}&password={P}` : "",
-      cajas: Conexion.puntos(), nombre: Conexion.miNombre(),
+      cajas: Conexion.puntos(), nombre: Conexion.miNombre(), firma: Teles.firma(),
     }));
   },
 

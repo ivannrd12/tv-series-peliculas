@@ -43,7 +43,7 @@ const Bienvenida = {
         "¿Prefieres no ver resultados? En <b>Ajustes → Deportes</b> se ocultan todos."]],
       ["perfil", "En todos tus aparatos", "Si tienes la app en la tele, el móvil y el ordenador, van a la par.", [
         "En la misma Wi‑Fi, favoritos y capítulos vistos se <b>sincronizan solos</b>.",
-        tele ? "Desde el móvil puedes mandar un vídeo a esta tele o usarlo de mando." : "Con el botón de la tele (arriba) eliges <b>dónde verlo</b>: aquí o en la tele." + (movil ? " Y puedes usar el móvil de <b>mando</b>." : ""),
+        tele ? "Desde el móvil puedes mandar un vídeo a esta tele o usarlo de mando." : "Con el botón <b>Transmitir</b> (arriba) eliges dónde verlo: aquí o en la tele." + (movil ? " Y puedes usar el móvil de <b>mando</b>." : ""),
         "Arriba a la derecha ves si tu conexión está <b>libre</b> o quién la está usando."]],
       ["ajustes", "Ya está", "En <b>Ajustes</b> cambias tus gustos, los subtítulos y lo demás.", [
         "Este repaso lo tienes siempre en <b>Ajustes → Cómo funciona la app</b>.",

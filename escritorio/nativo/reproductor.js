@@ -74,7 +74,12 @@ function mandar(command) {
 /** Los controles son nuestros (mpv-config/scripts/telon.lua). Si no contestan, los de serie de mpv. */
 let conTelon = false;
 const telon = (orden, ...x) => { if (conTelon) mpv("script-message-to", "telon", orden, ...x.map(String)); return conTelon; };
-const texto = (t, ms = 3000) => { if (!telon("aviso", t, ms)) mpv("show-text", t, ms); };
+/** Un aviso encima del vídeo ("" lo quita). Hasta que arrancan nuestros controles lo pone mpv, arriba a la izquierda: hay que quitarlo de donde esté. */
+let enMpv = false, dicho = { t: "", hasta: 0 };
+const texto = (t, ms = 3000) => {
+  dicho = { t, hasta: Date.now() + ms };
+  if (!telon("aviso", t, ms)) { mpv("show-text", t, ms); enMpv = !!t; } else if (enMpv) { mpv("show-text", "", 1); enMpv = false; }
+};
 
 /**
  * Nativo.reproducir(json): {clave, titulo, sub, directo, gratis, urls[], gi, inicio, canales[{c,n,u,gi,a,g}], ahora, ajustes}
@@ -162,7 +167,7 @@ function idiomas(c) {
   return m[c] || c;
 }
 
-const OBSERVAR = ["time-pos", "duration", "volume", "osd-dimensions", "cache-speed", "video-bitrate", "paused-for-cache"];
+const OBSERVAR = ["time-pos", "duration", "volume", "osd-dimensions", "cache-speed", "video-bitrate", "paused-for-cache", "track-list"];
 
 function conectar(p, tuberia, intento) {
   const s = net.connect(tuberia);
@@ -204,7 +209,7 @@ function decirDatos() {
   const e = estado;
   if (!e) return;
   const c = e.canales[e.actual], d = e.datos;
-  telon("datos", JSON.stringify({ titulo: e.directo ? (c ? c.n : d.titulo) : d.titulo, sub: d.sub || "", directo: e.directo, canales: e.canales.length,
+  telon("datos", JSON.stringify({ titulo: e.directo ? (c ? c.n : d.titulo) : d.titulo, sub: d.sub || "", directo: e.directo, canales: e.canales.length, desfase: e.directo ? 0 : e.desfase ?? d.desfase ?? 0,
     ...(c && e.directo ? { numero: e.canales.length > 1 ? e.actual + 1 : undefined, programa: c.pt, ini: c.pi, fin: c.pf, luego: c.ps, luegoIni: c.psi } : {}), partido: paneles.has(e.clave),
     ...(d.sig && !e.directo ? { sig: d.sig, sigSolo: d.ajustes?.siguiente !== false } : {}) }));
 }
@@ -263,6 +268,7 @@ async function cargar() {
   // (un segundo audio, teletexto…) y se perdían 5–7 s por eso: en directo, como mucho 1 s (0 = lo de siempre).
   mpv("set_property", "demuxer-lavf-analyzeduration", e.directo ? 1 : 0);
   mpv("set_property", "network-timeout", e.fuente ? 2000 : otraDireccion(e) < 0 ? 20 : 7);      // (del conducto se encarga la app: mpv, que espere)
+  mpv("set_property", "audio-delay", e.desfase = e.directo ? 0 : e.desfase ?? e.datos.desfase ?? 0);
   mpv("set_property", "force-media-title", e.titulo);
   mpv("loadfile", url, "replace");
   mpv("set_property", "title", e.titulo + " — Telón");
@@ -274,6 +280,7 @@ function evento(m) {
   if (m.event === "property-change") {
     if (m.name === "volume" && typeof m.data === "number") return recordarVolumen(m.data);
     if (m.name === "osd-dimensions" && m.data && m.data.w > 0 && m.data.h > 0) { osd = m.data; if (hoja.abierto()) hoja.medir(osd); else if (panel) pintarPanel(); return; }
+    if (m.name === "track-list") { e.pistas = (Array.isArray(m.data) ? m.data : []).filter(p => p.type === "audio"); return; }
     if (m.name === "paused-for-cache") { e.esperando = m.data === true; if (e.esperando && e.sinDatos) decirCorte(e); return; }
     if (e.entrada === null || typeof m.data !== "number") return;
     if (m.name === "time-pos") { e.pos = m.data; apuntarSitioDeVezEnCuando(e); }
@@ -444,10 +451,36 @@ function irACanal(i) {
   web.llamar("alCanalReproductor", c.c);          // la web prepara «Datos del partido» del nuevo canal
 }
 
+/**
+ * El audio siguiente. Nunca «ninguno» (para eso está el silencio): mpv no guarda lo que no se está oyendo, y al volver a ponerlo el
+ * sonido no salía hasta gastar lo que hubiera descargado por delante, unos diez segundos. Por lo mismo, en un canal se suelta eso
+ * al cambiar: se pasa a lo que está llegando. (Una película se vuelve a leer sola desde ahí.)
+ */
+function otroAudio(e) {
+  const l = e.pistas || [], i = l.findIndex(p => p.selected);
+  if (!l.length) return texto("Este vídeo no trae sonido");
+  if (l.length === 1 && i === 0) return texto("Solo hay un audio");
+  mpv("set_property", "aid", l[(i + 1) % l.length].id);
+  if (!e.directo || i < 0) return;
+  mpv("set_property", "cache-pause-wait", 2); mpv("set_property", "cache-pause-initial", true);          // (y se junta un poco antes de seguir)
+  mpv("drop-buffers");
+  setTimeout(() => { mpv("set_property", "cache-pause-initial", false); mpv("set_property", "cache-pause-wait", 1); }, 3000);
+}
+
+/** El sonido que va antes o después que la imagen: cuánto se retrasa (en segundos; negativo, se adelanta). Se recuerda en cada título. */
+function desfasar(e, s) {
+  e.desfase = Math.max(-5, Math.min(5, Math.round(s * 20) / 20)) || 0;
+  mpv("set_property", "audio-delay", e.desfase);
+  telon("desfase", e.desfase);
+  texto(e.desfase ? `Sonido ${Math.abs(e.desfase).toFixed(2).replace(".", ",")} s ${e.desfase > 0 ? "más tarde" : "antes"}` : "Sonido sin ajustar", 2000);
+  clearTimeout(desfasar.t);
+  desfasar.t = setTimeout(() => web.llamar("alAjustarSonido", e.clave, e.desfase), 800);
+}
+
 /** Teclas de mpv-config/input.conf (y órdenes del mando del móvil). */
 function tecla(accion, valor) {
   const e = estado;
-  if (accion === "listo") { if (!conTelon) { conTelon = true; decirDatos(); if (e && e.directo && !e.vistoDesde) telon("canal"); } return; }
+  if (accion === "listo") { if (!conTelon) { conTelon = true; if (enMpv) texto(dicho.t, Math.max(1, dicho.hasta - Date.now())); decirDatos(); if (e && e.directo && !e.vistoDesde) telon("canal"); } return; }
   if (!e) return;
   if (panel && panel.tipo === "partido") {
     const [x, y] = String(valor || "").split(",").map(Number);
@@ -473,6 +506,8 @@ function tecla(accion, valor) {
     case "siguiente": if (e.datos.sig && !e.directo) { e.siguiente = true; salir(); } break;            // el capítulo que viene, ya
     case "anterior": if (e.previo >= 0) irACanal(e.previo); break;
     case "info": if (e.directo) infoCanal(); else if (!telon("controles")) mpv("show-progress"); break;
+    case "audio": otroAudio(e); break;
+    case "desfase": desfasar(e, valor === "0" ? 0 : (e.desfase || 0) + Number(valor)); break;
     case "panel": panel && panel.tipo === "partido" ? quitarPanel() : ponerPanel(); break;
     case "ayuda": panel && panel.tipo === "ayuda" ? quitarPanel() : abrirPanel("ayuda", AYUDA); break;
     case "diagnostico": porQueSeCorta(); break;
@@ -579,6 +614,7 @@ const AYUDA = "<b>Teclas</b><br><br>"
   + t("0–9", "Ir a un canal por su número") + t("Retroceso", "Canal anterior") + t("Intro", "Qué estoy viendo") + t("N", "Siguiente capítulo")
   + "<br>" + t("I", "Datos del partido") + t("A", "Cambiar el audio") + t("S", "Subtítulos") + t("P", "Forma de la imagen (16:9, 4:3)")
   + t("F", "Pantalla completa (o doble clic)") + t("+ −", "Volumen (o la rueda del ratón)") + t("M", "Silencio")
+  + t("K / L", "El sonido va mal: adelantarlo / retrasarlo")
   + "<br>" + t("D", "¿Por qué se corta?") + t("H", "Esta ayuda") + t("Esc", "Cerrar el vídeo");
 
 /** «¿Por qué se corta?»: mide la red, internet y el proveedor, y lo explica (ver diagnostico.js). */
@@ -614,7 +650,7 @@ function terminar() {
   if (e) soltarFuente(e);
   if (otra) guardarSitio();
   hoja.cerrar();
-  proceso = null; tubo = null; conTelon = false; buffer = ""; panel = null; cerrandose = false; porAbrir = null; estado = null;
+  proceso = null; tubo = null; conTelon = false; enMpv = false; buffer = ""; panel = null; cerrandose = false; porAbrir = null; estado = null;
   if (otra) return abrir(otra);                             // se pidió otra cosa mientras se cerraba
   alCerrarse();
   let hecho = Promise.resolve();

@@ -42,7 +42,7 @@ function buscarTexto(texto) {
 
 const Buscadas = {
   get clave() { return "buscado:" + estado.perfil; },
-  get lista() { try { return JSON.parse(localStorage.getItem(this.clave) || "[]"); } catch (e) { return []; } },
+  get lista() { return leerJSON(this.clave, []); },
   poner(l) { localStorage.setItem(this.clave, JSON.stringify(l.slice(0, 12))); },
 };
 function recordarBusqueda(t = estado.q) { if (t && t.length > 1) Buscadas.poner([t, ...Buscadas.lista.filter(x => normalizar(x) !== normalizar(t))]); }

@@ -1,7 +1,7 @@
 /* =============================================================================
-   pantallas/teles.js — «¿Dónde lo quieres ver?» (móvil): este aparato o una tele.
+   pantallas/teles.js — «Transmitir» (móvil y ordenador): verlo en este aparato o en una tele.
 
-   Botón de la tele en la cabecera. Si se elige una tele, al pulsar un canal o una
+   Botón de la cabecera. Si se elige una tele, al pulsar un canal o una
    película se le manda a la tele en vez de verlo en el móvil (enviarATele).
    Las teles en sí están en datos/teles.js.
    ============================================================================= */
@@ -24,7 +24,7 @@ function pintarDestino() {
   const t = Teles.elegida();
   b.classList.toggle("activo", !!t);
   $("#destino-nombre").textContent = t ? t.nombre : "";
-  b.title = t ? `Se verá en: ${t.nombre}` : `Dónde ver (ahora: ${ESTE_APARATO})`;
+  b.title = t ? `Transmitir a: ${t.nombre}` : "Transmitir";
 }
 
 /** Windows: si al instalar la app se le dijo que no (o Windows lo decidió), los móviles no pueden llegar a este ordenador: ni mando, ni
@@ -33,12 +33,13 @@ const Cortafuegos = {
   estado: "",
   mirar() { if (EN_ESCRITORIO && Nativo.cortafuegos) Nativo.cortafuegos(false); },
   permitir() { nota("Windows te pedirá permiso"); Nativo.cortafuegos(true); },
-  ofrecer() {
-    if (localStorage.getItem("aviso-cortafuegos") || $(".dialogo-capa") || reproductorAbierto()) return;
+  ofrecer(pedido) {
+    if (!pedido && (localStorage.getItem("aviso-cortafuegos") || $(".dialogo-capa") || reproductorAbierto())) return;
     localStorage.setItem("aviso-cortafuegos", "1");
     abrirDialogo(`<h3>Que tu móvil encuentre este ordenador</h3>
-      <p>Windows no deja que los móviles de casa lleguen a Telón. Si lo permites, podrás usar el móvil de mando y mandar aquí lo que quieras ver. Solo vale para esta app y desde tu propia red.</p>
-      <div class="dlg-botones"><button class="boton" data-no>Ahora no</button><button class="boton primario" data-si>Permitir</button></div>`,
+      <p>Windows no deja que los móviles de casa lleguen a Telón. Si lo permites, podrás usar el móvil de mando y mandar aquí lo que quieras ver.</p>
+      <p><b>¿Es la red de tu casa la que usas ahora?</b> Hazlo solo si lo es: Windows la guardará como red privada y dejará pasar únicamente a esta app y desde esa red.</p>
+      <div class="dlg-botones"><button class="boton" data-no>Ahora no</button><button class="boton primario" data-si>Sí, es la de casa</button></div>`,
       dlg => { dlg.querySelector("[data-no]").onclick = () => cerrarDialogo(); dlg.querySelector("[data-si]").onclick = async () => { await cerrarDialogo(); this.permitir(); }; }, "[data-si]");
   },
 };
@@ -71,11 +72,11 @@ function pintarMenuDestino() {
     : opcion(t.ip, t.pc ? "ordenador" : "tv", t.nombre);
   const porIp = EN_APP && !ES_TELE && (Nativo.teleDlnaPorIp || EN_IPHONE)
     ? `<div class="fila-campo"><input id="ip-tele" inputmode="decimal" value="${esc(escrita)}" placeholder="${EN_IPHONE ? "Dirección" : "IP"} de otra tele (192.168.1.50)" autocomplete="off"><button class="boton" id="anadir-tele">Añadir</button></div>` : "";
-  dlg.innerHTML = `<h3>¿Dónde lo quieres ver?</h3>
+  dlg.innerHTML = `<h3>Transmitir</h3><p>¿Dónde lo quieres ver?</p>
     <div class="dlg-opciones">${opcion("", EN_ESCRITORIO ? "ordenador" : "movil", `En ${ESTE_APARATO}`)}${Teles.lista.map(fila).join("")}
     ${HAY_MANDO && Teles.app.length ? `<button class="dlg-opcion" data-mando>${icono("mando")}<span class="crece">Usar el móvil como mando</span></button>` : ""}</div>
     ${Teles.buscando ? `<p class="nota-menu"><span class="girando mini"></span> Buscando teles en la Wi‑Fi…</p>` : ""}
-    ${Teles.lista.length || Teles.buscando ? "" : `<p class="nota-menu">${Teles.sinPermiso ? SIN_RED_LOCAL : "No hay ninguna tele todavía. Abre la app en la tele o en el ordenador (en la misma Wi‑Fi) y aparecerá aquí."}</p>`}
+    ${Teles.lista.length || Teles.buscando ? "" : `<p class="nota-menu">${Teles.sinPermiso ? SIN_RED_LOCAL : `No hay ninguna tele todavía. Abre la app en la tele${EN_ESCRITORIO ? "" : " o en el ordenador"} (en la misma Wi‑Fi) y aparecerá aquí.`}</p>`}
     ${Teles.sinPermiso && !Teles.lista.length && Nativo.abrirAjustesDelMovil ? `<button class="boton" data-permiso>Abrir Ajustes</button>` : ""}
     ${porIp}
     <div class="dlg-botones"><button class="boton" data-no>Cerrar</button></div>`;
@@ -109,13 +110,13 @@ async function enviarATele(clave, inicio = 0, t = Teles.elegida()) {
     nota(`Enviando a ${t.nombre}…`);
     Nativo.enviarDlna(JSON.stringify({ dlna: t.dlna, nombre: t.nombre, titulo: d.sub && !d.directo ? `${d.titulo} · ${d.sub}` : d.titulo,
       urls: urlsDe(d.url, d.directo), inicio, directo: d.directo,
-      relevos: Teles.cajas.map(x => `http://${x.ip}:${x.puerto || 8738}`) }));   // la caja Xiaomi pide el vídeo por la Samsung
+      relevos: Teles.cajas.map(x => `http://${x.ip}:${x.puerto || 8738}`), firma: Teles.firma() }));   // la caja Xiaomi pide el vídeo por la Samsung
     return;
   }
   try {
-    await pedir(`http://${t.ip}:${t.puerto}/ver`, { clave, inicio }, 5000);
+    await Teles.conPermiso(t.nombre, () => pedir(Teles.dir(`http://${t.ip}:${t.puerto}`, "/ver"), { clave, inicio }, 5000));
     nota(`Enviado a ${t.nombre}`);
   } catch (e) {
-    nota(`${t.nombre} no responde. ¿Está ${t.pc ? "encendido y con la app abierta" : "encendida"}?`);
+    nota(e.message === "HTTP 401" || e.message === "HTTP 403" ? `En «${t.nombre}» no lo han aceptado` : `${t.nombre} no responde. ¿Está ${t.pc ? "encendido y con la app abierta" : "encendida"}?`);
   }
 }

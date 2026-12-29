@@ -96,7 +96,7 @@ const Escudos = {
 
   // ------------------------------------------------------------- buscar los que faltan
   _mem: null,
-  memoria() { return this._mem ||= (() => { try { return JSON.parse(localStorage.getItem("escudos") || "{}"); } catch (e) { return {}; } })(); },
+  memoria() { return this._mem ||= leerJSON("escudos", {}); },
   sabido(k) { return this.memoria()[k]?.[0] || ""; },
   /** Buscar el de un club que solo se conoce por la guía: uno detrás de otro, sin prisa y una vez cada muchos días. */
   buscar(k, nombre) {

@@ -85,13 +85,18 @@ public class ReceptorService extends Service {
     // ------------------------------------------------------------------
 
     private void escuchar() {
-        try {
-            socket = new ServerSocket(PUERTO);
-            while (!parar) {
-                Socket s = socket.accept();
-                new Thread(() -> atender(s)).start();
+        // (como mucho 24 a la vez: una avalancha no deja a la tele sin memoria)
+        java.util.concurrent.ExecutorService hilos = new java.util.concurrent.ThreadPoolExecutor(0, 24, 20, java.util.concurrent.TimeUnit.SECONDS, new java.util.concurrent.SynchronousQueue<>());
+        try { socket = new ServerSocket(PUERTO); } catch (Exception ocupado) { return; }
+        while (!parar) {
+            Socket s = null;
+            try { s = socket.accept(); final Socket este = s; hilos.execute(() -> atender(este)); }
+            catch (Exception e) {
+                if (s != null) try { s.close(); } catch (Exception ignorado) { }
+                else if (!parar) try { Thread.sleep(500); } catch (InterruptedException fin) { return; }
             }
-        } catch (Exception ignorado) { }
+        }
+        hilos.shutdownNow();
     }
 
     private void atender(Socket s) {
@@ -104,22 +109,31 @@ public class ReceptorService extends Service {
             if (linea.length < 2) return;
             String metodo = linea[0], ruta = linea[1];
             long largo = 0;
-            String cab, rango = null, origen = null, tipo = "", nombreArchivo = "lista.m3u";
+            String cab, rango = null, origen = null, sitio = "", tipo = "", nombreArchivo = "lista.m3u";
             while (!(cab = leerLinea(in)).isEmpty()) {
                 String c = cab.toLowerCase();
                 if (c.startsWith("content-length:")) largo = Long.parseLong(cab.substring(15).trim());
                 if (c.startsWith("origin:")) origen = c.substring(7).trim();
+                if (c.startsWith("host:")) sitio = c.substring(5).trim();
                 if (c.startsWith("range:")) rango = cab.substring(6).trim();
                 if (c.startsWith("content-type:")) tipo = c.substring(13).trim();
                 if (c.startsWith("x-nombre:")) nombreArchivo = java.net.URLDecoder.decode(cab.substring(9).trim(), "UTF-8");
             }
             OutputStream out = cliente.getOutputStream();
-            if (!origenValido(origen)) { responder(out, 403, "{}"); return; }
+            if (!origenValido(origen) || !sitioValido(sitio)) { responder(out, 403, "{}"); return; }
+            if (metodo.equals("OPTIONS")) { responder(out, 204, ""); return; }   // permiso previo del navegador (CORS)
+            // ¿Lo pide un aparato que puede usar esta tele? (Permisos.java). Sin permiso, solo quién es esta tele, la página de mandar la lista, los datos de
+            // deportes, que son públicos, y si la cuenta está en uso (hace falta para no cortarse unos a otros), pero no qué se ve
+            boolean conCodigo = ruta.startsWith("/lista") && gastar(Permisos.parametro(ruta, "c"));
+            if (!conCodigo && !cliente.getInetAddress().isLoopbackAddress() && ruta.matches("/(relevo|sync|lista|mando|ver)\\b.*")) {
+                Permisos.Es puede = Permisos.mirar(this, ruta, cliente.getInetAddress().getHostAddress(), metodo.equals("POST") && ruta.matches("/(lista|mando|ver)\\b.*"));
+                if (puede != Permisos.Es.SI) { responder(out, puede == Permisos.Es.NO ? 403 : 401, "{\"permiso\":\"" + (puede == Permisos.Es.NO ? "no" : "preguntando") + "\"}"); return; }
+            }
+            if (largo < 0 || largo > (ruta.startsWith("/lista") ? ListaM3u.MAXIMO : 8_000_000)) { responder(out, 413, "{\"error\":\"demasiado grande\"}"); return; }
             if (ruta.startsWith("/relevo")) {                      // la Samsung pide un vídeo a través de la caja
                 Relevo.servir(metodo, ruta, rango, out, String.valueOf(cliente.getInetAddress()));
                 return;
             }
-            if (metodo.equals("OPTIONS")) { responder(out, 204, ""); return; }   // permiso previo del navegador (CORS)
             // Punto de encuentro de los perfiles de casa (ver Sync en datos.js)
             if (ruta.startsWith("/sync")) {
                 if (metodo.equals("POST")) {
@@ -147,11 +161,14 @@ public class ReceptorService extends Service {
                 JSONObject fuente;
                 if (tipo.startsWith("application/json")) {
                     JSONObject d = new JSONObject(new String(leerTodo(in, largo), StandardCharsets.UTF_8));
+                    if (!d.getString("url").matches("(?i)https?://.*")) { responder(out, 400, "{}"); return; }
                     fuente = new JSONObject().put("tipo", "url").put("url", d.getString("url"));
                 } else {
                     ListaM3u.guardar(this, in, largo);
                     fuente = new JSONObject().put("tipo", "archivo").put("nombre", nombreArchivo);
                 }
+                // (con el código del QR no se pregunta; si no, y ya hay otra lista, la app pregunta antes de cambiarla)
+                fuente.put("deQuien", conCodigo ? "" : Permisos.nombre(ruta, cliente.getInetAddress().getHostAddress()));
                 responder(out, 200, "{\"ok\":true}");
                 abrirConLista(fuente.toString());
                 return;
@@ -163,7 +180,7 @@ public class ReceptorService extends Service {
                     ponerViendo(d.optString("aparato"), d.optString("que"), d.optBoolean("latido"));
                     if (d.has("partido")) marcarPartido(d.optString("aparato"), d.optLong("partido"));
                     responder(out, 200, "{\"ok\":true}");
-                } else responder(out, 200, listaViendo());
+                } else responder(out, 200, listaViendo(cliente.getInetAddress().isLoopbackAddress() || Permisos.sabe(this, ruta, cliente.getInetAddress().getHostAddress())));
                 return;
             }
             // Datos de deportes ya pedidos por algún aparato de casa (para no gastar consultas dos veces)
@@ -217,6 +234,7 @@ public class ReceptorService extends Service {
             if (viendo.remove(aparato) != null) soltados.put(aparato, System.currentTimeMillis());
             return;
         }
+        if (viendo.size() > 20 && !viendo.containsKey(aparato)) return;
         soltados.remove(aparato);
         try { viendo.put(aparato, new JSONObject().put("aparato", aparato).put("que", que).put("t", System.currentTimeMillis()).put("latido", latido)); }
         catch (Exception ignorado) { }
@@ -226,13 +244,14 @@ public class ReceptorService extends Service {
     static synchronized void marcarPartido(String aparato, long partido) {
         if (aparato == null || aparato.isEmpty()) return;
         // Aparte de "viendo": un partido en abierto (gratis) no ocupa la cuenta pero sí se está viendo
+        if (partidos.size() > 20 && !partidos.containsKey(aparato)) return;
         if (partido > 0) partidos.put(aparato, new long[]{partido, System.currentTimeMillis()}); else partidos.remove(aparato);
     }
     private static final java.util.Map<String, long[]> partidos = new java.util.HashMap<>();
     /** Quién dejó de ver algo hace poco: el proveedor tarda un rato en soltar esa conexión. */
     private static final java.util.Map<String, Long> soltados = new java.util.HashMap<>();
 
-    private static synchronized String listaViendo() {
+    private static synchronized String listaViendo(boolean todo) {
         long ahoraMs = System.currentTimeMillis(), limite = ahoraMs - 4 * 3600_000L, limiteLatido = ahoraMs - 3 * 60_000L;
         org.json.JSONArray l = new org.json.JSONArray();
         java.util.Iterator<JSONObject> it = viendo.values().iterator();
@@ -244,7 +263,7 @@ public class ReceptorService extends Service {
             }
             long[] p = partidos.get(v.optString("aparato"));
             JSONObject copia;
-            try { copia = new JSONObject(v.toString()); copia.put("edad", ahoraMs - v.optLong("t")); if (p != null) { copia.put("partido", p[0]); conPartido.add(v.optString("aparato")); } }
+            try { copia = new JSONObject(v.toString()); copia.put("edad", ahoraMs - v.optLong("t")); if (!todo) copia.put("que", "un vídeo"); if (p != null) { copia.put("partido", p[0]); conPartido.add(v.optString("aparato")); } }
             catch (Exception e) { copia = v; }
             l.put(copia);
         }
@@ -308,16 +327,27 @@ public class ReceptorService extends Service {
      * (cambiarle la lista, por ejemplo). El navegador dice de qué página sale: solo valen la app y la red de casa.
      */
     static boolean origenValido(String o) {
-        if (o == null || o.isEmpty() || o.equals("null") || o.startsWith("tvsp://") || o.equals("https://appassets.androidplatform.net")) return true;
+        if (o == null || o.isEmpty() || o.startsWith("tvsp://") || o.equals("https://appassets.androidplatform.net")) return true;
         try {
             String h = new java.net.URI(o).getHost();
             return h != null && (h.equals("localhost") || h.matches("(10|127)(\\.\\d{1,3}){3}|192\\.168(\\.\\d{1,3}){2}|169\\.254(\\.\\d{1,3}){2}|172\\.(1[6-9]|2\\d|3[01])(\\.\\d{1,3}){2}"));
         } catch (Exception e) { return false; }
     }
 
+    /** ¿Nos llaman por nuestra dirección? Una página de internet puede hacer que su nombre apunte a esta tele y saltarse lo de arriba. */
+    static boolean sitioValido(String s) { return s.isEmpty() || s.matches("(\\d{1,3}(\\.\\d{1,3}){3}|localhost|\\[[0-9a-f:.%]+\\]|[a-z0-9-]+\\.local)(:\\d+)?"); }
+
+    /** El código que lleva el QR. Vale una vez, y mientras no se use es siempre el mismo. */
+    private static String codigo;
+    static synchronized String codigo() {
+        if (codigo == null) { byte[] b = new byte[8]; new java.security.SecureRandom().nextBytes(b); StringBuilder s = new StringBuilder(); for (byte x : b) s.append(String.format("%02x", x)); codigo = s.toString(); }
+        return codigo;
+    }
+    private static synchronized boolean gastar(String c) { if (codigo == null || !codigo.equals(c)) return false; codigo = null; return true; }
+
     private static String leerLinea(InputStream in) throws Exception {
         StringBuilder b = new StringBuilder();
-        for (int c; (c = in.read()) >= 0 && c != '\n'; ) if (c != '\r') b.append((char) c);
+        for (int c; (c = in.read()) >= 0 && c != '\n'; ) { if (c != '\r') b.append((char) c); if (b.length() > 32_768) throw new Exception("línea demasiado larga"); }
         return new String(b.toString().getBytes(StandardCharsets.ISO_8859_1), StandardCharsets.UTF_8);
     }
 
@@ -376,12 +406,13 @@ public class ReceptorService extends Service {
         + "<div id=\"estado\"></div>\n"
         + "<script>\n"
         + " const estado=(t,c)=>{const e=document.getElementById('estado');e.textContent=t;e.className=c||''};\n"
-        + " const fin=r=>r.ok?estado('✓ Lista mandada. Mira la tele.','ok'):estado('La tele no ha aceptado la lista','mal');\n"
+        + " let v=0;const mandar=o=>fetch('/lista'+location.search,o).then(r=>{if(r.status==401&&v++<40){estado('Acéptalo en la tele con su mando');return setTimeout(()=>mandar(o),1500)}\n"
+        + "  v=0;r.ok?estado('✓ Lista mandada. Mira la tele.','ok'):estado('La tele no ha aceptado la lista','mal')}).catch(()=>estado('La tele no responde','mal'));\n"
         + " document.getElementById('mandar-url').onclick=()=>{const u=document.getElementById('url').value.trim();\n"
         + "  if(!/^https?:\\/\\//i.test(u))return estado('La dirección tiene que empezar por http:// o https://','mal');\n"
-        + "  estado('Mandando…');fetch('/lista',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:u})}).then(fin).catch(()=>estado('La tele no responde','mal'))};\n"
+        + "  estado('Mandando…');mandar({method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:u})})};\n"
         + " document.getElementById('archivo').onchange=e=>{const a=e.target.files[0];if(!a)return;estado('Mandando '+a.name+'…');\n"
-        + "  fetch('/lista',{method:'POST',headers:{'Content-Type':'text/plain','X-Nombre':encodeURIComponent(a.name)},body:a}).then(fin).catch(()=>estado('La tele no responde','mal'))};\n"
+        + "  mandar({method:'POST',headers:{'Content-Type':'text/plain','X-Nombre':encodeURIComponent(a.name)},body:a})};\n"
         + "</script></body></html>";
 
     /** Respuesta HTTP con permisos CORS: la web del móvil puede llamar a la tele. */

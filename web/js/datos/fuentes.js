@@ -15,7 +15,7 @@
    ============================================================================= */
 
 const Fuentes = {
-  lista: (() => { try { return JSON.parse(localStorage.getItem("fuentes") || "[]"); } catch (e) { return []; } })(),
+  lista: leerJSON("fuentes", []),
   paquetes: new Map(),                       // id → paquete (las activas)
   guardar() { localStorage.setItem("fuentes", JSON.stringify(this.lista)); },
   de(id) { return this.lista.find(f => f.id === id) || null; },

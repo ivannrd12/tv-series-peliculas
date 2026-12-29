@@ -99,11 +99,26 @@ function reproducirNativo(clave, inicio = 0, canales = null, ocupada = false) {
     sig: capituloCorto(d.sig || ""),             // el capítulo que viene, para la tarjeta del final
     urls, gi,                                    // gi: cuál de ellas es la emisión gratuita (-1: ninguna)
     soltado, inicio, canales: lista, ahora: d.directo ? textoAhora(clave) : "",
-    teles: ES_MOVIL ? Teles.lista : [],          // móvil: botón "mandar a la tele" en el reproductor
+    teles: ES_MOVIL ? Teles.lista : [],          // móvil: botón «Transmitir» en el reproductor
+    // Mientras se ve algo de la cuenta, el reproductor lo repite en casa cada minuto (la web no puede: con el vídeo delante, el móvil la duerme)
+    casa: { puntos: ES_TELE ? [] : Conexion.puntos(), aparato: Conexion.miNombre(), firma: Teles.firma() },
+    desfase: d.directo ? 0 : Desfases.de(clave), // el sonido que se ha ajustado a mano en este título (segundos)
+    vez: rep.vez = (rep.vez || 0) + 1,           // cuál es este: al cerrarse dice cuál era (puede haberse abierto ya otro)
     ajustes: Ajustes.valores,                    // idioma de audio, subtítulos, minutos de directo
   });
   if (d.directo) Vivo.empezar(clave);            // «Datos del partido» (panel.js)
 }
+
+/** Las películas con el sonido movido: lo que se ha ajustado en cada una, en este aparato. */
+const Desfases = {
+  de: clave => leerJSON("desfases", {})[clave] || 0,
+  poner(clave, s) {
+    const l = leerJSON("desfases", {});
+    delete l[clave]; if (s) l[clave] = s;                        // (la última, al final: así las que sobran son las más antiguas)
+    localStorage.setItem("desfases", JSON.stringify(Object.fromEntries(Object.entries(l).slice(-300))));
+  },
+};
+window.alAjustarSonido = (clave, s) => Desfases.poner(clave, +s || 0);
 
 /** Un canal que la cadena solo emite en su web o en YouTube: se abre allí. */
 function abrirOficial(it) {
@@ -188,6 +203,8 @@ window.alVerseCanal = (clave, i) => {
 /** Android avisa al cerrar el vídeo: se guarda por dónde ibas, se apunta qué funcionó
  *  y, si acabó un episodio (o se pidió el siguiente antes de acabar), se pone. */
 window.alSalirDelReproductor = (clave, pos, dur, terminado, resultado) => {
+  // Era otro que se ha cerrado al poner uno nuevo (la ventana flotante): solo se guarda por dónde iba
+  if (resultado?.vez && resultado.vez !== rep.vez) { if (dur > 0 && !Catalogo.porClave.get(clave)?.d) Perfil.guardarProgreso(clave, pos, dur); return; }
   Vivo.parar(); rep.enPausa = ""; rep.abierto = -1e9;
   const d = rep.datos;
   // Apuntar qué ha funcionado y qué no (para ocultar o marcar lo caído)
@@ -210,7 +227,7 @@ window.alSalirDelReproductor = (clave, pos, dur, terminado, resultado) => {
 window.revisarPendiente = async () => {
   if (!EN_APP) return;
   const l = Nativo.listaPendiente ? Nativo.listaPendiente() : "";
-  if (l) return recibirLista(JSON.parse(l));
+  if (l) { const f = JSON.parse(l); if (await aceptarLista(f)) recibirLista(f); return; }
   const p = Nativo.pendiente();
   if (!p) return;
   const { clave, inicio, partido } = JSON.parse(p);

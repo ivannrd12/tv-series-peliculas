@@ -53,6 +53,7 @@ public class PanelTactil {
     private final ImageButton playPausa;
     private final TextView titulo, sub, tiempo, duracion, directo;
     private final TextView partido;            // «Partido»: solo en los canales que dan uno
+    private final LinearLayout acciones;       // los botones de abajo
     private final LinearLayout centro, pulso;  // los tres botones · el destello del doble toque
     private final TextView globo, pulsoTexto;  // a qué momento se va al arrastrar · cuánto se ha saltado
     private final ImageView pulsoIcono;
@@ -131,18 +132,19 @@ public class PanelTactil {
         duracion.setPadding(dp(4), 0, dp(8), 0);
         linea.addView(duracion);
         pie.addView(linea, new LinearLayout.LayoutParams(-1, dp(38)));
-        LinearLayout acciones = fila();
-        directo = Letra.nueva(act, false, 14, Color.WHITE);
-        directo.setPadding(dp(12), dp(7), dp(12), dp(7));
+        acciones = fila();
+        acciones.addOnLayoutChangeListener((v, a, b, c, d, a2, b2, c2, d2) -> { if (c - a != c2 - a2) acciones.post(this::acomodar); });
+        directo = letra();
+        directo.setPadding(dp(11), dp(7), dp(11), dp(7));
         directo.setOnClickListener(v -> { acc.irAlDirecto(); mostrar(); });
         if (esDirecto) acciones.addView(directo, margen(dp(6)));
         partido = conNombre(R.drawable.ic_balon, "Partido", v -> acc.partido());
         partido.setVisibility(View.GONE);
         if (esDirecto) acciones.addView(partido);
-        if (haySiguiente) acciones.addView(conNombre(R.drawable.ic_siguiente, "Siguiente capítulo", v -> acc.siguiente()));
+        if (haySiguiente) acciones.addView(conNombre(R.drawable.ic_siguiente, "Siguiente", v -> acc.siguiente()));
         acciones.addView(new View(act), new LinearLayout.LayoutParams(0, 1, 1));
         acciones.addView(conNombre(R.drawable.ic_ajustes, "Audio y más", v -> acc.ajustes()));
-        if (hayTeles) acciones.addView(conNombre(R.drawable.ic_tele, "En la tele", v -> acc.mandarALaTele()));
+        if (hayTeles) acciones.addView(conNombre(R.drawable.ic_transmitir, "Transmitir", v -> acc.mandarALaTele()));
         if (hayVentanaFlotante) acciones.addView(conNombre(R.drawable.ic_pip, "Ventana", v -> acc.ventanaFlotante()));
         acciones.addView(conNombre(R.drawable.ic_candado, "Bloquear", v -> bloquear()));
         pie.addView(acciones);
@@ -251,7 +253,27 @@ public class PanelTactil {
         sub.setVisibility(abajo == null || abajo.isEmpty() ? View.GONE : View.VISIBLE);
     }
 
-    void ponerPartido(boolean si) { partido.setVisibility(si ? View.VISIBLE : View.GONE); }
+    void ponerPartido(boolean si) { partido.setVisibility(si ? View.VISIBLE : View.GONE); acomodar(); }
+
+    /** Los botones de abajo, siempre enteros: si con sus nombres no caben (pantalla estrecha o letra grande en el móvil), se quedan solo los iconos. */
+    private void acomodar() {
+        int hay = acciones.getWidth() - acciones.getPaddingLeft() - acciones.getPaddingRight();
+        if (hay <= 0) return;
+        float pide = 0;
+        for (int i = 0; i < acciones.getChildCount(); i++) {
+            View v = acciones.getChildAt(i);
+            if (v.getVisibility() == View.GONE || !(v instanceof TextView)) continue;
+            TextView t = (TextView) v;
+            boolean delDirecto = t == directo;                               // (cambia de texto: se cuenta el más largo)
+            pide += t.getPaint().measureText(delDirecto ? "Volver al directo" : String.valueOf(t.getTag())) + t.getPaddingLeft() + t.getPaddingRight() + (delDirecto ? dp(6) : icono() + t.getCompoundDrawablePadding());
+        }
+        boolean nombres = pide <= hay;
+        for (int i = 0; i < acciones.getChildCount(); i++) {
+            View v = acciones.getChildAt(i);
+            if (v.getTag() instanceof String) ((TextView) v).setText(nombres ? (String) v.getTag() : "");
+        }
+    }
+    private int icono() { return dp(20); }
 
     public void ponerReproduciendo(boolean si) {
         playPausa.setImageResource(si ? R.drawable.ic_pausa : R.drawable.ic_play);
@@ -289,16 +311,27 @@ public class PanelTactil {
 
     private static LinearLayout.LayoutParams margen(int izq) { LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-2, -2); p.leftMargin = izq; return p; }
 
+    /** La letra de los botones de abajo: crece con la del móvil, pero solo un poco (tienen que caber todos). */
+    private TextView letra() {
+        TextView t = Letra.nueva(act, false, 13, Color.WHITE);
+        t.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 13 * Math.min(1.15f, act.getResources().getConfiguration().fontScale));
+        t.setSingleLine(true);
+        return t;
+    }
+
     /** Un botón con su icono y su nombre al lado: se entiende sin probar. */
     private TextView conNombre(int icono, String nombre, View.OnClickListener al) {
-        TextView t = Letra.nueva(act, false, 14, Color.WHITE);
+        TextView t = letra();
         t.setText(nombre);
+        t.setTag(nombre);
+        t.setContentDescription(nombre);
         t.setGravity(Gravity.CENTER_VERTICAL);
-        t.setPadding(dp(14), dp(12), dp(14), dp(12));
+        t.setPadding(dp(11), 0, dp(11), 0);
+        t.setMinimumHeight(dp(44)); t.setMinHeight(dp(44));                   // (pequeño a la vista, cómodo para el dedo)
         android.graphics.drawable.Drawable d = act.getDrawable(icono).mutate();
-        d.setBounds(0, 0, dp(22), dp(22));
+        d.setBounds(0, 0, icono(), icono());
         t.setCompoundDrawables(d, null, null, null);
-        t.setCompoundDrawablePadding(dp(8));
+        t.setCompoundDrawablePadding(dp(6));
         t.setOnClickListener(v -> { al.onClick(v); mostrar(); });
         return t;
     }

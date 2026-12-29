@@ -90,7 +90,7 @@ async function pintarQrLista(intento = 0) {
   }
   $("#qr-direccion").textContent = dir;
   try {
-    caja.innerHTML = await qrDe(dir);
+    caja.innerHTML = await qrDe(dir + (Nativo.codigoLista ? `?c=${Nativo.codigoLista()}` : ""));      // (con el código no hace falta aceptarlo aquí)
   } catch (e) { caja.remove(); }
 }
 /** Un QR con ese texto (SVG). correccion: M, o L si el texto es largo. */
@@ -103,8 +103,24 @@ async function qrDe(texto, correccion = "M") {
   return qr.createSvgTag({ cellSize: 6, margin: 3, scalable: true });
 }
 
+/** ¿Se cambia la lista que hay por la que han mandado? Con el código QR ni se pregunta: quien lo ha escaneado está delante. */
+function aceptarLista(fuente) {
+  if (!fuente.deQuien || !Lista.fuente) return Promise.resolve(true);
+  return new Promise(ok => {
+    let si = false;
+    abrirTelon();
+    abrirDialogo(`<h3>¿Cambiar la lista?</h3><p>«${esc(fuente.deQuien)}» ha mandado otra lista. Si la cambias, ${ES_TELE ? "esta tele" : "este ordenador"} dejará de usar la que tiene ahora.</p>
+      <div class="dlg-botones"><button class="boton" data-no>Dejar la que hay</button><button class="boton primario" data-si>Cambiarla</button></div>`,
+      dlg => {
+        dlg.querySelector("[data-no]").onclick = () => cerrarDialogo();
+        dlg.querySelector("[data-si]").onclick = () => { si = true; cerrarDialogo(); };
+      }, "[data-no]");
+    $(".dialogo-capa").alCerrar = () => { if (!si && fuente.tipo === "archivo") Nativo.borrarListaLeida?.(); ok(si); };
+  });
+}
+
 /** Tele y ordenador: un móvil ha mandado su lista. */
-async function recibirLista(fuente) {
+async function recibirLista({ deQuien, ...fuente }) {
   app.innerHTML = `<div class="cargando"><div class="girando"></div><span id="recibiendo">Cargando la lista que has mandado desde el móvil…</span></div>`;
   const avance = n => { const e = $("#recibiendo"); if (e) e.textContent = `Leyendo la lista… ${n.toLocaleString("es-ES")} títulos`; };
   try {
@@ -136,17 +152,17 @@ function mandarListaATele() {
         const nombre = b.textContent.trim();
         b.textContent = "Mandando…";
         try {
-          const f = Lista.fuente, dir = `http://${b.dataset.ip}:${b.dataset.puerto}/lista`;
-          let r;
-          if (f?.tipo === "url") r = await fetch(dir, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url: Cuenta.completar(f.url) }) });
-          else {
-            const archivo = await BD.leer("lista-archivo");
-            if (!archivo) throw new Error("No encuentro el archivo de la lista: vuelve a elegirlo en «Tu lista»");
-            r = await fetch(dir, { method: "POST", headers: { "Content-Type": "text/plain", "X-Nombre": encodeURIComponent(f?.nombre || "lista.m3u") }, body: archivo });
-          }
-          if (!r.ok) throw new Error("No ha aceptado la lista");
-          cerrarDialogo(); nota(`Lista mandada a ${nombre}. Se está cargando allí.`);
-        } catch (e) { b.textContent = "⚠ " + (e.message.includes("fetch") ? "No responde" : e.message); }
+          const f = Lista.fuente, dir = Teles.dir(`http://${b.dataset.ip}:${b.dataset.puerto}`, "/lista");
+          const archivo = f?.tipo === "url" ? null : await BD.leer("lista-archivo");
+          if (f?.tipo !== "url" && !archivo) throw new Error("No encuentro el archivo de la lista: vuelve a elegirlo en «Tu lista»");
+          const mandar = async () => {
+            const r = !archivo ? await fetch(dir, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url: Cuenta.completar(f.url) }) })
+              : await fetch(dir, { method: "POST", headers: { "Content-Type": "text/plain", "X-Nombre": encodeURIComponent(f?.nombre || "lista.m3u") }, body: archivo });
+            if (!r.ok) throw new Error("HTTP " + r.status);
+          };
+          await Teles.conPermiso(nombre, mandar, t => { b.textContent = t; });
+          cerrarDialogo(); nota(`Lista mandada a «${nombre}». Si ya tenía otra, allí pregunta si la cambia.`, 6000);
+        } catch (e) { b.textContent = "⚠ " + (/^HTTP 4/.test(e.message) ? "No la han aceptado" : e.message.includes("fetch") ? "No responde" : e.message); }
       });
     }, ".dlg-opcion");
   // Cuando terminen de buscarse, repintar si sigue abierta

@@ -49,6 +49,7 @@ public class VigilaCuenta extends BroadcastReceiver {
                     .putBoolean("activa", o.optBoolean("activa"))
                     .putString("api", o.optString("api"))
                     .putString("nombre", o.optString("nombre"));
+            if (o.has("firma")) e.putString("firma", o.optString("firma"));
             JSONArray cajas = o.optJSONArray("cajas");
             if (cajas != null && cajas.length() > 0) e.putString("cajas", cajas.toString());   // sin teles a la vista: las de antes
             e.apply();
@@ -102,7 +103,7 @@ public class VigilaCuenta extends BroadcastReceiver {
         JSONArray casa = null;
         JSONArray cajas = new JSONArray(p.getString("cajas", "[]"));
         for (int k = 0; k < cajas.length() && casa == null; k++) {
-            try { casa = new JSONArray(pedir(cajas.getString(k) + "/viendo", 2000)); } catch (Exception ignorado) { }
+            try { casa = new JSONArray(pedir(Casa.dir(cajas.getString(k), "/viendo", p.getString("firma", "")), 2000)); } catch (Exception ignorado) { }
         }
         String nombre = p.getString("nombre", "");
         boolean yo = ReproductorActivity.usandoCuenta || GrabacionServicio.grabando();

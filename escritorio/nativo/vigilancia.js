@@ -36,7 +36,7 @@ async function mirar() {
   const enUso = +info.active_cons || 0;
   let casa = null;
   for (const c of cfg.cajas || []) {
-    try { casa = JSON.parse((await red.obtener(c + "/viendo", { cabeceras: { accept: "application/json" }, espera: 2000 })).texto); break; } catch (e) { /* siguiente */ }
+    try { casa = JSON.parse((await red.obtener(c + "/viendo" + (cfg.firma ? "?" + cfg.firma : ""), { cabeceras: { accept: "application/json" }, espera: 2000 })).texto); break; } catch (e) { /* siguiente */ }
   }
   const yo = usandoCuenta(), quien = [];
   let conocidos = 0;

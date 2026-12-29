@@ -18,6 +18,8 @@ import java.net.URL;
 public class ListaM3u {
 
     private static final String AGENTE = "VLC/3.0.20 LibVLC/3.0.20";
+    /** Más grande que esto no es una lista: que no llene el aparato. */
+    static final long MAXIMO = 200_000_000;
 
     static File carpeta(Context c) {
         File d = new File(c.getFilesDir(), "datos");
@@ -56,8 +58,9 @@ public class ListaM3u {
         long total = 0;
         try (InputStream i = in; OutputStream out = new FileOutputStream(tmp)) {
             byte[] b = new byte[64 * 1024];
-            for (int n; (n = i.read(b)) > 0; ) { out.write(b, 0, n); total += n; }
+            for (int n; (n = i.read(b)) > 0 && total <= MAXIMO; ) { out.write(b, 0, n); total += n; }
         }
+        if (total > MAXIMO) { tmp.delete(); throw new Exception("Eso es demasiado grande para ser una lista"); }
         if (total < 10) { tmp.delete(); throw new Exception("La lista está vacía"); }
         File fin = archivo(ctx);
         fin.delete();

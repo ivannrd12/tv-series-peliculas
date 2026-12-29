@@ -185,7 +185,7 @@ public class MainActivity extends Activity {
                 ultimaCaida = System.currentTimeMillis();
                 marco.removeView(v); v.destroy();
                 montarWeb();
-                if (donde != null && donde.startsWith(ORIGEN) && !seguidas) web.loadUrl(donde); else cargarWeb();
+                if (donde != null && esDeLaApp(Uri.parse(donde)) && !seguidas) web.loadUrl(donde); else cargarWeb();
                 return true;
             }
 
@@ -197,7 +197,7 @@ public class MainActivity extends Activity {
             @Override
             public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest pet) {
                 Uri u = pet.getUrl();
-                if (ORIGEN.contains(String.valueOf(u.getHost()))) return false;   // páginas de la propia app
+                if (esDeLaApp(u)) return false;
                 try {
                     Intent i = "intent".equals(u.getScheme())
                             ? Intent.parseUri(u.toString(), Intent.URI_INTENT_SCHEME)
@@ -232,6 +232,9 @@ public class MainActivity extends Activity {
         // "Nativo" es el puente: desde JavaScript se llama Nativo.reproducir(...), etc.
         web.addJavascriptInterface(new Puente(), "Nativo");
     }
+
+    /** ¿Es una página de la propia app? La dirección entera, sin parecidos: lo que se abre aquí dentro puede usar «Nativo». */
+    static boolean esDeLaApp(Uri u) { return "https".equals(u.getScheme()) && "appassets.androidplatform.net".equals(u.getHost()) && u.getPort() == -1; }
 
     /** ¿Estamos en una tele (Google TV / Android TV) o en un móvil? */
     static boolean esTele(Context c) {
@@ -315,6 +318,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void reproducir(String datosJson) {
             runOnUiThread(() -> {
+                ReproductorActivity.cerrarElDeAntes();          // (el de la ventana flotante: su conexión se suelta antes de pedir la otra)
                 Intent i = new Intent(MainActivity.this, ReproductorActivity.class);
                 i.putExtra("datos", Cuenta.completar(MainActivity.this, datosJson));
                 startActivityForResult(i, PEDIR_VIDEO);
@@ -391,6 +395,16 @@ public class MainActivity extends Activity {
         /** Tele: su dirección en la Wi‑Fi, para el QR de «mandar la lista desde el móvil». */
         @JavascriptInterface
         public String miDireccion() { return ReceptorService.miDireccion(); }
+        /** Lo que lleva el QR de «mandar la lista»: quien lo escanea está delante de esta tele, así que no hay que preguntar. */
+        @JavascriptInterface
+        public String codigoLista() { return ReceptorService.codigo(); }
+        /** Los aparatos de casa que pueden (o no) usar esta tele: [{k, n, si}] */
+        @JavascriptInterface
+        public String permisos() { return Permisos.lista(MainActivity.this); }
+        @JavascriptInterface
+        public void ponerPermiso(String k, String nombre, boolean si) { Permisos.poner(MainActivity.this, k, nombre, si); }
+        @JavascriptInterface
+        public void quitarPermiso(String k) { Permisos.quitar(MainActivity.this, k); }
 
         @JavascriptInterface
         public boolean hayCuenta() { return Cuenta.hay(MainActivity.this); }
@@ -624,7 +638,7 @@ public class MainActivity extends Activity {
                     JSONArray r = d.optJSONArray("relevos");
                     for (int i = 0; r != null && i < r.length(); i++) relevos.add(r.getString(i));
                     ok = Dlna.enviar(d.getString("dlna"), urls, d.optString("titulo"),
-                            d.optDouble("inicio", 0), d.optBoolean("directo"), relevos);
+                            d.optDouble("inicio", 0), d.optBoolean("directo"), relevos, d.optString("firma"));
                 } catch (Exception ignorado) { }
                 final String js = "window.alEnviarDlna && window.alEnviarDlna(" + ok + "," + JSONObject.quote(nombre) + ")";
                 runOnUiThread(() -> web.evaluateJavascript(js, null));

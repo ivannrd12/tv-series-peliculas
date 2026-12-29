@@ -80,7 +80,7 @@ const Img = {
 };
 
 const Color = {
-  _mem: (() => { try { return JSON.parse(localStorage.getItem("colores") || "{}"); } catch (e) { return {}; } })(),
+  _mem: leerJSON("colores", {}),
   _pidiendo: new Map(),
   /** Tonos de reserva, elegidos para que el blanco se lea siempre encima. */
   RESERVA: ["#7a1f2b", "#1d4e6b", "#5b2a86", "#1f5c46", "#7a4312", "#2b3f8c", "#6b1f5c", "#3f5a17", "#0f5e66", "#7a2f14"],

@@ -25,10 +25,8 @@ const Abierto = {
 
   /** Cargar lo guardado y, si tiene más de un día, descargarlo otra vez (sin esperar). */
   empezar() {
-    try {
-      const g = JSON.parse(localStorage.getItem("abierto") || "null");
-      if (g?.canales) { this.canales = g.canales; this.fecha = g.fecha || 0; }
-    } catch (e) { /* guardado roto: se descarga de nuevo */ }
+    const g = leerJSON("abierto");                   // (si está roto, se descarga de nuevo)
+    if (g?.canales) { this.canales = g.canales; this.fecha = g.fecha || 0; }
     if (Date.now() - this.fecha > 864e5 && !this._bajando)
       this.actualizar().catch(() => {}).finally(() => { this._bajando = null; });
   },

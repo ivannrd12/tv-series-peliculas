@@ -27,7 +27,7 @@ const Gratis = {
   /** Las secciones de TDTChannels, con nuestro nombre. Lo que no esté aquí ni sea una zona, no se mete. */
   SECCIONES: { Generalistas: "TDT", Nacionales: "TDT", Informativos: "Noticias", Deportivos: "Deportes", Infantiles: "Infantil", Streaming: "Más canales", Musicales: "Música" },
 
-  get opciones() { return { paises: ["Spain"], zona: "", ...JSON.parse(localStorage.getItem("gratis") || "{}") }; },
+  get opciones() { return { paises: ["Spain"], zona: "", ...leerJSON("gratis", {}) }; },
   set opciones(o) { localStorage.setItem("gratis", JSON.stringify(o)); },
   puesta() { const f = Fuentes.de(this.ID); return !!f && f.activa !== false; },
 
@@ -99,7 +99,7 @@ const Gratis = {
   /** Pide la portada (.m3u8, unos KB) de cada canal, de 4 en 4 y como mucho cada 2 días. */
   async comprobar(forzar = false) {
     if (!EN_APP || this.comprobando || !this.puesta()) return;
-    const g = JSON.parse(localStorage.getItem("gratis-comprobado") || "{}"), f = Fuentes.de(this.ID);
+    const g = leerJSON("gratis-comprobado", {}), f = Fuentes.de(this.ID);
     if (!forzar && g.lista === f.entradas && Date.now() - (g.t || 0) < 2 * 864e5) return;
     this.comprobando = true;
     try {
@@ -127,7 +127,7 @@ const Gratis = {
   },
   /** «212 canales funcionan aquí» */
   resumen() {
-    const g = JSON.parse(localStorage.getItem("gratis-comprobado") || "{}"), f = Fuentes.de(this.ID);
+    const g = leerJSON("gratis-comprobado", {}), f = Fuentes.de(this.ID);
     return this.comprobando ? "Comprobando cuáles funcionan…" : g.bien ? `${g.bien} funcionan aquí` : f ? `${f.entradas} canales` : "";
   },
 };

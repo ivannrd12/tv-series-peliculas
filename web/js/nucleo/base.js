@@ -152,6 +152,13 @@ function iniciales(t) {
 /** Un color fijo para cada nombre (fondo de las tarjetas sin imagen). */
 function colorDe(t) { let h = 0; for (const c of t) h = (h * 31 + c.charCodeAt(0)) % 360; return h; }
 
+/** Algo guardado en este aparato. Si está estropeado (o no es lo que tocaba), se quita y vale «defecto»: por un dato roto no se queda la app en blanco. */
+function leerJSON(clave, defecto = null) {
+  let v = null;
+  try { v = JSON.parse(localStorage.getItem(clave)); } catch (e) { try { localStorage.removeItem(clave); } catch (e2) { /* sin almacén */ } }
+  return v === null || (defecto !== null && (typeof v !== typeof defecto || Array.isArray(v) !== Array.isArray(defecto))) ? defecto : v;
+}
+
 const TIPOS = { T: "TV", D: "Deportes", P: "Películas", S: "Series" };
 const extension = url => ((url || "").split("?")[0].match(/\.(\w{2,4})$/) || [, ""])[1].toLowerCase();
 
@@ -167,15 +174,16 @@ function tiempo(s) {
 /** Segundos desde 1970 -> "21:30" */
 const hora = seg => new Date(seg * 1000).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" });
 
+/** Cuántos días faltan: 0 hoy, 1 mañana, -1 ayer. Por el calendario, no dividiendo entre 24 horas: el día que cambia la hora tiene 23 o 25. */
+function diasHasta(d) { const n = x => Date.UTC(x.getFullYear(), x.getMonth(), x.getDate()) / 864e5; return n(new Date(d)) - n(new Date()); }
+/** "Hoy", "Mañana", "Ayer" o, si es otro día, con la forma que se diga. */
+function nombreDia(d, forma) { return { 0: "Hoy", 1: "Mañana", "-1": "Ayer" }[diasHasta(d)] || new Date(d).toLocaleDateString("es-ES", forma); }
+
 /** "Ahora", "Hoy 21:00", "Mañana 18:30" o "vie 19 21:00" */
 function cuando(ini, fin) {
   const ahora = Date.now() / 1000;
   if (ini <= ahora && fin > ahora) return "Ahora";
-  const d = new Date(ini * 1000), hoy = new Date(); hoy.setHours(0, 0, 0, 0);
-  const dias = Math.floor((d - hoy) / 86400000);
-  const dia = dias === 0 ? "Hoy" : dias === 1 ? "Mañana"
-    : d.toLocaleDateString("es-ES", { weekday: "short", day: "numeric" });
-  return `${dia} ${hora(ini)}`;
+  return `${nombreDia(ini * 1000, { weekday: "short", day: "numeric" })} ${hora(ini)}`;
 }
 
 // ---------------------------------------------------------------------
@@ -232,6 +240,6 @@ const Ajustes = {
     menuOculto: true,                                           // tele y ordenador: el menú de la izquierda se esconde solo
     tamano: localStorage.getItem("tamano") || "normal",         // tamaño de la interfaz (tele)
   }, (a => a.avisosGol && a.avisoFinal === undefined ? { ...a, avisoFinal: true, avisoRivales: true } : a)(      // hasta la 3.17, un solo ajuste para los tres
-    JSON.parse(localStorage.getItem("ajustes") || "{}"))),
+    leerJSON("ajustes", {}))),
   poner(k, v) { this.valores[k] = v; localStorage.setItem("ajustes", JSON.stringify(this.valores)); },
 };

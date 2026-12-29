@@ -7,8 +7,7 @@
    con la app abierta. La lógica está en datos/avisos.js.
    ============================================================================= */
 /** Hoy, 21:00 · Mañana, 18:30 · sábado 3, 16:15 */
-const diaDeAviso = ini => { const d = new Date(ini * 1000), k = d.toDateString();
-  return (k === new Date().toDateString() ? "Hoy" : k === new Date(Date.now() + 864e5).toDateString() ? "Mañana" : d.toLocaleDateString("es-ES", { weekday: "long", day: "numeric" })) + ", " + hora(ini); };
+const diaDeAviso = ini => nombreDia(ini * 1000, { weekday: "long", day: "numeric" }) + ", " + hora(ini);
 const escudoDeAviso = e => `<img src="${esc(logoEquipo(e))}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">`;
 const PantallaAvisos = {
   /** Lo que va a sonar de esa clase. */

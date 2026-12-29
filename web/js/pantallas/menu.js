@@ -37,7 +37,7 @@ function opcionesDe(b) {
   if (!it) return null;
   const prog = Perfil.progreso(clave), fav = Perfil.esFav(it.c), otros = ES_MOVIL ? Teles.lista.slice(0, 4) : [];
   const favorito = [fav ? "estrella_llena" : "estrella", (fav ? "Quitar de favoritos" : "Añadir a favoritos") + (ep ? " la serie" : ""), () => { nota(Perfil.alternarFav(it.c) ? `«${it.n}» está en Favoritos` : `«${it.n}» ya no está en Favoritos`); trasCambiar(); }];
-  const enOtro = !ep && it.t === "Series" ? [] : otros.map(t => [t.pc ? "ordenador" : "tv", `Ver en ${t.nombre}`, () => enviarATele(clave, prog?.pos || 0, t)]);
+  const enOtro = !ep && it.t === "Series" ? [] : otros.map(t => [t.pc ? "ordenador" : "tv", `Transmitir a ${t.nombre}`, () => enviarATele(clave, prog?.pos || 0, t)]);
   const olvidar = (que, hacer) => ["cerrar", que, () => { hacer(); Perfil.guardar(); trasCambiar(); }];
   const caido = Caidos.es(clave) && ["reiniciar", "Volver a mostrarlo (ya funciona)", () => { Caidos.bien(clave); trasCambiar(); }];
   const reciente = Perfil.rec.includes(it.c) && olvidar("Quitar de los vistos hace poco", () => { Perfil.R[it.c] = [0, Date.now()]; });

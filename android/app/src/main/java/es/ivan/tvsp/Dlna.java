@@ -176,13 +176,13 @@ public class Dlna {
      * Devuelve true si la tele se ha quedado reproduciendo.
      */
     public static boolean enviar(String control, List<String> urls, String titulo, double inicio,
-                                 boolean directo, List<String> relevos) {
+                                 boolean directo, List<String> relevos, String firma) {
         List<String> orden = new ArrayList<>();
         // 1º) A través de la caja Xiaomi (pide el vídeo como VLC: el servidor IPTV no rechaza a la Samsung)
         for (String caja : relevos) {
             if (!cajaEncendida(caja)) continue;
             for (String u : urls) if (!u.toLowerCase(Locale.ROOT).contains(".m3u8")) {
-                try { orden.add(caja + "/relevo?u=" + URLEncoder.encode(u, "UTF-8")); } catch (Exception ignorado) { }
+                try { orden.add(caja + "/relevo?u=" + URLEncoder.encode(u, "UTF-8") + (firma.isEmpty() ? "" : "&" + firma)); } catch (Exception ignorado) { }
             }
             break;                                       // con una caja basta
         }
@@ -225,7 +225,7 @@ public class Dlna {
 
     /** "http://caja:8738/relevo?u=http%3A…" → el enlace original (para saber si es MKV, MP4…). */
     private static String urlDentro(String relevo) {
-        try { return URLDecoder.decode(relevo.substring(relevo.indexOf("?u=") + 3), "UTF-8"); }
+        try { return URLDecoder.decode(relevo.substring(relevo.indexOf("?u=") + 3).replaceFirst("&.*", ""), "UTF-8"); }
         catch (Exception e) { return relevo; }
     }
 

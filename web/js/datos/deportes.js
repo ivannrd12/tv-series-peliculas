@@ -143,7 +143,7 @@ const Deportes = {
       goles: !!Ajustes.valores.avisosGol, final: !!Ajustes.valores.avisoFinal, rivales: !!Ajustes.valores.avisoRivales,
       favoritos: Avisos.equipos().filter(e => e.dep !== "club").map(e => ({ id: e.id, n: e.n, dep: e.dep })),
       ligas: Object.entries(this.competiciones()).filter(([slug]) => !Baloncesto.tiene(slug)).map(([slug, c]) => ({ slug, tabla: !!c.tabla, dep: deporteDe(slug), fam: familiaDe(slug) })),
-      cajas: Conexion.puntos(), nombre: Conexion.miNombre(),
+      cajas: Conexion.puntos(), nombre: Conexion.miNombre(), firma: Teles.firma(),
     }));
   },
 
@@ -220,7 +220,7 @@ const Deportes = {
   async dato(nombre, vale, hacer) {
     const fresco = x => x && Date.now() - x.t < (typeof vale === "function" ? vale(x.datos) : vale), directo = /^vivo:/.test(nombre);          // (lo que se está jugando cambia a cada momento: ni se guarda ni se pregunta en casa)
     let x = this._mem[nombre];
-    if (!fresco(x) && !directo) { try { x = JSON.parse(localStorage.getItem("dep:" + nombre) || "null"); } catch (e) { x = null; } }
+    if (!fresco(x) && !directo) x = leerJSON("dep:" + nombre);
     if (fresco(x)) return (this._mem[nombre] = x).datos;
     if (this._pidiendo[nombre]) return this._pidiendo[nombre];
     return (this._pidiendo[nombre] = (async () => {
@@ -251,7 +251,7 @@ const Deportes = {
     try {
       for (const k of Object.keys(localStorage)) {
         if (!k.startsWith("dep:")) continue;
-        let t = 0; try { t = JSON.parse(localStorage.getItem(k)).t || 0; } catch (e) { /* estropeado: fuera */ }
+        const t = leerJSON(k)?.t || 0;
         if (Date.now() - t > (k.startsWith("dep:temp:") ? Math.max(dias, 21) : dias) * 864e5) localStorage.removeItem(k);     // (una temporada entera, más: baloncesto.js)
       }
     } catch (e) { /* sin almacén */ }

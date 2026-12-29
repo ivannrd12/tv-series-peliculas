@@ -297,21 +297,7 @@ public class GrabacionServicio extends Service {
 
     /** En las cajas de casa: "Móvil de Iván · Grabando: DAZN 1" (para que nadie corte la grabación sin saberlo). */
     private void avisarCajas(JSONObject g, String que) {
-        JSONArray cajas = g.optJSONArray("cajas");
-        if (cajas == null) return;
-        new Thread(() -> {
-            for (int i = 0; i < cajas.length(); i++) {
-                try {
-                    HttpURLConnection c = (HttpURLConnection) new URL(cajas.getString(i) + "/viendo").openConnection();
-                    c.setConnectTimeout(1500); c.setReadTimeout(1500); c.setDoOutput(true);
-                    c.setRequestProperty("Content-Type", "application/json");
-                    c.getOutputStream().write(new JSONObject().put("aparato", g.optString("aparato")).put("que", que).put("latido", true)
-                            .toString().getBytes(StandardCharsets.UTF_8));
-                    c.getResponseCode();
-                    c.disconnect();
-                } catch (Exception ignorado) { }
-            }
-        }).start();
+        Casa.decir(g.optJSONArray("cajas"), g.optString("aparato"), g.optString("firma"), que);
     }
 
     private void aviso(String titulo, String texto, boolean enCurso) {

@@ -19,6 +19,7 @@ const registro = require("./registro");
 const red = require("./red");
 const dlna = require("./dlna");
 const viendo = require("./viendo");
+const permisos = require("./permisos");
 
 const PUERTO = 8738;
 let servidor = null, bonjour = null, puerto = PUERTO;
@@ -36,9 +37,12 @@ const privada = ip => /^(10|172\.(1[6-9]|2\d|3[01])|192\.168|169\.254|127)\./.te
  * el navegador dice de qué página sale (Origin) y solo se aceptan las de la app y las de la red de casa.
  */
 function origenValido(o) {
-  if (!o || o === "null" || o.startsWith("tvsp://") || o === "https://appassets.androidplatform.net") return true;
+  if (!o || o.startsWith("tvsp://") || o === "https://appassets.androidplatform.net") return true;
   try { const h = new URL(o).hostname; return privada(h) || h === "localhost"; } catch (e) { return false; }
 }
+
+/** ¿Nos llaman por nuestra dirección? Una página de internet puede hacer que su nombre apunte a este ordenador y saltarse lo de arriba. */
+const sitioValido = s => !s || /^(\d{1,3}(\.\d{1,3}){3}|localhost|\[[0-9a-f:.%]+\]|[a-z0-9-]+\.local)(:\d+)?$/i.test(s);
 
 /**
  * Dirección del ordenador en la red de casa (para el QR de «mandar la lista desde el móvil»).
@@ -66,7 +70,7 @@ function miDireccion() {
   return ip ? `http://${ip}:${puerto}/` : "";
 }
 
-function leerCuerpo(pet, limite = 200_000_000) {
+function leerCuerpo(pet, limite = red.MAXIMO_LISTA) {
   return new Promise((ok, mal) => {
     const trozos = []; let total = 0;
     pet.on("data", t => { total += t.length; if (total > limite) { mal(new Error("demasiado grande")); pet.destroy(); } else trozos.push(t); });
@@ -102,12 +106,19 @@ function teclaEnVentana(o) {
 
 async function atender(pet, res) {
   const ruta = pet.url.split("?")[0];
-  if (!origenValido(pet.headers.origin)) { res.origen = "null"; return responder(res, 403, "{}"); }
+  if (!origenValido(pet.headers.origin) || !sitioValido(pet.headers.host)) { res.origen = "null"; return responder(res, 403, "{}"); }
   if (pet.headers.origin) res.origen = pet.headers.origin;
   try {
     if (pet.method === "OPTIONS") return responder(res, 204, "");
+    // ¿Lo pide un aparato que puede usar este ordenador? (permisos.js)
+    const conCodigo = ruta === "/lista" && permisos.gastar(new URL(pet.url, "http://x").searchParams.get("c"));
+    if (pet.method === "POST" && /^\/(mando|ver|lista)$/.test(ruta) && !conCodigo) {
+      const p = permisos.mirar(pet);
+      if (p !== "si") { pet.resume(); return responder(res, p === "no" ? 403 : 401, JSON.stringify({ permiso: p })); }
+    }
+    // Que la cuenta está en uso lo puede decir y saber cualquiera de casa (hace falta para no cortarse unos a otros); qué se ve, solo los que tienen permiso
     if (ruta === "/viendo") {
-      if (pet.method !== "POST") return responder(res, 200, JSON.stringify(viendo.lista()));
+      if (pet.method !== "POST") return responder(res, 200, JSON.stringify(permisos.sabe(pet) ? viendo.lista() : viendo.lista().map(v => (v.que ? { ...v, que: "un vídeo" } : v))));
       const d = JSON.parse(await leerCuerpo(pet, 100_000));
       viendo.poner(d.aparato, d.que, !!d.latido);
       if ("partido" in d) viendo.partido(d.aparato, +d.partido || 0);
@@ -130,15 +141,15 @@ async function atender(pet, res) {
       return;
     }
     if (pet.method === "POST" && ruta === "/lista") {
-      const cuerpo = await leerCuerpo(pet);
+      const cuerpo = await leerCuerpo(pet), deQuien = conCodigo ? "" : permisos.quien(pet).nombre;      // (con el código del QR no se pregunta; si no, y ya hay otra lista, la app pregunta antes de cambiarla)
       if ((pet.headers["content-type"] || "").startsWith("application/json")) {
         const url = JSON.parse(cuerpo).url;
         if (!/^https?:\/\//i.test(url || "")) return responder(res, 400, '{"error":"La dirección tiene que empezar por http"}');
-        listaPendiente = JSON.stringify({ tipo: "url", url });
+        listaPendiente = JSON.stringify({ tipo: "url", url, deQuien });
       } else {
         if (cuerpo.length < 10 || !cuerpo.subarray(0, 4096).toString("utf8").includes("#EXT")) return responder(res, 400, '{"error":"Ese archivo no es una lista M3U"}');
-        fs.writeFileSync(red.archivoLista(), cuerpo);
-        listaPendiente = JSON.stringify({ tipo: "archivo", nombre: decodeURIComponent(pet.headers["x-nombre"] || "lista.m3u") });
+        fs.writeFileSync(red.archivoLista(), cuerpo, { mode: 0o600 });
+        listaPendiente = JSON.stringify({ tipo: "archivo", nombre: decodeURIComponent(pet.headers["x-nombre"] || "lista.m3u"), deQuien });
       }
       responder(res, 200, '{"ok":true}');
       mostrar(); web.ejecutar("window.revisarPendiente && revisarPendiente()");
@@ -217,7 +228,7 @@ button{background:#d33b41;color:#fff;border:0;font-weight:600}button:disabled{op
 <script>
 function decir(t,mal){const e=document.getElementById('ok');e.textContent=t;e.className=mal?'mal':'';e.scrollIntoView({block:'nearest'})}
 async function mandar(o){const b=document.querySelectorAll('button');b.forEach(x=>x.disabled=true);decir('Mandando…');
-try{const r=await fetch('/lista',o);if(r.ok)decir('✓ Mandada. Mira el ordenador.');else{let e={};try{e=await r.json()}catch(x){}decir(e.error||'No se pudo mandar',1)}}
+try{let r;for(let i=0;i<40&&(!r||r.status==401);i++){if(r){decir('Acéptalo en el ordenador');await new Promise(k=>setTimeout(k,1500))}r=await fetch('/lista'+location.search,o)}if(r.ok)decir('✓ Mandada. Mira el ordenador.');else{let e={};try{e=await r.json()}catch(x){}decir(e.error||(e.permiso?'En el ordenador no lo han aceptado':'No se pudo mandar'),1)}}
 catch(e){decir('El ordenador no responde: ¿estás en la misma Wi‑Fi?',1)}b.forEach(x=>x.disabled=false)}
 function url(){const u=document.getElementById('url').value.trim();if(!u)return decir('Pega antes la dirección',1);mandar({method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({url:u})})}
 function archivo(){const f=document.getElementById('f').files[0];if(!f)return decir('Elige antes el archivo',1);mandar({method:'POST',headers:{'content-type':'text/plain','x-nombre':encodeURIComponent(f.name)},body:f})}

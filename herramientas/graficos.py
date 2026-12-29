@@ -27,7 +27,7 @@ for archivo, familia, ejes in [("titulos", "Telon Titulos", {"wght": 820, "wdth"
     os.makedirs(ruta("escritorio/mpv-config/fonts"), exist_ok=True); f.save(ruta("escritorio/mpv-config/fonts", archivo + ".ttf"))      # (mpv busca ahí las suyas)
 
 ICONOS = dict(re.findall(r'"([a-z_0-9]+)":"([^"]+)"', open(ruta("web/js/nucleo/iconos.js"), encoding="utf-8").read()))
-ANDROID = dict(atras="volver", tele="tv", audio="volumen", subtitulos="subtitulos", imagen="completa", pip="mini", candado="candado", candado_abierto="candado_abierto",
+ANDROID = dict(atras="volver", tele="tv", transmitir="transmitir", desfase="desfase", audio="volumen", subtitulos="subtitulos", imagen="completa", pip="mini", candado="candado", candado_abierto="candado_abierto",
     diagnostico="ficha", balon="deportes", anterior="anterior", play="play", pausa="pausa", menos10="atras10", mas10="adelante10", siguiente="siguiente", ajustes="ajustes")
 for nombre, de in ANDROID.items():
     open(ruta("android/app/src/main/res/drawable", f"ic_{nombre}.xml"), "w").write(
@@ -47,7 +47,7 @@ def ass(d):
             q, fin = a[0], a[-1]
             s.append("b " + n((u[0] + 2 / 3 * (q[0] - u[0]), u[1] + 2 / 3 * (q[1] - u[1])), (fin[0] + 2 / 3 * (q[0] - fin[0]), fin[1] + 2 / 3 * (q[1] - fin[1])), fin)); u = fin
     return " ".join(s)
-MPV = ["play", "pausa", "atras10", "adelante10", "siguiente", "volumen", "silencio", "subtitulos", "completa", "salir_completa", "volver", "audio", "deportes", "flecha_arriba", "flecha_abajo", "anterior"]
+MPV = ["play", "pausa", "atras10", "adelante10", "siguiente", "volumen", "silencio", "subtitulos", "completa", "salir_completa", "volver", "audio", "desfase", "deportes", "flecha_arriba", "flecha_abajo", "anterior"]
 if os.path.isdir(ruta("escritorio/mpv-config")):
     open(ruta("escritorio/mpv-config/controles-iconos.lua"), "w").write("-- Hecho por herramientas/graficos.py con los iconos de la web (Phosphor, MIT): no editar.\nreturn {\n"
         + "".join(f'  {k} = "{ass(ICONOS[k])}",\n' for k in MPV) + "}\n")

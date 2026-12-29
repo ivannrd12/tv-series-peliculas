@@ -204,7 +204,7 @@ const ACCIONES_AJUSTES = {
   bajadas: t => confirmar(t, `Se borrarán de ${ESTE_APARATO} todas las pelis y capítulos descargados.`, "Borrar todo",
     () => { for (const k of Object.keys(bajadas())) Nativo.borrarDescarga(k); }),
   "canales-partidos": () => NoSeVe.canales(),
-  cortafuegos: () => Cortafuegos.permitir(),
+  cortafuegos: () => Cortafuegos.ofrecer(true),
   caidos: () => hechoEnAjustes(() => Caidos.olvidar(), "Se vuelve a mostrar todo"),
   teles: () => hechoEnAjustes(() => { Teles.ocultas = []; localStorage.setItem("teles_ocultas", "[]"); }, "Teles visibles otra vez"),
   perfil: () => elegirOtroPerfil(),
@@ -254,9 +254,7 @@ const ACCIONES_AJUSTES = {
   }),
   "historial-cuenta": () => {
     const h = Vigilancia.historial();
-    const dia = t => { const d = new Date(t), hoy = new Date(); const ayer = new Date(hoy - 864e5);
-      return d.toDateString() === hoy.toDateString() ? "Hoy" : d.toDateString() === ayer.toDateString() ? "Ayer"
-        : d.toLocaleDateString("es-ES", { weekday: "short", day: "numeric", month: "short" }); };
+    const dia = t => nombreDia(t, { weekday: "short", day: "numeric", month: "short" });
     const filas = h.map(e => `<li class="${e.fuera ? "fuera" : ""}"><b>${dia(e.desde)}, ${hora(e.desde / 1000)}–${e.hasta ? hora(e.hasta / 1000) : "ahora"}</b>
       <span>${e.fuera ? "⚠ " : ""}${esc(e.donde)}</span></li>`).join("");
     abrirDialogo(`<h3>Historial de uso de la cuenta</h3>

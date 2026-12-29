@@ -74,9 +74,9 @@ const Cuenta = {
   /** Lo contrario de tapar: para lo que tiene que salir del aparato tal cual. */
   completar(texto) {
     if (!texto || !/\{[UP](:\w+)?\}/.test(texto)) return texto;
-    texto = texto.replace(/\{([UP]):(\w+)\}/g, (t, k, id) => { const x = JSON.parse(localStorage.getItem("cuenta:" + id) || "null"); return x ? encodeURIComponent(x[k.toLowerCase()]) : t; });
+    texto = texto.replace(/\{([UP]):(\w+)\}/g, (t, k, id) => { const x = leerJSON("cuenta:" + id); return x ? encodeURIComponent(x[k.toLowerCase()]) : t; });
     if (EN_APP && Nativo.completar) return Nativo.completar(texto);
-    const c = JSON.parse(localStorage.getItem("cuenta") || "null");
+    const c = leerJSON("cuenta");
     return c ? texto.replaceAll("{U}", encodeURIComponent(c.u)).replaceAll("{P}", encodeURIComponent(c.p)) : texto;
   },
 

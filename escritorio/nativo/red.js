@@ -11,6 +11,8 @@ const registro = require("./registro");
 
 const AGENTE = "VLC/3.0.20 LibVLC/3.0.20";      // muchos proveedores IPTV solo contestan a reproductores
 const archivoLista = () => path.join(app.getPath("userData"), "lista.m3u");
+/** Más grande que esto no es una lista: que no llene la memoria. */
+const MAXIMO_LISTA = 200_000_000;
 
 /** Texto de una dirección (como mucho "limite" bytes). Con cabeceras propias no se manda el "soy VLC". */
 async function obtener(url, { cabeceras = {}, limite = 10_000_000, espera = 20_000 } = {}) {
@@ -39,11 +41,11 @@ async function pedirWebCon(id, url, cabeceras = "{}") {
 /** Nativo.bajarLista(url) → se guarda en la carpeta de la app y avisa con window.alListaBajada(ok, error) */
 async function bajarLista(url) {
   try {
-    const r = await obtener(cuenta.completar(url), { limite: 200_000_000, espera: 120_000 });
+    const r = await obtener(cuenta.completar(url), { limite: MAXIMO_LISTA, espera: 120_000 });
     if (r.estado === 401 || r.estado === 403) throw new Error("El servidor no deja descargar la lista (usuario o contraseña incorrectos, o cuenta caducada)");
     if (!r.ok) throw new Error(`El servidor de la lista respondió con un error (${r.estado})`);
     if (r.texto.length < 10) throw new Error("La lista está vacía");
-    fs.writeFileSync(archivoLista(), r.texto);
+    fs.writeFileSync(archivoLista(), r.texto, { mode: 0o600 });          // lleva el usuario y la contraseña: solo se queda lo que se tarda en leerla
     registro.apuntar(`Lista descargada (${Math.round(r.texto.length / 1024)} KB)`);
     web.llamar("alListaBajada", true, "");
   } catch (e) {
@@ -55,4 +57,4 @@ async function bajarLista(url) {
 /** Ya leída la lista: borrarla (lleva el usuario y la contraseña dentro). */
 function borrarListaLeida() { try { fs.unlinkSync(archivoLista()); } catch (e) { /* ya no estaba */ } }
 
-module.exports = { obtener, pedirWebCon, pedirWeb: (id, url) => pedirWebCon(id, url, "{}"), bajarLista, borrarListaLeida, archivoLista, AGENTE };
+module.exports = { obtener, pedirWebCon, pedirWeb: (id, url) => pedirWebCon(id, url, "{}"), bajarLista, borrarListaLeida, archivoLista, MAXIMO_LISTA, AGENTE };

@@ -8,7 +8,7 @@
     al acabar un capítulo, la tarjeta «Siguiente capítulo» (lo mismo que en el móvil y la tele: Siguiente.java)
 
   nativo/reproductor.js le manda los datos con script-message-to telon:
-    datos {json}   qué se está viendo       canal {json}   enseñar el faldón
+    datos {json}   qué se está viendo       canal {json}   enseñar el faldón       desfase n   cuánto se retrasa el sonido
     aviso texto ms un aviso (sin texto: quitarlo)      hoja si|no   los datos del partido están puestos a la derecha (hojapartido.js):
                    los clics de ese lado y ◀ ▶ son suyos
   Lo que pulsan los botones vuelve como «script-message tvsp …», igual que las teclas (input.conf).
@@ -27,6 +27,7 @@ local prop = { pos = 0, dur = 0, pausa = false, vol = 100, mudo = false, complet
 local raton = { x = -1, y = -1, dentro = false }
 local visto, alfa, faldon, aviso = 0, 0, 0, nil                     -- hasta cuándo se enseñan (hora de mp.get_time)
 local arrastra, arrastra_x, arrastra_w, zonas = nil, 0, 1, {}
+local ajuste, desfase = false, 0                                    -- el cuadro de ajustar el sonido · lo que se retrasa (s)
 local hoja, TODO = false, 1280                                      -- ¿están puestos los datos del partido? · el ancho con ellos
 --- Lo que ocupan a la derecha (las mismas cuentas que medidas() en hojapartido.js), en nuestra escala.
 local function hojaAncho(w, h) return hoja and math.min(430 * math.max(.8, math.min(3, h / 900)), w * .55) * ALTO / h or 0 end
@@ -158,13 +159,30 @@ local function controles(op)
   local d = ANCHO - MARGEN - 16
   boton(prop.completa and "salir_completa" or "completa", d, by, 31, prop.completa and "Salir" or "Pantalla completa", function() mp.commandv("cycle", "fullscreen") end, op); d = d - 56
   boton("subtitulos", d, by, 31, "Subtítulos", function() mp.commandv("cycle", "sub"); mp.osd_message("") end, op); d = d - 56
-  boton("audio", d, by, 31, "Audio", function() mp.commandv("cycle", "audio") end, op); d = d - 56
+  boton("audio", d, by, 31, "Audio", function() tvsp("audio") end, op); d = d - 56
+  if not datos.directo then boton("desfase", d, by, 31, "Ajustar el sonido con la imagen", function() ajuste = not ajuste end, op); d = d - 56 end
   if datos.partido then boton("deportes", d, by, 31, "Datos del partido", function() tvsp("panel") end, op); d = d - 56 end
   if datos.sig then boton("siguiente", d, by, 31, "Siguiente capítulo", function() tvsp("siguiente") end, op); d = d - 56 end
   if datos.directo and (datos.canales or 0) > 1 and ANCHO > 1000 then
     boton("flecha_abajo", d, by, 26, "Canal anterior", function() tvsp("canal", "-1") end, op); d = d - 48
     boton("flecha_arriba", d, by, 26, "Canal siguiente", function() tvsp("canal", "1") end, op)
   end
+end
+
+--- El sonido va antes o después que la imagen: un cuadro encima de los botones para ir moviéndolo hasta que cuadre.
+local function pintarAjuste(op)
+  local w, h = 470, 136
+  local x, y = ANCHO - MARGEN - w, ALTO - 144 - h
+  caja(x, y, w, h, "17120F", .95 * op, 10)
+  texto(x + w / 2, y + 26, "Muévelo hasta que la voz cuadre con los labios", 20, { an = 5, op = .75 * op })
+  local s = desfase
+  texto(x + w / 2, y + 62, s == 0 and "Sin ajustar" or string.format("%s%.2f s", s > 0 and "+" or "−", math.abs(s)):gsub("%.", ","), 34, { an = 5, grande = true, op = op })
+  local function b(x0, ancho, t, v)
+    local en = raton.dentro and raton.x >= x0 and raton.x <= x0 + ancho and raton.y >= y + 88 and raton.y <= y + 124
+    caja(x0, y + 88, ancho, 36, BLANCO, (en and .3 or .16) * op, 7); texto(x0 + ancho / 2, y + 106, t, 19, { an = 5, op = op })
+    zonas[#zonas + 1] = { x0, y + 88, x0 + ancho, y + 124, function() tvsp("desfase", v) end }
+  end
+  b(x + 14, 172, "◀ Sonido antes", "-0.05"); b(x + 194, 82, "A cero", "0"); b(x + 284, 172, "Sonido después ▶", "0.05")
 end
 
 --- «Siguiente capítulo»: sale en los últimos 25 segundos (en vídeos de más de 8 minutos). La línea se llena hasta que empieza solo.
@@ -220,7 +238,8 @@ local function pintar()
   local ver = (t < visto or prop.pausa or arrastra) and not prop.quieto
   local meta = ver and 1 or 0
   alfa = alfa + (meta - alfa) * .45; if math.abs(meta - alfa) < .04 then alfa = meta end
-  if alfa > 0 then controles(alfa)
+  if alfa == 0 or datos.directo then ajuste = false end
+  if alfa > 0 then controles(alfa); if ajuste then pintarAjuste(alfa) end
   elseif t < faldon and datos.titulo then pintarFaldon(math.min(1, (faldon - t) * 3)) end
   local siguiente = toca()
   sale = siguiente and math.min(1, sale + .2) or 0
@@ -285,7 +304,7 @@ mp.add_forced_key_binding("mbtn_left", "telon-clic", function(e)
     if hoja and raton.x >= ANCHO then return tvsp("clic", string.format("%.4f,%.4f", (raton.x - ANCHO) / (TODO - ANCHO), raton.y / ALTO)) end
     local z = enZona()
     if z and z[6] then arrastra = z[6]; arrastra_x, arrastra_w = z[7], z[8]; arrastrar(); return ya() end
-    if z and z[5] then z[5](); visto = mp.get_time() + OCULTAR; return ya() end
+    if z and z[5] then z[5](); visto = mp.get_time() + (ajuste and 8 or OCULTAR); return ya() end
     local t = mp.get_time()                                          -- fuera de los botones: un clic enseña los controles; dos, pantalla completa
     if t - ultimo < .35 then mp.commandv("cycle", "fullscreen"); ultimo = 0 else ultimo = t; visto = t + OCULTAR; ya() end
   elseif e.event == "up" and arrastra then
@@ -324,7 +343,7 @@ end
 
 mp.register_script_message("datos", function(j)
   local eran = datos
-  datos = utils.parse_json(j) or {}
+  datos = utils.parse_json(j) or {}; desfase = datos.desfase or 0
   datos.abierto = eran.titulo == datos.titulo and eran.abierto or mp.get_time(); prop.pos, prop.dur = mp.get_property_number("time-pos", 0), mp.get_property_number("duration", 0)
   ya()
 end)
@@ -336,6 +355,7 @@ mp.register_script_message("hoja", function(si)
   end
   visto = 0; ya()
 end)
+mp.register_script_message("desfase", function(s) desfase = tonumber(s) or 0; ya() end)
 mp.register_script_message("canal", function() faldon = mp.get_time() + 4.5; ya() end)
 mp.register_script_message("controles", function() visto = mp.get_time() + 3; ya() end)
 mp.register_script_message("quieto", function(si) prop.quieto = si == "si"; ya() end)

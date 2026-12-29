@@ -88,12 +88,12 @@ function metadatos(original, url, titulo, directo) {
 }
 const hhmmss = s => [Math.floor(s / 3600), Math.floor(s / 60) % 60, Math.floor(s) % 60].map((x, i) => i ? String(x).padStart(2, "0") : x).join(":");
 
-/** {dlna, urls, titulo, inicio, directo, relevos} → true si la tele se ha quedado reproduciendo. */
+/** {dlna, urls, titulo, inicio, directo, relevos, firma} → true si la tele se ha quedado reproduciendo. */
 async function enviar(d) {
   const hls = u => /\.m3u8/i.test(u), sueltos = d.urls.filter(u => !hls(u)), cola = [];
   for (const caja of d.relevos || []) {
     try { if (!(await pedir(caja + "/hola", {}, 1500)).ok) continue; } catch (e) { continue; }
-    for (const u of sueltos) cola.push([`${caja}/relevo?u=${encodeURIComponent(u)}`, u]);
+    for (const u of sueltos) cola.push([`${caja}/relevo?u=${encodeURIComponent(u)}${d.firma ? "&" + d.firma : ""}`, u]);
     break;                                                            // con una caja basta
   }
   for (const u of [...sueltos, ...d.urls.filter(hls)]) cola.push([u, u]);

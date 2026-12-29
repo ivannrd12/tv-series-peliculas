@@ -56,7 +56,7 @@ const Conexion = {
   mias() { return Math.max(1, this.misAperturas.filter(x => Date.now() - x < this.SOLTAR && x > this.ultimoCero - 20_000).length); },
   mandarViendo(extra = {}) {
     for (const c of this.puntos())
-      pedir(c + "/viendo", { aparato: this.miNombre(), que: this.queAqui, latido: true, ...extra }, 2000).catch(() => {});
+      pedir(Teles.dir(c, "/viendo"), { aparato: this.miNombre(), que: this.queAqui, latido: true, ...extra }, 2000).catch(() => {});
   },
 
   /** Qué partido se ve en este móvil (0 = ninguno): para que los avisos de gol de casa no lo destripen. */
@@ -72,7 +72,7 @@ const Conexion = {
    *  De paso apunta si otro aparato de casa acaba de dejar de ver algo (soltadoHace, en ms). */
   soltadoHace: null,
   async enCasa() {
-    const puntos = this.puntos(), listas = (await Promise.all(puntos.map(c => pedir(c + "/viendo", null, 1500).catch(() => null)))).filter(Array.isArray);
+    const puntos = this.puntos(), listas = (await Promise.all(puntos.map(c => pedir(Teles.dir(c, "/viendo"), null, 1500).catch(() => null)))).filter(Array.isArray);
     if (listas.length < puntos.length || !puntos.length) Teles.buscarSiToca();        // alguno no contesta (¿ha cambiado de dirección?)
     if (!listas.length) return null;
     // Lo que dice cada uno, junto: de cada aparato, lo más reciente (a uno le puede haber llegado el «he cerrado» y a otro no)
@@ -135,7 +135,7 @@ const Conexion = {
     this.medirSuelta(estado, casa);
   },
 
-  tardanzas: (() => { try { return JSON.parse(localStorage.getItem("conexion-tarda") || "[]"); } catch (e) { return []; } })(),      // segundos que ha tardado el proveedor en soltar las últimas cerradas aquí
+  tardanzas: leerJSON("conexion-tarda", []),      // segundos que ha tardado el proveedor en soltar las últimas cerradas aquí
   _suelta: null, _desde: 0,
   /** Se cerró algo aquí: ¿ha dejado de contarlo ya? (con otro de casa viendo algo no se puede saber) */
   medirSuelta(estado, casa) {

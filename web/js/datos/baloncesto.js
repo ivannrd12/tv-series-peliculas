@@ -45,7 +45,7 @@ const Baloncesto = {
   guardada(slug) {
     const k = "temp:" + slug;
     if (Deportes._mem[k]) return Deportes._mem[k];
-    try { const x = JSON.parse(localStorage.getItem("dep:" + k) || "null"); return x && (Deportes._mem[k] = x); } catch (e) { return null; }
+    const x = leerJSON("dep:" + k); return x && (Deportes._mem[k] = x);
   },
   /** Cuánto vale lo guardado: con un partido en juego, 5 min; si hoy se juega, media hora; si no, 6 h. */
   vale(slug) {

@@ -12,7 +12,7 @@
 
 const Servidores = {
   RUTA: /^(https?:\/\/[^/]+)(\/(?:movie|series)\/(\{U(?::\w+)?\})\/.+)$/i, MAXIMO: 4, DURA: 86400,
-  buenos: JSON.parse(localStorage.getItem("servidores_vod") || "{}"),        // cuenta → [servidor, hasta cuándo (s)]
+  buenos: leerJSON("servidores_vod", {}),        // cuenta → [servidor, hasta cuándo (s)]
   _de: new Map(),                                                          // cuenta → sus servidores, del más usado al menos
 
   /** Los servidores que salen en la lista con esa cuenta ({U}, o {U:id} si es de otra lista). */

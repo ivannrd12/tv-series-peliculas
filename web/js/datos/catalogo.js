@@ -224,7 +224,7 @@ const Catalogo = {
 // ---------------------------------------------------------------------
 const Caidos = {
   DIAS: 7, VECES: 2,
-  lista: JSON.parse(localStorage.getItem("caidos") || "{}"),     // clave -> [fallos, último fallo (s)]
+  lista: leerJSON("caidos", {}),     // clave -> [fallos, último fallo (s)]
   guardar() { localStorage.setItem("caidos", JSON.stringify(this.lista)); },
   limpiar() {
     const limite = Date.now() / 1000 - this.DIAS * 86400;

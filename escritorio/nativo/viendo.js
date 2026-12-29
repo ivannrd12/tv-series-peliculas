@@ -10,12 +10,13 @@ const LATIDO = 3 * 60_000, SIN_LATIDO = 4 * 3600_000, SOLTADO = 5 * 60_000;
 const viendo = new Map(), soltados = new Map(), partidos = new Map();
 
 function poner(aparato, que, latido) {
-  if (!aparato) return;
+  aparato = String(aparato || "").slice(0, 60);
+  if (!aparato || (viendo.size > 20 && !viendo.has(aparato))) return;
   if (!que) { if (viendo.delete(aparato)) soltados.set(aparato, Date.now()); return; }
   soltados.delete(aparato);
   viendo.set(aparato, { que: String(que).slice(0, 200), latido, t: Date.now() });
 }
-function partido(aparato, id) { if (!aparato) return; if (id > 0) partidos.set(aparato, { id, t: Date.now() }); else partidos.delete(aparato); }
+function partido(aparato, id) { aparato = String(aparato || "").slice(0, 60); if (!aparato || (partidos.size > 20 && !partidos.has(aparato))) return; if (id > 0) partidos.set(aparato, { id, t: Date.now() }); else partidos.delete(aparato); }
 
 function lista() {
   const ahora = Date.now(), l = [];

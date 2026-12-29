@@ -60,9 +60,7 @@ async function mostrarEquipo(clave) {
   const liga = d.comps.find(k => k.fila && !/^(uefa|conmebol|fifa)\./.test(k.slug)) || d.comps.find(k => k.fila) || d.comps[0];
   $("#titulo").textContent = e.n;
   const lado = x => `<img src="${esc(logoEquipo(x))}" alt="" onerror="this.remove()"><span>${esc(x.n)}</span>`;
-  const fecha = ({ ini, sinHora }, conHora = true) => { const x = new Date(ini * 1000), dia = x.toDateString();
-    return (dia === new Date().toDateString() ? "Hoy" : dia === new Date(Date.now() + 864e5).toDateString() ? "Mañana"
-      : x.toLocaleDateString("es-ES", { weekday: "short", day: "numeric", month: "short" })) + (conHora ? ", " + horaDe({ ini, sinHora }) : ""); };
+  const fecha = ({ ini, sinHora }, conHora = true) => nombreDia(ini * 1000, { weekday: "short", day: "numeric", month: "short" }) + (conHora ? ", " + horaDe({ ini, sinHora }) : "");
   const clasificacion = k => {
     const contexto = !k.fila ? "" : futbol ? contextoEquipo(k.tabla, k.fila).map(t => `<span>${esc(t)}</span>`).join("")
       : `<span>${k.fila.pos}.º${k.fila.grupo ? " " + esc(k.fila.grupo) : ""}, ${k.fila.g}-${k.fila.p}</span>`;

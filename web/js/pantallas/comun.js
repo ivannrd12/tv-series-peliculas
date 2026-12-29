@@ -239,7 +239,7 @@ function marco(titulo, conAtras = false, { cartel = false, buscar = "" } = {}) {
             ${HAY_VOZ ? `<button class="voz" id="voz" type="button" title="Buscar con la voz">${icono("voz")}</button>` : ""}</label>
           <span class="hueco"></span>
           <button class="boton-icono" id="abrir-buscar" title="Buscar aquí" aria-label="Buscar aquí">${icono("buscar")}</button>
-          ${ES_TELE ? "" : `<button class="boton-icono destino" id="destino" title="Dónde ver" aria-label="Dónde ver">${icono("tv")}<span id="destino-nombre"></span></button>`}
+          ${ES_TELE ? "" : `<button class="boton-icono destino" id="destino" title="Transmitir" aria-label="Transmitir">${icono("transmitir")}<span id="destino-nombre"></span></button>`}
           ${EN_APP ? (ES_TELE ? `<div class="estado-cuenta" id="estado-cuenta" role="status"></div>` : `<button class="estado-cuenta" id="estado-cuenta"></button>`) : ""}
           <button class="boton-icono" id="mio2" data-s="Lo mío" title="Lo mío" aria-label="Lo mío"></button>
         </header>

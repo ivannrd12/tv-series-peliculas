@@ -17,6 +17,7 @@ const goles = require("./goles");
 const escudos = require("./escudos");
 const vigilancia = require("./vigilancia");
 const receptor = require("./receptor");
+const permisos = require("./permisos");
 const dlna = require("./dlna");
 const arranque = require("./arranque");
 const actualizar = require("./actualizar");
@@ -38,7 +39,7 @@ async function notificar(titulo, texto, alPulsar, logos) {
 /** La grabación usa la cuenta: lo apunta en la caja de casa (como en el móvil). */
 function marcarViendo(g, grabando) {
   if (!grabando && reproductor.abierto()) return Promise.resolve();       // se paró para ver otra cosa: eso ya lo apunta la web
-  return Promise.all((g.cajas || []).map(c => require("electron").net.fetch(c + "/viendo", { method: "POST", headers: { "content-type": "application/json" },
+  return Promise.all((g.cajas || []).map(c => require("electron").net.fetch(c + "/viendo" + (g.firma ? "?" + g.firma : ""), { method: "POST", headers: { "content-type": "application/json" },
     body: JSON.stringify({ aparato: g.aparato, que: grabando ? `Grabando: ${g.canal}` : "", latido: true }) }).catch(() => {})));
 }
 
@@ -58,6 +59,10 @@ const FUNCIONES = {
   salir: () => app.quit(),
   diagnostico: () => registro.texto(),
   miDireccion: () => receptor.miDireccion(),
+  codigoLista: () => permisos.codigo(),
+  permisos: () => JSON.stringify(permisos.lista()),
+  ponerPermiso: (k, nombre, si) => permisos.poner(k, nombre, si),
+  quitarPermiso: k => permisos.quitar(k),
   seguirViendo: () => {},                                  // (solo Google TV)
   abrirAlEncender: () => arranque.activo(),
   ponerAbrirAlEncender: si => arranque.poner(si),
@@ -137,6 +142,7 @@ function empezar(opciones) {
   goles.configurar({ notificar, partidoQueSeVe: () => (reproductor.abierto() ? partidoActual : 0) });
   vigilancia.configurar({ notificar, usandoCuenta: () => reproductor.usaLaCuenta() || grabaciones.grabando() });
   receptor.configurar({ mostrar, ordenAlReproductor: o => reproductor.orden(o) });
+  red.borrarListaLeida();                                // (si la app se cerró a medias de leerla)
   receptor.empezar();
   actualizar.limpiar();
   grabaciones.empezar();

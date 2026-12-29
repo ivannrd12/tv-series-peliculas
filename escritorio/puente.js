@@ -9,12 +9,12 @@ const { contextBridge, ipcRenderer } = require("electron");
 // Las que devuelven algo (la web espera la respuesta)
 const SINCRONAS = ["esTele", "nombre", "version", "listaPendiente", "pendiente", "guardarCuenta", "hayCuenta",
   "completar", "programarGrabacion", "grabaciones", "espacioLibre", "miDireccion", "historialCuenta",
-  "descargas", "descargada", "diagnostico", "abrirAlEncender", "guardarCuentaDe", "tipoInstalacion", "actualizando"];
+  "descargas", "descargada", "diagnostico", "abrirAlEncender", "guardarCuentaDe", "tipoInstalacion", "actualizando", "codigoLista", "permisos"];
 // Las que no (si hay respuesta, llega después por window.al…)
 const ASINCRONAS = ["reproducir", "bajarLista", "borrarListaLeida", "pedirWeb", "pedirWebCon", "borrarGrabacion",
   "pararGrabacion", "panelPartido", "avisosGol", "avisoPartido", "vigilarCuenta", "borrarHistorialCuenta",
   "programarAvisos", "descargar", "borrarDescarga", "seguirViendo", "buscarTeles", "teleDlnaPorIp", "enviarDlna", "ponerAbrirAlEncender", "salir",
-  "actualizar", "cancelarActualizar", "pausarDescarga", "elegirCarpeta", "videosDeCarpeta", "mirarInicio", "cortafuegos"];
+  "actualizar", "cancelarActualizar", "pausarDescarga", "elegirCarpeta", "videosDeCarpeta", "mirarInicio", "cortafuegos", "ponerPermiso", "quitarPermiso"];
 
 const Nativo = { escritorio: true };
 for (const m of SINCRONAS) Nativo[m] = (...args) => ipcRenderer.sendSync("nativo-sinc", m, args);

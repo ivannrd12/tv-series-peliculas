@@ -7,17 +7,20 @@
      vídeos y usar el móvil de mando, pero no hacen de punto de encuentro.
    · Sin la app (DLNA, como la Samsung): el móvil les pasa el enlace del vídeo.
    Se guardan en el móvil: así aparecen aunque ahora estén apagadas.
+   Para usar una tele o un ordenador hace falta que lo acepten allí, una sola vez: cada petición lleva la «firma» de
+   este aparato (Permisos.java, nativo/permisos.js) y, mientras no la conozcan, contestan 401.
    Cada cambio lanza el evento "teles" (lo escuchan el menú y la cabecera).
    ============================================================================= */
 
 const Teles = {
-  app: JSON.parse(localStorage.getItem("teles") || "[]"),          // teles con nuestra app (se anuncian en la Wi‑Fi)
+  app: leerJSON("teles", []),          // teles y ordenadores con nuestra app (se anuncian en la Wi‑Fi)
   /** Las cajas de casa (teles con la app): el punto de encuentro. Los ordenadores (pc) no lo son. */
   get cajas() { return this.app.filter(t => !t.pc); },
-  dlna: JSON.parse(localStorage.getItem("teles_dlna") || "[]"),   // teles sin la app (Samsung): las busca el móvil
-  ocultas: JSON.parse(localStorage.getItem("teles_ocultas") || "[]"),  // las que quitas con ✕ (la Samsung del salón)
+  dlna: leerJSON("teles_dlna", []),   // teles sin la app (Samsung): las busca el móvil
+  ocultas: leerJSON("teles_ocultas", []),  // las que quitas con ✕ (la Samsung del salón)
+  /** A dónde se puede transmitir. Desde un ordenador, solo a teles: otro ordenador no pinta nada ahí (y este mismo salía repetido). */
   get lista() {
-    return [...this.app, ...this.dlna.filter(t => !this.app.some(p => p.ip === t.ip) && !this.ocultas.includes(t.ip))];
+    return [...(EN_ESCRITORIO ? this.cajas : this.app), ...this.dlna.filter(t => !this.app.some(p => p.ip === t.ip) && !this.ocultas.includes(t.ip))];
   },
   quitar(ip) {
     this.ocultas.push(ip); localStorage.setItem("teles_ocultas", JSON.stringify(this.ocultas));
@@ -29,6 +32,23 @@ const Teles = {
     localStorage.setItem("teles_dlna", JSON.stringify(this.dlna));
     localStorage.setItem("teles_ocultas", JSON.stringify(this.ocultas));
   },
+  /** Quién es este aparato para los demás de casa: una clave suya, al azar, y su nombre. Va en la dirección: las versiones anteriores no le hacen caso. */
+  firma() {
+    let k = localStorage.getItem("soy");
+    if (!/^[0-9a-f]{32}$/.test(k || "")) localStorage.setItem("soy", k = [...crypto.getRandomValues(new Uint8Array(16))].map(x => x.toString(16).padStart(2, "0")).join(""));
+    return `t=${k}&n=${encodeURIComponent(Conexion.miNombre())}`;
+  },
+  /** La dirección de algo de otro aparato de casa: Teles.dir("http://192.168.1.20:8738", "/mando"). */
+  dir(base, ruta) { return `${base}${ruta}?${this.firma()}`; },
+  /** Lo que se le pide a otro aparato porque se ha pulsado algo. Si allí aún no conocen a este, sale la pregunta en su pantalla: se dice aquí y se espera. */
+  async conPermiso(nombre, hacer, decir = t => nota(t, 6000)) {
+    for (let i = 0; ; i++) {
+      try { return await hacer(); } catch (e) { if (e.message !== "HTTP 401" || i > 40) throw e; }
+      if (!i) decir(`Acéptalo en «${nombre}»: solo hace falta una vez`);
+      await new Promise(ok => setTimeout(ok, 1500));
+    }
+  },
+
   destino: localStorage.getItem("destino") || "",       // "" = este dispositivo; si no, la IP de la tele
   buscando: false, ultimaBusqueda: 0,
   sinPermiso: false,                                    // iPhone: iOS no deja a la app mirar la red de casa (se activa en los Ajustes del iPhone)
@@ -61,11 +81,12 @@ window.alEncontrarTeles = lista => {
   Teles.buscando = false;
   // Las que tienen nuestra app (sin "dlna") y las DLNA, por separado.
   // Si una tele guardada no contesta ahora (apagada) se mantiene: así no desaparece de la lista
-  const app = lista.filter(t => !t.dlna), dlna = lista.filter(t => t.dlna && !app.some(a => a.ip === t.ip));
+  const yo = EN_ESCRITORIO && Nativo.nombre ? Nativo.nombre() : null;          // (este mismo ordenador, con otra dirección: una VPN, una máquina virtual…)
+  const app = lista.filter(t => !t.dlna && t.nombre !== yo), dlna = lista.filter(t => t.dlna && !app.some(a => a.ip === t.ip));
   // (si el router le ha dado otra dirección, la vieja sobra: es la misma tele, con el mismo nombre)
   const vieja = t => app.some(n => n.ip === t.ip || n.nombre === t.nombre);
   const elegida = Teles.elegida(), mudada = elegida && !elegida.dlna && app.find(n => n.nombre === elegida.nombre && n.ip !== elegida.ip);
-  Teles.app = [...app, ...Teles.app.filter(t => !vieja(t))];
+  Teles.app = [...app, ...Teles.app.filter(t => !vieja(t) && t.nombre !== yo)];
   if (mudada) { Teles.destino = mudada.ip; localStorage.setItem("destino", mudada.ip); }
   Teles.dlna = [...dlna, ...Teles.dlna.filter(t => !dlna.some(n => n.ip === t.ip) && !app.some(n => n.ip === t.ip))];
   localStorage.setItem("teles", JSON.stringify(Teles.app));
