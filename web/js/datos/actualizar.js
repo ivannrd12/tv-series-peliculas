@@ -35,7 +35,7 @@ const Actualizar = {
     return a && huella(a) ? sale(a) : null;
   },
   INTERFAZ: /^TVSP-[\d.]+-interfaz-([\d.]+)\.bin$/,
-  /** Las novedades de esa versión (el primer apartado de docs/NOVEDADES.md), en puntos cortos. */
+  /** Las novedades de esa versión (el resumen de docs/VERSIONES.md), en puntos cortos. */
   notas(md, version) {
     const trozo = md.split(/^## /m).find(t => t.startsWith(String(version).replace(/^v/, "")) || t.startsWith("v" + String(version).replace(/^v/, ""))) || md;
     return [...trozo.matchAll(/^- +(.+)$/gm)].map(m => m[1].replace(/\*\*|`/g, "").replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")).slice(0, 8);

@@ -238,14 +238,16 @@ jobs:
           # Sin versión nueva de iPhone, AltStore tiene que seguir encontrando la de antes
           [ -f salida/altstore.json ] || gh release download --pattern altstore.json --dir salida || echo "::warning::Esta versión sale sin la app de iPhone"
           ls -l salida
+          python3 herramientas/notas.py "$PUBLICAR" salida/* > notas.md          # el resumen corto (docs/VERSIONES.md) y qué bajarse
           # Si la versión ya existe (se vuelve a publicar con el mismo número), se cambian los archivos, las novedades y a qué código corresponde
           if gh release view "$PUBLICAR" >/dev/null 2>&1; then
             gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/$PUBLICAR" -f sha="$GITHUB_SHA" -F force=true > /dev/null
             gh release upload "$PUBLICAR" salida/* --clobber
-            gh release edit "$PUBLICAR" --notes-file docs/NOVEDADES.md --draft=false --latest
+            gh release edit "$PUBLICAR" --notes-file notas.md --draft=false --latest
             ls salida/*.ipa > /dev/null 2>&1 || echo "::warning::La app de iPhone que hay en esta versión es la de antes: cuando haya un Mac libre, «Re-run failed jobs»"
           else
             gh release create "$PUBLICAR" salida/* --target "$GITHUB_SHA" \
               --title "Telón ${PUBLICAR#v}" \
-              --notes-file docs/NOVEDADES.md
+              --notes-file notas.md
           fi
+          herramientas/resumir-versiones.sh || echo "::warning::No se han podido resumir las versiones de antes"

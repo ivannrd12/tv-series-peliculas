@@ -41,7 +41,7 @@ Todo se descarga de la página **[Releases](../../releases/latest)** (última ve
 - **Canales en abierto gratis** (emisiones oficiales de TDTChannels) para no gastar la conexión de tu cuenta.
 - **Tu contraseña protegida**, aviso si usan tu cuenta fuera de casa y **diagnóstico de cortes** claro.
 
-👉 **[Lista completa de funciones](docs/FUNCIONES.md)** · **[Guía de instalación](docs/INSTALAR.md)** · [Novedades](docs/NOVEDADES.md)
+👉 **[Lista completa de funciones](docs/FUNCIONES.md)** · **[Guía de instalación](docs/INSTALAR.md)** · [Versiones, en corto](docs/VERSIONES.md) · [Novedades](docs/NOVEDADES.md)
 
 ## Para desarrolladores
 

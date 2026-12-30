@@ -80,7 +80,7 @@ GitHub y la parte nativa descarga (solo de este repositorio), comprueba el SHA-2
 instala. En el iPhone (`Interfaz.swift`), iOS no deja: se descarga solo la interfaz (`TVSP-X-interfaz-Y.bin`, la crea `iphone/interfaz.py`; Y es la app más antigua con la
 que funciona: **súbela en ese archivo cuando la web necesite algo nuevo de Swift**). Si no arranca, vuelve sola a la que trae la app.
 Por eso los nombres de los archivos de cada versión no se pueden cambiar, y las notas salen de los puntos («- ») del
-primer apartado de `docs/NOVEDADES.md`: cortos.
+resumen de `docs/VERSIONES.md`: cortos.
 En Android se pulsa una vez y sigue sola: permiso → descarga → instalar. Qué se hace con cada respuesta del instalador está en `PasoInstalar.java`
 (con pruebas): cuando la para Play Protect, Android contesta lo mismo que si se cancela («abortada»), y se distingue por el código de dentro; se repite
 sola hasta 2 veces, pasados 30 s (antes, Android volvería a preguntar). La fase se guarda, porque Android puede cerrar la app a mitad; al volver
@@ -377,7 +377,8 @@ iphone/construir.sh                           # iPhone: .ipa sin firmar en iphon
 
 ## Publicar una versión
 
-1. Pasar las pruebas y apuntar los cambios en `docs/NOVEDADES.md` (es el texto de la versión).
+1. Pasar las pruebas y apuntar los cambios en `docs/NOVEDADES.md` (todo) y en `docs/VERSIONES.md` (tres o cuatro puntos: es lo que sale en Releases,
+   con las descargas que añade `herramientas/notas.py`; sin ese resumen no se publica).
 2. En GitHub: **Actions → Probar y compilar → Run workflow**, escribir la versión (`3.28`) y pulsar *Run*.
    (O con una etiqueta: `git tag v3.28 && git push origin v3.28`.) GitHub pasa las pruebas, compila Android,
    Windows, Linux y iPhone y lo publica en Releases (Android: versión 3.28, código 3280), con la «fuente» de AltStore (`altstore.json`).
