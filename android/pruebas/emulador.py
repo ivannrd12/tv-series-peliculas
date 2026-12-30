@@ -1,12 +1,12 @@
 """La app de Android de verdad en un aparato simulado (móvil o tele), usada como una persona contra un proveedor de mentira que cuenta las
-conexiones (iphone/pruebas/servidor.py, el mismo que el del iPhone).
+conexiones (iphone/pruebas/servidor.py, el mismo que el del iPhone) y con otro aparato de casa que habla de verdad (pruebas/casa_de_prueba.js, hace falta node).
 
   pip install websocket-client; hace falta ffmpeg, adb y un emulador encendido
   python3 emulador.py APK movil|tele [CARPETA_DE_FOTOS]
 
 La interfaz se maneja por dentro (depuración de WebView: por eso el APK tiene que ser el de depuración) y el reproductor, como se hace
 de verdad: con toques en la pantalla y con las teclas del mando."""
-import base64, glob, json, os, re, subprocess, sys, tempfile, time, urllib.request
+import base64, glob, json, os, re, subprocess, sys, tempfile, time, urllib.error, urllib.request
 
 import websocket
 
@@ -150,6 +150,7 @@ x(*"-f lavfi -i smptebars=size=1280x720:rate=25 -f lavfi -i sine=frequency=660 -
 x(*"-f lavfi -i testsrc=size=1280x536:rate=24 -f lavfi -i sine=frequency=330 -t 400 -c:v libx264 -preset ultrafast -pix_fmt yuv420p -b:v 500k -g 48 -c:a aac -ac 2".split(), V + "/peli.mkv")
 x("-i", V + "/peli.mkv", "-c", "copy", V + "/final.mp4"); x("-i", V + "/canal1.ts", "-c", "copy", "-f", "hls", "-hls_time", "4", "-hls_list_size", "0", "-hls_segment_filename", V + "/trozo%d.ts", V + "/trozos.m3u8")
 servidor = subprocess.Popen([sys.executable, os.path.join(RAIZ, "iphone", "pruebas", "servidor.py"), str(PUERTO), V])
+CASA = os.path.join(RAIZ, "pruebas", "casa_de_prueba.js"); tele_de_casa = subprocess.Popen(["node", CASA, "8738", "tele", "Tele salón"], stdout=subprocess.DEVNULL)
 E = os.path.join(RAIZ, "pruebas", "proveedor.py"); subprocess.run([sys.executable, E, "--videos", V + "/e"], check=True); estricto = subprocess.Popen([sys.executable, E, "9567", V + "/e"])
 try:
     adb("reverse", f"tcp:{PUERTO}", f"tcp:{PUERTO}"); print(adb("install", "-r", "-g", APK, espera=300).strip()[-200:], flush=True)
@@ -219,11 +220,16 @@ try:
     if delante(): tecla("BACK", s=1.5)
     mira("y al salir se guarda por dónde ibas", w.hasta("Perfil.progreso(Catalogo.items.find(i => i.n.startsWith('Peli buena')).c)?.pos > 100", 5), w.js("return JSON.stringify(Perfil.P)"))
     if not TELE:
+        # --- Conectarse con una tele de casa: sale un número allí y se escribe aquí
+        casa = lambda que="_visto": json.load(urllib.request.urlopen("http://127.0.0.1:8738/" + que, timeout=5)); dicho = lambda: [json.loads(p["cuerpo"]).get("que", "") for p in casa()["pedido"] if p["ruta"] == "/viendo" and p["metodo"] == "POST"]
+        w.js("Teles.app = [{ nombre: 'Tele salón', ip: '10.0.2.2', puerto: 8738, id: " + json.dumps(casa()["id"]) + " }]; Conectar.con(Teles.app[0])"); w.hasta("document.querySelector('.cn-numero')", 10); num = casa("_num").get("numero", "")
+        otro = f"{(int(num or 0) + 1) % 10**6:06d}"; w.js(f"const c = document.querySelector('.cn-numero'); c.value = '{otro}'; c.dispatchEvent(new Event('input'))"); mira("con otro número no se conectan, y sale uno nuevo", hasta(lambda: casa("_num").get("numero", num) != num, 8), [num, casa("_num")])
+        w.hasta("document.querySelector('.cn-numero:not(:disabled)') && document.querySelector('.dialogo .error')", 8); foto("20b-numero"); w.js(f"const c = document.querySelector('.cn-numero'); c.value = '{casa('_num').get('numero')}'; c.dispatchEvent(new Event('input'))")
+        mira("con el suyo, sí", w.hasta("Teles.conectada(Teles.app[0])", 10), w.js("return JSON.stringify([Teles.enlazados(), document.querySelector('.dialogo')?.innerText])"))
         # --- En casa se sabe que la cuenta está en uso todo el rato (con el vídeo delante, Android duerme la web: lo repite la propia app)
-        casa = lambda: json.load(urllib.request.urlopen("http://127.0.0.1:8738/casa", timeout=5)); viendo = lambda: json.load(urllib.request.urlopen("http://127.0.0.1:8738/viendo", timeout=5))
-        w.js("Teles.app = [{ nombre: 'Tele salón', ip: '10.0.2.2', puerto: 8738 }]; reproducir(Catalogo.items.find(i => i.n === 'Antena 3').c)"); hasta(delante); hasta(lambda: conexiones()["vivas"] == 1); time.sleep(4); foto("21-se-ve")
-        mira("en casa se sabe qué se ve en el móvil", hasta(lambda: any("Antena 3" in v["que"] for v in viendo()), 5), viendo()); n = len(casa()["latidos"])
-        mira("y se repite mientras se ve", hasta(lambda: len(casa()["latidos"]) > n, 65), casa()["latidos"]); mira("con la firma de este móvil", any(f.startswith("t=") and "&n=" in f for f in casa()["firmas"]), casa()["firmas"])
+        w.js("reproducir(Catalogo.items.find(i => i.n === 'Antena 3').c)"); hasta(delante); hasta(lambda: conexiones()["vivas"] == 1); time.sleep(4); foto("21-se-ve")
+        mira("en casa se sabe qué se ve en el móvil", hasta(lambda: "Antena 3" in (dicho() or [""])[-1], 5), dicho()); n = len(dicho())
+        mira("y se repite mientras se ve", hasta(lambda: len(dicho()) > n, 65), dicho()); claro = json.dumps(casa()["claro"]); mira("y nada de eso va a la vista", "Antena 3" not in claro and "viendo" not in claro and "/c?s=" in claro, claro[-600:])
         # --- En una ventanita, y se abre otra cosa: la de antes se cierra, y su conexión
         adb("shell", "input", "keyevent", "KEYCODE_HOME"); time.sleep(3); foto("22-ventanita"); mira("al salir sigue en una ventanita, con la misma conexión", conexiones()["vivas"] == 1 and "PINNED" in adb("shell", "dumpsys activity activities | grep -iE 'windowingMode=pinned|mode=pinned'").upper(), conexiones())
         adb("shell", "monkey", "-p", APP, "-c", "android.intent.category.LAUNCHER", "1"); time.sleep(3); foto("23-app-y-ventanita"); mira("y se puede usar la app debajo", w.js("ir('#/s/Películas'); return true") is True and conexiones()["vivas"] == 1, conexiones()); time.sleep(1.5); foto("24-otra-seccion")
@@ -231,13 +237,18 @@ try:
         tecla("BACK", s=1.5)
         if delante(): tecla("BACK", s=1.5)
         mira("al salir no queda nada abierto, tampoco en pequeño", hasta(lambda: conexiones()["vivas"] == 0, 5) and "PINNED" not in adb("shell", "dumpsys activity activities | grep -iE 'windowingMode=pinned|mode=pinned'").upper(), conexiones())
-        mira("y en casa se sabe", hasta(lambda: not viendo(), 12), [viendo(), casa()["latidos"][-6:], w.js("return [Conexion.viendoAqui, Conexion.queAqui, rep.vez].join()")])
+        mira("y en casa se sabe", hasta(lambda: (dicho() or ["?"])[-1] == "", 12), [dicho()[-6:], w.js("return [Conexion.viendoAqui, Conexion.queAqui, rep.vez].join()")])
     else:
-        # --- Otro aparato de casa quiere usar esta tele: se acepta aquí, una vez
-        pide = lambda: adb("shell", "printf 'GET /sync?t=0123456789abcdef0123456789abcdef&n=M%%C3%%B3vil HTTP/1.1\\r\\nHost: 10.0.2.15:8738\\r\\nConnection: close\\r\\n\\r\\n' | nc -w 5 10.0.2.15 8738")
-        r = pide(); mira("la tele no se deja usar por un aparato que no conoce", " 401 " in r[:40], r[:300]); time.sleep(1.5); foto("21-permiso"); p = [x[0] for x in pantalla()]
-        mira("y lo pregunta", any("¿Dejas que «Móvil» use esta tele?" in x for x in p), p); tecla("DPAD_CENTER", s=1.5); r = pide(); mira("aceptado, ya puede", " 200 " in r[:40], r[:300]); foto("22-aceptado")
-        w.js("ir('#/ajustes')"); time.sleep(1); mira("y sale en Ajustes", w.js("return document.body.innerText.includes('1 aparato de casa puede usar esta tele')") is True, w.js("return document.querySelector('[data-accion=permisos]')?.innerText"))
+        # --- Otro aparato de casa se conecta con esta tele: aquí sale el número y allí se escribe
+        adb("forward", "tcp:18738", "tcp:8738"); B = "http://127.0.0.1:18738"
+        def http(ruta, d=None):
+            try: return urllib.request.urlopen(B + ruta, d, timeout=5).status
+            except urllib.error.HTTPError as e: return e.code
+        mira("sin conectar, la tele solo dice cómo se llama", [http("/hola"), http("/sync"), http("/mando", b"{}"), http("/c?s=1", b"x")] == [200, 404, 404, 440], [http("/hola"), http("/sync"), http("/mando", b"{}"), http("/c?s=1", b"x")])
+        c = subprocess.Popen(["node", CASA, "cliente", B], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True); l = c.stdout.readline().strip(); time.sleep(2); foto("21-numero")
+        num = next((re.sub(r"\D", "", x[0]) for x in pantalla() if re.fullmatch(r"(Número )?\d[\d ]+", x[0]) and len(re.sub(r"\D", "", x[0])) == 6), ""); mira("sale el número, bien grande", l == "numero?" and num, [l, pantalla()])
+        c.stdin.write(num + "\n"); c.stdin.flush(); r = c.communicate(timeout=30)[0]; mira("escrito allí, quedan conectados y se hablan", r.startswith("hecho\n200 ") and "Canal ñ" in r, r); time.sleep(1); foto("22-conectado"); mira("y el número se quita", not any("Conectar «" in x[0] for x in pantalla()))
+        w.js("ir('#/ajustes')"); time.sleep(1); mira("y sale en Ajustes", w.js("return document.querySelector('[data-accion=conectados]').innerText.includes('Portátil')") is True, w.js("return document.querySelector('[data-accion=conectados]')?.innerText"))
     # --- Avisos: cada clase con su canal de notificación
     if not TELE:
         w.js("const t = Date.now() + 4000; Nativo.programarAvisos(JSON.stringify([{ id: 'a1', t, titulo: 'Barcelona – Real Madrid', texto: 'Empieza a las 21:00', clave: '', partido: 1001 }, { id: 'a2', t, titulo: 'Pasapalabra', texto: 'En Antena 3', clave: '' }]))")
@@ -259,7 +270,7 @@ except Exception as e:
     mira("la prueba llega al final", False, repr(e)); foto("99-fallo"); print(adb("logcat", "-d", "-t", "200")[-6000:])
 finally:
     vivo = "device" in adb("get-state", espera=10); mira("el emulador sigue en pie", vivo); c = caidas() if vivo else []; mira("la app no se ha cerrado sola ninguna vez", not c, "\n".join(c)[:3000])
-    servidor.kill(); estricto.kill()
+    servidor.kill(); estricto.kill(); tele_de_casa.kill()
 if os.environ.get("FOTOS_EN_REGISTRO"):
     for f in sorted(glob.glob(FOTOS + "/*.png")):
         r = subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", f, "-vf", "scale='if(gt(iw,ih),900,430)':-2", "-q:v", "6", V + "/mini.jpg"])
