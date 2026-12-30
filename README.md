@@ -37,7 +37,7 @@ Todo se descarga de la página **[Releases](../../releases/latest)** (última ve
 - **Grabar programas** (justo el programa, sin grabar sin fin) en el móvil y el ordenador.
 - **Descargas** de películas y capítulos para verlos sin internet (móvil y ordenador).
 - **Perfiles** con avatar, favoritos y vistos; se sincronizan solos con la tele de casa.
-- **Enviar a la tele** lo que eliges en el móvil o el ordenador (también por DLNA), y **usar el móvil como mando** (de la tele o del ordenador).
+- **Transmitir a la tele** lo que eliges en el móvil o el ordenador, y desde Android también a teles sin Telón (Google Cast, DLNA); **usar el móvil como mando**.
 - **Canales en abierto gratis** (emisiones oficiales de TDTChannels) para no gastar la conexión de tu cuenta.
 - **Tu contraseña protegida**, aviso si usan tu cuenta fuera de casa y **diagnóstico de cortes** claro.
 

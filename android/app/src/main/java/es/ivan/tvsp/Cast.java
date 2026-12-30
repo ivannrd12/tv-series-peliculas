@@ -30,6 +30,8 @@ final class Cast implements TeleAjena {
     private static final String APP = "CC1AD845", NS = "urn:x-cast:com.google.cast.", CONEXION = NS + "tp.connection", LATIDO = NS + "tp.heartbeat", RECEPTOR = NS + "receiver", MEDIOS = NS + "media";
     private static final String YO = "sender-telon", ELLA = "receiver-0";
 
+    /** Por qué red se sale (lo pone Emisor: la Wi‑Fi). */
+    static volatile java.util.function.Consumer<Socket> enchufe = s -> { };
     private final String ip; private final int puerto;
     private SSLSocket s; private OutputStream out;
     private volatile boolean cerrada; private volatile String roto = "";
@@ -85,7 +87,7 @@ final class Cast implements TeleAjena {
             @Override public void checkServerTrusted(X509Certificate[] x, String t) { }
             @Override public X509Certificate[] getAcceptedIssuers() { return new X509Certificate[0]; }
         }}, new SecureRandom());
-        Socket base = new Socket(); base.connect(new InetSocketAddress(ip, puerto), 5000);
+        Socket base = new Socket(); enchufe.accept(base); base.connect(new InetSocketAddress(ip, puerto), 5000);
         SSLSocket x = (SSLSocket) c.getSocketFactory().createSocket(base, ip, puerto, true);
         x.setSoTimeout(20_000); x.startHandshake();
         roto = ""; app = sesion = ""; medio = -1; viejo = -2; lanzada = puesta = false; s = x; out = x.getOutputStream();

@@ -1,5 +1,37 @@
 # Novedades
 
+## 3.29 — Transmitir a más teles, aparatos conectados con un número y avisos desde la app
+
+**Importante al actualizar**: pon la 3.29 en todos tus aparatos. Con una versión anterior no se entienden, y la app lo dice.
+
+**Transmitir a teles que no tienen Telón** (desde el móvil Android)
+
+- **Con Google Cast**: las que llevan Google TV o Android TV, y muchas LG y Samsung de 2024 en adelante. **Con DLNA**: casi todas las demás.
+  Salen solas en *Transmitir*, con cómo se llega a cada una.
+- **El móvil hace de puente**: pide el vídeo a tu proveedor una sola vez y se lo pasa a la tele por la Wi‑Fi. Tu cuenta gasta una conexión, la de siempre.
+- **Puedes apagar la pantalla o usar otras apps.** Hay un aviso con pausa y «Dejar de transmitir», y una barrita en la app para manejarlo: avanzar, volumen e idioma.
+- **La imagen no pierde calidad**: solo se cambia el envoltorio. El sonido se convierte si la tele quizá no lo entiende (Dolby, DTS…).
+- Las películas empiezan donde las dejaste, y al acabar un capítulo se pone el siguiente.
+- La primera vez, en un Xiaomi, la app te lleva al ajuste de batería que lo cortaría con la pantalla apagada.
+
+**Tus aparatos**
+
+- **Se conectan una vez, con un número**: sale en la tele o en el ordenador y se escribe en el otro. Así se sabe que eres tú y no otro de la misma Wi‑Fi.
+- **Todo lo que se dicen va cifrado**, con una clave distinta para cada pareja.
+- **Con una vez basta**: al conectar el móvil con la tele, conoce también el ordenador si ya estaba conectado con ella.
+- **Cada aparato tiene su nombre**, y se cambia en *Ajustes → Nombre*. En *Ajustes → Aparatos conectados* se ven todos y se quitan.
+
+**Avisar de fallos y proponer mejoras**
+
+- *Ajustes → Avisar de un fallo o una mejora*: lo escribes, ves lo que se va a mandar y llega solo a la [lista de avisos](../../../issues) del proyecto.
+- También desde el diagnóstico de cortes y desde «Por qué no se ve».
+- **Sin datos tuyos**: se quitan antes tu usuario, tu contraseña, las direcciones y los correos. La lista es pública.
+
+**Detalles**
+
+Una tele con un formato que no puede (por ejemplo, 4K en HEVC) lo dice, y la app prueba antes de más de una manera. Los subtítulos no salen al transmitir a
+una tele sin Telón. Desde el iPhone y el ordenador se transmite a las teles con Telón.
+
 ## 3.28 — El vídeo en pequeño, tus deportes primero y la red de casa, con permiso
 
 **Ver canales, películas y series**

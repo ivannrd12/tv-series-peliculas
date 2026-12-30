@@ -127,8 +127,10 @@ Para distribuciones que no usan `.deb` (Fedora, Arch, openSUSE…). No se instal
 4. En **Ajustes** elige idioma de audio y subtítulos, tus **competiciones y equipos favoritos** y, si quieres,
    los avisos de gol (desactivados por defecto).
 5. Si tienes la app en la tele y en el móvil, en la misma Wi‑Fi se encuentran solos: los perfiles se
-   sincronizan y puedes **transmitir** a la tele o usar el móvil como **mando**. La primera vez, la tele o el ordenador preguntan en su pantalla si
-   dejas que ese aparato los use: acéptalo ahí y ya no preguntan más.
+   sincronizan y puedes **transmitir** a la tele o usar el móvil como **mando**. La primera vez hay que conectarlos: la tele (o el ordenador) enseña un
+   número y lo escribes en el móvil. Conecta primero la tele: los demás aparatos conectados con ella se conocen solos.
+6. **¿Tu tele no tiene Telón?** Desde el móvil Android puedes transmitirle igual si tiene Google Cast o DLNA: pulsa el botón *Transmitir* de arriba y elígela.
+   Si no sale, escribe ahí su dirección (en la tele, *Ajustes → Red*).
 
 ## Carátulas y sinopsis: tu clave de TMDB
 
@@ -185,8 +187,12 @@ Las grabaciones y descargas no se borran al desinstalar: están en tu carpeta de
 - **«Falta el reproductor mpv»** (Linux AppImage): instálalo → `sudo apt install mpv`.
 - **El móvil no encuentra la tele o el ordenador**: tienen que estar en la misma Wi‑Fi, y en Windows hay
   que permitir la app en el Firewall (redes privadas).
-- **«Acéptalo en «…»»**: mira la pantalla de esa tele u ordenador y pulsa *Permitir*. Si dijiste que no, cámbialo en ese aparato: *Ajustes → Aparatos con
-  permiso*.
+- **«Tiene una versión anterior de Telón»**: los aparatos de casa se entienden con la 3.29 o una posterior. Actualiza ese.
+- **Pide el número otra vez**: en uno de los dos se quitó al otro (*Ajustes → Aparatos conectados*) o se reinstaló la app. Conéctalos de nuevo.
+- **Una tele sin Telón no abre un vídeo**: prueba con otro canal o con otra versión de la película (si es 4K, la de Full HD). Si es una LG o una Samsung de antes de 2024,
+  mira en sus ajustes que deje «contenido compartido» o «DLNA».
+- **Se corta al apagar la pantalla del móvil** mientras transmites: en Android, *Ajustes → Batería*, y deja a Telón «Sin restricciones».
+- **Cualquier otra cosa**: *Ajustes → Avisar de un fallo o una mejora*.
 - **Una película va con el sonido descuadrado**: suele venir así en el archivo. En los controles del vídeo, *Cuadrar el sonido con la imagen* (en el
   ordenador, K y L).
 - **Cuánto ocupa**: *Ajustes → Mostrar opciones de desarrollador → Lo que ocupa Telón*. Lo temporal se borra solo.

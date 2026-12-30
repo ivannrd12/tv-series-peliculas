@@ -109,7 +109,7 @@ def a_una_tele(w):
     """Transmitir a teles sin Telón (pruebas/tele_ajena.js: una con Google Cast y otra con DLNA): el móvil hace de puente con una sola conexión, también con la pantalla
     apagada, y el sonido Dolby o DTS llega convertido a AAC (los trozos se abren con ffmpeg)."""
     B, T = "http://127.0.0.1:9567", "http://127.0.0.1:19197"; G = os.path.join(V, "tele"); pide = lambda r, de=B: urllib.request.urlopen(de + r, timeout=5).read(); informe = lambda: json.loads(pide("/informe")); que = lambda q="cast": json.loads(pide("/_que", T))[q]
-    tele = subprocess.Popen(["node", os.path.join(RAIZ, "pruebas", "tele_ajena.js"), "18009", "19197"], env={**os.environ, "ADB": "1", "GUARDAR": G}); time.sleep(3); vez = 0
+    tele = subprocess.Popen(["node", os.path.join(RAIZ, "pruebas", "tele_ajena.js"), "18009", "19197"], env={**os.environ, "ADB": "1", "GUARDAR": G}); time.sleep(3); adb("reverse", "tcp:9567", "tcp:9567")
     est = lambda: w.js("return JSON.stringify(Transmitir.estado || {})"); w.js("localStorage.setItem('aviso-bateria', '1'); window.__fin = null; window.__rec ||= Transmitir.recibir.bind(Transmitir); Transmitir.recibir = e => { if (!e.activa) window.__fin = e; __rec(e); }")
     def pon(nombre, url, directo, inicio=0, cast=True):
         t = {"nombre": "Tele de prueba", "ip": "10.0.2.2", **({"cast": 18009} if cast else {"dlna": "http://10.0.2.2:19197/control", "sonido": "http://10.0.2.2:19197/sonido"})}; pide("/_modo?cero=1", T)

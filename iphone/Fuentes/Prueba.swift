@@ -293,7 +293,7 @@ enum Prueba {
     /// Ponerse al día sin volver a instalar la app; y si la nueva no arranca, volver a la de siempre.
     private static func alDia() async {
         func pide(_ v: String, _ sha: String? = nil) async {
-            let f = "TVSP-\(v)-interfaz-3.28.bin", h = (try? await Red.sesion.data(from: URL(string: base + "/interfaz/\(f).sha")!)).map { String(decoding: $0.0, as: UTF8.self) } ?? ""
+            let f = "TVSP-\(v)-interfaz-3.29.bin", h = (try? await Red.sesion.data(from: URL(string: base + "/interfaz/\(f).sha")!)).map { String(decoding: $0.0, as: UTF8.self) } ?? ""
             _ = await js("window.__pasos = []; Eventos.escuchar('actualizando', p => __pasos.push(p)); progresoActualizar({ version: '\(v)', url: '\(base)/interfaz/\(f)', sha256: '\(sha ?? h)', tam: 1 })")
         }
         await pide("9.8", String(repeating: "0", count: 64)); mira("una interfaz con otra huella no se pone", await hasta(15) { await bien("__pasos.some(p => p.estado === 'error' && /dañado/.test(p.valor))") }, await js("return JSON.stringify(__pasos)"))

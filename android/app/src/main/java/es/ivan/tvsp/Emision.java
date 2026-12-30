@@ -60,13 +60,15 @@ final class Emision {
         Que x = nueva != null ? nueva : q; JSONObject e = new JSONObject();
         try {
             e.put("activa", !acabada).put("tele", nombre).put("cast", cast).put("que", que).put("texto", texto);
-            if (x != null) e.put("clave", x.clave).put("titulo", x.titulo).put("sub", x.sub).put("imagen", x.imagen).put("directo", x.directo).put("libre", x.libre);
+            if (x != null) e.put("clave", x.clave).put("titulo", x.titulo).put("sub", x.sub).put("imagen", x.imagen).put("directo", x.directo).put("cuenta", gasta());
             double p = como.pos < 0 ? -1 : como.pos + desdeCero, d = dura();
             if (x != null && !x.directo) e.put("pos", Math.max(0, p < 0 ? x.inicio : p)).put("dura", d);
             e.put("volumen", como.volumen).put("audios", new JSONArray(audios)).put("audio", audio);
         } catch (Exception ignorado) { }
         return e;
     }
+    /** ¿Lo que se ve ahora gasta la conexión de la cuenta? (una emisión gratuita o algo guardado en el móvil, no) */
+    private boolean gasta() { Que x = q; Fuente f = fuente; return x != null && (f == null ? !(x.libre && x.gi < 0) && x.urls.get(0).startsWith("http") : esMia(x.urls.indexOf(f.url))); }
     private double dura() { Cinta c = cinta; if (c != null && c.dura > 0) return c.dura; return como.dura > 0 ? como.dura : -1; }
     private void decir(String nuevo, String t) { que = nuevo; texto = t; avisar(); }
     private void avisar() { JSONObject e = estado(); String h = e.toString(); if (h.equals(dicho)) return; dicho = h; aviso.cambia(e); }
@@ -168,7 +170,7 @@ final class Emision {
         String url = "";
         abstract void dejar();
     }
-    private boolean esMia(int i) { return !(q.libre && q.gi < 0) && i != q.gi && q.urls.get(i).startsWith("http"); }
+    private boolean esMia(int i) { return i >= 0 && !(q.libre && q.gi < 0) && i != q.gi && q.urls.get(i).startsWith("http"); }
 
     /** La primera dirección que dé el vídeo, con las reglas de siempre (Turno). */
     private Fuente abrir() throws Exception {

@@ -166,6 +166,9 @@ final class Dlna implements TeleAjena {
     // Paso 2: mandar un vídeo y manejarlo
     // ------------------------------------------------------------------
 
+    /** Por qué red se sale (lo pone Emisor: la Wi‑Fi). */
+    interface Abre { HttpURLConnection con(URL u) throws java.io.IOException; }
+    static volatile Abre abre = u -> (HttpURLConnection) u.openConnection();
     private final String control, sonido;                            // a dónde se le mandan las órdenes: las del vídeo y las del volumen
     private boolean puesto, empezado; private long puestoEn, noEn;
 
@@ -174,7 +177,7 @@ final class Dlna implements TeleAjena {
     /** La dirección del móvil por la que se llega a la tele. */
     @Override public String desde() throws Exception {
         URL u = new URL(control);
-        try (java.net.Socket s = new java.net.Socket()) { s.connect(new java.net.InetSocketAddress(u.getHost(), u.getPort() > 0 ? u.getPort() : 80), 4000); return s.getLocalAddress().getHostAddress(); }
+        try (java.net.Socket s = new java.net.Socket()) { Cast.enchufe.accept(s); s.connect(new java.net.InetSocketAddress(u.getHost(), u.getPort() > 0 ? u.getPort() : 80), 4000); return s.getLocalAddress().getHostAddress(); }
     }
 
     /** DLNA.ORG_OP=01: se puede saltar dentro del archivo; 00: es un chorro (directo). Lo mismo se dice en la ficha del vídeo y en lo que contesta el móvil al mandarlo. */
@@ -244,7 +247,7 @@ final class Dlna implements TeleAjena {
                 "s:encodingStyle=\"http://schemas.xmlsoap.org/soap/encoding/\"><s:Body>" +
                 "<u:" + accion + " xmlns:u=\"" + servicio + "\"><InstanceID>0</InstanceID>" + args +
                 "</u:" + accion + "></s:Body></s:Envelope>";
-        HttpURLConnection c = (HttpURLConnection) new URL(control).openConnection();
+        HttpURLConnection c = abre.con(new URL(control));
         c.setRequestMethod("POST"); c.setDoOutput(true);
         c.setConnectTimeout(4000); c.setReadTimeout(8000);
         c.setRequestProperty("Content-Type", "text/xml; charset=\"utf-8\"");

@@ -2,6 +2,13 @@
 
 Lo principal de cada versión: es lo que sale en [Releases](../../../releases). Con todo el detalle, en [Novedades](NOVEDADES.md).
 
+## 3.29 — Transmitir a más teles, aparatos conectados con un número y avisos desde la app
+
+- **Transmitir a teles sin Telón** desde el móvil Android: con Google Cast o DLNA, y con la pantalla apagada.
+- **Tus aparatos se conectan una vez con un número** y todo lo que se dicen va cifrado.
+- **Avisar de un fallo o proponer una mejora** desde Ajustes, sin salir de la app.
+- **Cada aparato, con su nombre**, y lo cambias cuando quieras.
+
 ## 3.28 — El vídeo en pequeño, tus deportes primero y la red de casa, con permiso
 
 - **Vídeo en pequeño** en Windows, Linux e iPhone mientras miras la app.

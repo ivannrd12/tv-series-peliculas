@@ -41,7 +41,8 @@ const Transmitir = {
       if ($(".tr-control")) cerrarDialogo();
       if (e.que === "error" || e.que === "fuera") nota(e.texto || "Se ha dejado de transmitir", 7000);
       publicarSeguirViendo(); if (antes?.activa && !$(".dialogo-capa")) repintarSinMover();
-    } else if (e.que === "viendo" && antes?.que !== "viendo" && antes?.que !== "pausa") this.bateria();
+    } else if (e.que !== "abriendo" && !!e.cuenta !== Conexion.viendoAqui) Conexion.avisarViendo(e.cuenta ? this.nombre(e) : "");      // (se mandó desde el reproductor, o ha acabado en la emisión gratuita)
+    if (e.activa && e.que === "viendo" && antes?.que !== "viendo" && antes?.que !== "pausa") this.bateria();
     this.pintar();
   },
 

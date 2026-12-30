@@ -171,7 +171,7 @@ def transmitir_a_una_tele_sin_telon(nav, srv):
     R.comprobar("y no se abre el reproductor del móvil", a.js("!window.__reproducido"))
     R.comprobar("sale la ventanita, y dice que lo está preparando", "Preparándolo" in a.js("document.querySelector('.tr-control')?.innerText || ''"), a.js("document.querySelector('.dialogo')?.innerText"))
     R.comprobar("en casa, la cuenta está en uso", a.js("Conexion.viendoAqui"))
-    va = lambda **x: (a.pag.evaluate("o => alEmision(o)", {"activa": True, "cast": True, "tele": "LG salón", "clave": clave, "titulo": "Una peli", "sub": "", "directo": False, "pos": 100, "dura": 5400, "volumen": 30, "audios": ["es", "en"], "audio": 0, "texto": "", "que": "viendo", **x}), a.esperar(.3))
+    va = lambda **x: (a.pag.evaluate("o => alEmision(o)", {"activa": True, "cast": True, "tele": "LG salón", "clave": clave, "titulo": "Una peli", "sub": "", "directo": False, "pos": 100, "dura": 5400, "volumen": 30, "audios": ["es", "en"], "audio": 0, "texto": "", "que": "viendo", "cuenta": True, **x}), a.esperar(.3))
     va(); d = lambda: a.js("document.querySelector('.tr-control')?.innerText || ''")
     R.comprobar("cuando se ve, lo dice, con la hora, el volumen y los idiomas", all(x in d() for x in ("Viéndose en LG salón", "1:40", "1:30:00", "Español", "Inglés")) and a.js("+document.querySelector('.tr-vol input').value") == 30, d()); foto(a, "transmitir-control")
     a.pag.click(".tr-control .tr-play"); a.pag.click(".tr-control [data-mas='10']"); a.pag.click(".tr-control [data-a='1']"); a.js("(l => { l.value = 500; l.oninput(); l.onchange(); })(document.querySelector('.tr-linea input')); 0")

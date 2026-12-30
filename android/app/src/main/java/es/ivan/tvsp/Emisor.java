@@ -56,6 +56,14 @@ public class Emisor extends Service {
     /** Se va a ver otra cosa en el móvil: la cuenta solo admite una conexión. */
     static void dejar() { orden("parar", 0); }
 
+    /** Con la tele se habla por la Wi‑Fi, aunque el móvil tenga puesta una VPN o prefiera los datos. */
+    private static void porLaWifi(Context c) {
+        android.net.ConnectivityManager m = (android.net.ConnectivityManager) c.getSystemService(CONNECTIVITY_SERVICE); android.net.Network w = null;
+        for (android.net.Network n : m.getAllNetworks()) { android.net.NetworkCapabilities x = m.getNetworkCapabilities(n); if (x != null && !x.hasTransport(android.net.NetworkCapabilities.TRANSPORT_VPN) && (x.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) || x.hasTransport(android.net.NetworkCapabilities.TRANSPORT_ETHERNET))) w = n; }
+        final android.net.Network red = w; Cast.enchufe = red == null ? s -> { } : s -> { try { red.bindSocket(s); } catch (Exception noDeja) { } };          // (hay VPN que no dejan salirse de ellas: entonces, como se pueda)
+        Dlna.abre = u -> { if (red != null) try (java.net.Socket s = new java.net.Socket()) { red.bindSocket(s); return (java.net.HttpURLConnection) red.openConnection(u); } catch (Exception noDeja) { } return (java.net.HttpURLConnection) u.openConnection(); };
+    }
+
     @Override public IBinder onBind(Intent i) { return null; }
     @Override public void onCreate() {
         super.onCreate(); este = this;
@@ -89,6 +97,7 @@ public class Emisor extends Service {
         boolean cuenta = !(q.libre && q.gi < 0) && q.urls.get(0).startsWith("http");
         if (cuenta) GrabacionServicio.parar(this, "video");
         DescargaServicio.pausarPorVideo(this, cuenta);
+        porLaWifi(this);
         String a = t.optString("ip") + t.optString("dlna");
         if (emision != null && a.equals(aQuien)) emision.otra(q);
         else {
@@ -104,6 +113,7 @@ public class Emisor extends Service {
     private final Runnable latido = new Runnable() { @Override public void run() { if (usandoCuenta) Casa.decir(Emisor.this, casa, datos.optString("titulo"), () -> usandoCuenta); reloj.postDelayed(this, 50_000); } };
 
     private void cambia(JSONObject e) {
+        if (e.optBoolean("activa") && usandoCuenta && !e.optBoolean("cuenta", true)) { usandoCuenta = false; Casa.decir(this, casa, ""); }          // (ha acabado en la emisión gratuita)
         if (!e.optBoolean("directo") && e.optDouble("pos", 0) > 0) { pos = e.optDouble("pos"); dura = Math.max(dura, e.optDouble("dura", 0)); if (System.currentTimeMillis() - guardado > 30_000) guardar(false); }
         if (e.optString("que").equals("fin") && dura > 0) { pos = dura; guardar(true); }
         decir(e.toString());

@@ -27,7 +27,7 @@ La firma de Android tampoco está aquí (ver «Publicar una versión»).
 El `.ipa` sale **sin firmar**: lo firma quien lo instala (iloader, AltStore) con la cuenta de cada uno. `Info.plist` y el proyecto de Xcode los crea XcodeGen (`project.yml`).
 
 - `window.Nativo` contesta al momento usando `prompt()`, lo único de WebKit que espera la respuesta (`PantallaWeb.swift`).
-- Lo que iOS no permite (DLNA, que pide un permiso especial de Apple) **no está en `Puente.FUNCIONES`**: la web lo nota y no lo ofrece. Los textos que
+- Lo que el iPhone no tiene (transmitir a teles sin Telón) **no está en `Puente.FUNCIONES`**: la web lo nota y no lo ofrece. Los textos que
   cambian, con `EN_IPHONE`.
 - **Dos motores**: VLC para tu lista (`Reproductor.swift`) y el de Apple para los HLS gratuitos (`MotorAV.swift`), que son los que VLC no abre bien.
 - **Directo con retroceso** (`Directo.swift`): lo que llega se va guardando en el teléfono y VLC lee de ahí. Así se pausa, se retrocede y se graba con
@@ -257,11 +257,34 @@ portadas; en Películas y en Buscar están las dos, y la latina lleva su etiquet
 **Grabar en HLS** (`nativo/hls.js` y `Hls.java`): se lee la lista, se bajan los trozos nuevos y se pegan. La cuenta
 (`{U}`/`{P}`) se pone al pedir cada dirección; en los archivos de grabaciones y descargas nunca se guarda.
 
-**Quién puede mandar órdenes** a la tele o al ordenador (puerto 8738). Primero, `origenValido` y `sitioValido` rechazan las páginas de internet (cabeceras
-`Origin` y `Host`). Después, el permiso: cada aparato tiene un número propio (`soy`, en `datos/teles.js`) que va en la dirección (`Teles.firma()`), y la primera
-vez se acepta en la pantalla del que recibe (`Permisos.java`, `nativo/permisos.js`). Mientras no se contesta, 401 (`Teles.conPermiso` lo repite); si se ha dicho
-que no, 403. Las versiones anteriores a la 3.28 no mandan número: se conocen por su IP. Hace falta para `/sync`, `/mando`, `/ver`, `/lista` y `/relevo`; el código
-QR de la lista lleva dentro un pase de un solo uso. `/viendo` está abierto, pero a quien no tiene permiso no le dice los títulos.
+**Los aparatos de casa** (puerto 8738) hablan entre ellos con el protocolo «telon1», igual en `Hogar.java`, `nativo/hogar.js` y `Hogar.swift` (la criptografía, en `Cifra.*`; los
+tres se comprueban con los mismos números, `pruebas/datos/cifra.json`, y Java contra Node de verdad en `HogarTest.java`):
+
+- **Conectarse** (`/enlazar`): claves de un solo uso (P‑256) y un número de seis cifras que sale en uno y se escribe en el otro. El número nunca viaja: se comprueba cifra a cifra, como hace
+  Bluetooth, así que quien esté en medio tiene una oportunidad entre un millón, y el número vale para un intento. De ahí sale una clave para esa pareja.
+- **Hablar** (`/sesion` y `/c?s=…`): cada uno demuestra que tiene la clave y todo va con AES‑256‑GCM. Contestan 440 (sesión olvidada: se abre otra sola), 401 (no están conectados: `Teles.conPermiso`
+  saca la ventanita del número, `pantallas/conectar.js`) o 426 (el otro tiene una versión anterior).
+- **Presentarse** (`/casa`): una tele o un ordenador le da a un móvil las claves para los demás que ya conoce, y le dice a quién se ha quitado.
+- **Abierto a cualquiera** solo está `/hola` (nombre e id), lo anterior y `POST /lista`, que va cerrada con la clave de un solo uso que lleva el código QR.
+
+Desde la web se pide con `Teles.pedir(base, ruta, datos)`; quien contesta es `ReceptorService.hacer` o `nativo/receptor.js`. Nunca con `fetch`: la página no ve las claves.
+
+**Transmitir a teles sin Telón** (`pantallas/transmitir.js`; en Android, `Emisor.java` es el servicio y `Emision.java` lo que manda, sin nada de Android para poder probarlo en el
+ordenador). El móvil hace de puente: lee con las piezas de siempre (`Grabador`, `Colchon`, `Turno`: una sola conexión) y sirve a la tele por una dirección con una clave que cambia cada vez.
+
+- **Google Cast** (`Cast.java`: los mensajes van a mano, sin las librerías de Google; se usa su reproductor de serie, CC1AD845). `Desmontador` saca imágenes y sonido con los extractores de
+  Media3, `Remontador` hace los trozos y los escribe en fMP4 (`Fmp4.java`) o, si el canal nunca manda una imagen IDR, en .ts (`Ts.java`); si la tele no puede con uno, se prueba el otro. La
+  imagen no se toca. El sonido que no es AAC pasa por `Sonido.java`. Una película es una lista HLS entera (los cortes salen de su índice) y se hace el trozo que pide la tele; un canal, una lista
+  que avanza.
+- **DLNA** (`Dlna.java`): el vídeo tal cual, con las cabeceras que piden las Samsung. Si no arranca, se le dice lo mismo con otro nombre de formato.
+- Para otra clase de tele: otra `TeleAjena`.
+
+Se prueba con `EmisionTest.java` y `RemontadorTest.java` contra `pruebas/tele_ajena.js` (una tele con Cast y otra con DLNA, de mentira) y `pruebas/trozos.py`, que compara imagen a imagen y
+sonido a sonido lo que sale con lo que entró.
+
+**Avisos de los usuarios** (`datos/informes.js`, `pantallas/informar.js`): la app deja el texto, ya limpio, en un buzón público de ntfy.sh (`Nativo.mandarWeb`: no hay ninguna clave de GitHub en
+la app). Cada dos horas, `informes.yml` pasa `herramientas/informes.py`, que lo vuelve a limpiar, junta los repetidos y abre un Issue con la etiqueta «desde la app». GitHub apaga las tareas
+programadas de un repositorio parado dos meses: se encienden otra vez en *Actions*.
 
 **En pequeño**: en el ordenador es la misma ventana de mpv (`minimizar`, `ampliar`; en X11 la mueve `moverx11.js`, porque `geometry` solo cambia el tamaño); en el
 iPhone, la misma pantalla metida en un recuadro (`Marco.swift`); en Android, su ventanita (PiP). Lo que se abre lleva un número (`vez`): si lo que se cierra es lo
@@ -379,9 +402,9 @@ iphone/construir.sh                           # iPhone: .ipa sin firmar en iphon
 
 1. Pasar las pruebas y apuntar los cambios en `docs/NOVEDADES.md` (todo) y en `docs/VERSIONES.md` (tres o cuatro puntos: es lo que sale en Releases,
    con las descargas que añade `herramientas/notas.py`; sin ese resumen no se publica).
-2. En GitHub: **Actions → Probar y compilar → Run workflow**, escribir la versión (`3.28`) y pulsar *Run*.
-   (O con una etiqueta: `git tag v3.28 && git push origin v3.28`.) GitHub pasa las pruebas, compila Android,
-   Windows, Linux y iPhone y lo publica en Releases (Android: versión 3.28, código 3280), con la «fuente» de AltStore (`altstore.json`).
+2. En GitHub: **Actions → Probar y compilar → Run workflow**, escribir la versión (`3.29`) y pulsar *Run*.
+   (O con una etiqueta: `git tag v3.29 && git push origin v3.29`.) GitHub pasa las pruebas, compila Android,
+   Windows, Linux y iPhone y lo publica en Releases (Android: versión 3.29, código 3290), con la «fuente» de AltStore (`altstore.json`).
 
 Secretos de GitHub (*Settings → Secrets and variables → Actions*), una sola vez:
 

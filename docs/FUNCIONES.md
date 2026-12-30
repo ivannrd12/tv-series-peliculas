@@ -126,11 +126,13 @@ Todo junto en **Lo mío → Guardado**. 📱 💻
 ## Casa conectada
 
 - **Sincronización** de perfiles, favoritos, vistos y «seguir viendo» con la tele de casa, sola y rápida.
-- **Transmitir** 📱 💻: eliges algo en el móvil o el ordenador y se abre en la tele (o, desde el móvil, en el ordenador). También puedes
-  mandarlo a teles por **DLNA**.
+- **Transmitir** 📱 💻: eliges algo en el móvil o el ordenador y se abre en la tele (o, desde el móvil, en el ordenador).
+- **A teles sin Telón**, desde el móvil Android: con **Google Cast** (Google TV, y muchas LG y Samsung desde 2024) o con **DLNA** (casi todas las demás). El móvil pide
+  el vídeo una sola vez y se lo pasa a la tele, también con la pantalla apagada. Se maneja desde la app o desde el aviso: pausa, avanzar, volumen e idioma.
 - **El móvil como mando** 📱 de la tele 📺 y del ordenador 💻, con teclado para escribir.
-- **Con tu permiso**: la primera vez que un aparato quiere manejar otro, mandarle algo o sincronizarse, se acepta en la pantalla de ese otro. Se ven y se quitan en
-  *Ajustes → Aparatos con permiso*.
+- **Conectados con un número**: la primera vez, la tele o el ordenador enseña un número y se escribe en el otro. Desde entonces se fían, y todo lo que se dicen va
+  **cifrado**. Se ven y se quitan en *Ajustes → Aparatos conectados*.
+- **Cada aparato con su nombre**, que se cambia en *Ajustes → Nombre*.
 - **Datos compartidos**: la tele guarda los datos de fútbol y los demás aparatos los piden ahí primero.
 - Fuera de casa todo sigue funcionando, sin la tele.
 
@@ -150,6 +152,10 @@ Todo junto en **Lo mío → Guardado**. 📱 💻
   ninguno, te dice por qué.
 - **Lo que no funciona**: los canales que fallan varias veces y las pelis y series que tu proveedor ha quitado se ocultan o se marcan.
 
+## Ayuda
+
+- **Avisar de un fallo o proponer una mejora** desde *Ajustes → Ayuda*: ves lo que se manda, sin tu cuenta ni direcciones, y llega solo a la lista pública del proyecto.
+
 ## Diferencias entre aparatos
 
 | Función | Android | iPhone | Tele | Ordenador |
@@ -165,7 +171,7 @@ Todo junto en **Lo mío → Guardado**. 📱 💻
 | Avisos de equipos y programas | ✓ | ✓ | — (no molesta en la tele) | ✓ |
 | Goles y resultados al momento | ✓ | con la app abierta o el móvil bloqueado; si no, cuando iOS lo permite | — | ✓ |
 | Transmitir a una tele con Telón | ✓ | ✓ | — | ✓ |
-| Transmitir por DLNA a una tele sin Telón | ✓ | — (pide un permiso especial de Apple) | — | ✓ |
+| Transmitir a una tele sin Telón (Google Cast o DLNA) | ✓ | — | — | — |
 | Recibir lo que mandas desde el móvil | — | — | ✓ | ✓ |
 | Ser el mando de la tele y del ordenador | ✓ | ✓ | — | — |
 | Buscar con la voz | ✓ | ✓ | ✓ | — (no hay reconocimiento de voz gratuito) |
