@@ -12,8 +12,8 @@ Uso: proveedor.py PUERTO CARPETA            (los vídeos los prepara: proveedor.
 import json, os, re, select, socket, struct, subprocess, sys, threading, time
 from urllib.parse import parse_qs, urlparse
 
-CANALES = {1001: "canal1.ts", 1002: "canal2.ts", 1003: "corta cada 5 s", 1004: "403", 1005: "no contesta", 1006: "500", 1007: "redirige", 1008: "es HLS sin decirlo", 1009: "404", 1010: "solo en HLS", 1011: "a los 4 s se queda mudo"}
-PELIS = {2001: "rapida.mp4", 2002: "final.mp4", 2003: "peli.mkv", 2004: "saltos.avi", 2005: "plana.mp4", 2006: "peli.mkv, y corta cada 2 MB", 2007: "corta.mkv", 2008: "404", 2009: "403", 2010: "500", 2011: "redirige"}
+CANALES = {1001: "canal1.ts", 1002: "canal2.ts", 1003: "corta cada 5 s", 1004: "403", 1005: "no contesta", 1006: "500", 1007: "redirige", 1008: "es HLS sin decirlo", 1009: "404", 1010: "solo en HLS", 1011: "a los 4 s se queda mudo", 1012: "dolby.ts"}
+PELIS = {2001: "rapida.mp4", 2002: "final.mp4", 2003: "peli.mkv", 2004: "saltos.avi", 2005: "plana.mp4", 2006: "peli.mkv, y corta cada 2 MB", 2007: "corta.mkv", 2008: "404", 2009: "403", 2010: "500", 2011: "redirige", 2012: "dts.mkv"}
 
 
 def aplanar(entra, sale):
@@ -63,6 +63,9 @@ def videos(c):
     x(*dibujo("testsrc2", 240, 330), *h264("2500k"), "-c:a", "aac", "-metadata:s:a:0", "language=spa", sale="peli.mkv")
     x("-i", r("peli.mkv"), "-c", "copy", sale="final.mp4"); x("-i", r("peli.mkv"), "-c", "copy", "-movflags", "+faststart", sale="rapida.mp4")
     x("-i", r("peli.mkv"), "-c:v", "copy", "-bsf:v", "h264_mp4toannexb", "-c:a", "libmp3lame", sale="saltos.avi")
+    cinco = ("-filter_complex", "[1:a]pan=5.1|FL=0.5*c0|FR=0.5*c0|FC=c0|LFE=0*c0|BL=0.3*c0|BR=0.3*c0[a]", "-map", "0:v", "-map", "[a]"); eq = tuple(k for k in h264("1500k") if k not in ("-ac", "2"))      # (el sonido de los canales y de las películas de cine: Dolby y DTS 5.1)
+    x(*dibujo("testsrc2", 90), *cinco, *eq, "-c:a", "ac3", "-b:a", "384k", "-f", "mpegts", sale="dolby.ts")
+    x(*dibujo("testsrc2", 90, 550), *cinco, *eq, "-c:a", "dca", "-strict", "-2", "-b:a", "768k", sale="dts.mkv")
     if not os.path.exists(r("plana.mp4")): aplanar(r("final.mp4"), r("plana.mp4"))
     if not os.path.exists(r("corta.mkv")): open(r("corta.mkv"), "wb").write(open_(r("peli.mkv"))[:os.path.getsize(r("peli.mkv")) * 3 // 10])
     x("-i", r("canal1.ts"), "-c", "copy", "-f", "hls", "-hls_time", "4", "-hls_list_size", "0", "-hls_segment_filename", r("trozo%d.ts"), sale="trozos.m3u8")
@@ -139,7 +142,7 @@ class Proveedor:
         if no: return s.corto(x, 403)
         s.canal(x, n) if n < 2000 else s.peli(x, n, rango)
     def canal(s, x, n):
-        d = open_(os.path.join(s.dir, "canal2.ts" if n == 1002 else "canal1.ts")); vel = len(d) / 150; t0 = time.time(); pos = int((t0 - s.t0) % 140 * vel) // 188 * 188; env = 0
+        d = open_(os.path.join(s.dir, {1002: "canal2.ts", 1012: "dolby.ts"}.get(n, "canal1.ts"))); dura = 90 if n == 1012 else 150; vel = len(d) / dura; t0 = time.time(); pos = int((t0 - s.t0) % (dura - 10) * vel) // 188 * 188; env = 0
         x.sendall(b"HTTP/1.1 200 OK\r\nContent-Type: video/mp2t\r\nConnection: close\r\n\r\n")
         while True:
             t = time.time() - t0

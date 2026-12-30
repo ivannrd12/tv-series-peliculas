@@ -97,9 +97,10 @@ function reproducirNativo(clave, inicio = 0, canales = null, ocupada = false) {
   abrirEnLaApp({
     clave, titulo: d.titulo, sub: capituloCorto(d.sub || ""), directo: d.directo, gratis, libre: !!libre, subtitulos: d.subtitulos || [],
     sig: capituloCorto(d.sig || ""),             // el capítulo que viene, para la tarjeta del final
+    imagen: (i => /^http/.test(i || "") ? i : "")(Catalogo.imagen((Catalogo.episodios.get(clave)?.serie || Catalogo.porClave.get(clave))?.l)), bajada: !!bajada,
     urls, gi,                                    // gi: cuál de ellas es la emisión gratuita (-1: ninguna)
     soltado, inicio, canales: lista, ahora: d.directo ? textoAhora(clave) : "",
-    teles: ES_MOVIL ? Teles.lista.filter(t => t.dlna || Teles.conectada(t)) : [],          // móvil: botón «Transmitir» en el reproductor
+    teles: ES_MOVIL ? Teles.lista.filter(t => Teles.sinTelon(t) || Teles.conectada(t)) : [],          // móvil: botón «Transmitir» en el reproductor
     // Mientras se ve algo de la cuenta, el reproductor lo repite en casa cada minuto (la web no puede: con el vídeo delante, el móvil la duerme)
     casa: { puntos: ES_TELE ? [] : Conexion.puntos(), },
     desfase: d.directo ? 0 : Desfases.de(clave), // el sonido que se ha ajustado a mano en este título (segundos)

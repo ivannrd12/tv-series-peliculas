@@ -44,7 +44,7 @@ jobs:
           ram-size: 4096M
           heap-size: 512M
           emulator-options: -no-window -gpu guest -no-snapshot -noaudio -no-boot-anim -camera-back none
-          script: timeout 1500 python3 android/pruebas/emulador.py android/app/build/outputs/apk/debug/app-debug.apk ${{ matrix.que }}
+          script: timeout 2100 python3 android/pruebas/emulador.py android/app/build/outputs/apk/debug/app-debug.apk ${{ matrix.que }}
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "fotos-${{ matrix.que }}", path: fotos }

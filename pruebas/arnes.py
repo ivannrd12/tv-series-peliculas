@@ -105,7 +105,9 @@ window.Nativo = {
   programarAvisos: j => { window.__avisos = JSON.parse(j); },
   buscarTeles: () => setTimeout(() => alEncontrarTeles([{ nombre: 'Caja', ip: '127.0.0.1', puerto: %(caja)d, id: 'caja' }]), 200),
   bajarLista: u => setTimeout(() => alListaBajada(!u.includes('mal'), 'El servidor de la lista respondió con un error (404)'), 150),
-  salir: () => {}, enviarDlna: () => {}, teleDlnaPorIp: () => {},
+  salir: () => {}, telePorIp: () => {},
+  // Transmitir a una tele sin Telón (Emisor.java): aquí solo se apunta; las pruebas dicen cómo va con alEmision
+  emitir: j => { (window.__emitido = window.__emitido || []).push(JSON.parse(j)); }, emision: () => '', emisionOrden: (o, v) => { (window.__ordenesTele = window.__ordenesTele || []).push([o, v]); }, bateria: () => window.__bateria || 'bien', abrirBateria: () => { window.__abreBateria = true; },
   guardarCuenta: (u, p) => { window.__cuenta = { u, p }; return true; }, hayCuenta: () => !!window.__cuenta,
   completar: t => window.__cuenta ? t.replaceAll('{U}', window.__cuenta.u).replaceAll('{P}', window.__cuenta.p) : t,
   // Los aparatos de casa (Hogar.java): aquí, ya conectado con la caja falsa, y sin cifrar (eso lo prueban HogarTest.java y pruebas_red.py)

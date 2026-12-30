@@ -246,7 +246,7 @@ function marco(titulo, conAtras = false, { cartel = false, buscar = "" } = {}) {
         <div class="linea-sub"><div class="sub-pestanas" id="sub"></div><div class="filtros" id="filtros"></div></div></div>
         <div class="contenido" id="contenido"></div>
       </main></div>
-      <nav class="pestanas">${MENU_BOTONES.map(boton).join("")}</nav>`;
+      ${HAY_EMISOR ? `<div class="transmitiendo" id="transmitiendo" hidden></div>` : ""}<nav class="pestanas">${MENU_BOTONES.map(boton).join("")}</nav>`;
     app.querySelectorAll("[data-s]").forEach(b => b.onclick = () => {
       const r = rutaMenu(b.dataset.s), misma = mismaRuta(r);
       if (misma && !modoTele() && !estado.q && $("#contenido").childElementCount) return $("#contenido").scrollTo({ top: 0, behavior: "smooth" });      // ya se está ahí: arriba (y si ya lo está, nada: volver a pintarlo todo daba un salto)
@@ -259,6 +259,7 @@ function marco(titulo, conAtras = false, { cartel = false, buscar = "" } = {}) {
     $("#abrir-buscar").onclick = () => ir("#/buscar/" + (["Películas", "Series"].includes(estado.seccion) ? estado.seccion : "Canales"));
     $("#ir-ajustes").onclick = () => { const ya = location.hash === "#/ajustes"; Lateral.cerrar(); ir("#/ajustes"); if (ya && conTeclado()) restaurarFoco(); };
     if (!ES_TELE) { $("#destino").onclick = menuDestino; pintarDestino(); }
+    if (HAY_EMISOR) Transmitir.pintar();
     $("#atras").onclick = atras;
     if (HAY_VOZ) $("#voz").onclick = escucharVoz;
     prepararBuscador();

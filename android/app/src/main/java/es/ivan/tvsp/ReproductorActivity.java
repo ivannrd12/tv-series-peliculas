@@ -85,7 +85,7 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
     // gratis: la primera dirección es la emisión oficial gratuita (canal en abierto): no gasta la cuenta
     // libre: es de otra fuente (otra lista, tu servidor): ninguna de sus direcciones gasta la cuenta
     private static class Canal { String clave, nombre, ahora, programa, luego; long ini, fin, iniLuego; boolean gratis, libre; int gi = -1; List<String> urls = new ArrayList<>(); }
-    private static class Tele { String nombre, ip, dlna; int puerto; }   // dlna: tele sin nuestra app (Samsung)
+    private static class Tele { String nombre, ip; int puerto; JSONObject sinTelon; }   // sinTelon: con Google Cast o DLNA (Emisor.java)
 
     private ExoPlayer player;
     private PlayerView vista;
@@ -113,6 +113,7 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
     private Enlace.NoDa respuesta;
     private long posPedida, soltadoEnCasa;        // (soltadoEnCasa: cuándo dejó de usar la cuenta el último aparato de casa; lo dice la web)
     private int vez;                              // cuál es este reproductor para la web (puede haberse abierto ya otro cuando este acabe de cerrarse)
+    private String imagen = "";                                       // la carátula, para enseñarla en la tele al transmitir
     private JSONArray casaPuntos;      // a quién decirle cada minuto que se sigue viendo algo
     private volatile long desfaseUs;              // el sonido, movido a mano (microsegundos; más de 0: suena más tarde)
     private int recargas;                         // veces seguidas que se ha tenido que volver a abrir lo que ya se veía
@@ -196,6 +197,7 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
             }
             inicioMs = (long) (d.optDouble("inicio", 0) * 1000);
             urls = lista(d.getJSONArray("urls"));
+            imagen = d.optString("imagen");
             gratis = d.optBoolean("gratis"); libre = d.optBoolean("libre"); gi = d.optInt("gi", -1); soltadoEnCasa = d.optLong("soltado");
             vez = d.optInt("vez"); desfaseUs = Math.round(d.optDouble("desfase", 0) * 1e6);
             JSONObject casa = d.optJSONObject("casa");
@@ -217,7 +219,7 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
                 JSONObject t = ts.getJSONObject(i);
                 Tele k = new Tele();
                 k.nombre = t.getString("nombre"); k.ip = t.getString("ip"); k.puerto = t.optInt("puerto", 8738);
-                k.dlna = t.optString("dlna", null);
+                if (t.has("cast") || t.has("dlna")) k.sinTelon = t;
                 teles.add(k);
             }
         } catch (Exception e) { finish(); return; }
@@ -1070,22 +1072,13 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
     private void mandarA(Tele t) {
         final double inicio = directo ? 0 : player.getCurrentPosition() / 1000.0;
         final String c = clave;
-        if (t.dlna != null && !t.dlna.isEmpty()) {           // Samsung: se le pasa el enlace del vídeo
-            final List<String> us = new ArrayList<>(directo && !canales.isEmpty() ? canales.get(canalActual).urls : urls);
-            final String tit = directo && !canales.isEmpty() ? canales.get(canalActual).nombre : titulo;
-            final String cl = directo && !canales.isEmpty() ? canales.get(canalActual).clave : clave;
-            Toast.makeText(this, "Enviando a " + t.nombre + "…", Toast.LENGTH_SHORT).show();
-            soltarParaOtro();
-            new Thread(() -> {
-                List<String> cajas = new ArrayList<>();          // las Xiaomi hacen de intermediario
-                for (Tele x : teles) if (x.dlna == null || x.dlna.isEmpty()) cajas.add("http://" + x.ip + ":" + x.puerto);
-                boolean ok = Dlna.enviar(t.dlna, us, tit, inicio, directo, cajas, "");
-                runOnUiThread(() -> {
-                    Toast.makeText(this, ok ? "Viéndose en " + t.nombre
-                            : t.nombre + " no puede abrir este vídeo", Toast.LENGTH_LONG).show();
-                    if (ok) finish(); else volverTrasSoltar(inicio);
-                });
-            }).start();
+        if (t.sinTelon != null) {                            // la lleva el móvil (Emisor.java): se cierra esto y sigue él
+            Canal k = directo && !canales.isEmpty() ? canales.get(canalActual) : null;
+            try {
+                JSONObject d = new JSONObject().put("tele", t.sinTelon).put("clave", k != null ? k.clave : clave).put("titulo", k != null ? k.nombre : nombreSolo).put("sub", k != null ? "" : subtitulo).put("directo", directo).put("inicio", inicio)
+                        .put("urls", new JSONArray(k != null ? k.urls : urls)).put("gi", k != null ? k.gi : gi).put("libre", k != null ? k.gratis : gratis).put("idioma", "orig".equals(audio) ? "" : audio).put("casa", casaPuntos).put("imagen", imagen);
+                soltarParaOtro(); Emisor.poner(this, d.toString()); finish();
+            } catch (Exception e) { Toast.makeText(this, "No se ha podido transmitir", Toast.LENGTH_LONG).show(); }
             return;
         }
         soltarParaOtro();

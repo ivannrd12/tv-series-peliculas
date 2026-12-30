@@ -59,7 +59,7 @@ def bienvenida_tmdb(nav, srv):
 @prueba
 def encontrar_aparatos(nav, srv):
     print("iPhone: encontrar la tele y el ordenador")
-    a = preparado(nav, iphone=True); a.js("Nativo.teleDlnaPorIp = undefined; Teles.app = []; Teles.dlna = []; localStorage.removeItem('teles'); Nativo.buscarTeles = () => setTimeout(() => { alFaltarRedLocal(true); alEncontrarTeles([]); }, 100)")
+    a = preparado(nav, iphone=True); a.js("Nativo.telePorIp = undefined; Nativo.emitir = undefined; Teles.app = []; Teles.dlna = []; localStorage.removeItem('teles'); Nativo.buscarTeles = () => setTimeout(() => { alFaltarRedLocal(true); alEncontrarTeles([]); }, 100)")
     a.js("menuDestino()"); a.esperar(.5); t = a.js("document.querySelector('.menu-destino').innerText")
     R.comprobar("si iOS no deja mirar la Wi‑Fi, dice dónde se arregla", "Red local" in t and "reinicia" in t and a.js("!!document.querySelector('[data-permiso]')"), t)
     a.js("document.querySelector('[data-permiso]').click()"); R.comprobar("con un botón que lleva allí", a.js("window.__ajustes") is True)

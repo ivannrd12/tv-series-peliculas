@@ -5,7 +5,7 @@
      (Descubridor.java). También son el "punto de encuentro" de la sincronización.
      Los ordenadores con la app también se anuncian (con "pc"): se les puede mandar
      vídeos y usar el móvil de mando, pero no hacen de punto de encuentro.
-   · Sin la app (DLNA, como la Samsung): el móvil les pasa el enlace del vídeo.
+   · Sin la app, con Google Cast («cast») o con DLNA («dlna»): el móvil Android les va pasando el vídeo (pantallas/transmitir.js).
    Se guardan en el móvil: así aparecen aunque ahora estén apagadas.
    Para usar una tele o un ordenador hay que conectarlo antes con este aparato, una sola vez y con un número (pantallas/conectar.js).
    Lo que se dicen va cifrado y lo hace la parte nativa (Nativo.casa → Hogar.java, hogar.js, Hogar.swift): sin conectar, 401.
@@ -16,12 +16,14 @@ const Teles = {
   app: leerJSON("teles", []),          // teles y ordenadores con nuestra app (se anuncian en la Wi‑Fi)
   /** Las cajas de casa (teles con la app): el punto de encuentro. Los ordenadores (pc) no lo son. */
   get cajas() { return this.app.filter(t => !t.pc); },
-  dlna: leerJSON("teles_dlna", []),   // teles sin la app (Samsung): las busca el móvil
+  dlna: leerJSON("teles_dlna", []),   // teles sin la app: las busca el móvil
   ocultas: leerJSON("teles_ocultas", []),  // las que quitas con ✕ (la Samsung del salón)
   /** A dónde se puede transmitir. Desde un ordenador, solo a teles: otro ordenador no pinta nada ahí (y este mismo salía repetido). */
   get lista() {
-    return [...(EN_ESCRITORIO ? this.cajas : this.app), ...this.dlna.filter(t => !this.app.some(p => p.ip === t.ip) && !this.ocultas.includes(t.ip))];
+    const sin = HAY_EMISOR ? this.dlna : [];                 // (de momento solo las lleva el móvil Android)
+    return [...(EN_ESCRITORIO ? this.cajas : this.app), ...sin.filter(t => !this.app.some(p => p.ip === t.ip) && !this.ocultas.includes(t.ip))];
   },
+  sinTelon: t => !!(t && (t.dlna || t.cast)),
   quitar(ip) {
     this.ocultas.push(ip); localStorage.setItem("teles_ocultas", JSON.stringify(this.ocultas));
     if (this.destino === ip) this.elegir(""); else Eventos.lanzar("teles");
@@ -84,19 +86,21 @@ const Teles = {
 };
 
 window.alFaltarRedLocal = si => { Teles.sinPermiso = !!si; };
-/** Respuesta de la app Android con las teles DLNA encontradas. */
+/** Respuesta de la app Android con las teles encontradas. */
 window.alEncontrarTeles = lista => {
   Teles.buscando = false;
-  // Las que tienen nuestra app (sin "dlna") y las DLNA, por separado.
+  // Las que tienen nuestra app y las que no, por separado.
   // Si una tele guardada no contesta ahora (apagada) se mantiene: así no desaparece de la lista
   const yo = EN_APP && Nativo.soy ? Nativo.soy() : null;          // (este mismo aparato, con otra dirección: una VPN, una máquina virtual…)
-  const app = lista.filter(t => !t.dlna && !(yo && t.id === yo)), dlna = lista.filter(t => t.dlna && !app.some(a => a.ip === t.ip));
+  const app = lista.filter(t => !Teles.sinTelon(t) && !(yo && t.id === yo)), dlna = lista.filter(t => Teles.sinTelon(t) && !app.some(a => a.ip === t.ip));
   // (si el router le ha dado otra dirección, la vieja sobra: es el mismo aparato, con la misma id; los de una versión anterior se distinguen por el nombre)
   const mismo = (a, b) => a.id && b.id ? a.id === b.id : a.nombre === b.nombre, vieja = t => app.some(n => n.ip === t.ip || mismo(n, t));
-  const elegida = Teles.elegida(), mudada = elegida && !elegida.dlna && app.find(n => mismo(n, elegida) && n.ip !== elegida.ip);
+  const elegida = Teles.elegida(), mudada = elegida && !Teles.sinTelon(elegida) && app.find(n => mismo(n, elegida) && n.ip !== elegida.ip);
   Teles.app = [...app, ...Teles.app.filter(t => !vieja(t) && !(yo && t.id === yo))]; Teles.enlazadosDe = null;
   if (mudada) { Teles.destino = mudada.ip; localStorage.setItem("destino", mudada.ip); }
-  Teles.dlna = [...dlna, ...Teles.dlna.filter(t => !dlna.some(n => n.ip === t.ip) && !app.some(n => n.ip === t.ip))];
+  const otra = elegida && Teles.sinTelon(elegida) && !dlna.some(n => n.ip === elegida.ip) && dlna.find(n => n.nombre === elegida.nombre);
+  if (otra) { Teles.destino = otra.ip; localStorage.setItem("destino", otra.ip); }
+  Teles.dlna = [...dlna, ...Teles.dlna.filter(t => !dlna.some(n => n.ip === t.ip || n.nombre === t.nombre) && !app.some(n => n.ip === t.ip))];
   localStorage.setItem("teles", JSON.stringify(Teles.app));
   localStorage.setItem("teles_dlna", JSON.stringify(Teles.dlna));
   Eventos.lanzar("teles");

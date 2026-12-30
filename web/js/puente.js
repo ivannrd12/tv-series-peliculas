@@ -6,7 +6,9 @@
      reproducir(json)                                     abrir un vídeo (ReproductorActivity)
      bajarLista(url) listaPendiente()                     la lista M3U (→ alListaBajada)
      pendiente()                                          lo que un móvil mandó a esta tele
-     buscarTeles() teleDlnaPorIp(ip) enviarDlna(json)     teles de casa (→ alEncontrarTeles…)
+     buscarTeles() telePorIp(ip)                          teles de casa (→ alEncontrarTeles, alAnadirTele)
+     emitir(json) emision() emisionOrden(orden, valor)    pasarle el vídeo a una tele sin Telón (→ alEmision, pantallas/transmitir.js)
+     bateria() abrirBateria()                             ¿deja Android trabajar con la pantalla apagada? (móvil)
      seguirViendo(json)                                   «Seguir viendo» de Google TV
      descargar(json) descargas() descargada(c) borrarDescarga(c) pausarDescarga(c, si)   descargas (móvil y ordenador)
      programarAvisos(json)                                avisos (móvil)
@@ -26,7 +28,8 @@
 
    ANDROID LLAMA A LA WEB (window.al…). Las de una sola función están junto a ella:
      alListaBajada        datos/lista.js         alOirVoz          pantallas/buscar.js
-     alEncontrarTeles     datos/teles.js         alAnadirTele, alEnviarDlna   pantallas/teles.js
+     alEncontrarTeles     datos/teles.js         alAnadirTele      pantallas/teles.js
+     alEmision            pantallas/transmitir.js
      alSonarAviso         pantallas/avisos.js    alSalirDelReproductor, revisarPendiente
                                                                    reproduccion/reproducir.js
      alPulso, alMirarPartido   datos/vivo.js         alAjustarSonido   reproduccion/reproducir.js

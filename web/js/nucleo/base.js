@@ -48,6 +48,7 @@ const ES_TELE = /SmartTV|SMART-TV|Tizen|Web0S|webOS|BRAVIA|HbbTV/i.test(navigato
 const ES_MOVIL = EN_APP && !ES_TELE;
 /** El mando es el móvil: maneja la tele y el ordenador (al revés no tiene sentido). */
 const HAY_MANDO = ES_MOVIL && !EN_ESCRITORIO;
+const HAY_EMISOR = ES_MOVIL && !!Nativo.emitir;           // puede pasarle el vídeo a una tele sin Telón (pantallas/transmitir.js)
 const ESTE_APARATO = EN_ESCRITORIO ? "este ordenador" : EN_IPHONE ? "este iPhone" : "este móvil";
 
 // "Modo tele": la pantalla está pensada para una tele (se desplaza la página entera, letra grande…)

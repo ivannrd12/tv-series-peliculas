@@ -455,6 +455,12 @@ img[src*="wikimedia.org"][src$=".jpg"] { border-radius: 14%; }
 
 /* Conectar con un número (conectar.js) */
 .dlg-texto.cn-numero { font-size: 38px; font-weight: 700; letter-spacing: .1em; text-align: center; padding: 14px 10px; font-variant-numeric: tabular-nums; } .cn-numero::placeholder { color: #ffffff30; }
+/* Lo que se está transmitiendo a una tele sin Telón (transmitir.js) */
+.transmitiendo { position: relative; flex: none; z-index: 21; display: flex; align-items: center; gap: 2px; background: #1c1920; padding: 0 6px 0 0; }
+.tr-que { flex: 1; min-width: 0; display: flex; align-items: center; gap: 13px; min-height: 58px; padding: 6px 4px 6px 16px; text-align: left; } .tr-que svg.i { color: var(--telon); } .tr-que span { min-width: 0; } .tr-que b, .tr-que small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .tr-que b { font-size: 15px; font-weight: 650; } .tr-que small { font-size: 13px; color: var(--texto2); margin-top: 1px; }
+.tr-va { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--telon); transform-origin: 0 50%; transform: scaleX(0); }
+.tr-linea { width: 100%; } .tr-botones { display: flex; justify-content: center; align-items: center; gap: 26px; } .tr-botones .boton-icono { width: 64px; height: 64px; flex-direction: column; gap: 2px; } .tr-botones small { font-size: 11.5px; color: var(--texto2); } .tr-botones .tr-grande { width: 76px; height: 76px; } .tr-grande svg.i { width: 46px; height: 46px; }
+.tr-vol { display: flex; align-items: center; gap: 14px; min-height: 48px; } .tr-vol input { flex: 1; accent-color: var(--telon); } .tr-audios { flex-wrap: wrap; } .tr-ahora svg.i { color: var(--telon); }
 /* Avisar de un fallo o una mejora (informar.js) */
 .dialogo.informar { width: min(620px, 100%); overflow: auto; } .if-chips { flex-wrap: wrap; overflow: visible; } #if-zona p { margin-bottom: 9px; } textarea.dlg-texto { display: block; flex: none; resize: vertical; min-height: 104px; max-height: 40vh; font: inherit; font-size: 16px; line-height: 1.42; }
 .dialogo .if-tecnico { flex: none; border: 0; padding: 4px 0; min-height: 48px; background: none; text-align: left; } .dialogo .if-publico { font-size: 13.5px; color: var(--texto2); }

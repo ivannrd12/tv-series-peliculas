@@ -47,6 +47,7 @@ function ponerEnMarcha() {
   setTimeout(avisoClaveTmdb, 4000);                 // sin clave de TMDB: explicarlo una vez
   Deportes.actualizar().catch(() => {});            // fútbol: partidos de hoy y mañana (escudos en los canales)
   Avisos.vigilar();                                 // avisos con la app abierta (móvil)
+  if (HAY_EMISOR && Nativo.emision()) { const e = JSON.parse(Nativo.emision()); if (e.activa) Transmitir.recibir(e); }      // se estaba transmitiendo a una tele y Android había cerrado la interfaz
   setTimeout(() => Cortafuegos.mirar(), 15_000);    // Windows: ¿pueden llegar los móviles a este ordenador?
   setTimeout(() => Informes.mandarPendientes(), 20_000);   // avisos de fallos que se quedaron sin salir
   publicarSeguirViendo();

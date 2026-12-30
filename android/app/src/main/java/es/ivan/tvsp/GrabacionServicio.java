@@ -187,7 +187,7 @@ public class GrabacionServicio extends Service {
                 Grabaciones.cambiar(this, id, "motivo", motivo);
                 aviso(g.optString("titulo"), textoFinal(estadoFinal, motivo), false);
             }
-            if (g != null && !ReproductorActivity.usandoCuenta) avisarCajas(g, "");      // (si se paró para ver otra cosa, eso ya está apuntado)
+            if (g != null && !ReproductorActivity.usandoCuenta && !Emisor.usandoCuenta) avisarCajas(g, "");      // (si se paró para ver otra cosa, eso ya está apuntado)
             DescargaServicio.pausarPorGrabacion(false);
             activo = null;
             stopForeground(true);                                          // quita "Grabando…"; queda el aviso final

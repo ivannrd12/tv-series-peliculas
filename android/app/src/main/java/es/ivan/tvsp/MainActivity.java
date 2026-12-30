@@ -323,6 +323,7 @@ public class MainActivity extends Activity {
         public void reproducir(String datosJson) {
             runOnUiThread(() -> {
                 String datos = Cuenta.completar(MainActivity.this, datosJson);
+                if (Emisor.activo() && !datos.contains("\"bajada\":true")) Emisor.dejar();          // lo que se estaba transmitiendo gasta la misma conexión
                 if (ReproductorActivity.abierto()) try {                // el de la ventana flotante: su conexión se suelta antes de pedir la otra
                     JSONObject d = new JSONObject(datos);
                     long iba = ReproductorActivity.cerrarElDeAntes(d.optString("clave"));
@@ -660,56 +661,57 @@ public class MainActivity extends Activity {
             catch (Exception e) { return ""; }
         }
 
-        /** "Ver en la tele": buscar teles DLNA de casa (la Samsung). Contesta en window.alEncontrarTeles. */
+        /** «Transmitir»: buscar en la Wi‑Fi las teles y los ordenadores con Telón, y las teles con Google Cast o con DLNA. Contesta en window.alEncontrarTeles. */
         @JavascriptInterface
         public void buscarTeles() {
             new Thread(() -> {
-                // A la vez: teles con nuestra app (se anuncian en la Wi‑Fi) y teles DLNA (Samsung…)
-                final JSONArray[] nuestras = {new JSONArray()};
-                Thread t = new Thread(() -> nuestras[0] = Descubridor.buscar(MainActivity.this, 3000));
+                final JSONArray[] a = {new JSONArray()};
+                Thread t = new Thread(() -> a[0] = Descubridor.buscar(MainActivity.this, 3000));
                 t.start();
-                JSONArray todas = Dlna.buscar(MainActivity.this, 4000);
-                try { t.join(8000); } catch (InterruptedException ignorado) { }
-                for (int i = 0; i < nuestras[0].length(); i++) todas.put(nuestras[0].opt(i));
-                String r = todas.toString();
-                runOnUiThread(() -> web.evaluateJavascript(
-                        "window.alEncontrarTeles && window.alEncontrarTeles(" + r + ")", null));
+                JSONArray dlna = Dlna.buscar(MainActivity.this, 4000);
+                try { t.join(12_000); } catch (InterruptedException ignorado) { }
+                String r = Descubridor.juntar(a[0], dlna).toString();
+                runOnUiThread(() -> web.evaluateJavascript("window.alEncontrarTeles && window.alEncontrarTeles(" + r + ")", null));
             }).start();
         }
 
-        /** Añadir una tele DLNA escribiendo su IP. Contesta en window.alAnadirTele(tele o null, ip). */
+        /** Añadir una tele sin Telón escribiendo su IP. Contesta en window.alAnadirTele(tele o null, ip). */
         @JavascriptInterface
-        public void teleDlnaPorIp(String ip) {
+        public void telePorIp(String ip) {
             new Thread(() -> {
-                JSONObject t = Dlna.porIp(ip.trim());
-                final String js = "window.alAnadirTele && window.alAnadirTele(" + (t != null ? t.toString() : "null")
-                        + "," + JSONObject.quote(ip.trim()) + ")";
+                JSONObject c = Descubridor.cast(ip.trim(), 3000), d = Dlna.porIp(ip.trim());
+                JSONArray l = Descubridor.juntar(c == null ? new JSONArray() : new JSONArray().put(c), d == null ? new JSONArray() : new JSONArray().put(d));
+                final String js = "window.alAnadirTele && window.alAnadirTele(" + (l.length() > 0 ? l.opt(0).toString() : "null") + "," + JSONObject.quote(ip.trim()) + ")";
                 runOnUiThread(() -> web.evaluateJavascript(js, null));
             }).start();
         }
 
-        /** Mandar un vídeo a una tele DLNA. Contesta en window.alEnviarDlna(ok, nombre). */
+        /** Transmitir a una tele sin Telón (Emisor.java): { tele, clave, titulo, urls, directo, inicio… }. Cómo va, en window.alEmision(estado). */
         @JavascriptInterface
-        public void enviarDlna(String datosJson) {
-            new Thread(() -> {
-                boolean ok = false;
-                String nombre = "";
-                try {
-                    JSONObject d = new JSONObject(Cuenta.completar(MainActivity.this, datosJson));
-                    nombre = d.optString("nombre");
-                    List<String> urls = new ArrayList<>();
-                    JSONArray u = d.getJSONArray("urls");
-                    for (int i = 0; i < u.length(); i++) urls.add(u.getString(i));
-                    List<String> relevos = new ArrayList<>();
-                    JSONArray r = d.optJSONArray("relevos");
-                    for (int i = 0; r != null && i < r.length(); i++) relevos.add(r.getString(i));
-                    ok = Dlna.enviar(d.getString("dlna"), urls, d.optString("titulo"),
-                            d.optDouble("inicio", 0), d.optBoolean("directo"), relevos, d.optString("firma"));
-                } catch (Exception ignorado) { }
-                final String js = "window.alEnviarDlna && window.alEnviarDlna(" + ok + "," + JSONObject.quote(nombre) + ")";
-                runOnUiThread(() -> web.evaluateJavascript(js, null));
-            }).start();
+        public void emitir(String datosJson) { Emisor.poner(MainActivity.this, datosJson); }
+        /** Transmitir con la pantalla apagada: ¿deja Android a Telón trabajar en segundo plano sin pararlo? "bien", "limitada" o "xiaomi" (que además tiene su propio ajuste). */
+        @JavascriptInterface
+        public String bateria() {
+            boolean bien = ((android.os.PowerManager) getSystemService(POWER_SERVICE)).isIgnoringBatteryOptimizations(getPackageName());
+            return bien ? "bien" : Build.MANUFACTURER.equalsIgnoreCase("xiaomi") ? "xiaomi" : "limitada";
         }
+        /** Lleva a donde se cambia. */
+        @JavascriptInterface
+        public void abrirBateria() {
+            runOnUiThread(() -> {
+                List<Intent> l = new ArrayList<>();
+                if (Build.MANUFACTURER.equalsIgnoreCase("xiaomi")) l.add(new Intent().setClassName("com.miui.powerkeeper", "com.miui.powerkeeper.ui.HiddenAppsConfigActivity").putExtra("package_name", getPackageName()).putExtra("package_label", "Telón"));
+                l.add(new Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + getPackageName())));
+                l.add(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName())));
+                for (Intent i : l) try { startActivity(i); return; } catch (Exception noEsta) { }
+            });
+        }
+        /** Lo que se está transmitiendo ahora ("" si nada). */
+        @JavascriptInterface
+        public String emision() { return Emisor.estado(); }
+        /** seguir, pausa, ir (segundos), mas (segundos), vol (0-100), audio (cuál), parar. */
+        @JavascriptInterface
+        public void emisionOrden(String orden, double valor) { Emisor.orden(orden, valor); }
 
         /** "arriba,abajo": lo que ocupan las barras del sistema (index.html). */
         @JavascriptInterface

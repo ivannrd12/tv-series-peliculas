@@ -6,7 +6,7 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- "Seguir viendo" en la pantalla de inicio de Google TV -->
     <uses-permission android:name="com.android.providers.tv.permission.WRITE_EPG_DATA" />
-    <!-- Buscar la Samsung (DLNA) en la Wi-Fi -->
+    <!-- Buscar en la Wi-Fi teles sin la app (Google Cast, DLNA) -->
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
@@ -19,6 +19,8 @@
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Transmitir a una tele con la pantalla del móvil apagada: que el ahorro de batería no lo pare (se pregunta) -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <!-- Actualizar la app desde la propia app (Actualizador.java): Android pregunta siempre la primera vez -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
@@ -92,6 +94,16 @@
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Grabar un programa a su hora" />
+        </service>
+
+        <!-- Transmitir desde el móvil a una tele sin Telón (Google Cast, DLNA) -->
+        <service
+            android:name=".Emisor"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Pasar a una tele de casa el vídeo que se está viendo" />
         </service>
 
         <!-- Recordatorios de partidos y programas -->

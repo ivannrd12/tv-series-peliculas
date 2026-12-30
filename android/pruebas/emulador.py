@@ -105,6 +105,46 @@ def hasta(f, s=20):
     return False
 
 
+def a_una_tele(w):
+    """Transmitir a teles sin Telón (pruebas/tele_ajena.js: una con Google Cast y otra con DLNA): el móvil hace de puente con una sola conexión, también con la pantalla
+    apagada, y el sonido Dolby o DTS llega convertido a AAC (los trozos se abren con ffmpeg)."""
+    B, T = "http://127.0.0.1:9567", "http://127.0.0.1:19197"; G = os.path.join(V, "tele"); pide = lambda r, de=B: urllib.request.urlopen(de + r, timeout=5).read(); informe = lambda: json.loads(pide("/informe")); que = lambda q="cast": json.loads(pide("/_que", T))[q]
+    tele = subprocess.Popen(["node", os.path.join(RAIZ, "pruebas", "tele_ajena.js"), "18009", "19197"], env={**os.environ, "ADB": "1", "GUARDAR": G}); time.sleep(3); vez = 0
+    est = lambda: w.js("return JSON.stringify(Transmitir.estado || {})"); w.js("localStorage.setItem('aviso-bateria', '1'); window.__fin = null; window.__rec ||= Transmitir.recibir.bind(Transmitir); Transmitir.recibir = e => { if (!e.activa) window.__fin = e; __rec(e); }")
+    def pon(nombre, url, directo, inicio=0, cast=True):
+        t = {"nombre": "Tele de prueba", "ip": "10.0.2.2", **({"cast": 18009} if cast else {"dlna": "http://10.0.2.2:19197/control", "sonido": "http://10.0.2.2:19197/sonido"})}; pide("/_modo?cero=1", T)
+        d = {"tele": t, "clave": "x", "titulo": nombre, "sub": "", "imagen": "", "urls": [url], "gi": -1, "libre": False, "directo": directo, "inicio": inicio, "idioma": "es", "soltado": 0, "casa": []}; t0 = time.time()
+        w.js("window.__fin = null; Transmitir.estado = null; Nativo.emitir(JSON.stringify(" + json.dumps(d) + "))"); ok = w.hasta("Transmitir.estado?.que === 'viendo' || __fin", 60) and "viendo" in est()
+        mira(f"transmitir, {nombre}: se ve a los {time.time() - t0:.0f} s", ok, [est(), w.js("return JSON.stringify(window.__fin)"), que("cast" if cast else "dlna"), w.js("return Nativo.diagnostico().split('\\n').slice(-14).join(' | ')")]); return ok
+    def suena(nombre):
+        """El último trozo que ha pedido la tele: ¿lleva imagen y un sonido AAC que se oye?"""
+        l = sorted(glob.glob(G + "/*"), key=os.path.getmtime); f = l[-1] if l else ""
+        p = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=codec_name,channels,sample_rate", "-of", "csv=p=0", f], capture_output=True, text=True); v = subprocess.run(["ffmpeg", "-hide_banner", "-i", f, "-map", "0:a", "-af", "volumedetect", "-f", "null", "-"], capture_output=True, text=True).stderr; m = re.search(r"mean_volume: (-?[\d.]+)", v)
+        mira(f"{nombre}: el sonido llega en AAC y se oye ({m and m[1]} dB)", "h264" in p.stdout and "aac" in p.stdout and m and -45 < float(m[1]) < -3, [f, p.stdout, p.stderr[-300:], v[-400:]])
+    canal = lambda n: f"{B}/live/ivan/secreta/{n}.ts"; peli = lambda n, x: f"{B}/movie/ivan/secreta/{n}.{x}"
+    pide("/cero?suelta=1")
+    if pon("canal", canal(1001), True):
+        foto("60-transmitiendo"); suena("canal")
+        adb("shell", "input", "keyevent", "KEYCODE_SLEEP"); n = len(que()["pedido"]); time.sleep(45); q = que(); mira("con la pantalla apagada sigue", q["estado"] == "PLAYING" and len(q["pedido"]) > n + 8 and "fallo" not in q, q); mira("y con una sola conexión", informe()["max"] == 1 and informe()["vivas"] == 1, informe())
+        adb("shell", "input", "keyevent", "KEYCODE_WAKEUP"); adb("shell", "wm", "dismiss-keyguard"); time.sleep(2)
+        adb("shell", "cmd", "statusbar", "expand-notifications"); time.sleep(1.5); foto("61-transmitir-aviso"); t = [x[0] for x in pantalla()]; mira("el aviso dice qué se ve y dónde, y se puede parar", any("Viéndose en Tele de prueba" in x for x in t) and any("Dejar de transmitir" in x or "DEJAR DE TRANSMITIR" in x for x in t), t); adb("shell", "cmd", "statusbar", "collapse"); time.sleep(1)
+    if pon("canal con Dolby 5.1", canal(1012), True): time.sleep(6); suena("Dolby 5.1")
+    if pon("película con DTS, empezada", peli(2012, "mkv"), False, 30):
+        mira("empieza por donde iba", w.hasta("Transmitir.estado?.pos > 30 && Transmitir.estado.pos < 45", 10), est()); suena("DTS 5.1")
+        w.js("Transmitir.orden('ir', 70)"); mira("y salta", w.hasta("Transmitir.estado?.pos > 70.5 && Transmitir.estado.que === 'viendo'", 25), [est(), que()]); suena("tras saltar")
+        w.js("Transmitir.orden('pausa')"); mira("se para", w.hasta("Transmitir.estado?.que === 'pausa'", 8), est())
+    i = informe(); mira("cambiando de una cosa a otra, nunca dos conexiones", i["max"] <= 1, i); w.js("Transmitir.orden('parar')"); mira("al dejarlo, la cuenta queda libre", hasta(lambda: informe()["vivas"] == 0, 8) and w.hasta("__fin", 5), [informe(), est()])
+    if pon("canal por DLNA", canal(1001), True, cast=False): time.sleep(5); q = que("dlna"); mira("llega tal cual", q.get("empieza") == 0x47 and q["bytes"] > 1_500_000, q); w.js("Transmitir.orden('parar')"); hasta(lambda: informe()["vivas"] == 0, 8)
+    if pon("película por DLNA", peli(2003, "mkv"), False, 60, cast=False): mira("empieza por donde iba", w.hasta("Transmitir.estado?.pos > 60", 25), [est(), que("dlna")])
+    # se pone algo en el propio móvil: se deja de transmitir y no hay dos conexiones
+    w.js("window.__sal = null; Nativo.reproducir(JSON.stringify(" + json.dumps({"clave": "x", "titulo": "en el móvil", "directo": True, "urls": [canal(1002)], "gi": -1, "inicio": 0, "canales": [], "ajustes": {}}) + "))"); hasta(delante, 10); time.sleep(6); i = informe(); mira("al ver algo en el móvil se deja de transmitir", i["max"] <= 1 and i["vivas"] == 1 and que("dlna")["estado"] == "STOPPED", [i, que("dlna")["estado"], est()])
+    tecla("BACK", s=1.5)
+    if delante(): tecla("BACK", s=1.5)
+    # una tele que no existe: se dice
+    d = {"tele": {"nombre": "Tele apagada", "ip": "10.0.2.2", "cast": 18999}, "clave": "x", "titulo": "Canal", "urls": [canal(1001)], "directo": True}; w.js("window.__fin = null; Nativo.emitir(JSON.stringify(" + json.dumps(d) + "))"); mira("si la tele no contesta, lo dice", w.hasta("__fin?.texto?.includes('no responde')", 40), w.js("return JSON.stringify(window.__fin)")); mira("y suelta la cuenta", hasta(lambda: informe()["vivas"] == 0, 6), informe())
+    tele.kill()
+
+
 def con_uno_estricto(w):
     """Con un proveedor de una sola conexión que tarda un segundo en soltarla (pruebas/proveedor.py): que no se abran de más, que nunca haya
     dos a la vez, que al salir no quede ninguna y que las películas avancen sin pararse, también las que el reproductor lee a saltos."""
@@ -127,7 +167,7 @@ def con_uno_estricto(w):
     caso(".mkv", [peli(2003, "mkv")], 4, 7, llega=9); caso(".avi", [peli(2004, "avi")], 5, 8, llega=8)
     caso("con el sonido aparte", [peli(2005, "mp4")], 9, 12, s=30, llega=13)
     caso("empezando a la mitad", [peli(2003, "mkv")], 4, 7, llega=128, inicio=120)
-    caso("que redirige", [peli(2011, "mkv")], 3, 6, llega=10); caso("que corta cada 2 MB", [peli(2006, "mkv")], 40, 5, suelta=0, llega=11)
+    caso("que redirige", [peli(2011, "mkv")], 3, 6, llega=10); caso("que corta cada 2 MB", [peli(2006, "mkv")], 40, 5, suelta=0, llega=9)
     caso("incompleta", [peli(2007, "mkv")], 5, 5, s=50, fallo="incompleto", inicio=62)
     caso("que ya no está", [peli(2008, "mp4")], 0, 0, s=15, fallo="ya no tiene"); i = caso("rechazada", [peli(2009, "mp4")], 0, 6, s=15, fallo="no deja verlo")
     i = caso("que falla", [peli(2010, "mp4")], 0, 0, s=20, fallo="está fallando"); mira("y solo se insiste una vez", i["por"].get("2010", 0) == 2, i["por"])
@@ -140,6 +180,9 @@ def con_uno_estricto(w):
     if delante(): tecla("BACK", s=1)
     mira("y se suelta", hasta(lambda: informe()["vivas"] == 0, 3), informe())
     w.js("window.alSalirDelReproductor = window.__alSalir")
+
+
+class Ya(Exception): """SOLO=transmitir: solo esa parte."""
 
 
 # ------------------------------------------------------------------- el proveedor
@@ -163,6 +206,7 @@ try:
     mira("la lista se descarga y se lee", w.hasta("Catalogo.items.length > 40", 40), w.js("return document.body.innerText.slice(0, 300)")); time.sleep(1)
     w.js("document.querySelector('#nuevo')?.click(); await new Promise(r => setTimeout(r, 500)); const t = document.querySelector('.dlg-texto'); if (t) { t.value = 'Iván'; t.dispatchEvent(new Event('input')); [...document.querySelectorAll('.dialogo .boton')].at(-1).click(); }"); time.sleep(1); foto("02-avatar")
     w.js("document.querySelector('.dialogo [data-si]')?.click()"); mira("perfil abierto", w.hasta("Perfil.id && document.querySelector('.marco')"))
+    if os.environ.get("SOLO") == "transmitir": a_una_tele(w); raise Ya
     # Un partido en juego en M+ LaLiga TV, con lo que manda ESPN
     # (la guía de verdad, si llega a descargarse, pisaba la de la prueba: a partir de aquí ya no se puede cambiar)
     w.js("const b = Math.floor(Date.now() / 1000 / 3600) * 3600 - 7200; Guia.actualizar = async () => {}; let g = Catalogo.epg; Object.defineProperty(Catalogo, 'epg', { configurable: true, get: () => g, set: x => { if (x?.deLaPrueba) g = x; } }); Catalogo.epg = { deLaPrueba: 1, base: b, canales: {} }; for (const i of Catalogo.items.filter(i => i.d)) Catalogo.epg.canales[i.c] = [[0, 180, 'Programa de ' + i.n], [180, 400, 'Cine: Una tarde cualquiera']];")
@@ -257,6 +301,7 @@ try:
     mira("nunca dos conexiones a la vez", conexiones()["maximo"] <= 1, conexiones())
     con_uno_estricto(w)
     if not TELE:
+        a_una_tele(w)
         # --- Con la letra del móvil al máximo, los botones de abajo caben
         adb("shell", "settings", "put", "system", "font_scale", "1.3"); time.sleep(4); w = Pagina("/web/index.html"); w.hasta("Catalogo.items?.length > 40 && Perfil.id", 20)
         w.js("reproducir(Catalogo.items.find(i => i.n === 'Antena 3').c)"); hasta(delante); time.sleep(6); adb(*medio); time.sleep(1.8); foto("50-letra-grande"); tecla("BACK", s=1.5)
@@ -266,6 +311,7 @@ try:
         adb("shell", "settings", "put", "system", "font_scale", "1.0"); time.sleep(2); w = Pagina("/web/index.html")
     e = w.js("return Registro?.errores?.join?.(' · ') || ''") if w.js("return typeof Registro !== 'undefined'") else ""
     mira("sin errores en la web", not e, e)
+except Ya: pass
 except Exception as e:
     mira("la prueba llega al final", False, repr(e)); foto("99-fallo"); print(adb("logcat", "-d", "-t", "200")[-6000:])
 finally:

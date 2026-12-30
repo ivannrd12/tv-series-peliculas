@@ -101,7 +101,7 @@ public class VigilaCuenta extends BroadcastReceiver {
         // ¿Qué se ve en casa? (los móviles de casa también lo apuntan en la caja)
         JSONArray casa = Casa.viendo(c, new JSONArray(p.getString("cajas", "[]")), 2000);
         String yoSoy = Casa.hogar(c).id;
-        boolean yo = ReproductorActivity.usandoCuenta || GrabacionServicio.grabando();
+        boolean yo = ReproductorActivity.usandoCuenta || Emisor.usandoCuenta || GrabacionServicio.grabando();
 
         // Lo que se acaba de cerrar en casa sigue contando unos minutos para el proveedor: eso no es nadie de fuera
         int recientes = !yo && System.currentTimeMillis() - ReproductorActivity.dejoDeUsar < SOLTAR ? 1 : 0;

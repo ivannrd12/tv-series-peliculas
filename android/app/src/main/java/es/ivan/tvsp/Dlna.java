@@ -16,8 +16,6 @@ import java.net.NetworkInterface;
 import java.net.MulticastSocket;
 import java.net.SocketTimeoutException;
 import java.net.URL;
-import java.net.URLDecoder;
-import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -29,20 +27,18 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Teles que no tienen nuestra app (la Samsung de la cocina) pero sí DLNA.
+ * Teles sin Telón y sin Google Cast (la Samsung de la cocina), pero con DLNA: casi todas las de los últimos quince años.
  *
- * Paso 1 · buscar(): se pregunta en la red "¿qué teles hay?" (SSDP) y cada tele
- *          contesta con la dirección de su ficha (XML). De la ficha se saca su
+ * Paso 1 · buscar(): se pregunta en la red "¿qué teles hay?" (SSDP) y cada tele contesta con la dirección de su ficha (XML). De la ficha se saca su
  *          nombre y la dirección a la que se le mandan órdenes (AVTransport).
- * Paso 2 · enviar(): se le dice a la tele "reproduce este enlace" (SetAVTransportURI)
- *          y "dale al play" (Play). La tele descarga el vídeo ella sola: el móvil
- *          queda libre y no hace falta el PC.
+ * Paso 2 · poner(): se le dice a la tele "reproduce esta dirección" (SetAVTransportURI) y "dale al play" (Play). La dirección es del móvil (Emision.java),
+ *          que le va pasando el vídeo tal cual: así solo hay una conexión con el proveedor, y a este le habla Telón y no la tele, a la que suele rechazar.
  *
  * Todo esto es lento (red): llamar siempre desde un hilo aparte.
  */
-public class Dlna {
+final class Dlna implements TeleAjena {
 
-    private static final String AVT = "urn:schemas-upnp-org:service:AVTransport:1";
+    private static final String AVT = "urn:schemas-upnp-org:service:AVTransport:1", RCS = "urn:schemas-upnp-org:service:RenderingControl:1";
 
     // ------------------------------------------------------------------
     // Paso 1: buscar teles
@@ -147,172 +143,118 @@ public class Dlna {
     }
 
     /** Lee la ficha XML de una tele: nombre y dirección de control del AVTransport. */
-    private static JSONObject leerFicha(String ficha) throws Exception {
+    static JSONObject leerFicha(String ficha) throws Exception {
         String xml = descargar(ficha);
         String nombre = etiqueta(xml, "friendlyName");
         // Buscar el bloque <service> del AVTransport y su <controlURL>
         Matcher m = Pattern.compile("(?s)<service>(.*?)</service>").matcher(xml);
-        String control = null;
+        String control = null, sonido = null;
         while (m.find()) {
-            if (m.group(1).contains("AVTransport")) { control = etiqueta(m.group(1), "controlURL"); break; }
+            if (control == null && m.group(1).contains("AVTransport")) control = etiqueta(m.group(1), "controlURL");
+            if (sonido == null && m.group(1).contains("RenderingControl")) sonido = etiqueta(m.group(1), "controlURL");
         }
         if (control == null) return null;
         String base = etiqueta(xml, "URLBase");
-        URL u = new URL(new URL(base != null && !base.isEmpty() ? base : ficha), control);
+        URL de = new URL(base != null && !base.isEmpty() ? base : ficha), u = new URL(de, control);
         return new JSONObject()
                 .put("nombre", nombre != null ? limpiar(nombre) : u.getHost())
                 .put("ip", u.getHost())
-                .put("dlna", u.toString());
+                .put("dlna", u.toString()).putOpt("sonido", sonido == null ? null : new URL(de, sonido).toString());
     }
 
     // ------------------------------------------------------------------
-    // Paso 2: mandar un vídeo
+    // Paso 2: mandar un vídeo y manejarlo
     // ------------------------------------------------------------------
 
-    /**
-     * Manda a la tele el primer enlace que consiga reproducir.
-     * - Enlaces originales primero (.ts / .mp4): la tele los abre sola, sin PC.
-     * - Las listas HLS (.m3u8) después: a muchas teles no les gustan.
-     * Devuelve true si la tele se ha quedado reproduciendo.
-     */
-    public static boolean enviar(String control, List<String> urls, String titulo, double inicio,
-                                 boolean directo, List<String> relevos, String firma) {
-        List<String> orden = new ArrayList<>();
-        // 1º) A través de la caja Xiaomi (pide el vídeo como VLC: el servidor IPTV no rechaza a la Samsung)
-        for (String caja : relevos) {
-            if (!cajaEncendida(caja)) continue;
-            for (String u : urls) if (!u.toLowerCase(Locale.ROOT).contains(".m3u8")) {
-                try { orden.add(caja + "/relevo?u=" + URLEncoder.encode(u, "UTF-8") + (firma.isEmpty() ? "" : "&" + firma)); } catch (Exception ignorado) { }
-            }
-            break;                                       // con una caja basta
+    private final String control, sonido;                            // a dónde se le mandan las órdenes: las del vídeo y las del volumen
+    private boolean puesto, empezado; private long puestoEn, noEn;
+
+    Dlna(String control, String sonido) { this.control = control; this.sonido = sonido == null ? "" : sonido; }
+
+    /** La dirección del móvil por la que se llega a la tele. */
+    @Override public String desde() throws Exception {
+        URL u = new URL(control);
+        try (java.net.Socket s = new java.net.Socket()) { s.connect(new java.net.InetSocketAddress(u.getHost(), u.getPort() > 0 ? u.getPort() : 80), 4000); return s.getLocalAddress().getHostAddress(); }
+    }
+
+    /** DLNA.ORG_OP=01: se puede saltar dentro del archivo; 00: es un chorro (directo). Lo mismo se dice en la ficha del vídeo y en lo que contesta el móvil al mandarlo. */
+    static String rasgos(boolean directo) { return "DLNA.ORG_OP=" + (directo ? "00" : "01") + ";DLNA.ORG_CI=0;DLNA.ORG_FLAGS=01700000000000000000000000000000"; }
+    /** Qué es, dicho como lo llaman las teles. */
+    static String tipo(String url) {
+        String u = url.toLowerCase(Locale.ROOT).replaceFirst("[?#].*", "");
+        return u.endsWith(".mkv") ? "video/x-mkv" : u.endsWith(".mp4") || u.endsWith(".m4v") || u.endsWith(".mov") ? "video/mp4" : u.endsWith(".avi") ? "video/x-msvideo" : "video/mpeg";
+    }
+
+    @Override public void poner(Video v) throws Exception {
+        puesto = empezado = false;
+        try { orden("Stop", ""); } catch (Exception nada) { }        // (por si estaba con otra cosa)
+        String datos = "<CurrentURI>" + xml(v.url) + "</CurrentURI><CurrentURIMetaData>" + xml(ficha(v)) + "</CurrentURIMetaData>";
+        // «Ahora no» (701, 705, 715…): algunas tardan un momento en soltar lo que tenían
+        for (int i = 0; ; i++) try { orden("SetAVTransportURI", datos); break; } catch (Exception e) { if (i >= 3) throw e; Thread.sleep(700); try { orden("Stop", ""); } catch (Exception nada) { } }
+        for (int i = 0; ; i++) try { orden("Play", "<Speed>1</Speed>"); break; } catch (Exception e) { if (i >= 5) throw e; Thread.sleep(700); }
+        puesto = true; puestoEn = System.currentTimeMillis(); noEn = 0;
+        if (!v.directo && v.inicio > 5) {                            // empezada: en cuanto se ponga a verse, a donde iba
+            for (int i = 0; i < 25 && !"PLAYING".equals(fase()); i++) Thread.sleep(600);
+            try { saltar(v.inicio); } catch (Exception noDeja) { }   // (algunas no dejan saltar: empieza desde el principio)
         }
-        // 2º) Directamente (por si la tele sí puede)
-        for (String u : urls) if (!u.toLowerCase(Locale.ROOT).contains(".m3u8")) orden.add(u);
-        for (String u : urls) if (!orden.contains(u)) orden.add(u);
+    }
+    private String fase() throws Exception { return String.valueOf(etiqueta(orden("GetTransportInfo", ""), "CurrentTransportState")); }
 
-        for (String url : orden) {
-            try {
-                boolean porCaja = url.contains("/relevo?u=");
-                String final_ = porCaja ? url : seguirRedireccion(url);
-                try { orden(control, "Stop", ""); } catch (Exception ignorado) { }   // por si estaba con otra cosa
-                orden(control, "SetAVTransportURI",
-                        "<CurrentURI>" + xml(final_) + "</CurrentURI>" +
-                        "<CurrentURIMetaData>" + xml(metadatos(porCaja ? urlDentro(final_) : final_, final_, titulo, directo)) + "</CurrentURIMetaData>");
-                orden(control, "Play", "<Speed>1</Speed>");
-                if (seEstaReproduciendo(control)) {
-                    // Película empezada: saltar a donde iba
-                    if (!directo && inicio > 5) {
-                        try { orden(control, "Seek", "<Unit>REL_TIME</Unit><Target>" + hhmmss(inicio) + "</Target>"); }
-                        catch (Exception ignorado) { }   // algunas teles no dejan saltar: empieza desde el principio
-                    }
-                    if (sigueReproduciendo(control)) return true;
-                }
-            } catch (Exception ignorado) { }
+    @Override public Estado estado() throws Exception {
+        Estado e = new Estado(); if (!puesto) return e;
+        String f = fase(); long ya = System.currentTimeMillis();
+        if (f.equals("PLAYING")) { empezado = true; e.que = "viendo"; noEn = 0; }
+        else if (f.startsWith("PAUSED")) { empezado = true; e.que = "pausa"; noEn = 0; }
+        else if (f.equals("TRANSITIONING")) { e.que = "cargando"; noEn = 0; }
+        else {
+            // Parada: ¿aún no ha empezado, no ha podido, se ha acabado o la han quitado con su mando? Se mira dos veces, que entre medias también lo dice
+            if (noEn == 0) noEn = ya;
+            e.que = "cargando";
+            if (empezado ? ya - noEn > 2500 : ya - puestoEn > 12_000 && ya - noEn > 5000) e.que = empezado ? "fuera" : "error";
         }
-        return false;
-    }
-
-    /** ¿Está encendida la caja Xiaomi? */
-    private static boolean cajaEncendida(String caja) {
-        try {
-            HttpURLConnection c = (HttpURLConnection) new URL(caja + "/hola").openConnection();
-            c.setConnectTimeout(1500); c.setReadTimeout(1500);
-            boolean ok = c.getResponseCode() == 200;
-            c.disconnect();
-            return ok;
-        } catch (Exception e) { return false; }
-    }
-
-    /** "http://caja:8738/relevo?u=http%3A…" → el enlace original (para saber si es MKV, MP4…). */
-    private static String urlDentro(String relevo) {
-        try { return URLDecoder.decode(relevo.substring(relevo.indexOf("?u=") + 3).replaceFirst("&.*", ""), "UTF-8"); }
-        catch (Exception e) { return relevo; }
-    }
-
-    /** Pregunta a la tele unas cuantas veces si ya está reproduciendo (tarda unos segundos en abrir). */
-    private static boolean seEstaReproduciendo(String control) throws Exception {
-        for (int i = 0; i < 15; i++) {
-            Thread.sleep(1000);
-            String estado = estado(control);
-            if ("PLAYING".equals(estado)) return true;
-            if (("STOPPED".equals(estado) || "NO_MEDIA_PRESENT".equals(estado)) && i >= 5) return false;
+        if (empezado) {
+            String p = orden("GetPositionInfo", ""); e.pos = segundos(etiqueta(p, "RelTime")); e.dura = segundos(etiqueta(p, "TrackDuration"));
+            if (e.que.equals("fuera") && ultimaDura > 0 && ultimaPos > ultimaDura - 20) e.que = "fin";
+            if (e.pos > 0) ultimaPos = e.pos; if (e.dura > 0) ultimaDura = e.dura;
         }
-        return false;
+        return e;
+    }
+    private double ultimaPos, ultimaDura;
+
+    @Override public void seguir() throws Exception { orden("Play", "<Speed>1</Speed>"); }
+    @Override public void pausar() throws Exception { orden("Pause", ""); }
+    @Override public void saltar(double s) throws Exception { orden("Seek", "<Unit>REL_TIME</Unit><Target>" + hhmmss(s) + "</Target>"); }
+    @Override public void volumen(int v) throws Exception { if (!sonido.isEmpty()) orden(sonido, RCS, "SetVolume", "<Channel>Master</Channel><DesiredVolume>" + Math.max(0, Math.min(100, v)) + "</DesiredVolume>"); }
+    @Override public void parar() { puesto = false; try { orden("Stop", ""); } catch (Exception ignorado) { } }
+    @Override public void cerrar() { }
+
+    /** Descripción del vídeo (DIDL‑Lite): sin ella muchas Samsung no aceptan la dirección. */
+    private static String ficha(Video v) {
+        return "<DIDL-Lite xmlns=\"urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:upnp=\"urn:schemas-upnp-org:metadata-1-0/upnp/\">"
+                + "<item id=\"0\" parentID=\"-1\" restricted=\"1\"><dc:title>" + xml(v.titulo + (v.sub.isEmpty() ? "" : " · " + v.sub)) + "</dc:title><upnp:class>object.item.videoItem" + (v.directo ? ".videoBroadcast" : ".movie") + "</upnp:class>"
+                + (v.imagen.startsWith("http") ? "<upnp:albumArtURI>" + xml(v.imagen) + "</upnp:albumArtURI>" : "")
+                + "<res protocolInfo=\"http-get:*:" + v.tipo + ":" + rasgos(v.directo) + "\"" + (v.largo > 0 ? " size=\"" + v.largo + "\"" : "") + (v.dura > 0 ? " duration=\"" + hhmmss(v.dura) + ".000\"" : "") + ">" + xml(v.url) + "</res></item></DIDL-Lite>";
     }
 
-    /**
-     * La Samsung a veces empieza ("PLAYING") y a los pocos segundos sale con
-     * "error inesperado" y vuelve a la tele: se vigila un rato más antes de dar el OK.
-     */
-    private static boolean sigueReproduciendo(String control) throws Exception {
-        for (int i = 0; i < 6; i++) {
-            Thread.sleep(1000);
-            String estado = estado(control);
-            if ("STOPPED".equals(estado) || "NO_MEDIA_PRESENT".equals(estado)) return false;
-        }
-        return true;
-    }
-
-    private static String estado(String control) throws Exception {
-        return etiqueta(orden(control, "GetTransportInfo", ""), "CurrentTransportState");
-    }
-
-    /** Las listas IPTV suelen redirigir a otro servidor: se le da a la tele ya el enlace final. */
-    private static String seguirRedireccion(String url) {
-        try {
-            for (int i = 0; i < 3; i++) {
-                HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
-                c.setInstanceFollowRedirects(false);
-                c.setConnectTimeout(4000); c.setReadTimeout(4000);
-                int cod = c.getResponseCode();
-                String loc = c.getHeaderField("Location");
-                c.disconnect();
-                if (cod < 300 || cod >= 400 || loc == null) break;
-                url = new URL(new URL(url), loc).toString();
-            }
-        } catch (Exception ignorado) { }
-        return url;
-    }
-
-    /** Descripción del vídeo (DIDL‑Lite): sin ella muchas Samsung no aceptan el enlace. */
-    private static String metadatos(String original, String url, String titulo, boolean chorro) {
-        String u = original.toLowerCase(Locale.ROOT);
-        String tipo = u.contains(".m3u8") ? "application/vnd.apple.mpegurl"
-                : u.contains(".mkv") ? "video/x-mkv"                 // así lo llama Samsung
-                : u.contains(".mp4") || u.contains(".m4v") ? "video/mp4"
-                : u.contains(".avi") ? "video/x-msvideo"
-                : "video/mpeg";                                     // directos: MPEG‑TS
-        // DLNA.ORG_OP=01: se puede saltar dentro del archivo; 00: es un chorro (directo)
-        String extra = (chorro ? "DLNA.ORG_OP=00;DLNA.ORG_CI=1" : "DLNA.ORG_OP=01;DLNA.ORG_CI=0")
-                + ";DLNA.ORG_FLAGS=01700000000000000000000000000000";
-        return "<DIDL-Lite xmlns=\"urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/\" " +
-                "xmlns:dc=\"http://purl.org/dc/elements/1.1/\" " +
-                "xmlns:upnp=\"urn:schemas-upnp-org:metadata-1-0/upnp/\">" +
-                "<item id=\"0\" parentID=\"-1\" restricted=\"1\">" +
-                "<dc:title>" + xml(titulo) + "</dc:title>" +
-                "<upnp:class>object.item.videoItem</upnp:class>" +
-                "<res protocolInfo=\"http-get:*:" + tipo + ":" + extra + "\">" + xml(url) + "</res>" +
-                "</item></DIDL-Lite>";
-    }
-
-    /** Manda una orden SOAP al AVTransport de la tele y devuelve la respuesta. */
-    private static String orden(String control, String accion, String args) throws Exception {
+    private String orden(String accion, String args) throws Exception { return orden(control, AVT, accion, args); }
+    /** Manda una orden (SOAP) a la tele y devuelve la respuesta. */
+    private static String orden(String control, String servicio, String accion, String args) throws Exception {
         String cuerpo = "<?xml version=\"1.0\" encoding=\"utf-8\"?>" +
                 "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\" " +
                 "s:encodingStyle=\"http://schemas.xmlsoap.org/soap/encoding/\"><s:Body>" +
-                "<u:" + accion + " xmlns:u=\"" + AVT + "\"><InstanceID>0</InstanceID>" + args +
+                "<u:" + accion + " xmlns:u=\"" + servicio + "\"><InstanceID>0</InstanceID>" + args +
                 "</u:" + accion + "></s:Body></s:Envelope>";
         HttpURLConnection c = (HttpURLConnection) new URL(control).openConnection();
         c.setRequestMethod("POST"); c.setDoOutput(true);
         c.setConnectTimeout(4000); c.setReadTimeout(8000);
         c.setRequestProperty("Content-Type", "text/xml; charset=\"utf-8\"");
-        c.setRequestProperty("SOAPACTION", "\"" + AVT + "#" + accion + "\"");
+        c.setRequestProperty("SOAPACTION", "\"" + servicio + "#" + accion + "\"");
         c.getOutputStream().write(cuerpo.getBytes(StandardCharsets.UTF_8));
         int cod = c.getResponseCode();
         InputStream in = cod < 400 ? c.getInputStream() : c.getErrorStream();
         String r = in != null ? leer(in) : "";
         c.disconnect();
-        if (cod >= 400) throw new Exception(accion + " → " + cod);
+        if (cod >= 400) { String e = etiqueta(r, "errorCode"); throw new Exception(accion + " → " + (e != null ? e : cod)); }
         return r;
     }
 
@@ -349,6 +291,11 @@ public class Dlna {
         return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;");
     }
 
+    /** "1:02:03" → 3723 (-1: no lo dice). */
+    private static double segundos(String t) {
+        Matcher m = Pattern.compile("(\\d+):(\\d\\d):(\\d\\d(?:\\.\\d+)?)").matcher(String.valueOf(t));
+        return m.find() ? Integer.parseInt(m.group(1)) * 3600 + Integer.parseInt(m.group(2)) * 60 + Double.parseDouble(m.group(3)) : -1;
+    }
     private static String hhmmss(double seg) {
         long s = (long) seg;
         return String.format(Locale.ROOT, "%d:%02d:%02d", s / 3600, (s / 60) % 60, s % 60);

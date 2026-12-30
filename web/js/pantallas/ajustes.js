@@ -33,6 +33,7 @@ const cuenta = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
 const textoAjuste = k => (OPCIONES_AJUSTES[k].find(([v]) => String(v) === String(Ajustes.valores[k])) || [, ""])[1];
 
 function mostrarAjustes() {
+  Teles.enlazadosDe = null;                                              // (otro aparato puede haberse conectado con este sin que la interfaz se entere)
   // Si ya se estaba en Ajustes (se repinta tras cambiar algo), volver al mismo sitio y a la misma fila
   const repintando = !!$("#contenido .aj-grupo [data-elegir]");           // (otras pantallas, como Fuentes, también tienen grupos)
   const sitio = { y: scrollY, cont: $("#contenido")?.scrollTop || 0,
