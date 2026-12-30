@@ -69,7 +69,7 @@ function pintarMenuDestino() {
     ${icono(ic)}<span class="crece">${esc(texto)}${extra ? `<small>${extra}</small>` : ""}</span><span class="marca">${Teles.destino === ip ? "✓" : ""}</span></button>`;
   const fila = t => t.dlna
     ? `<div class="fila-tele">${opcion(t.ip, "tv", t.nombre, "Sin la app (DLNA)")}<button class="quitar boton-icono" data-quitar="${esc(t.ip)}" title="Quitar de la lista">${icono("cerrar")}</button></div>`
-    : opcion(t.ip, t.pc ? "ordenador" : "tv", t.nombre);
+    : opcion(t.ip, t.pc ? "ordenador" : "tv", t.nombre, Teles.conectada(t) ? "" : "Sin conectar");
   const porIp = EN_APP && !ES_TELE && (Nativo.teleDlnaPorIp || EN_IPHONE)
     ? `<div class="fila-campo"><input id="ip-tele" inputmode="decimal" value="${esc(escrita)}" placeholder="${EN_IPHONE ? "Dirección" : "IP"} de otra tele (192.168.1.50)" autocomplete="off"><button class="boton" id="anadir-tele">Añadir</button></div>` : "";
   dlg.innerHTML = `<h3>Transmitir</h3><p>¿Dónde lo quieres ver?</p>
@@ -80,7 +80,11 @@ function pintarMenuDestino() {
     ${Teles.sinPermiso && !Teles.lista.length && Nativo.abrirAjustesDelMovil ? `<button class="boton" data-permiso>Abrir Ajustes</button>` : ""}
     ${porIp}
     <div class="dlg-botones"><button class="boton" data-no>Cerrar</button></div>`;
-  dlg.querySelectorAll("[data-ip]").forEach(b => b.onclick = () => { Teles.elegir(b.dataset.ip); cerrarDialogo(); });
+  dlg.querySelectorAll("[data-ip]").forEach(b => b.onclick = async () => {
+    const t = Teles.lista.find(x => x.ip === b.dataset.ip);
+    if (t && !t.dlna && !Teles.conectada(t) && Nativo.enlazar) { if (await Conectar.con(t)) Teles.elegir(t.ip); return; }
+    Teles.elegir(b.dataset.ip); cerrarDialogo();
+  });
   dlg.querySelectorAll("[data-quitar]").forEach(b => b.onclick = () => Teles.quitar(b.dataset.quitar));     // (avisa con "teles" y se repinta)
   dlg.querySelector("[data-no]").onclick = () => cerrarDialogo();
   dlg.querySelector("[data-permiso]")?.addEventListener("click", () => Nativo.abrirAjustesDelMovil());
@@ -114,9 +118,9 @@ async function enviarATele(clave, inicio = 0, t = Teles.elegida()) {
     return;
   }
   try {
-    await Teles.conPermiso(t.nombre, () => pedir(Teles.dir(`http://${t.ip}:${t.puerto}`, "/ver"), { clave, inicio }, 5000));
+    await Teles.conPermiso(t, () => Teles.pedir(Teles.base(t), "/ver", { clave, inicio }));
     nota(`Enviado a ${t.nombre}`);
   } catch (e) {
-    nota(e.message === "HTTP 401" || e.message === "HTTP 403" ? `En «${t.nombre}» no lo han aceptado` : `${t.nombre} no responde. ¿Está ${t.pc ? "encendido y con la app abierta" : "encendida"}?`);
+    if (e.message !== "HTTP 401") nota(`${t.nombre} no responde. ¿Está ${t.pc ? "encendido y con la app abierta" : "encendida"}?`);
   }
 }

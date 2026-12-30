@@ -17,7 +17,7 @@ enum Teles {
     static let PUERTO = 8738
     private static var buscador: NWBrowser?, dicho = ""
 
-    /// Nativo.buscarTeles() → window.alEncontrarTeles([{nombre, ip, puerto, pc?}]). Si iOS no deja mirar la red de casa (se dijo que no
+    /// Nativo.buscarTeles() → window.alEncontrarTeles([{nombre, ip, puerto, id, pc?}]). Si iOS no deja mirar la red de casa (se dijo que no
     /// cuando preguntó, o está apagado en sus Ajustes), además window.alFaltarRedLocal(true).
     static func buscar() {
         buscador?.cancel()
@@ -33,11 +33,11 @@ enum Teles {
         DispatchQueue.main.asyncAfter(deadline: .now() + 3.5) {
             for v in b.browseResults {
                 guard case .service(let nombre, _, _, _) = v.endpoint else { continue }
-                var pc = false
-                if case .bonjour(let txt) = v.metadata { pc = txt["rol"] == "pc" }
+                var pc = false, id: String?
+                if case .bonjour(let txt) = v.metadata { pc = txt["rol"] == "pc"; id = txt["id"] }
                 todo.enter()
                 direccion(v.endpoint) { ip, puerto in
-                    if let ip { teles.append(["nombre": nombre, "ip": ip, "puerto": puerto].merging(pc ? ["pc": true] : [:]) { $1 }) }
+                    if let ip { teles.append(["nombre": nombre, "ip": ip, "puerto": puerto].merging(pc ? ["pc": true] : [:]) { $1 }.merging(id.map { ["id": $0] } ?? [:]) { $1 }) }
                     todo.leave()
                 }
             }
@@ -156,7 +156,7 @@ enum Teles {
             let r = d.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
             DispatchQueue.main.async {
                 guard let nombre = r?["nombre"] as? String else { return ok(nil) }
-                ok(["nombre": nombre, "ip": ip, "puerto": PUERTO].merging(r?["rol"] as? String == "pc" ? ["pc": true] : [:]) { $1 })
+                ok(["nombre": nombre, "ip": ip, "puerto": PUERTO].merging(r?["rol"] as? String == "pc" ? ["pc": true] : [:]) { $1 }.merging((r?["id"] as? String).map { ["id": $0] } ?? [:]) { $1 })
             }
         }.resume()
     }

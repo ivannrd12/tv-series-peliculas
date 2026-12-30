@@ -7,8 +7,8 @@
      vídeos y usar el móvil de mando, pero no hacen de punto de encuentro.
    · Sin la app (DLNA, como la Samsung): el móvil les pasa el enlace del vídeo.
    Se guardan en el móvil: así aparecen aunque ahora estén apagadas.
-   Para usar una tele o un ordenador hace falta que lo acepten allí, una sola vez: cada petición lleva la «firma» de
-   este aparato (Permisos.java, nativo/permisos.js) y, mientras no la conozcan, contestan 401.
+   Para usar una tele o un ordenador hay que conectarlo antes con este aparato, una sola vez y con un número (pantallas/conectar.js).
+   Lo que se dicen va cifrado y lo hace la parte nativa (Nativo.casa → Hogar.java, hogar.js, Hogar.swift): sin conectar, 401.
    Cada cambio lanza el evento "teles" (lo escuchan el menú y la cabecera).
    ============================================================================= */
 
@@ -32,22 +32,30 @@ const Teles = {
     localStorage.setItem("teles_dlna", JSON.stringify(this.dlna));
     localStorage.setItem("teles_ocultas", JSON.stringify(this.ocultas));
   },
-  /** Quién es este aparato para los demás de casa: una clave suya, al azar, y su nombre. Va en la dirección: las versiones anteriores no le hacen caso. */
-  firma() {
-    let k = localStorage.getItem("soy");
-    if (!/^[0-9a-f]{32}$/.test(k || "")) localStorage.setItem("soy", k = [...crypto.getRandomValues(new Uint8Array(16))].map(x => x.toString(16).padStart(2, "0")).join(""));
-    return `t=${k}&n=${encodeURIComponent(Conexion.miNombre())}`;
+  base: t => `http://${t.ip}:${t.puerto || 8738}`,
+  /** Con quién está conectado este aparato: [{ id, nombre, papel, por, no?, t }] */
+  enlazadosDe: null,
+  enlazados() { try { return this.enlazadosDe ||= JSON.parse(Nativo.enlazados?.() || "[]"); } catch (e) { return []; } },
+  conectada(t) { return !!t.id && this.enlazados().some(x => x.id === t.id && !x.no); },
+  /** Pedirle algo a otro aparato de casa (o a este mismo): Teles.pedir("http://192.168.1.20:8738", "/mando", { o: "ok" }). Sin datos, es solo preguntar. */
+  pedir(base, ruta, datos = null, ms = 5000) {
+    if (!EN_APP || !Nativo.casa) return Promise.reject(new Error("HTTP 401"));
+    return new Promise((ok, mal) => {
+      const id = "c" + Math.random().toString(36).slice(2), t = setTimeout(() => { delete pedirSinNavegador.esperando[id]; mal(new Error("no responde")); }, ms + 4000);
+      pedirSinNavegador.esperando[id] = (bien, x) => { clearTimeout(t); if (!bien) return mal(new Error(x || "no responde")); try { ok(JSON.parse(x || "null")); } catch (e) { mal(e); } };
+      Nativo.casa(id, base, ruta, datos == null ? null : typeof datos === "string" ? datos : JSON.stringify(datos), ms);
+    });
   },
-  /** La dirección de algo de otro aparato de casa: Teles.dir("http://192.168.1.20:8738", "/mando"). */
-  dir(base, ruta) { return `${base}${ruta}?${this.firma()}`; },
-  /** Lo que se le pide a otro aparato porque se ha pulsado algo. Si allí aún no conocen a este, sale la pregunta en su pantalla: se dice aquí y se espera. */
-  async conPermiso(nombre, hacer, decir = t => nota(t, 6000)) {
-    for (let i = 0; ; i++) {
-      try { return await hacer(); } catch (e) { if (e.message !== "HTTP 401" || i > 40) throw e; }
-      if (!i) decir(`Acéptalo en «${nombre}»: solo hace falta una vez`);
-      await new Promise(ok => setTimeout(ok, 1500));
-    }
+  /** Lo que se le pide a otro aparato porque se ha pulsado algo: si aún no están conectados, se conectan antes. */
+  async conPermiso(t, hacer) {
+    try { return await hacer(); } catch (e) { if (e.message !== "HTTP 401") throw e; }
+    this.enlazadosDe = null;
+    if (!(await Conectar.con(t))) throw new Error("HTTP 401");
+    return hacer();
   },
+  /** Una vez por cada vez que se abre la app: preguntar a los conectados a quién conocen, para fiarse también de ellos. */
+  presentado: new Set(),
+  presentarse() { for (const t of this.app) if (this.conectada(t) && !this.presentado.has(t.id)) { this.presentado.add(t.id); Nativo.presentarse?.(this.base(t)); setTimeout(() => { this.enlazadosDe = null; }, 4000); } },
 
   destino: localStorage.getItem("destino") || "",       // "" = este dispositivo; si no, la IP de la tele
   buscando: false, ultimaBusqueda: 0,
@@ -57,8 +65,8 @@ const Teles = {
     const m = /^(?:https?:\/\/)?(\d{1,3}(?:\.\d{1,3}){3})(?::(\d+))?\/?$/.exec(texto.trim());
     if (!m) throw new Error("Escríbela como 192.168.1.20");
     const r = await pedir(`http://${m[1]}:${m[2] || 8738}/hola`, null, 4000).catch(e => { if (/^HTTP/.test(e.message)) return {}; throw e; });          // (las versiones anteriores no saben decir quién son, pero contestan)
-    const t = { nombre: r.nombre || m[1], ip: m[1], puerto: +(m[2] || 8738), ...(r.rol === "pc" ? { pc: true } : {}) };
-    this.app = [t, ...this.app.filter(x => x.ip !== t.ip)]; localStorage.setItem("teles", JSON.stringify(this.app)); Eventos.lanzar("teles");
+    const t = { nombre: r.nombre || m[1], ip: m[1], puerto: +(m[2] || 8738), ...(r.id ? { id: r.id } : {}), ...(r.rol === "pc" ? { pc: true } : {}) };
+    this.app = [t, ...this.app.filter(x => x.ip !== t.ip && !(t.id && x.id === t.id))]; localStorage.setItem("teles", JSON.stringify(this.app)); Eventos.lanzar("teles");
     return t;
   },
   /** Una caja guardada no contesta (¿el router le ha cambiado la dirección?): buscarla otra vez, sin insistir. */
@@ -81,18 +89,19 @@ window.alEncontrarTeles = lista => {
   Teles.buscando = false;
   // Las que tienen nuestra app (sin "dlna") y las DLNA, por separado.
   // Si una tele guardada no contesta ahora (apagada) se mantiene: así no desaparece de la lista
-  const yo = EN_ESCRITORIO && Nativo.nombre ? Nativo.nombre() : null;          // (este mismo ordenador, con otra dirección: una VPN, una máquina virtual…)
-  const app = lista.filter(t => !t.dlna && t.nombre !== yo), dlna = lista.filter(t => t.dlna && !app.some(a => a.ip === t.ip));
-  // (si el router le ha dado otra dirección, la vieja sobra: es la misma tele, con el mismo nombre)
-  const vieja = t => app.some(n => n.ip === t.ip || n.nombre === t.nombre);
-  const elegida = Teles.elegida(), mudada = elegida && !elegida.dlna && app.find(n => n.nombre === elegida.nombre && n.ip !== elegida.ip);
-  Teles.app = [...app, ...Teles.app.filter(t => !vieja(t) && t.nombre !== yo)];
+  const yo = EN_APP && Nativo.soy ? Nativo.soy() : null;          // (este mismo aparato, con otra dirección: una VPN, una máquina virtual…)
+  const app = lista.filter(t => !t.dlna && !(yo && t.id === yo)), dlna = lista.filter(t => t.dlna && !app.some(a => a.ip === t.ip));
+  // (si el router le ha dado otra dirección, la vieja sobra: es el mismo aparato, con la misma id; los de una versión anterior se distinguen por el nombre)
+  const mismo = (a, b) => a.id && b.id ? a.id === b.id : a.nombre === b.nombre, vieja = t => app.some(n => n.ip === t.ip || mismo(n, t));
+  const elegida = Teles.elegida(), mudada = elegida && !elegida.dlna && app.find(n => mismo(n, elegida) && n.ip !== elegida.ip);
+  Teles.app = [...app, ...Teles.app.filter(t => !vieja(t) && !(yo && t.id === yo))]; Teles.enlazadosDe = null;
   if (mudada) { Teles.destino = mudada.ip; localStorage.setItem("destino", mudada.ip); }
   Teles.dlna = [...dlna, ...Teles.dlna.filter(t => !dlna.some(n => n.ip === t.ip) && !app.some(n => n.ip === t.ip))];
   localStorage.setItem("teles", JSON.stringify(Teles.app));
   localStorage.setItem("teles_dlna", JSON.stringify(Teles.dlna));
   Eventos.lanzar("teles");
   // Sincronizar solo con las que han contestado ahora (las apagadas no se intentan)
-  Sync.fallidos = new Set(Teles.cajas.filter(t => !app.some(n => n.ip === t.ip)).map(t => `http://${t.ip}:${t.puerto || 8738}`));
+  Sync.fallidos = new Set(Teles.cajas.filter(t => !app.some(n => n.ip === t.ip)).map(Teles.base));
+  Teles.presentarse();
   Sync.ahora();
 };

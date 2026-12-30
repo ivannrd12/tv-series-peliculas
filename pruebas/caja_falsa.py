@@ -3,6 +3,9 @@ caja_falsa.py — Imita el "punto de encuentro" de la caja Xiaomi (ReceptorServi
 para probar la sincronización y el mando sin aparatos de verdad.
 
     python3 caja_falsa.py [puerto]      (8738 por defecto, el mismo que la caja)
+
+La de verdad solo habla cifrado y con aparatos conectados (Puerta.java). Aquí va a la vista, para poder mirarlo desde las pruebas: quién lo pide viene en
+?de=… (lo pone el Nativo de mentira de arnes.py), o en «aparato» si lo manda la propia prueba.
 """
 import http.server
 import json
@@ -15,7 +18,7 @@ viendo = {}         # aparato -> {aparato, que}
 deportes = {}       # nombre -> {k, t, datos}
 partidos = {}       # aparato -> id del partido que ve
 soltados = {}       # aparato -> cuándo dejó de ver algo (como ReceptorService)
-permiso = {"como": "si", "pedidos": []}      # «si», «no» o «preguntando» (Permisos.java): lo pone cada prueba con POST /permiso. pedidos: rutas que se han quedado sin entrar
+permiso = {"como": "si", "pedidos": []}      # «si» o «no» (aún no están conectados: 401): lo pone cada prueba con POST /permiso. pedidos: rutas que se han quedado sin entrar
 
 
 class Caja(http.server.BaseHTTPRequestHandler):
@@ -39,7 +42,7 @@ class Caja(http.server.BaseHTTPRequestHandler):
             return
         if self.path.startswith("/deportes"):
             from urllib.parse import unquote
-            k = unquote(self.path.split("k=", 1)[-1])
+            k = unquote(self.path.split("k=", 1)[-1].split("&de=")[0])
             self.cabeceras(200 if k in deportes else 404)
             self.wfile.write(json.dumps(deportes.get(k, {})).encode())
             return
@@ -50,17 +53,17 @@ class Caja(http.server.BaseHTTPRequestHandler):
             ahora = time.time()
             l += [{"aparato": a, "que": "", "hace": int((ahora - t) * 1000)} for a, t in soltados.items()
                   if ahora - t < 300 and a not in partidos]
-            self.wfile.write(json.dumps(l).encode())
+            self.wfile.write(json.dumps([dict(v, id=v["aparato"]) for v in l]).encode())
             return
         self.wfile.write(json.dumps(mando if self.path.startswith("/mando") else estado).encode())
 
     def sin_permiso(self):
         ruta = self.path.split("?")[0]
-        if permiso["como"] == "si" or ruta not in ("/sync", "/mando", "/ver", "/lista", "/relevo"):
+        if permiso["como"] == "si" or ruta not in ("/sync", "/mando", "/ver", "/lista"):
             return False
         permiso["pedidos"].append(self.path)
-        self.cabeceras(403 if permiso["como"] == "no" else 401)
-        self.wfile.write(json.dumps({"permiso": permiso["como"]}).encode())
+        self.cabeceras(401)
+        self.wfile.write(b"{}")
         return True
 
     def do_POST(self):
@@ -79,6 +82,8 @@ class Caja(http.server.BaseHTTPRequestHandler):
             return
         cuerpo = json.loads(crudo)
         if self.path.startswith("/viendo"):
+            from urllib.parse import parse_qs, urlparse
+            cuerpo.setdefault("aparato", (parse_qs(urlparse(self.path).query).get("de") or ["?"])[0])
             if cuerpo.get("que"):
                 viendo[cuerpo["aparato"]] = {"aparato": cuerpo["aparato"], "que": cuerpo["que"], "latido": bool(cuerpo.get("latido")), "t": time.time()}
                 soltados.pop(cuerpo["aparato"], None)

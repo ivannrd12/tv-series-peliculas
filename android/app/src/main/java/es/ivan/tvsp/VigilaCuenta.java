@@ -49,7 +49,6 @@ public class VigilaCuenta extends BroadcastReceiver {
                     .putBoolean("activa", o.optBoolean("activa"))
                     .putString("api", o.optString("api"))
                     .putString("nombre", o.optString("nombre"));
-            if (o.has("firma")) e.putString("firma", o.optString("firma"));
             JSONArray cajas = o.optJSONArray("cajas");
             if (cajas != null && cajas.length() > 0) e.putString("cajas", cajas.toString());   // sin teles a la vista: las de antes
             e.apply();
@@ -100,19 +99,15 @@ public class VigilaCuenta extends BroadcastReceiver {
         int enUso = info.optInt("active_cons", 0);
 
         // ¿Qué se ve en casa? (los móviles de casa también lo apuntan en la caja)
-        JSONArray casa = null;
-        JSONArray cajas = new JSONArray(p.getString("cajas", "[]"));
-        for (int k = 0; k < cajas.length() && casa == null; k++) {
-            try { casa = new JSONArray(pedir(Casa.dir(cajas.getString(k), "/viendo", p.getString("firma", "")), 2000)); } catch (Exception ignorado) { }
-        }
-        String nombre = p.getString("nombre", "");
+        JSONArray casa = Casa.viendo(c, new JSONArray(p.getString("cajas", "[]")), 2000);
+        String yoSoy = Casa.hogar(c).id;
         boolean yo = ReproductorActivity.usandoCuenta || GrabacionServicio.grabando();
 
         // Lo que se acaba de cerrar en casa sigue contando unos minutos para el proveedor: eso no es nadie de fuera
         int recientes = !yo && System.currentTimeMillis() - ReproductorActivity.dejoDeUsar < SOLTAR ? 1 : 0;
         for (int k = 0; casa != null && k < casa.length(); k++) {
             JSONObject v = casa.getJSONObject(k);
-            if (v.optString("que").isEmpty() && v.has("hace") && v.optLong("hace") < SOLTAR && !v.optString("aparato").equals(nombre)) recientes++;
+            if (v.optString("que").isEmpty() && v.has("hace") && v.optLong("hace") < SOLTAR && !v.optString("id").equals(yoSoy)) recientes++;
         }
 
         int conocidos = 0;
@@ -123,7 +118,7 @@ public class VigilaCuenta extends BroadcastReceiver {
                 JSONObject v = casa.getJSONObject(k);
                 if (v.optString("que").isEmpty()) continue;
                 conocidos++;
-                if (v.optString("aparato").equals(nombre)) yoEnLista = true;
+                if (v.optString("id").equals(yoSoy)) yoEnLista = true;
                 if (quien.length() > 0) quien.append(", ");
                 quien.append(v.optString("aparato")).append(" · ").append(v.optString("que"));
             }

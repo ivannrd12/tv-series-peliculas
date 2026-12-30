@@ -17,6 +17,7 @@
 const almacen = require("./almacen");
 const registro = require("./registro");
 const red = require("./red");
+const receptor = require("./receptor");
 
 let cfg = almacen.leer("goles-config", { activo: false });
 let dia = almacen.leer("goles-dia", { dia: "", partidos: [], tablas: {}, marcadores: {} });
@@ -141,7 +142,7 @@ async function viendo() {
   const s = new Set();
   const aqui = partidoQueSeVe(); if (aqui) s.add(aqui);
   for (const c of cfg.cajas || []) {
-    try { for (const v of JSON.parse((await red.obtener(c + "/viendo" + (cfg.firma ? "?" + cfg.firma : ""), { cabeceras: { accept: "application/json" }, espera: 1500 })).texto)) if (v.partido) s.add(+v.partido); break; }
+    try { const l = await receptor.viendoEnCasa(c); if (!l) continue; for (const v of l) if (v.partido) s.add(+v.partido); break; }
     catch (e) { /* esa caja no contesta */ }
   }
   return s;

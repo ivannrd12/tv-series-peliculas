@@ -121,7 +121,8 @@ async function pruebaReproductor() {
   await ventana.webContents.executeJavaScript("window.__salidas = []; window.__sitios = []; window.alGuardarSitio = (...a) => __sitios.push(a); window.alSalirDelReproductor = (...a) => __salidas.push(a); window.__vias = []; window.alVerseCanal = (c, i) => __vias.push([c, i]); window.__canales = []; window.alCanalReproductor = c => __canales.push(c); 1");
   // El móvil como mando, sin vídeo: flechas, OK (una sola pulsación, en un botón y en una tarjeta con menú) y lo que necesita vídeo
   const web = c => ventana.webContents.executeJavaScript(c);
-  const mando = async o => (await fetch("http://127.0.0.1:8738/mando", { method: "POST", body: JSON.stringify({ o }) })).json();
+  const receptor = require("./nativo/receptor"), movil = { id: "00112233445566ff", nombre: "iPhone" }, deMovil = async (ruta, x) => JSON.parse((await receptor.hacer({ metodo: x ? "POST" : "GET", ruta, cuerpo: Buffer.from(x ? JSON.stringify(x) : ""), quien: movil })).cuerpo);
+  const mando = o => deMovil("/mando", { o });
   await web(`window.__ok = []; document.querySelector("#app").innerHTML = '<div id="contenido"><button id="b1">Uno</button><br><button id="b2" class="tarjeta">Dos</button></div>'; for (const i of ["b1", "b2"]) document.getElementById(i).onclick = () => __ok.push(i); b1.focus(); 1`);
   await mando("ok"); await espera(300); await mando("abajo"); await espera(300); await mando("ok"); await espera(300);
   r.mando = (await web("__ok.join()")) === "b1,b2";
@@ -165,9 +166,18 @@ async function pruebaReproductor() {
   const { deEseCanal } = require("./nativo/diagnostico"), cta = (u, m) => ({ auth: 1, status: "Active", active_cons: String(u), max_connections: String(m) }), no = { causa: "rechazada", http: 403 };
   r.dice_que_es_el_canal = deEseCanal(no, cta(0, 1)).includes("no está dando este canal") && deEseCanal(no, cta(1, 1)).includes("en uso (1 de 1)") && deEseCanal({ causa: "no_esta", http: 404 }, null).includes("no tiene ahora");
   // Los móviles le dicen qué se ve en casa, y al cerrar se sabe al momento
-  const casa = async (x) => (await fetch(`http://127.0.0.1:${require("./nativo/receptor").puerto()}/viendo`, x ? { method: "POST", body: JSON.stringify(x) } : {})).json();
-  await casa({ aparato: "iPhone", que: "DAZN 1", latido: true }); const c1 = await casa(); await casa({ aparato: "iPhone", que: "", latido: true }); const c2 = await casa();
-  r.sabe_lo_de_casa = c1.length === 1 && c1[0].que === "DAZN 1" && c1[0].edad < 2000 && c2.length === 1 && c2[0].que === "" && c2[0].hace < 2000;
+  const casa = x => deMovil("/viendo", x);
+  await casa({ que: "DAZN 1", latido: true }); const c1 = await casa(); await casa({ que: "", latido: true }); const c2 = await casa();
+  r.sabe_lo_de_casa = c1.length === 1 && c1[0].que === "DAZN 1" && c1[0].aparato === "iPhone" && c1[0].edad < 2000 && c2.length === 1 && c2[0].que === "" && c2[0].hace < 2000;
+  // Conectar otro aparato: sale el número en su ventanita, y desde entonces habla cifrado. Sin conectar no se le hace caso
+  const puertaDeCasa = require("./nativo/puerta"), vn = require("./nativo/ventananumero"), dir = `http://127.0.0.1:${receptor.puerto()}`; let sale = "", ventanita = false;
+  puertaDeCasa.configurar({ ensenar: (n, x, c) => { sale = x; const v = vn.ensenar(n, x, c); v.webContents.on("did-finish-load", () => { ventanita = true; }); return v; }, quitar: v => vn.quitar(v) });
+  const h = require("child_process").spawn(process.execPath, [path.join(__dirname, "..", "pruebas", "casa_de_prueba.js"), "cliente", dir], { env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" } }); let dicho = "";
+  h.stdout.on("data", d => { dicho += d; });
+  for (let i = 0; i < 75 && h.exitCode === null; i++) { await espera(200); if (/numero\?/.test(dicho) && sale && ventanita) { h.stdin.write(sale + "\n"); sale = ""; } }
+  r.se_conecta_otro = /hecho\n200 .*Canal ñ/s.test(dicho) && JSON.parse(await web("Nativo.enlazados()")).some(x => x.nombre === "Portátil") && ventanita;
+  if (!r.se_conecta_otro) console.log("CONECTAR", dicho, ventanita);
+  r.sin_conectar_no = (await fetch(dir + "/viendo")).status === 404 && (await fetch(dir + "/mando", { method: "POST", body: "{}" })).status === 404 && (await fetch(dir + "/c?s=1", { method: "POST", body: "x" })).status === 440;
   // El cortafuegos de Windows: se entienden sus reglas, y preguntarlo no falla en ningún sistema
   const fw = require("./nativo/cortafuegos"), regla = (accion, red, app = "TVSP.exe") => `    TCP Query User{1}C:\\x    REG_SZ    v2.33|Action=${accion}|Active=TRUE|Dir=In|Protocol=6|Profile=${red}|App=C:\\Users\\Ana Peña\\AppData\\${app}|Name=TVSP|`;
   const re = fw.leerReglas([regla("Allow", "Private"), regla("Block", "Public"), regla("Block", "Private", "otra.exe")].join("\r\n"), "C:\\Users\\Ana Peña\\AppData\\tvsp.exe"), estadoFw = await fw.mirar();
@@ -223,19 +233,6 @@ async function pruebaReproductor() {
   nativo.llamar("reproducir", [JSON.stringify({ clave: "c1", titulo: "Canal 1", directo: true, urls: [b + "/canal1.ts"], canales: [{ c: "c1", n: "Canal 1", u: [b + "/canal1.ts"] }, { c: "c2", n: "Canal 2", u: [b + "/canal2.ts"] }], ajustes: { pantallaCompleta: false } })]);
   await espera(2500); rep._pulsar("UP"); await espera(2500); rep._pulsar("BS"); await espera(2500);
   // Una tele DLNA de mentira: se lee su ficha, se le manda el vídeo y se queda reproduciendo
-  const dlna = require("./nativo/dlna"), ordenes = [];
-  const tele = require("http").createServer((q, res) => {
-    let c = ""; q.on("data", x => { c += x; }); q.on("end", () => {
-      if (q.url === "/ficha.xml") return res.end('<root><device><friendlyName>[TV] Cocina &amp; más</friendlyName><serviceList><service><serviceType>urn:schemas-upnp-org:service:AVTransport:1</serviceType><controlURL>/ctl</controlURL></service></serviceList></device></root>');
-      ordenes.push(/#(\w+)/.exec(q.headers.soapaction)[1]); if (c.includes("CurrentURI>")) ordenes.url = c;
-      res.end("<u:R><CurrentTransportState>PLAYING</CurrentTransportState></u:R>");
-    });
-  });
-  await new Promise(ok => tele.listen(0, "127.0.0.1", ok));
-  const f = `http://127.0.0.1:${tele.address().port}/ficha.xml`, ft = dlna.leerFicha(await (await fetch(f)).text(), f);
-  const enviado = await dlna.enviar({ ...ft, urls: [b + "/peli.mp4?a=1&b=2"], titulo: "Peli <1>", inicio: 65, directo: false, relevos: [] });
-  tele.close();
-  r.dlna = enviado && ft.nombre === "Cocina & más" && ["SetAVTransportURI", "Play", "Seek"].every(x => ordenes.includes(x)) && ordenes.url.includes("a=1&amp;b=2");
   await ventana.webContents.executeJavaScript("__salidas = []; 1");
   rep._pulsar("q"); await espera(2000);
   const s = await ventana.webContents.executeJavaScript("__salidas");

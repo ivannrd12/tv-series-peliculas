@@ -88,9 +88,10 @@ async function pintarQrLista(intento = 0) {
     if (intento < 5) return setTimeout(() => pintarQrLista(intento + 1), 1000);          // recién abierta: la red puede tardar un momento
     $(".qr-fila").innerHTML = `<p>${ES_TELE ? "La tele" : "El ordenador"} no está en ninguna red de casa (Wi‑Fi o cable).</p>`; return;
   }
-  $("#qr-direccion").textContent = dir;
+  const clave = Nativo.codigoLista?.() || "";                       // (de un solo uso: con ella se cifra la lista en el móvil, y va detrás de # para que no viaje por la red)
+  $("#qr-direccion").innerHTML = esc(dir) + (clave ? `<br>Clave: ${clave.slice(0, 5)}-${clave.slice(5)}` : "");
   try {
-    caja.innerHTML = await qrDe(dir + (Nativo.codigoLista ? `?c=${Nativo.codigoLista()}` : ""));      // (con el código no hace falta aceptarlo aquí)
+    caja.innerHTML = await qrDe(dir + (clave ? "#" + clave : ""));
   } catch (e) { caja.remove(); }
 }
 /** Un QR con ese texto (SVG). correccion: M, o L si el texto es largo. */
@@ -143,26 +144,26 @@ function mandarListaATele() {
   Teles.buscar();
   abrirDialogo(`<h3>Mandar mi lista a otro aparato</h3>
     <p>La tele o el ordenador tiene que tener la app abierta y estar en la misma Wi‑Fi.</p>
-    <div class="dlg-opciones">${teles.length ? teles.map(t => `<button class="dlg-opcion" data-ip="${esc(t.ip)}" data-puerto="${t.puerto || 8738}">${icono(t.pc ? "ordenador" : "tv")} ${esc(t.nombre)}</button>`).join("")
+    <div class="dlg-opciones">${teles.length ? teles.map(t => `<button class="dlg-opcion" data-k="${teles.indexOf(t)}">${icono(t.pc ? "ordenador" : "tv")} ${esc(t.nombre)}</button>`).join("")
       : `<p class="nota-menu">Buscando… Si no aparece, abre la app en el otro aparato y vuelve a intentarlo.</p>`}</div>
     <div class="dlg-botones"><button class="boton" data-no>Cerrar</button></div>`,
     dlg => {
       dlg.querySelector("[data-no]").onclick = () => cerrarDialogo();
-      dlg.querySelectorAll("[data-ip]").forEach(b => b.onclick = async () => {
-        const nombre = b.textContent.trim();
-        b.textContent = "Mandando…";
+      dlg.querySelectorAll("[data-k]").forEach(b => b.onclick = async () => {
+        const t = teles[b.dataset.k], decir = x => { const y = document.contains(b) ? b : null; if (y) y.textContent = x; else nota(x); };
+        decir("Mandando…");
         try {
-          const f = Lista.fuente, dir = Teles.dir(`http://${b.dataset.ip}:${b.dataset.puerto}`, "/lista");
+          const f = Lista.fuente, base = Teles.base(t);
           const archivo = f?.tipo === "url" ? null : await BD.leer("lista-archivo");
           if (f?.tipo !== "url" && !archivo) throw new Error("No encuentro el archivo de la lista: vuelve a elegirlo en «Tu lista»");
           const mandar = async () => {
-            const r = !archivo ? await fetch(dir, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url: Cuenta.completar(f.url) }) })
-              : await fetch(dir, { method: "POST", headers: { "Content-Type": "text/plain", "X-Nombre": encodeURIComponent(f?.nombre || "lista.m3u") }, body: archivo });
-            if (!r.ok) throw new Error("HTTP " + r.status);
+            if (!archivo) return Teles.pedir(base, "/lista", { url: Cuenta.completar(f.url) });
+            const T = 1_000_000, de = Math.max(1, Math.ceil(archivo.size / T)), nombre = encodeURIComponent(f?.nombre || "lista.m3u"), lee = new TextDecoder();        // en trozos: así va cifrada sin tenerla entera en la memoria
+            for (let i = 0; i < de; i++) { if (de > 3) decir(`Mandando… ${Math.round(i * 100 / de)} %`); await Teles.pedir(base, `/lista?i=${i}&de=${de}&nombre=${nombre}`, lee.decode(await archivo.slice(i * T, (i + 1) * T).arrayBuffer(), { stream: i < de - 1 }) || " ", 30_000); }
           };
-          await Teles.conPermiso(nombre, mandar, t => { b.textContent = t; });
-          cerrarDialogo(); nota(`Lista mandada a «${nombre}». Si ya tenía otra, allí pregunta si la cambia.`, 6000);
-        } catch (e) { b.textContent = "⚠ " + (/^HTTP 4/.test(e.message) ? "No la han aceptado" : e.message.includes("fetch") ? "No responde" : e.message); }
+          await Teles.conPermiso(t, mandar);
+          if ($(".dialogo-capa")) cerrarDialogo(); nota(`Lista mandada a «${t.nombre}». Si ya tenía otra, allí pregunta si la cambia.`, 6000);
+        } catch (e) { decir(e.message === "HTTP 401" ? "Hay que conectarlos antes" : /^HTTP 4/.test(e.message) ? "No la ha aceptado" : e.message === "no responde" ? "No responde" : e.message); }
       });
     }, ".dlg-opcion");
   // Cuando terminen de buscarse, repintar si sigue abierta

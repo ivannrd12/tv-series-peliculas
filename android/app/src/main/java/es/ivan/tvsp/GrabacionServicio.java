@@ -297,7 +297,7 @@ public class GrabacionServicio extends Service {
 
     /** En las cajas de casa: "Móvil de Iván · Grabando: DAZN 1" (para que nadie corte la grabación sin saberlo). */
     private void avisarCajas(JSONObject g, String que) {
-        Casa.decir(g.optJSONArray("cajas"), g.optString("aparato"), g.optString("firma"), que);
+        Casa.decir(this, g.optJSONArray("cajas"), que);
     }
 
     private void aviso(String titulo, String texto, boolean enCurso) {

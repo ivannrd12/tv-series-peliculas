@@ -66,7 +66,6 @@ public class Goles extends BroadcastReceiver {
                     .putString("ligas", o.optJSONArray("ligas") != null ? o.getJSONArray("ligas").toString() : "[]")
                     .putString("favoritos", o.optJSONArray("favoritos") != null ? o.getJSONArray("favoritos").toString() : "[]")
                     .putString("nombre", o.optString("nombre"));
-            if (o.has("firma")) e.putString("firma", o.optString("firma"));
             JSONArray cajas = o.optJSONArray("cajas");
             if (cajas != null && cajas.length() > 0) e.putString("cajas", cajas.toString());
             e.remove("dia");                                    // favoritos nuevos: volver a mirar el día
@@ -366,14 +365,8 @@ public class Goles extends BroadcastReceiver {
         Set<Long> s = new HashSet<>();
         if (ReproductorActivity.partidoActual > 0) s.add(ReproductorActivity.partidoActual);
         try {
-            JSONArray cajas = new JSONArray(prefs(c).getString("cajas", "[]"));
-            for (int k = 0; k < cajas.length(); k++) {
-                try {
-                    JSONArray l = new JSONArray(pedir(Casa.dir(cajas.getString(k), "/viendo", prefs(c).getString("firma", "")), null, 1500));
-                    for (int j = 0; j < l.length(); j++) { long id = l.getJSONObject(j).optLong("partido"); if (id > 0) s.add(id); }
-                    break;
-                } catch (Exception siguiente) { }
-            }
+            JSONArray l = Casa.viendo(c, new JSONArray(prefs(c).getString("cajas", "[]")), 1500);
+            for (int j = 0; l != null && j < l.length(); j++) { long id = l.getJSONObject(j).optLong("partido"); if (id > 0) s.add(id); }
         } catch (Exception ignorado) { }
         return s;
     }

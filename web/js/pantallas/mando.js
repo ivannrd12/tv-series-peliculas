@@ -56,10 +56,11 @@ function mostrarMando() {
     if (mandando) return;
     mandando = true;
     while (fila.length) {
-      try { const x = fila.shift(), r = await Teles.conPermiso(tele.nombre, () => pedir(Teles.dir(`http://${tele.ip}:${tele.puerto || 8738}`, "/mando"), x, 4000), decir); decir(r?.nota || ""); }
+      try { const x = fila.shift(), r = await Teles.conPermiso(tele, () => Teles.pedir(Teles.base(tele), "/mando", x, 4000)); decir(r?.nota || ""); }
       catch (e) {
-        if (/^HTTP 40[13]/.test(e.message)) { fila = []; decir(`En «${tele.nombre}» no lo han aceptado. Puedes cambiarlo allí, en Ajustes → Aparatos con permiso`); continue; }
-        if (/^HTTP/.test(e.message)) { decir(`${tele.nombre} no ha entendido la orden: puede que tenga una versión anterior de la app`); continue; }
+        if (e.message === "HTTP 401") { fila = []; decir(`Falta conectar este móvil con «${tele.nombre}»: pulsa cualquier botón para hacerlo`); continue; }
+        if (e.message === "HTTP 426") { fila = []; decir(`«${tele.nombre}» tiene una versión anterior de Telón: actualízala allí`); continue; }
+        if (/^HTTP/.test(e.message)) { decir(`${tele.nombre} no ha entendido la orden`); continue; }
         fila = []; decir(`${tele.nombre} no responde. ${pc ? "Mira que Telón esté abierto allí, en esta misma Wi‑Fi, y que el cortafuegos de Windows le deje pasar." : "¿Está encendida y con la app?"}`);      // lo pulsado mientras tanto ya no vale
       }
     }

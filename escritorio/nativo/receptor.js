@@ -2,9 +2,13 @@
    nativo/receptor.js — El ordenador como "tele" de casa (como ReceptorService.java):
      · se anuncia en la Wi‑Fi (_tvsp._tcp, con rol=pc) para que los móviles lo vean;
      · el móvil puede usarlo de mando (/mando), mandarle un vídeo (/ver) o su lista (/lista);
-     · página para mandarle la lista desde el navegador de cualquier móvil (/).
      · los demás aparatos le dicen qué se ve en cada uno (/viendo), como a la tele: así se sabe si la cuenta
        está en uso, y cuándo deja de estarlo, también con la tele apagada (viendo.js).
+   Todo eso solo lo pueden hacer los aparatos conectados con este (una vez, con un número) y va cifrado: hogar.js y puerta.js.
+   A la vista de cualquiera de la red solo queda:
+     · /hola: cómo se llama este ordenador y que tiene Telón;
+     · /enlazar y /sesion: conectar otro aparato y empezar a hablar;
+     · la página para mandar la lista desde el navegador de un móvil sin Telón (/, web/subir.html): lo que manda va cifrado con la clave del QR.
    No hace de "punto de encuentro" para sincronizar los perfiles: eso sigue siendo cosa de la caja de la
    tele, para que haya uno solo en casa.
    También busca las teles de casa (Nativo.buscarTeles) para mandarles vídeos y sincronizar.
@@ -17,16 +21,16 @@ const { Bonjour } = require("bonjour-service");
 const web = require("./web");
 const registro = require("./registro");
 const red = require("./red");
-const dlna = require("./dlna");
 const viendo = require("./viendo");
-const permisos = require("./permisos");
+const cifra = require("./cifra");
+const hogar = require("./hogar");
+const puerta = require("./puerta");
+const path = require("path");
 
 const PUERTO = 8738;
 let servidor = null, bonjour = null, puerto = PUERTO;
 let pendiente = "", listaPendiente = "";
 let ordenAlReproductor = () => false, mostrar = () => {};
-
-const nombre = () => `Ordenador ${os.hostname()}`.slice(0, 60);
 
 function configurar(o) { ordenAlReproductor = o.ordenAlReproductor || ordenAlReproductor; mostrar = o.mostrar || mostrar; }
 
@@ -104,60 +108,104 @@ function teclaEnVentana(o) {
   return true;
 }
 
+/** Lo que pide un aparato conectado (ya descifrado, ver puerta.js), o la propia app (quien: null) → { codigo, cuerpo } */
+async function hacer({ metodo, ruta, cuerpo, quien }) {
+  const u = new URL(ruta, "http://x"), post = metodo === "POST", datos = () => JSON.parse(cuerpo.toString("utf8") || "{}"), si = o => ({ codigo: 200, cuerpo: JSON.stringify(o) }), mal = (codigo, error) => ({ codigo, cuerpo: JSON.stringify(error ? { error } : {}) });
+  try {
+    if (u.pathname === "/viendo") {
+      if (!post) return si(viendo.lista());
+      const d = datos(), id = quien ? quien.id : hogar.id(), n = quien ? quien.nombre : hogar.nombre();
+      if ("que" in d) viendo.poner(id, n, d.que, !!d.latido);
+      if ("partido" in d) viendo.partido(id, n, +d.partido || 0);
+      return si({ ok: true });
+    }
+    if (post && u.pathname === "/mando") {
+      const d = datos();
+      if (d.texto != null) { mostrar(); web.llamar("alEscribirDesdeMando", String(d.texto)); return si({ ok: true }); }
+      const ok = ordenAlReproductor(d.o || "") || teclaEnVentana(d.o || "");
+      return ok ? si(typeof ok === "string" ? { ok: true, nota: ok } : { ok }) : { codigo: 400, cuerpo: '{"ok":false}' };
+    }
+    if (post && u.pathname === "/ver") {
+      const d = datos();
+      if (!d.clave) return mal(400);
+      pendiente = JSON.stringify({ clave: d.clave, inicio: d.inicio || 0 });
+      mostrar(); web.ejecutar("window.revisarPendiente && revisarPendiente()");
+      return si({ ok: true });
+    }
+    // La lista: una dirección, o un archivo en trozos (/lista?i=0&de=3&nombre=…)
+    if (post && u.pathname === "/lista") {
+      const q = u.searchParams;
+      if (!q.has("i")) return ponerLista(datos(), quien?.nombre || "");
+      const i = +q.get("i"), de = +q.get("de"), k = quien?.id || "";
+      if (i === 0) subiendo = { k, trozos: [], total: 0 };
+      if (!subiendo || subiendo.k !== k || subiendo.trozos.length !== i || (subiendo.total += cuerpo.length) > red.MAXIMO_LISTA) { subiendo = null; return mal(409, "Hay que mandarla otra vez"); }
+      subiendo.trozos.push(cuerpo);
+      if (i + 1 < de) return si({ ok: true });
+      const todo = Buffer.concat(subiendo.trozos); subiendo = null;
+      return ponerLista({ nombre: q.get("nombre") || "lista.m3u" }, quien?.nombre || "", todo);
+    }
+    return mal(404);
+  } catch (e) { return mal(400, e.message); }
+}
+let subiendo = null;                // un archivo que está llegando en trozos
+
+/** Ha llegado una lista: { url } o { nombre } con su contenido. deQuien: quién la manda (la app pregunta antes de cambiar la que ya hay); vacío, con la clave del QR: no se pregunta. */
+function ponerLista(d, deQuien, contenido = null) {
+  if (d.url) {
+    if (!/^https?:\/\//i.test(d.url)) return { codigo: 400, cuerpo: '{"error":"La dirección tiene que empezar por http"}' };
+    listaPendiente = JSON.stringify({ tipo: "url", url: d.url, deQuien });
+  } else {
+    if (!contenido || contenido.length < 10 || !contenido.subarray(0, 4096).toString("utf8").includes("#EXT")) return { codigo: 400, cuerpo: '{"error":"Ese archivo no es una lista M3U"}' };
+    fs.writeFileSync(red.archivoLista(), contenido, { mode: 0o600 });
+    listaPendiente = JSON.stringify({ tipo: "archivo", nombre: String(d.nombre || "lista.m3u").slice(0, 120), deQuien });
+  }
+  mostrar(); web.ejecutar("window.revisarPendiente && revisarPendiente()");
+  return { codigo: 200, cuerpo: '{"ok":true}' };
+}
+
+/** La clave del QR de «mandar la lista»: vale una vez y, mientras no se use, es siempre la misma. Con diez intentos malos, se cambia. */
+let corta = "", malas = 0;
+const codigoLista = () => corta || (malas = 0, corta = cifra.claveCorta());
+
 async function atender(pet, res) {
-  const ruta = pet.url.split("?")[0];
+  const ruta = pet.url.split("?")[0], post = pet.method === "POST";
   if (!origenValido(pet.headers.origin) || !sitioValido(pet.headers.host)) { res.origen = "null"; return responder(res, 403, "{}"); }
   if (pet.headers.origin) res.origen = pet.headers.origin;
   try {
     if (pet.method === "OPTIONS") return responder(res, 204, "");
-    // ¿Lo pide un aparato que puede usar este ordenador? (permisos.js)
-    const conCodigo = ruta === "/lista" && permisos.gastar(new URL(pet.url, "http://x").searchParams.get("c"));
-    if (pet.method === "POST" && /^\/(mando|ver|lista)$/.test(ruta) && !conCodigo) {
-      const p = permisos.mirar(pet);
-      if (p !== "si") { pet.resume(); return responder(res, p === "no" ? 403 : 401, JSON.stringify({ permiso: p })); }
+    if (ruta === "/hola") return responder(res, 200, JSON.stringify({ nombre: hogar.nombre(), rol: "pc", id: hogar.id() }));
+    if (post && (ruta === "/enlazar" || ruta === "/sesion")) { const r = puerta[ruta.slice(1)](JSON.parse(await leerCuerpo(pet, 20_000))); return responder(res, r.codigo, r.cuerpo); }
+    if (post && ruta === "/c") {
+      const r = await puerta.atender(new URL(pet.url, "http://x").searchParams.get("s"), await leerCuerpo(pet, 24_000_000), hacer);
+      return r ? responder(res, 200, r, "application/octet-stream") : responder(res, 440, "{}");
     }
-    // Que la cuenta está en uso lo puede decir y saber cualquiera de casa (hace falta para no cortarse unos a otros); qué se ve, solo los que tienen permiso
-    if (ruta === "/viendo") {
-      if (pet.method !== "POST") return responder(res, 200, JSON.stringify(permisos.sabe(pet) ? viendo.lista() : viendo.lista().map(v => (v.que ? { ...v, que: "un vídeo" } : v))));
-      const d = JSON.parse(await leerCuerpo(pet, 100_000));
-      viendo.poner(d.aparato, d.que, !!d.latido);
-      if ("partido" in d) viendo.partido(d.aparato, +d.partido || 0);
-      return responder(res, 200, '{"ok":true}');
-    }
-    if (ruta === "/hola") return responder(res, 200, JSON.stringify({ nombre: nombre(), rol: "pc" }));
-    if (pet.method === "GET" && (ruta === "/" || ruta.startsWith("/subir"))) return responder(res, 200, PAGINA_SUBIR.replace("__NOMBRE__", nombre().replace(/</g, "")), "text/html");
-    if (pet.method === "POST" && ruta === "/mando") {
-      const d = JSON.parse(await leerCuerpo(pet, 100_000));
-      if (d.texto != null) { mostrar(); web.llamar("alEscribirDesdeMando", String(d.texto)); return responder(res, 200, '{"ok":true}'); }
-      const ok = ordenAlReproductor(d.o || "") || teclaEnVentana(d.o || "");
-      return responder(res, ok ? 200 : 400, JSON.stringify(typeof ok === "string" ? { ok: true, nota: ok } : { ok }));
-    }
-    if (pet.method === "POST" && ruta === "/ver") {
-      const d = JSON.parse(await leerCuerpo(pet, 100_000));
-      if (!d.clave) return responder(res, 400, "{}");
-      pendiente = JSON.stringify({ clave: d.clave, inicio: d.inicio || 0 });
-      responder(res, 200, '{"ok":true}');
-      mostrar(); web.ejecutar("window.revisarPendiente && revisarPendiente()");
-      return;
-    }
-    if (pet.method === "POST" && ruta === "/lista") {
-      const cuerpo = await leerCuerpo(pet), deQuien = conCodigo ? "" : permisos.quien(pet).nombre;      // (con el código del QR no se pregunta; si no, y ya hay otra lista, la app pregunta antes de cambiarla)
-      if ((pet.headers["content-type"] || "").startsWith("application/json")) {
-        const url = JSON.parse(cuerpo).url;
-        if (!/^https?:\/\//i.test(url || "")) return responder(res, 400, '{"error":"La dirección tiene que empezar por http"}');
-        listaPendiente = JSON.stringify({ tipo: "url", url, deQuien });
-      } else {
-        if (cuerpo.length < 10 || !cuerpo.subarray(0, 4096).toString("utf8").includes("#EXT")) return responder(res, 400, '{"error":"Ese archivo no es una lista M3U"}');
-        fs.writeFileSync(red.archivoLista(), cuerpo, { mode: 0o600 });
-        listaPendiente = JSON.stringify({ tipo: "archivo", nombre: decodeURIComponent(pet.headers["x-nombre"] || "lista.m3u"), deQuien });
-      }
-      responder(res, 200, '{"ok":true}');
-      mostrar(); web.ejecutar("window.revisarPendiente && revisarPendiente()");
-      return;
+    if (pet.method === "GET" && (ruta === "/" || ruta.startsWith("/subir"))) return responder(res, 200, paginaSubir().replaceAll("__NOMBRE__", hogar.nombre()), "text/html");
+    if (post && ruta === "/lista") {
+      const b = await leerCuerpo(pet); let x;
+      try { if (!corta) throw new Error("gastada"); x = cifra.separar(cifra.abrirLista(corta, b)); } catch (e) { if (++malas >= 10) corta = ""; return responder(res, 401, "{}"); }
+      const r = ponerLista(x.cabecera, "", x.cuerpo); if (r.codigo === 200) corta = "";
+      return responder(res, r.codigo, r.cuerpo);
     }
     responder(res, 404, "{}");
   } catch (e) { responder(res, 400, JSON.stringify({ error: e.message })); }
 }
+const paginaSubir = () => fs.readFileSync(path.join(__dirname, "..", "web", "subir.html"), "utf8");
+
+/** Lo que la app pide a otro aparato de casa (o a sí misma): { codigo, texto } */
+async function pedir(base, ruta, cuerpo = null, ms = 5000) {
+  if (new RegExp(`^http://(127\\.0\\.0\\.1|localhost):${puerto}$`).test(base)) { const r = await hacer({ metodo: cuerpo == null ? "GET" : "POST", ruta, cuerpo: Buffer.from(cuerpo || ""), quien: null }); return { codigo: r.codigo, texto: r.cuerpo }; }
+  return hogar.pedir(base, ruta, cuerpo, ms);
+}
+/** Qué se ve en los aparatos de casa, según «base» (viendo.js), o null si no contesta o no están conectados. */
+const viendoEnCasa = base => pedir(base, "/viendo", null, 2000).then(r => (r.codigo === 200 ? JSON.parse(r.texto) : null)).catch(() => null);
+/** Una petición por la red de casa (para hogar.js), sin pasar por ningún proxy. */
+const traer = (url, { metodo = "GET", cuerpo = null, ms = 5000 } = {}) => new Promise((ok, mal) => {
+  const p = http.request(url, { method: metodo, headers: cuerpo ? { "content-type": "application/octet-stream", "content-length": cuerpo.length } : {} }, r => {
+    const l = []; let n = 0;
+    r.on("data", t => { n += t.length; if (n > 24_000_000) p.destroy(new Error("demasiado grande")); else l.push(t); }); r.on("end", () => ok({ codigo: r.statusCode, cuerpo: Buffer.concat(l) })); r.on("error", mal);
+  });
+  p.setTimeout(ms, () => p.destroy(new Error("no responde"))); p.on("error", mal); p.end(cuerpo || undefined);
+});
 
 // (el aviso de error es obligatorio: sin él, un fallo de red al anunciarse cerraba la app entera)
 const nuevoBonjour = () => new Bonjour(undefined, e => registro.apuntar("Wi‑Fi (Bonjour): " + (e && e.message)));
@@ -171,13 +219,19 @@ function empezar() {
   });
   servidor.on("listening", () => {
     registro.apuntar(`Receptor en el puerto ${puerto}`);
-    try {
-      bonjour = nuevoBonjour();
-      const s = bonjour.publish({ name: nombre(), type: "tvsp", port: puerto, txt: { rol: "pc" }, probe: false });
-      s.on("error", e => registro.apuntar("Anuncio en la Wi‑Fi: " + e.message));
-    } catch (e) { registro.apuntar("No se pudo anunciar en la Wi‑Fi: " + e.message); }
+    anunciar();
   });
   servidor.listen(puerto);
+}
+let anuncio = null;
+/** Se dice en la Wi‑Fi que aquí hay un Telón (y otra vez, si se le cambia el nombre). */
+function anunciar() {
+  try {
+    if (!bonjour) bonjour = nuevoBonjour();
+    if (anuncio) { const viejo = anuncio; anuncio = null; viejo.stop(() => anunciar()); return; }
+    const s = anuncio = bonjour.publish({ name: hogar.nombre(), type: "tvsp", port: puerto, txt: { rol: "pc", id: hogar.id() }, probe: false });
+    s.on("error", e => registro.apuntar("Anuncio en la Wi‑Fi: " + e.message));
+  } catch (e) { registro.apuntar("No se pudo anunciar en la Wi‑Fi: " + e.message); }
 }
 
 /** Llamar al puerto de Telón en las 254 direcciones de la red de casa y preguntar quién es (/hola). Hay routers y repetidores que no dejan
@@ -188,10 +242,10 @@ async function barrer(ip = elegirIp(os.networkInterfaces(), ipSalida), base = ip
   const llamar = d => new Promise(ok => { const s = net.connect({ host: d, port: PUERTO }), fin = b => { if (b) abiertas.push(d); s.destroy(); ok(); }; s.setTimeout(700); s.on("connect", () => fin(true)); s.on("timeout", () => fin()); s.on("error", () => fin()); });
   for (let n = 1; n < 255; n += 64) await Promise.all(Array.from({ length: Math.min(64, 255 - n) }, (_, k) => base + (n + k)).filter(d => !mias.has(d)).map(llamar));
   const quien = await Promise.all(abiertas.map(d => red.obtener(`http://${d}:${PUERTO}/hola`, { espera: 2500 }).then(r => ({ d, ...JSON.parse(r.texto) })).catch(() => null)));
-  return quien.filter(q => q && q.nombre).map(q => ({ nombre: q.nombre, ip: q.d, puerto: PUERTO, ...(q.rol === "pc" ? { pc: true } : {}) }));
+  return quien.filter(q => q && q.nombre).map(q => ({ nombre: q.nombre, ip: q.d, puerto: PUERTO, ...(q.id ? { id: q.id } : {}), ...(q.rol === "pc" ? { pc: true } : {}) }));
 }
 
-/** Nativo.buscarTeles() → window.alEncontrarTeles([…]): las que tienen la app {nombre, ip, puerto, pc} y las DLNA {nombre, ip, dlna}. */
+/** Nativo.buscarTeles() → window.alEncontrarTeles([…]): las teles y los ordenadores con la app: { nombre, ip, puerto, id, pc }. (A las teles sin Telón se transmite desde el móvil.) */
 function buscarTeles() {
   const b = bonjour || (bonjour = nuevoBonjour());
   const vistas = new Map(), mias = new Set(Object.values(os.networkInterfaces()).flat().map(a => a && a.address));
@@ -200,13 +254,13 @@ function buscarTeles() {
     const v4 = (s.addresses || []).filter(a => /^\d+\.\d+\.\d+\.\d+$/.test(a)), r = s.referer?.address;
     const ip = r && v4.includes(r) ? r : v4.find(privada) || v4[0] || r;
     if (!ip || mias.has(ip)) return;                         // este mismo ordenador, no
-    vistas.set(ip, { nombre: s.name, ip, puerto: s.port, ...(s.txt && s.txt.rol === "pc" ? { pc: true } : {}) });
+    vistas.set(ip, { nombre: s.name, ip, puerto: s.port, ...(s.txt && s.txt.id ? { id: s.txt.id } : {}), ...(s.txt && s.txt.rol === "pc" ? { pc: true } : {}) });
   });
-  const otras = dlna.buscar(3300).catch(() => []), llamando = barrer().catch(() => []);
+  const llamando = barrer().catch(() => []);
   setTimeout(async () => {
     try { busqueda.stop(); } catch (e) { /* ya parada */ }
     for (const t of await llamando) if (!vistas.has(t.ip)) vistas.set(t.ip, t);
-    web.llamar("alEncontrarTeles", [...vistas.values(), ...(await otras).filter(t => !mias.has(t.ip))]);
+    web.llamar("alEncontrarTeles", [...vistas.values()].filter(t => t.id !== hogar.id()));
   }, 3500);
 }
 
@@ -217,21 +271,4 @@ const ponerPendiente = clave => { pendiente = JSON.stringify({ clave, inicio: 0 
 const tomarPendiente = () => { const p = pendiente; pendiente = ""; return p; };
 const tomarListaPendiente = () => { const l = listaPendiente; listaPendiente = ""; return l; };
 
-const PAGINA_SUBIR = `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Mandar la lista</title><style>body{font-family:system-ui,sans-serif;background:#0d0f14;color:#eee;max-width:520px;margin:auto;padding:24px}
-h1{font-size:22px}input,button{width:100%;box-sizing:border-box;padding:14px;margin:8px 0;border-radius:10px;border:1px solid #333;background:#1a1d25;color:#eee;font-size:16px}
-button{background:#d33b41;color:#fff;border:0;font-weight:600}button:disabled{opacity:.5}#ok{color:#7c7;font-weight:600}#ok.mal{color:#ff9094}</style></head><body>
-<h1>Mandar la lista a «__NOMBRE__»</h1>
-<p>Pega la dirección de tu lista (M3U) o elige el archivo.</p>
-<input id="url" placeholder="http://…/get.php?username=…"><button onclick="url()">Mandar dirección</button>
-<input id="f" type="file" accept=".m3u,.m3u8,.txt"><button onclick="archivo()">Mandar archivo</button><p id="ok"></p>
-<script>
-function decir(t,mal){const e=document.getElementById('ok');e.textContent=t;e.className=mal?'mal':'';e.scrollIntoView({block:'nearest'})}
-async function mandar(o){const b=document.querySelectorAll('button');b.forEach(x=>x.disabled=true);decir('Mandando…');
-try{let r;for(let i=0;i<40&&(!r||r.status==401);i++){if(r){decir('Acéptalo en el ordenador');await new Promise(k=>setTimeout(k,1500))}r=await fetch('/lista'+location.search,o)}if(r.ok)decir('✓ Mandada. Mira el ordenador.');else{let e={};try{e=await r.json()}catch(x){}decir(e.error||(e.permiso?'En el ordenador no lo han aceptado':'No se pudo mandar'),1)}}
-catch(e){decir('El ordenador no responde: ¿estás en la misma Wi‑Fi?',1)}b.forEach(x=>x.disabled=false)}
-function url(){const u=document.getElementById('url').value.trim();if(!u)return decir('Pega antes la dirección',1);mandar({method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({url:u})})}
-function archivo(){const f=document.getElementById('f').files[0];if(!f)return decir('Elige antes el archivo',1);mandar({method:'POST',headers:{'content-type':'text/plain','x-nombre':encodeURIComponent(f.name)},body:f})}
-</script></body></html>`;
-
-module.exports = { barrer, elegirIp, puerto: () => puerto, configurar, empezar, cerrar, buscarTeles, miDireccion, nombre, ponerPendiente, tomarPendiente, tomarListaPendiente };
+module.exports = { barrer, elegirIp, puerto: () => puerto, configurar, empezar, cerrar, buscarTeles, miDireccion, anunciar, pedir, viendoEnCasa, traer, hacer, codigoLista, ponerPendiente, tomarPendiente, tomarListaPendiente };

@@ -25,7 +25,7 @@ final class Mando {
     /** Pantalla de la app que se está viendo (la apuntan MainActivity y ReproductorActivity). */
     private static WeakReference<Activity> delante = new WeakReference<>(null);
 
-    static void estaDelante(Activity a) { delante = new WeakReference<>(a); new Handler(Looper.getMainLooper()).postDelayed(Permisos::preguntar, 600); }
+    static void estaDelante(Activity a) { delante = new WeakReference<>(a); new Handler(Looper.getMainLooper()).postDelayed(Numero::enPantalla, 600); }
     static Activity delante() { return delante.get(); }
     static void yaNoEstaDelante(Activity a) { if (delante.get() == a) delante = new WeakReference<>(null); }
 

@@ -7,6 +7,8 @@
 const almacen = require("./almacen");
 const cuenta = require("./cuenta");
 const red = require("./red");
+const hogar = require("./hogar");
+const receptor = require("./receptor");
 
 const CADA = 15 * 60_000, CONFIRMAR = 2 * 60_000, MAXIMO = 60;
 let cfg = almacen.leer("vigila-config", { activa: false });
@@ -36,18 +38,18 @@ async function mirar() {
   const enUso = +info.active_cons || 0;
   let casa = null;
   for (const c of cfg.cajas || []) {
-    try { casa = JSON.parse((await red.obtener(c + "/viendo" + (cfg.firma ? "?" + cfg.firma : ""), { cabeceras: { accept: "application/json" }, espera: 2000 })).texto); break; } catch (e) { /* siguiente */ }
+    try { const r = await receptor.viendoEnCasa(c); if (r) { casa = r; break; } } catch (e) { /* siguiente */ }
   }
   const yo = usandoCuenta(), quien = [];
   let conocidos = 0;
   // Lo que se acaba de cerrar en casa sigue contando un rato para el proveedor: eso no es nadie de fuera
   let recientes = !yo && Date.now() - ultimoMio < SOLTAR ? 1 : 0;
-  for (const v of casa || []) if (!v.que && typeof v.hace === "number" && v.hace < SOLTAR && v.aparato !== cfg.nombre) recientes++;
+  for (const v of casa || []) if (!v.que && typeof v.hace === "number" && v.hace < SOLTAR && v.id !== hogar.id()) recientes++;
   if (casa) {
     let yoEnLista = false;
     for (const v of casa) {
       if (!v.que) continue;
-      conocidos++; if (v.aparato === cfg.nombre) yoEnLista = true;
+      conocidos++; if (v.id === hogar.id()) yoEnLista = true;
       quien.push(`${v.aparato} · ${v.que}`);
     }
     if (yo && !yoEnLista) { conocidos++; quien.push(aqui); }

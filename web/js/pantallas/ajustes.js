@@ -103,7 +103,8 @@ function mostrarAjustes() {
       EN_ESCRITORIO && Nativo.abrirAlEncender ? interruptor("arranque", "Abrir al encender el ordenador",
         "Se queda junto al reloj, para que las grabaciones y los avisos funcionen siempre", Nativo.abrirAlEncender()) : "",
       (ES_TELE || EN_ESCRITORIO) && Nativo.miDireccion?.() ? info("Dirección en tu red", esc(Nativo.miDireccion().replace(/^https?:\/\/|:\d+\/?$/g, ""))) : "",
-      (ES_TELE || EN_ESCRITORIO) && Nativo.permisos ? accion("permisos", "Aparatos con permiso", (n => n ? cuenta(n, "aparato de casa puede usar", "aparatos de casa pueden usar") + (ES_TELE ? " esta tele" : " este ordenador") : "Los móviles y ordenadores de casa que has aceptado aquí")(aparatosConPermiso().filter(x => x.si).length)) : "",
+      EN_APP && Nativo.ponerNombre ? accion("nombre", "Nombre", esc(Conexion.miNombre())) : "",
+      EN_APP && Nativo.enlazados ? accion("conectados", "Aparatos conectados", (l => l.length ? esc(l.map(x => x.nombre).join(", ")) : ES_TELE || EN_ESCRITORIO ? "Los de casa que pueden usar " + (ES_TELE ? "esta tele" : "este ordenador") : "Las teles y los ordenadores de casa con Telón")(Teles.enlazados())) : "",
       Cortafuegos.estado === "cerrado" ? accion("cortafuegos", "Que los móviles encuentren este ordenador", "Windows no les deja llegar: pulsa para permitirlo") : "",
       HAY_MANDO ? accion("mando", "Usar el móvil como mando", "De la tele y del ordenador con la app, en la misma Wi‑Fi") : "",
       Actualizar.puede() ? accion("actualizar", "Actualizar la app", `Tienes la ${esc(Nativo.version())}${Actualizar.nueva() ? ` · <b class="hay-nueva">Hay una nueva: la ${esc(Actualizar.nueva().version)}</b>` : ""}`)
@@ -202,33 +203,6 @@ function confirmar(titulo, texto, boton, hacer) {
 /** Hace algo y vuelve a pintar Ajustes (con un aviso si se da). */
 async function hechoEnAjustes(hacer, aviso) { await hacer(); if (aviso) nota(aviso); mostrarAjustes(); }
 
-/** Los aparatos de casa que han llamado a este (Permisos.java, nativo/permisos.js): [{ k: clave, n: nombre, si }] */
-const aparatosConPermiso = () => { try { return JSON.parse(Nativo.permisos() || "[]"); } catch (e) { return []; } };
-function elegirPermisos() {
-  const l = aparatosConPermiso().sort((a, b) => b.si - a.si || a.n.localeCompare(b.n, "es")), aqui = ES_TELE ? "esta tele" : "este ordenador";
-  abrirDialogo(`<h3>Aparatos con permiso</h3>
-    <p>Los que pueden mandar vídeos a ${aqui} y usarse de mando${ES_TELE ? ", y sincronizar los perfiles" : ""}. Pulsa uno para cambiarlo.</p>
-    <div class="dlg-opciones">${l.map((x, i) => `<button class="dlg-opcion" data-i="${i}">${icono(x.si ? "visto" : "cerrar")} <span>${esc(x.n)} · ${x.si ? "con permiso" : "sin permiso"}</span></button>`).join("")
-      || `<p class="nota-menu">Todavía ninguno. Cuando uno quiera entrar, saldrá aquí la pregunta.</p>`}</div>
-    <div class="dlg-botones"><button class="boton" data-no>Cerrar</button></div>`,
-    dlg => {
-      dlg.querySelector("[data-no]").onclick = () => cerrarDialogo(true);
-      dlg.querySelectorAll("[data-i]").forEach(b => b.onclick = () => {
-        const x = l[b.dataset.i];
-        abrirDialogo(`<h3>${esc(x.n)}</h3><p>${x.si ? `Puede usar ${aqui}.` : `No puede usar ${aqui}.`}</p>
-          <div class="dlg-opciones"><button class="dlg-opcion" data-cambiar>${icono(x.si ? "cerrar" : "visto")} <span>${x.si ? "Quitarle el permiso" : "Darle permiso"}</span></button>
-            <button class="dlg-opcion" data-olvidar>${icono("papelera")} <span>Olvidarlo: la próxima vez volverá a preguntar</span></button></div>
-          <div class="dlg-botones"><button class="boton" data-no>Volver</button></div>`,
-          d => {
-            const despues = () => setTimeout(elegirPermisos, 60);
-            d.querySelector("[data-no]").onclick = elegirPermisos;
-            d.querySelector("[data-cambiar]").onclick = () => { Nativo.ponerPermiso(x.k, x.n, !x.si); despues(); };
-            d.querySelector("[data-olvidar]").onclick = () => { Nativo.quitarPermiso(x.k); despues(); };
-          });
-      });
-    });
-}
-
 /** Lo que hace cada fila de acción (data-accion). Reciben el título de la fila. */
 const ACCIONES_AJUSTES = {
   fav: t => confirmar(t, "Se quitarán todos los favoritos de este perfil, en todos los aparatos.", "Borrar", () => Perfil.borrar("fav")),
@@ -241,8 +215,9 @@ const ACCIONES_AJUSTES = {
     () => { for (const k of Object.keys(bajadas())) Nativo.borrarDescarga(k); }),
   "canales-partidos": () => NoSeVe.canales(),
   informar: () => Informar.abrir(),
+  conectados: () => { Teles.enlazadosDe = null; Conectar.lista(); },
+  nombre: () => Conectar.nombre(),
   cortafuegos: () => Cortafuegos.ofrecer(true),
-  permisos: () => elegirPermisos(),
   caidos: () => hechoEnAjustes(() => Caidos.olvidar(), "Se vuelve a mostrar todo"),
   teles: () => hechoEnAjustes(() => { Teles.ocultas = []; localStorage.setItem("teles_ocultas", "[]"); }, "Teles visibles otra vez"),
   perfil: () => elegirOtroPerfil(),
@@ -328,10 +303,10 @@ function aplicarTamano() {
  *  (así no se pierde por dónde ibas ni lo seleccionado). */
 const textoMeta = () => (({ hechos, total }) => `${hechos.toLocaleString("es-ES")} de ${total.toLocaleString("es-ES")}${Meta.trabajando ? " · buscando…" : ""}`)(Meta.progreso());
 
-const textoSync = () => Sync.destinos().length || ES_TELE
-  ? (Sync.ultima ? "Al día · " + new Date(Sync.ultima).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" })
-    : Sync.ultimoError ? "Sin respuesta: " + esc(Sync.ultimoError) : "Con las teles de casa que tengan la app")
-  : "No hay ninguna tele con la app en esta Wi‑Fi";
+const textoSync = () => Sync.ultimoError && !ES_TELE ? "Sin sincronizar: " + esc(Sync.ultimoError)
+  : Sync.ultima ? "Al día · " + new Date(Sync.ultima).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" })
+  : ES_TELE || Teles.cajas.some(t => Teles.conectada(t)) ? "Con las teles de casa conectadas"
+  : Teles.cajas.length ? "Conecta antes la tele, en «Aparatos conectados»" : "No hay ninguna tele con la app en esta Wi‑Fi";
 
 function refrescarTextosAjustes() {
   if ($("#aj-meta")) $("#aj-meta").textContent = textoMeta();

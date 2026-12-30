@@ -239,6 +239,8 @@ public class MainActivity extends Activity {
     static boolean esDeLaApp(Uri u) { return "https".equals(u.getScheme()) && "appassets.androidplatform.net".equals(u.getHost()) && u.getPort() == -1; }
 
     /** ¿Estamos en una tele (Google TV / Android TV) o en un móvil? */
+    /** Lo que la web pide a los demás aparatos de casa (varios a la vez, y ninguno espera a los demás). */
+    private static final java.util.concurrent.ExecutorService DE_CASA = java.util.concurrent.Executors.newCachedThreadPool();
     static boolean esTele(Context c) {
         UiModeManager ui = (UiModeManager) c.getSystemService(Context.UI_MODE_SERVICE);
         return (ui != null && ui.getCurrentModeType() == Configuration.UI_MODE_TYPE_TELEVISION)
@@ -415,13 +417,37 @@ public class MainActivity extends Activity {
         /** Lo que lleva el QR de «mandar la lista»: quien lo escanea está delante de esta tele, así que no hay que preguntar. */
         @JavascriptInterface
         public String codigoLista() { return ReceptorService.codigo(); }
-        /** Los aparatos de casa que pueden (o no) usar esta tele: [{k, n, si}] */
+        // --- Los aparatos de casa conectados con este: Hogar.java ---
         @JavascriptInterface
-        public String permisos() { return Permisos.lista(MainActivity.this); }
+        public String soy() { return Casa.hogar(MainActivity.this).id; }
+        /** [{ id, nombre, papel, por, no?, t }] */
         @JavascriptInterface
-        public void ponerPermiso(String k, String nombre, boolean si) { Permisos.poner(MainActivity.this, k, nombre, si); }
+        public String enlazados() { return Casa.hogar(MainActivity.this).lista(); }
         @JavascriptInterface
-        public void quitarPermiso(String k) { Permisos.quitar(MainActivity.this, k); }
+        public void olvidarAparato(String id) { Casa.hogar(MainActivity.this).olvidar(id); if (MainActivity.esTele(MainActivity.this)) ReceptorService.puerta(MainActivity.this).olvidarSesiones(id); }
+        @JavascriptInterface
+        public void ponerNombre(String n) { Casa.hogar(MainActivity.this).ponerNombre(n); ReceptorService.otroNombre(); }
+        /** Conectar con una tele o un ordenador: allí sale un número y aquí se escribe. Contesta en window.alEnlazar({ base, paso, nombre }). */
+        @JavascriptInterface
+        public void enlazar(String base) { new Thread(() -> Casa.hogar(MainActivity.this).enlazar(base, this::alEnlazar)).start(); }
+        @JavascriptInterface
+        public void enlazarNumero(String n) { new Thread(() -> Casa.hogar(MainActivity.this).numero(n, this::alEnlazar)).start(); }
+        @JavascriptInterface
+        public void enlazarDejar() { Casa.hogar(MainActivity.this).dejar(); }
+        private void alEnlazar(JSONObject o) { runOnUiThread(() -> web.evaluateJavascript("window.alEnlazar && window.alEnlazar(" + o + ")", null)); }
+        @JavascriptInterface
+        public void presentarse(String base) { new Thread(() -> { try { Casa.hogar(MainActivity.this).presentarse(base); } catch (Exception ignorado) { } }).start(); }
+        /** Pedir algo a uno de casa (o a esta misma tele, 127.0.0.1), cifrado. Contesta en window.alRespuestaWeb(id, ok, texto o "HTTP 401"). */
+        @JavascriptInterface
+        public void casa(String id, String base, String ruta, String cuerpo, int ms) {
+            DE_CASA.execute(() -> {
+                boolean ok = false; String t;
+                try { Hogar.Respuesta r = Casa.pedir(MainActivity.this, base, ruta, cuerpo == null || cuerpo.equals("undefined") || cuerpo.equals("null") ? null : Cifra.utf(cuerpo), ms > 0 ? ms : 5000); ok = r.codigo == 200; t = ok ? r.texto() : "HTTP " + r.codigo; }
+                catch (Exception e) { t = e.getMessage() == null ? "no responde" : e.getMessage(); }
+                final String js = "window.alRespuestaWeb && window.alRespuestaWeb(" + JSONObject.quote(id) + "," + ok + "," + JSONObject.quote(t) + ")";
+                runOnUiThread(() -> web.evaluateJavascript(js, null));
+            });
+        }
 
         @JavascriptInterface
         public boolean hayCuenta() { return Cuenta.hay(MainActivity.this); }
@@ -556,7 +582,7 @@ public class MainActivity extends Activity {
 
         /** Nombre de este aparato (el que verán los móviles al mandar algo a esta tele). */
         @JavascriptInterface
-        public String nombre() { return ReceptorService.nombreTele(MainActivity.this); }
+        public String nombre() { return Casa.hogar(MainActivity.this).nombre(); }
 
         /** true en la tele (mando), false en un móvil (táctil). */
         @JavascriptInterface

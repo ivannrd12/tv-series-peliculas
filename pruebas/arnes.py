@@ -103,11 +103,17 @@ window.Nativo = {
   reproducir: j => { window.__reproducido = JSON.parse(j); },
   seguirViendo: j => { window.__seguir = JSON.parse(j); },
   programarAvisos: j => { window.__avisos = JSON.parse(j); },
-  buscarTeles: () => setTimeout(() => alEncontrarTeles([{ nombre: 'Caja', ip: '127.0.0.1', puerto: %(caja)d }]), 200),
+  buscarTeles: () => setTimeout(() => alEncontrarTeles([{ nombre: 'Caja', ip: '127.0.0.1', puerto: %(caja)d, id: 'caja' }]), 200),
   bajarLista: u => setTimeout(() => alListaBajada(!u.includes('mal'), 'El servidor de la lista respondió con un error (404)'), 150),
   salir: () => {}, enviarDlna: () => {}, teleDlnaPorIp: () => {},
   guardarCuenta: (u, p) => { window.__cuenta = { u, p }; return true; }, hayCuenta: () => !!window.__cuenta,
   completar: t => window.__cuenta ? t.replaceAll('{U}', window.__cuenta.u).replaceAll('{P}', window.__cuenta.p) : t,
+  // Los aparatos de casa (Hogar.java): aquí, ya conectado con la caja falsa, y sin cifrar (eso lo prueban HogarTest.java y pruebas_red.py)
+  soy: () => window.Nativo.nombre(), enlazados: () => JSON.stringify(window.__enlazados || [{ id: 'caja', nombre: 'Caja', papel: 'tele' }]),
+  ponerNombre: n => { window.Nativo.nombre = () => n; }, olvidarAparato: id => { window.__enlazados = JSON.parse(window.Nativo.enlazados()).filter(x => x.id !== id); },
+  enlazar: b => { (window.__enlazar = window.__enlazar || []).push(b); }, enlazarNumero: n => { (window.__numeros = window.__numeros || []).push(n); }, enlazarDejar: () => {}, presentarse: () => {},
+  casa: (id, base, ruta, cuerpo) => fetch(base + ruta + (ruta.includes('?') ? '&' : '?') + 'de=' + encodeURIComponent(window.Nativo.soy()), cuerpo == null ? { cache: 'no-store' } : { method: 'POST', body: cuerpo })
+    .then(async r => alRespuestaWeb(id, r.ok, r.ok ? await r.text() : 'HTTP ' + r.status), () => alRespuestaWeb(id, false, 'no responde')),
   borrarListaLeida: () => { window.__listaBorrada = true; },
   miDireccion: () => 'http://192.168.1.20:8738/',
   // Grabaciones (la lógica de verdad está en Grabaciones.java): aquí solo se apuntan

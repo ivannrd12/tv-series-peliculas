@@ -99,9 +99,9 @@ function reproducirNativo(clave, inicio = 0, canales = null, ocupada = false) {
     sig: capituloCorto(d.sig || ""),             // el capítulo que viene, para la tarjeta del final
     urls, gi,                                    // gi: cuál de ellas es la emisión gratuita (-1: ninguna)
     soltado, inicio, canales: lista, ahora: d.directo ? textoAhora(clave) : "",
-    teles: ES_MOVIL ? Teles.lista : [],          // móvil: botón «Transmitir» en el reproductor
+    teles: ES_MOVIL ? Teles.lista.filter(t => t.dlna || Teles.conectada(t)) : [],          // móvil: botón «Transmitir» en el reproductor
     // Mientras se ve algo de la cuenta, el reproductor lo repite en casa cada minuto (la web no puede: con el vídeo delante, el móvil la duerme)
-    casa: { puntos: ES_TELE ? [] : Conexion.puntos(), aparato: Conexion.miNombre(), firma: Teles.firma() },
+    casa: { puntos: ES_TELE ? [] : Conexion.puntos(), },
     desfase: d.directo ? 0 : Desfases.de(clave), // el sonido que se ha ajustado a mano en este título (segundos)
     vez: rep.vez = (rep.vez || 0) + 1,           // cuál es este: al cerrarse dice cuál era (puede haberse abierto ya otro)
     ajustes: Ajustes.valores,                    // idioma de audio, subtítulos, minutos de directo

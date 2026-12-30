@@ -113,7 +113,7 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
     private Enlace.NoDa respuesta;
     private long posPedida, soltadoEnCasa;        // (soltadoEnCasa: cuándo dejó de usar la cuenta el último aparato de casa; lo dice la web)
     private int vez;                              // cuál es este reproductor para la web (puede haberse abierto ya otro cuando este acabe de cerrarse)
-    private JSONArray casaPuntos; private String casaAparato = "", casaFirma = "";      // a quién decirle cada minuto que se sigue viendo algo
+    private JSONArray casaPuntos;      // a quién decirle cada minuto que se sigue viendo algo
     private volatile long desfaseUs;              // el sonido, movido a mano (microsegundos; más de 0: suena más tarde)
     private int recargas;                         // veces seguidas que se ha tenido que volver a abrir lo que ya se veía
     private long vistoDesde;                      // desde cuándo se ve sin parar (0: aún no)
@@ -199,7 +199,7 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
             gratis = d.optBoolean("gratis"); libre = d.optBoolean("libre"); gi = d.optInt("gi", -1); soltadoEnCasa = d.optLong("soltado");
             vez = d.optInt("vez"); desfaseUs = Math.round(d.optDouble("desfase", 0) * 1e6);
             JSONObject casa = d.optJSONObject("casa");
-            if (casa != null) { casaPuntos = casa.optJSONArray("puntos"); casaAparato = casa.optString("aparato"); casaFirma = casa.optString("firma"); }
+            if (casa != null) casaPuntos = casa.optJSONArray("puntos");
             JSONArray ss = d.optJSONArray("subtitulos");
             for (int i = 0; ss != null && i < ss.length(); i++) subtitulos.add(ss.getJSONObject(i));
             JSONArray cs = d.optJSONArray("canales");
@@ -740,15 +740,14 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
         boolean conCuenta = viendoAlgo && conCuenta(intento);                     // lo gratuito no ocupa la cuenta
         if (usandoCuenta && !conCuenta) dejoDeUsar = System.currentTimeMillis();
         usandoCuenta = conCuenta && !enTele;
-        if (enTele) ReceptorService.ponerViendo(ReceptorService.nombreTele(this), conCuenta ? titulo : "");
-        if (enTele) ReceptorService.marcarPartido(ReceptorService.nombreTele(this), viendoAlgo ? partidoActual : 0);
+        if (enTele) { Hogar h = Casa.hogar(this); Viendo.poner(h.id, h.nombre(), conCuenta ? titulo : "", false); Viendo.partido(h.id, h.nombre(), viendoAlgo ? partidoActual : 0); }
     }
 
     /** Móvil: que en casa se siga sabiendo que la cuenta está en uso. La web no puede repetirlo: con el vídeo delante, Android la duerme, y
      *  a los tres minutos sin noticias los demás aparatos daban la conexión por libre. */
     private static final long LATIDO = 50_000;
     private final Runnable latido = new Runnable() {
-        @Override public void run() { if (usandoCuenta) Casa.decir(casaPuntos, casaAparato, casaFirma, titulo, () -> usandoCuenta); reloj.postDelayed(this, LATIDO); }
+        @Override public void run() { if (usandoCuenta) Casa.decir(ReproductorActivity.this, casaPuntos, titulo, () -> usandoCuenta); reloj.postDelayed(this, LATIDO); }
     };
 
     private void abrirDirecto() {
@@ -1080,7 +1079,7 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
             new Thread(() -> {
                 List<String> cajas = new ArrayList<>();          // las Xiaomi hacen de intermediario
                 for (Tele x : teles) if (x.dlna == null || x.dlna.isEmpty()) cajas.add("http://" + x.ip + ":" + x.puerto);
-                boolean ok = Dlna.enviar(t.dlna, us, tit, inicio, directo, cajas, casaFirma);
+                boolean ok = Dlna.enviar(t.dlna, us, tit, inicio, directo, cajas, "");
                 runOnUiThread(() -> {
                     Toast.makeText(this, ok ? "Viéndose en " + t.nombre
                             : t.nombre + " no puede abrir este vídeo", Toast.LENGTH_LONG).show();
@@ -1092,16 +1091,11 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
         soltarParaOtro();
         new Thread(() -> {
             int r = 0;
-            for (int i = 0; i < 40 && !isFinishing(); i++) {               // 401: allí aún no conocen a este móvil y lo está preguntando en su pantalla
-                try { r = Casa.mandar(Casa.dir("http://" + t.ip + ":" + t.puerto, "/ver", casaFirma), new JSONObject().put("clave", c).put("inicio", inicio), 4000); } catch (Exception e) { r = 0; }
-                if (r != 401) break;
-                if (i == 0) runOnUiThread(() -> Toast.makeText(this, "Acéptalo en «" + t.nombre + "»: solo hace falta una vez", Toast.LENGTH_LONG).show());
-                android.os.SystemClock.sleep(1500);
-            }
-            final boolean enviado = r == 200, dicho = r == 401 || r == 403;
+            try { r = Casa.mandar(this, "http://" + t.ip + ":" + t.puerto, "/ver", new JSONObject().put("clave", c).put("inicio", inicio), 4000); } catch (Exception ignorado) { }
+            final boolean enviado = r == 200, dicho = r == Hogar.SIN_CONECTAR;
             runOnUiThread(() -> {
-                Toast.makeText(this, enviado ? "Enviado a " + t.nombre : dicho ? "En «" + t.nombre + "» no lo han aceptado"
-                        : t.nombre + " no responde. ¿Está encendida?", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, enviado ? "Enviado a " + t.nombre : dicho ? "«" + t.nombre + "» ya no conoce este móvil: conéctalos otra vez en Transmitir"
+                        : t.nombre + " no responde. ¿Está encendida?", Toast.LENGTH_LONG).show();
                 if (enviado) finish(); else volverTrasSoltar(inicio);
             });
         }).start();
@@ -1175,7 +1169,7 @@ public class ReproductorActivity extends Activity implements PanelTactil.Accione
         ReproductorActivity r = actual;
         if (r != null && clave.equals(r.clave)) {
             partidoActual = html.isEmpty() ? 0 : partido;
-            if (r.enTele) ReceptorService.marcarPartido(ReceptorService.nombreTele(r), partidoActual);
+            if (r.enTele) Viendo.partido(Casa.hogar(r).id, Casa.hogar(r).nombre(), partidoActual);
         }
         if (r != null) r.runOnUiThread(() -> { if (!clave.equals(r.clave) || r.panelPartido == null) return; r.panelPartido.poner(html); r.ponerBotonPartido(); if (!html.isEmpty()) { r.reloj.removeCallbacks(r.dejarListoPanel); r.reloj.postDelayed(r.dejarListoPanel, 4_000); } });
     }

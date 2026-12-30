@@ -37,11 +37,15 @@ final class Vigia {
                 DispatchQueue.main.async { _ = bien ? ok.call(withArguments: [t]) : no.call(withArguments: [e.map(Red.frase) ?? "no quiere"]) }
             }.resume()
         }
+        let casa: @convention(block) (String, JSValue) -> Void = { base, ok in
+            Task { let r = try? await Hogar.shared.pedir(base, "/viendo", espera: 2); DispatchQueue.main.async { ok.call(withArguments: [r?.codigo == 200 ? String(decoding: r!.cuerpo, as: UTF8.self) : "null"]) } }
+        }
+        let yo: @convention(block) () -> String = { Hogar.id }
         let dentro: @convention(block) (JSValue, Double) -> Void = { f, ms in DispatchQueue.main.asyncAfter(deadline: .now() + max(0, ms) / 1000) { f.call(withArguments: []) } }
         let avisar: @convention(block) (String, String, [String]) -> Void = { t, x, l in Avisos.shared.deEquipo(t, x, l) }
         let partido: @convention(block) () -> Double = { Reproductor.partido }
         let usando: @convention(block) () -> Bool = { Reproductor.actual?.e.usaLaCuenta == true && Reproductor.actual?.e.visto != nil || Grabadora.shared.estaGrabando }
-        pon("leer", leer); pon("guardar", guardar); pon("apuntar", apuntar); pon("completar", completar); pon("hay", hay); pon("pedir", pedir); pon("dentro", dentro); pon("avisar", avisar); pon("partido", partido); pon("usando", usando)
+        pon("leer", leer); pon("guardar", guardar); pon("apuntar", apuntar); pon("completar", completar); pon("hay", hay); pon("pedir", pedir); pon("dentro", dentro); pon("avisar", avisar); pon("partido", partido); pon("usando", usando); pon("casa", casa); pon("yo", yo)
         js.evaluateScript("""
         let _n = 0; const _vivos = new Set();
         const setTimeout = (f, ms) => { const n = ++_n; _vivos.add(n); _dentro(() => { if (_vivos.delete(n)) f(); }, ms || 0); return n; }, clearTimeout = n => { _vivos.delete(n); };
@@ -49,6 +53,7 @@ final class Vigia {
           "./almacen": { leer: (k, d) => { try { return JSON.parse(_leer(k)); } catch (e) { return d; } }, guardar: (k, v) => _guardar(k, JSON.stringify(v)) },
           "./registro": { apuntar: t => _apuntar(t) },
           "./cuenta": { hay: () => _hay(), completar: t => _completar(t) },
+          "./hogar": { id: () => _yo() }, "./receptor": { viendoEnCasa: b => new Promise(ok => _casa(b, t => ok(JSON.parse(t)))) },
           "./red": { obtener: (u, o = {}) => new Promise((ok, no) => _pedir(u, o.espera || 0, t => ok({ texto: t }), e => no(new Error(e)))) },
         };
         var _modulo = texto => { const m = { exports: {} }; new Function("module", "require", texto)(m, n => _piezas[n]); return m.exports; };

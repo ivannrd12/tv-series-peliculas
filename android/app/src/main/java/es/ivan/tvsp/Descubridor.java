@@ -32,9 +32,10 @@ public class Descubridor {
     static final String TIPO = "_tvsp._tcp.";
 
     /** La tele se anuncia (lo llama ReceptorService). Devuelve el objeto para dejar de anunciarse. */
-    static NsdManager.RegistrationListener anunciar(Context ctx, String nombre, int puerto) {
+    static NsdManager.RegistrationListener anunciar(Context ctx, Hogar yo, int puerto) {
         NsdServiceInfo info = new NsdServiceInfo();
-        info.setServiceName(nombre);
+        info.setServiceName(yo.nombre());
+        info.setAttribute("id", yo.id);
         info.setServiceType(TIPO);
         info.setPort(puerto);
         NsdManager.RegistrationListener l = new NsdManager.RegistrationListener() {
@@ -48,9 +49,11 @@ public class Descubridor {
         return l;
     }
 
+    static void callar(Context ctx, NsdManager.RegistrationListener l) { try { if (l != null) ((NsdManager) ctx.getSystemService(Context.NSD_SERVICE)).unregisterService(l); } catch (Exception ignorado) { } }
+
     static final int PUERTO = 8738;
 
-    /** El móvil busca teles durante "ms" milisegundos: [{nombre, ip, puerto, pc?}] */
+    /** El móvil busca teles durante "ms" milisegundos: [{nombre, ip, puerto, id, pc?}] */
     static JSONArray buscar(Context ctx, long ms) {
         final JSONArray[] llamando = {new JSONArray()};
         Thread t = new Thread(() -> llamando[0] = barrer());
@@ -97,6 +100,7 @@ public class Descubridor {
                     JSONObject r = new JSONObject(o.toString("UTF-8"));
                     if (r.optString("nombre").isEmpty()) return;
                     JSONObject t = new JSONObject().put("nombre", r.getString("nombre")).put("ip", ip).put("puerto", PUERTO);
+                    if (r.has("id")) t.put("id", r.optString("id"));
                     if (r.optString("rol").equals("pc")) t.put("pc", true);
                     l.add(t);
                 } catch (Exception ignorado) { }
@@ -143,6 +147,8 @@ public class Descubridor {
                     // el móvil de mando, pero no son el punto de encuentro de casa (eso es la caja)
                     byte[] rol = res[0].getAttributes() != null ? res[0].getAttributes().get("rol") : null;
                     if (rol != null && "pc".equals(new String(rol, java.nio.charset.StandardCharsets.UTF_8))) t.put("pc", true);
+                    byte[] id = res[0].getAttributes() != null ? res[0].getAttributes().get("id") : null;
+                    if (id != null) t.put("id", new String(id, java.nio.charset.StandardCharsets.UTF_8));
                     teles.put(t);
                 }
             } catch (Exception ignorado) { }

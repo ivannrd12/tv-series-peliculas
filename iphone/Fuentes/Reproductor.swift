@@ -36,7 +36,7 @@ final class Estado {
     var gi: Int
     let canales: [Canal], ajustes: [String: Any], teles: [[String: Any]], subtitulos: [[String: Any]]
     /// A quién decirle en casa que la cuenta está en uso (Casa.swift), y cuál es este vídeo para la web (puede haberse abierto ya otro cuando este acabe de cerrarse).
-    let casa: Casa.Donde?
+    let casa: [String]
     var vez: Int
     /// El sonido, movido a mano porque la película lo trae descuadrado (segundos; más de 0: suena más tarde).
     var desfase: Double
@@ -65,7 +65,7 @@ final class Estado {
         teles = d["teles"] as? [[String: Any]] ?? []
         subtitulos = d["subtitulos"] as? [[String: Any]] ?? []
         let c = d["casa"] as? [String: Any]
-        casa = Casa.Donde(c?["puntos"], c?["aparato"], c?["firma"])
+        casa = c?["puntos"] as? [String] ?? []
         vez = d["vez"] as? Int ?? 0; desfase = d["desfase"] as? Double ?? 0
         actual = canales.firstIndex { $0.clave == clave } ?? 0
     }
@@ -685,7 +685,7 @@ final class Reproductor: UIViewController, VLCMediaPlayerDelegate, UIGestureReco
         if Grabadora.shared.estaGrabando { return controles.aviso("Ya se está grabando otra cosa") }
         let ahora = Date().timeIntervalSince1970, conGuia = c.fin > ahora + 60 && c.fin - ahora < 4 * 3600
         let error = Grabadora.shared.programar(["id": "g\(Int(ahora))", "titulo": conGuia && !c.programa.isEmpty ? c.programa : c.nombre, "canal": c.nombre, "clave": c.clave, "urls": e.urls.map(Cuenta.proteger),
-            "cajas": e.casa?.puntos ?? [], "aparato": e.casa?.aparato ?? "", "firma": e.casa?.firma ?? "",
+            "cajas": e.casa,
             "ini": conGuia ? max(c.ini, ahora - 3 * 3600) : ahora, "fin": conGuia ? c.fin : ahora + 2 * 3600])
         controles.aviso(error.isEmpty ? (conGuia ? "Grabando hasta que acabe el programa" : "Grabando (dos horas como mucho)") : error)
         cambiaLaGrabacion()

@@ -12,7 +12,8 @@ final class Puente {
     var pendiente = ""
 
     static let FUNCIONES = ["esTele", "nombre", "version", "salir", "diagnostico", "miDireccion", "tipoInstalacion",
-        "reproducir", "panelPartido", "avisoPartido", "bajarLista", "borrarListaLeida", "pedirWeb", "pedirWebCon", "mandarWeb", "sistema", "mirarInicio", "listaPendiente", "pendiente",
+        "reproducir", "panelPartido", "avisoPartido", "bajarLista", "borrarListaLeida", "pedirWeb", "pedirWebCon", "mandarWeb", "sistema", "soy", "ponerNombre", "enlazados", "olvidarAparato", "enlazar", "enlazarNumero", "enlazarDejar", "presentarse", "casa",
+        "mirarInicio", "listaPendiente", "pendiente",
         "guardarCuenta", "guardarCuentaDe", "hayCuenta", "completar", "espacioLibre", "ocupa",
         "descargar", "descargas", "descargada", "borrarDescarga", "pausarDescarga",
         "programarGrabacion", "grabaciones", "borrarGrabacion", "pararGrabacion", "elegirCarpeta", "videosDeCarpeta",
@@ -32,7 +33,7 @@ final class Puente {
         switch f {
         // El aparato
         case "esTele": return false
-        case "nombre": return "iPhone"
+        case "nombre": return Hogar.nombre
         case "version": return Puente.version
         // Poner al día la interfaz (la app entera, iOS no deja): Interfaz.swift
         case "versionInstalada": return Interfaz.propia
@@ -65,6 +66,23 @@ final class Puente {
         case "borrarListaLeida": Red.borrarListaLeida()
         case "pedirWeb": Red.pedirWeb(a.first ?? "", t(1), [:])
         case "pedirWebCon": Red.pedirWeb(a.first ?? "", t(1), Json.objeto(t(2)).compactMapValues { $0 as? String })
+        // Los aparatos de casa: Hogar.swift
+        case "soy": return Hogar.id
+        case "ponerNombre": Hogar.ponerNombre(t(0))
+        case "enlazados": return Json.texto(Hogar.lista)
+        case "olvidarAparato": Hogar.olvidar(t(0))
+        case "enlazar": let b = t(0); Task { await Hogar.shared.enlazar(b) { Web.llamar("alEnlazar", $0) } }
+        case "enlazarNumero": let n = t(0); Task { await Hogar.shared.numero(n) { Web.llamar("alEnlazar", $0) } }
+        case "enlazarDejar": Task { await Hogar.shared.dejar() }
+        case "presentarse": let b = t(0); Task { try? await Hogar.shared.presentarse(b) }
+        case "casa":
+            let id = a.first ?? "", base = t(1), ruta = t(2), cuerpo = (a.count > 3 ? a[3] as? String : nil).map { Data($0.utf8) }, ms = Double(t(4)) ?? 5000
+            Task {
+                do {
+                    let r = try await Hogar.shared.pedir(base, ruta, cuerpo, espera: max(1, ms / 1000))
+                    Web.llamar("alRespuestaWeb", id, r.codigo == 200, r.codigo == 200 ? String(decoding: r.cuerpo, as: UTF8.self) : "HTTP \(r.codigo)")
+                } catch { Web.llamar("alRespuestaWeb", id, false, (error as? URLError).map { Red.frase($0) } ?? "no responde") }
+            }
         case "mandarWeb": Red.mandarWeb(a.first ?? "", t(1), t(2))
         case "sistema":
             var u = utsname(); uname(&u)

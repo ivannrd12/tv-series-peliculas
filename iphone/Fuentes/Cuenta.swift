@@ -62,6 +62,10 @@ enum Cuenta {
     /// Si el llavero no se deja (pasa en alguna instalación sin firma normal), en un archivo cifrado por iOS mientras el móvil está apagado.
     private static func respaldo(_ n: String) -> URL { Carpetas.datos.appendingPathComponent(n + ".bin") }
 
+    /// Otras cosas que tampoco puede ver nadie más (las claves de los aparatos de casa: Hogar.swift).
+    static func guardado(_ n: String) -> Any? { leer(n) }
+    static func guardar(_ n: String, _ v: [String: Any]) -> Bool { escribir(n, v) }
+
     private static func leer(_ n: String) -> Any? {
         var q = consulta(n), r: CFTypeRef?
         q[kSecReturnData] = true

@@ -4,7 +4,7 @@
    La cuenta solo admite una conexión a la vez: si alguien ve algo y otro aparato
    abre otro canal, el proveedor corta a uno de los dos. Aquí se junta:
      · en casa, qué se ve en cada aparato: cada uno se lo dice a las teles y los ordenadores
-       con Telón (/viendo). Es exacto y al momento, también al cerrar;
+       con los que está conectado (/viendo). Es exacto y al momento, también al cerrar;
      · lo que dice el proveedor (Proveedor.estado: conexiones en uso / máximo). Funciona estés
        donde estés, pero NO es exacto: sigue contando un rato lo que ya se ha cerrado.
    Regla: solo se dice «en uso» cuando se sabe. Si el proveedor cuenta algo que nadie de casa explica,
@@ -23,13 +23,13 @@ const Conexion = {
   // se usa lo último medido, que se refresca solo en segundo plano (vigilar).
 
   /** Las cajas de casa a las que preguntar (la tele, a sí misma). */
-  cajas: () => ES_TELE ? ["http://127.0.0.1:8738"] : Teles.cajas.map(t => `http://${t.ip}:${t.puerto || 8738}`),
+  cajas: () => ES_TELE ? ["http://127.0.0.1:8738"] : Teles.cajas.filter(t => Teles.conectada(t)).map(Teles.base),
   /** A quién decirle qué se ve aquí, y a quién preguntarle qué se ve en los demás: las teles y también los ordenadores (con la tele
    *  apagada, uno encendido basta). Un ordenador, además, a sí mismo: es a él a quien se lo dicen los móviles. */
   puntos() {
     if (ES_TELE) return this.cajas();
     const p = EN_ESCRITORIO && /:(\d+)\/?$/.exec(Nativo.miDireccion?.() || "");
-    return [...new Set([...this.cajas(), ...(p ? [`http://127.0.0.1:${p[1]}`] : []), ...Teles.app.map(t => `http://${t.ip}:${t.puerto || 8738}`)])];      // (primero las teles: es a quien preguntan los avisos)
+    return [...new Set([...this.cajas(), ...(p ? [`http://127.0.0.1:${p[1]}`] : []), ...Teles.app.filter(t => Teles.conectada(t)).map(Teles.base)])];      // (primero las teles: es a quien preguntan los avisos)
   },
   miNombre: () => (EN_APP && Nativo.nombre ? Nativo.nombre() : "Este aparato"),
 
@@ -65,7 +65,7 @@ const Conexion = {
     this._envios.set(c, e = { otra: extra });
     for (let fallos = 0, x = {}; e.otra;) {
       x = { ...x, ...e.otra }; e.otra = null;
-      const bien = await pedir(Teles.dir(c, "/viendo"), { aparato: this.miNombre(), que: this.queAqui, latido: true, ...x }, 2000).then(() => true, () => false);
+      const bien = await Teles.pedir(c, "/viendo", { que: this.queAqui, latido: true, ...x }, 2000).then(() => true, () => false);
       if (bien) x = {};
       if (bien || e.otra) fallos = 0; else if (++fallos < 3) { await new Promise(ok => setTimeout(ok, 1500)); e.otra ||= {}; }
     }
@@ -85,15 +85,15 @@ const Conexion = {
    *  De paso apunta si otro aparato de casa acaba de dejar de ver algo (soltadoHace, en ms). */
   soltadoHace: null,
   async enCasa() {
-    const puntos = this.puntos(), listas = (await Promise.all(puntos.map(c => pedir(Teles.dir(c, "/viendo"), null, 1500).catch(() => null)))).filter(Array.isArray);
+    const puntos = this.puntos(), listas = (await Promise.all(puntos.map(c => Teles.pedir(c, "/viendo", null, 1500).catch(() => null)))).filter(Array.isArray);
     if (listas.length < puntos.length || !puntos.length) Teles.buscarSiToca();        // alguno no contesta (¿ha cambiado de dirección?)
     if (!listas.length) return null;
     // Lo que dice cada uno, junto: de cada aparato, lo más reciente (a uno le puede haber llegado el «he cerrado» y a otro no)
-    const de = new Map();
+    const de = new Map(), yo = Nativo.soy?.();
     for (const v of listas.flat()) {
-      if (!v || v.aparato === this.miNombre()) continue;
-      const hace = typeof v.hace === "number" ? v.hace : typeof v.edad === "number" ? v.edad : v.que ? 60_000 : Infinity, y = de.get(v.aparato);
-      if (!y || hace < y.cuando) de.set(v.aparato, { ...v, cuando: hace });
+      if (!v || v.id === yo) continue;
+      const hace = typeof v.hace === "number" ? v.hace : typeof v.edad === "number" ? v.edad : v.que ? 60_000 : Infinity, y = de.get(v.id);
+      if (!y || hace < y.cuando) de.set(v.id, { ...v, cuando: hace });
     }
     const otros = [...de.values()], hace = otros.filter(v => !v.que && typeof v.hace === "number").map(v => v.hace);
     this.soltadoHace = hace.length ? Math.min(...hace) : null;

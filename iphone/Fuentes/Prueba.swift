@@ -1,6 +1,7 @@
 /* Prueba.swift — Prueba automática en el iPhone simulado (iphone/pruebas/humo.sh). Solo en la compilación de pruebas: la app que se
    publica no la lleva. Hace lo que haría una persona y dice qué ha ido bien («PRUEBA ✓ …»); con «FOTO …» se hace una foto de la pantalla. */
 #if DEBUG
+import CryptoKit
 import UIKit
 import WebKit
 
@@ -183,14 +184,27 @@ enum Prueba {
         _ = await js("window.__teles = null; const v = window.alEncontrarTeles; window.alEncontrarTeles = l => { window.__teles = l; v(l); }; Nativo.buscarTeles()")
         _ = await hasta(12) { await bien("window.__teles !== null") }
         mira("encuentra la tele que no se anuncia", await bien("Teles.app.some(t => t.nombre === 'Tele salón' && t.puerto === 8738)"), await js("return JSON.stringify([window.__teles, Teles.app, Teles.sinPermiso])"))
+        // Conectarse con ella: sale un número allí y se escribe aquí. Es el código del ordenador (pruebas/casa_de_prueba.js), así que de paso se prueba que se entienden
+        mira("las cuentas del cifrado dan lo mismo que en el ordenador", cuentas() == "", cuentas())
+        _ = await js("Nativo.ponerNombre('iPhone de Iván'); localStorage.setItem('con-nombre', '1'); window.__tele = Teles.app.find(t => t.nombre === 'Tele salón')")
+        mira("sin conectar no contesta", await bien("(await Teles.pedir(Teles.base(__tele), '/viendo').catch(e => e.message)) === 'HTTP 401'"))
+        for vez in 1...2 {
+            if vez == 1 { _ = await js("window.__con = null; Conectar.con(__tele).then(x => { window.__con = x; })") }
+            _ = await hasta(10) { await bien("!!document.querySelector('.cn-numero:not(:disabled)') && Conectar.fallo !== true") }
+            let n = (await deCasa("_num"))["numero"] as? String ?? "?"
+            if vez == 1 { await foto("44-conectar") }
+            _ = await js("const c = document.querySelector('.cn-numero'); c.value = '\(vez == 1 ? (n == "000000" ? "111111" : "000000") : n)'; c.dispatchEvent(new Event('input'))"); await espera(1.5)
+            if vez == 1 { mira("con otro número no, y sale uno nuevo", await hasta(10) { let m = (await deCasa("_num"))["numero"] as? String; return m != nil && m != n }) }
+        }
+        mira("con el suyo, conectados", await hasta(10) { await bien("window.__con === true && Teles.conectada(__tele)") }, await js("return JSON.stringify([window.__con, Teles.enlazados(), document.querySelector('.dialogo')?.innerText])"))
         // Lo que se ve se le dice a esa tele, y que se ha cerrado, también: es lo que hace que en los demás no salga «en uso»
         _ = await js("reproducir(__clave('Antena 3'))"); _ = await seVeVideo(); await espera(1); let casa1 = await enCasa(); await cerrar(); let casa2 = await enCasa()
-        mira("en casa se sabe qué se ve y que se ha cerrado", casa1.contains("Antena 3") && !casa2.contains("Antena 3"), [casa1, casa2])
+        mira("en casa se sabe qué se ve y que se ha cerrado", casa1.contains("Antena 3") && casa2 == "", [casa1, casa2])
         // Quién dice ser este iPhone, y que lo sigue diciendo mientras se ve algo (con el vídeo delante, la web no puede)
-        let q0 = await deCasa(); mira("la web se presenta como la app, no como una página cualquiera", (q0["origenes"] as? [String] ?? []).allSatisfy { $0 == "tvsp://app" || $0 == "(app)" }, q0["origenes"] ?? "?")
-        mira("con su firma", (q0["firmas"] as? [String] ?? []).contains { $0.hasPrefix("t=") && $0.contains("&n=") }, q0["firmas"] ?? "?")
-        _ = await js("reproducir(__clave('Antena 3'))"); _ = await seVeVideo(); Casa.latido(); await espera(1)
-        let q1 = await deCasa(); mira("y repite que la cuenta sigue en uso", (q1["latidos"] as? [String] ?? []).last?.contains("Antena 3") == true, q1["latidos"] ?? "?")
+        _ = await js("reproducir(__clave('Antena 3'))"); _ = await seVeVideo(); Casa.latido(); await espera(1.5)
+        let q1 = await deCasa(), pedido = q1["pedido"] as? [[String: Any]] ?? [], claro = Json.texto(q1["claro"] ?? "")
+        mira("y repite que la cuenta sigue en uso, con su nombre", pedido.last { $0["metodo"] as? String == "POST" }.map { Json.texto($0) }.map { $0.contains("latido") && $0.contains("Antena 3") && $0.contains("iPhone de Iván") } ?? false, pedido.suffix(2))
+        mira("nada de eso va a la vista", !claro.contains("Antena 3") && !claro.contains("viendo") && claro.contains("enlazar"), claro.prefix(300))
         // --- En pequeño: el vídeo sigue, sin tocar la conexión, y se puede usar la app
         rep?.minimizar(); mira("el vídeo se queda en pequeño", await hasta(6) { rep?.marco != nil }); await ir("#/s/Películas", 1.5); await foto("45-en-pequeno")
         mira("y la imagen cabe entera", rep.map { let (b, l) = $0.medidas; return b.width < 260 && !l.isEmpty && l.allSatisfy { abs($0.width - b.width) < 1 && abs($0.height - b.height) < 1 } } ?? false, rep.map { "\($0.medidas)" } ?? "?")
@@ -287,14 +301,29 @@ enum Prueba {
         await espera(2); mira("y dice que ha arrancado", UserDefaults.standard.integer(forKey: "interfaz-intentos") == 0 && Interfaz.propia != "9.8"); await foto("60-al-dia")
         await pide("9.9"); mira("una que no arranca: a los pocos segundos, la de la app", await hasta(60) { await bien("typeof Catalogo !== 'undefined' && Nativo.version() === Nativo.versionInstalada() && Catalogo.items.length > 40") }, [Interfaz.version, Registro.texto.suffix(400)] as [Any])
     }
-    private static func deCasa() async -> [String: Any] {
-        guard let (d, _) = try? await Red.sesion.data(from: URL(string: "http://127.0.0.1:8738/casa")!) else { return [:] }
+    private static func deCasa(_ que: String = "_visto") async -> [String: Any] {
+        guard let (d, _) = try? await Red.sesion.data(from: URL(string: "http://127.0.0.1:8738/\(que)")!) else { return [:] }
         return (try? JSONSerialization.jsonObject(with: d) as? [String: Any]) ?? [:]
     }
-    /// Lo que dice la tele de casa que se está viendo.
+    /// Lo último que le ha dicho el iPhone a la tele de casa que está viendo.
     private static func enCasa() async -> String {
-        guard let (d, _) = try? await Red.sesion.data(from: URL(string: "http://127.0.0.1:8738/viendo")!) else { return "no contesta" }
-        return String(decoding: d, as: UTF8.self)
+        let l = (await deCasa())["pedido"] as? [[String: Any]] ?? []
+        return l.last { $0["ruta"] as? String == "/viendo" && $0["metodo"] as? String == "POST" }.flatMap { Json.objeto($0["cuerpo"] as? String ?? "")["que"] as? String } ?? "no ha dicho nada"
+    }
+    /// Lo que tienen que dar las cuentas de Cifra.swift (pruebas/datos/cifra.json). Devuelve la que no cuadra, o nada.
+    private static func cuentas() -> String {
+        guard let u = Bundle.main.url(forResource: "cifra", withExtension: "json"), let d = try? Data(contentsOf: u), let v = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else { return "falta cifra.json" }
+        func t(_ k: String) -> String { v[k] as? String ?? "" }
+        do {
+            let c = try P256.KeyAgreement.PrivateKey(derRepresentation: Cifra.bytes(t("privadaC"))), k = t("clave"), az = v["azares"] as? [String] ?? [""], sid = t("sid"), kc = Cifra.sesion(k, t("a"), t("b"), t("idC"), t("idS"), sid, "c")
+            let r: [(String, String)] = [("pubC", Cifra.publica(c)), ("compartido", Cifra.hex(try Cifra.secreto(c, t("pubS")))), ("sobre", Cifra.sobre(az[0], "c", 1, "4", t("pubC"), t("pubS"))),
+                ("clave", Cifra.deEnlace(Cifra.bytes(t("compartido")), az, t("idC"), t("idS"), t("pubC"), t("pubS"))), ("confirmo", Cifra.confirmo(k, "s")), ("llamo", Cifra.llamo(k, t("idC"), t("idS"), t("a"))), ("sesionC", Cifra.hex(kc)),
+                ("sesionS", Cifra.hex(Cifra.sesion(k, t("a"), t("b"), t("idC"), t("idS"), sid, "s"))), ("cerrado", Cifra.hex(try Cifra.cerrar(kc, 258, sid, Cifra.bytes(t("claro"))))), ("claro", Cifra.hex(try Cifra.abrir(kc, sid, Cifra.bytes(t("cerrado"))).claro))]
+            for (n, x) in r where x != t(n) { return "\(n): \(x)" }
+            var malo = Cifra.bytes(t("cerrado")); malo[20] ^= 1
+            if (try? Cifra.abrir(kc, sid, malo)) != nil { return "cambiado y se ha abierto" }
+            return try Cifra.separar(Cifra.bytes(t("claro"))).cabecera["n"] as? String == "Móvil de Iván" ? "" : "cabecera"
+        } catch { return "\(error)" }
     }
     private static func ipDeCasa() -> String? {
         var l: UnsafeMutablePointer<ifaddrs>?, res: String?

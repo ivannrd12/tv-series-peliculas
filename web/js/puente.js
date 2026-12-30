@@ -16,7 +16,10 @@
      sistema()                                            modelo y versión del sistema («Xiaomi Mi A2, Android 10»), sin el nombre que le puso su dueño
      mirarInicio(id, url, bytes)                          qué contesta un servidor, sin abrir el reproductor (→ alMirarInicio, datos/comprobar.js)
      ocupa()                                              lo que ocupa la app: { app, datos, temporal } en bytes
-     codigoLista() permisos() ponerPermiso(k, n, si) quitarPermiso(k)      tele y ordenador: quién de casa puede usarlos (Permisos.java, nativo/permisos.js)
+     codigoLista()                                        tele y ordenador: la clave de un solo uso del QR para mandarles la lista
+     soy() enlazados() olvidarAparato(id) ponerNombre(n)  los aparatos de casa conectados con este (Hogar.java, hogar.js, Hogar.swift)
+     enlazar(base) enlazarNumero(n) enlazarDejar()        conectar con otro (→ alEnlazar, pantallas/conectar.js)
+     casa(id, base, ruta, cuerpo, ms) presentarse(base)   hablar con uno ya conectado, cifrado (→ alRespuestaWeb, Teles.pedir)
      compartirTexto(texto)                                el menú de compartir (móvil)
      abrirAlEncender() ponerAbrirAlEncender(si)           arrancar con el sistema (solo ordenador)
      cortafuegos(permitir)                                Windows: ¿deja llegar a los móviles? (→ alCortafuegos, pantallas/teles.js)

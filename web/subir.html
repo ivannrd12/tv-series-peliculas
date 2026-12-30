@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mandar la lista a Telón</title>
+<!-- La sirven la tele y el ordenador (http://su-dirección:8738/) para mandarles la lista desde el navegador de cualquier móvil, sin Telón.
+     El QR lleva detrás de # una clave de un solo uso: esa parte de la dirección no sale del móvil, y con ella se cifra aquí mismo lo que se manda.
+     (Los navegadores solo dan sus funciones de cifrado en páginas https, y la tele no puede tener una: por eso las cuentas van aquí. Son las de
+     deCorta y abrirLista de cifra.js / Cifra.java: 2000 vueltas de SHA-256, AES-256-CTR y HMAC-SHA-256.) -->
+<style>
+  :root { color-scheme: dark; } body { margin: auto; max-width: 520px; padding: 26px 20px; background: #0c0a0e; color: #f4f1f6; font: 16px/1.5 system-ui, sans-serif; }
+  h1 { font-size: 23px; line-height: 1.2; margin: 0 0 8px; } p { margin: 0 0 14px; color: #b9b2c0; } h2 { font-size: 16px; margin: 0 0 10px; } section { background: #1a171d; border-radius: 14px; padding: 17px; margin: 14px 0; }
+  input { width: 100%; box-sizing: border-box; padding: 14px; border-radius: 10px; border: 0; background: #ffffff17; color: #fff; font-size: 16px; } button { width: 100%; margin-top: 10px; padding: 14px; border: 0; border-radius: 10px; background: #f4f1f6; color: #000; font: 600 16px system-ui, sans-serif; }
+  button:disabled { opacity: .5; } #ya { font-weight: 600; color: #7fdc9b; min-height: 1.5em; } #ya.mal { color: #ff9094; } #clave { text-transform: uppercase; letter-spacing: 3px; } [hidden] { display: none; }
+</style></head><body>
+<h1>Mandar tu lista a «__NOMBRE__»</h1><p>Se carga allí al momento. Va cifrada: nadie más de la red puede leerla.</p>
+<section id="s-clave" hidden><h2>La clave que sale en su pantalla</h2><input id="clave" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXXX-XXXXX"></section>
+<section><h2>Con una dirección</h2><input id="url" type="url" autocomplete="off" placeholder="http://servidor/get.php?username=…"><button id="b-url">Mandar la dirección</button></section>
+<section><h2>Con un archivo M3U</h2><button id="b-archivo">Elegir el archivo</button><input id="archivo" type="file" hidden></section>
+<p id="ya" role="status"></p>
+<script>
+const $ = s => document.querySelector(s), letra = t => new TextEncoder().encode(t), pegar = (...l) => { const r = new Uint8Array(l.reduce((n, x) => n + x.length, 0)); let i = 0; for (const x of l) { r.set(x, i); i += x.length; } return r; };
+// SHA-256
+const K = [], H0 = []; for (let n = 2; K.length < 64; n++) { let primo = true; for (let d = 2; d * d <= n; d++) if (n % d === 0) { primo = false; break; } if (!primo) continue; const f = x => (x - Math.floor(x)) * 4294967296 | 0; if (H0.length < 8) H0.push(f(Math.sqrt(n))); K.push(f(Math.cbrt(n))); }
+function sha256(m) {
+  const n = m.length, t = new Uint8Array((n + 72) >> 6 << 6), v = new DataView(t.buffer), w = new Int32Array(64), h = Int32Array.from(H0);
+  t.set(m); t[n] = 128; v.setUint32(t.length - 8, Math.floor(n / 536870912)); v.setUint32(t.length - 4, n << 3);
+  for (let p = 0; p < t.length; p += 64) {
+    for (let i = 0; i < 16; i++) w[i] = v.getInt32(p + i * 4);
+    for (let i = 16; i < 64; i++) { const a = w[i - 15], b = w[i - 2]; w[i] = w[i - 16] + w[i - 7] + ((a >>> 7 | a << 25) ^ (a >>> 18 | a << 14) ^ a >>> 3) + ((b >>> 17 | b << 15) ^ (b >>> 19 | b << 13) ^ b >>> 10) | 0; }
+    let [a, b, c, d, e, f, g, x] = h;
+    for (let i = 0; i < 64; i++) {
+      const u = x + ((e >>> 6 | e << 26) ^ (e >>> 11 | e << 21) ^ (e >>> 25 | e << 7)) + (e & f ^ ~e & g) + K[i] + w[i] | 0, s = ((a >>> 2 | a << 30) ^ (a >>> 13 | a << 19) ^ (a >>> 22 | a << 10)) + (a & b ^ a & c ^ b & c) | 0;
+      x = g; g = f; f = e; e = d + u | 0; d = c; c = b; b = a; a = u + s | 0;
+    }
+    h[0] += a; h[1] += b; h[2] += c; h[3] += d; h[4] += e; h[5] += f; h[6] += g; h[7] += x;
+  }
+  const r = new Uint8Array(32), q = new DataView(r.buffer); h.forEach((x, i) => q.setInt32(i * 4, x)); return r;
+}
+function hmac(k, m) { const a = new Uint8Array(64); a.set(k); return sha256(pegar(a.map(x => x ^ 92), sha256(pegar(a.map(x => x ^ 54), m)))); }
+// AES-256 en modo CTR
+const S = new Uint8Array(256); { let p = 1, q = 1; do { p = p ^ p << 1 & 255 ^ (p & 128 ? 27 : 0); q ^= q << 1; q ^= q << 2; q ^= q << 4; q &= 255; if (q & 128) q ^= 9; S[p] = q ^ (q << 1 | q >> 7) ^ (q << 2 | q >> 6) ^ (q << 3 | q >> 5) ^ (q << 4 | q >> 4) ^ 99; } while (p !== 1); S[0] = 99; }
+const T = new Int32Array(256); for (let i = 0; i < 256; i++) { const s = S[i], d = s << 1 ^ (s & 128 ? 283 : 0); T[i] = d << 24 | s << 16 | s << 8 | (d ^ s); }
+const gira = (x, n) => x >>> n | x << 32 - n, subs = x => S[x >>> 24] << 24 | S[x >>> 16 & 255] << 16 | S[x >>> 8 & 255] << 8 | S[x & 255];
+function ctr(clave, iv, m) {
+  const w = new Int32Array(60), kv = new DataView(clave.buffer, clave.byteOffset); for (let i = 0; i < 8; i++) w[i] = kv.getInt32(i * 4);
+  for (let i = 8, r = 1; i < 60; i++) { let t = w[i - 1]; if (i % 8 === 0) { t = subs(t << 8 | t >>> 24) ^ r << 24; r = r << 1 ^ (r & 128 ? 283 : 0); } else if (i % 8 === 4) t = subs(t); w[i] = w[i - 8] ^ t; }
+  const c = iv.slice(), cv = new DataView(c.buffer), r = new Uint8Array(m.length), o = new Uint8Array(16), ov = new DataView(o.buffer);
+  for (let p = 0; p < m.length; p += 16) {
+    let a = cv.getInt32(0) ^ w[0], b = cv.getInt32(4) ^ w[1], d = cv.getInt32(8) ^ w[2], e = cv.getInt32(12) ^ w[3];
+    const f = (x, y, z, u, k) => T[x >>> 24] ^ gira(T[y >>> 16 & 255], 8) ^ gira(T[z >>> 8 & 255], 16) ^ gira(T[u & 255], 24) ^ w[k], g = (x, y, z, u, k) => (S[x >>> 24] << 24 | S[y >>> 16 & 255] << 16 | S[z >>> 8 & 255] << 8 | S[u & 255]) ^ w[k];
+    for (let k = 4; k < 56; k += 4) [a, b, d, e] = [f(a, b, d, e, k), f(b, d, e, a, k + 1), f(d, e, a, b, k + 2), f(e, a, b, d, k + 3)];
+    ov.setInt32(0, g(a, b, d, e, 56)); ov.setInt32(4, g(b, d, e, a, 57)); ov.setInt32(8, g(d, e, a, b, 58)); ov.setInt32(12, g(e, a, b, d, 59));
+    for (let i = 0; i < 16 && p + i < m.length; i++) r[p + i] = m[p + i] ^ o[i];
+    for (let i = 15; i >= 0 && (c[i] = c[i] + 1 & 255) === 0; i--);
+  }
+  return r;
+}
+function sellar(corta, cabecera, cuerpo) {
+  let k = letra("telon1 lista|" + corta); for (let i = 0; i < 2000; i++) k = sha256(k);
+  const iv = crypto.getRandomValues(new Uint8Array(16)), dentro = pegar(iv, ctr(hmac(k, letra("cifrar")), iv, pegar(letra(JSON.stringify(cabecera) + "\n"), cuerpo)));
+  return pegar(dentro, hmac(hmac(k, letra("sellar")), dentro));
+}
+
+const limpia = t => t.toUpperCase().replace(/[^A-Z2-9]/g, ""), delQr = limpia(decodeURIComponent(location.hash.slice(1))), decir = (t, mal) => { const e = $("#ya"); e.textContent = t; e.className = mal ? "mal" : ""; e.scrollIntoView({ block: "nearest" }); };
+if (delQr.length !== 10) $("#s-clave").hidden = false;
+async function mandar(cabecera, cuerpo = new Uint8Array(0)) {
+  const corta = $("#s-clave").hidden ? delQr : limpia($("#clave").value);
+  if (corta.length !== 10) return decir("Escribe antes la clave que sale en la pantalla: son 10 letras y números", true);
+  const b = document.querySelectorAll("button"); b.forEach(x => { x.disabled = true; }); decir("Mandando…");
+  await new Promise(ok => setTimeout(ok, 50));
+  try {
+    const r = await fetch("/lista", { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: sellar(corta, cabecera, cuerpo) });
+    if (r.ok) { $("#s-clave").hidden = false; $("#clave").value = ""; decir("✓ Lista mandada. Mira la otra pantalla"); }
+    else decir(r.status === 401 ? "Esa clave no es, o ya se ha usado. Mira la que sale ahora en la pantalla" : (await r.json().catch(() => ({}))).error || "No la ha aceptado", true);
+    if (r.status === 401) $("#s-clave").hidden = false;
+  } catch (e) { decir("No contesta: ¿estás en la misma Wi‑Fi?", true); }
+  b.forEach(x => { x.disabled = false; });
+}
+$("#b-url").onclick = () => { const u = $("#url").value.trim(); /^https?:\/\//i.test(u) ? mandar({ url: u }) : decir("La dirección tiene que empezar por http:// o https://", true); };
+$("#b-archivo").onclick = () => $("#archivo").click();
+$("#archivo").onchange = async e => { const a = e.target.files[0]; if (a) mandar({ nombre: a.name }, new Uint8Array(await a.arrayBuffer())); e.target.value = ""; };
+</script></body></html>

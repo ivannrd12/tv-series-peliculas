@@ -146,7 +146,7 @@ const Deportes = {
       goles: !!Ajustes.valores.avisosGol, final: !!Ajustes.valores.avisoFinal, rivales: !!Ajustes.valores.avisoRivales,
       favoritos: Avisos.equipos().filter(e => e.dep !== "club").map(e => ({ id: e.id, n: e.n, dep: e.dep })),
       ligas: Object.entries(this.competiciones()).filter(([slug]) => !Baloncesto.tiene(slug)).map(([slug, c]) => ({ slug, tabla: !!c.tabla, dep: deporteDe(slug), fam: familiaDe(slug) })),
-      cajas: Conexion.puntos(), nombre: Conexion.miNombre(), firma: Teles.firma(),
+      cajas: Conexion.puntos(),
     }));
   },
 
@@ -251,13 +251,13 @@ const Deportes = {
     return (this._pidiendo[nombre] = (async () => {
       try {
         if (!directo) for (const c of Conexion.cajas()) {        // ¿lo tiene ya la caja?
-          try { const y = await pedir(`${c}/deportes?k=${encodeURIComponent(nombre)}`, null, 1500); if (fresco(y)) return this.guardarDato(nombre, y).datos; break; }
+          try { const y = await Teles.pedir(c, `/deportes?k=${encodeURIComponent(nombre)}`, null, 1500); if (fresco(y)) return this.guardarDato(nombre, y).datos; break; }
           catch (e) { /* no hay o no responde: siguiente */ }
         }
         const y = { t: Date.now(), datos: await hacer() };
         if (directo) return (this._mem[nombre] = y).datos;
         this.guardarDato(nombre, y);
-        for (const c of Conexion.cajas()) pedir(`${c}/deportes`, { k: nombre, ...y }, 2000).catch(() => {});
+        for (const c of Conexion.cajas()) Teles.pedir(c, "/deportes", { k: nombre, ...y }, 2000).catch(() => {});
         return y.datos;
       } catch (e) {
         if (x) return x.datos;                                    // sin red o sin consultas: lo último que hubiera

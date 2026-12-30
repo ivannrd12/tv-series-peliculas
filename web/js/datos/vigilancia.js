@@ -17,14 +17,14 @@
 const Vigilancia = {
   disponible: () => EN_APP && ES_MOVIL && !!Nativo.vigilarCuenta,
 
-  /** Pasar a Android si está activado, a quién preguntar y cómo se llama este móvil. */
+  /** Pasar a Android si está activado, y a quién preguntar en casa. */
   configurar() {
     if (!this.disponible()) return;
     const base = Proveedor.base();
     Nativo.vigilarCuenta(JSON.stringify({
       activa: !!Ajustes.valores.vigilarCuenta && !!base,
       api: base ? `${base}/player_api.php?username={U}&password={P}` : "",
-      cajas: Conexion.puntos(), nombre: Conexion.miNombre(), firma: Teles.firma(),
+      cajas: Conexion.puntos(),
     }));
   },
 

@@ -453,6 +453,8 @@ img[src*="wikimedia.org"][src$=".jpg"] { border-radius: 14%; }
 .girando { width: 44px; height: 44px; border-radius: 50%; border: 4px solid #ffffff2b; border-top-color: var(--telon); animation: gira .8s linear infinite; margin: 0 auto 14px; display: block; }
 :is(.tarjeta, .guia-canal, .partido, .chip-equipo, .episodio, .eq-partido, .tema, .nav, .guardada) { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
 
+/* Conectar con un número (conectar.js) */
+.dlg-texto.cn-numero { font-size: 38px; font-weight: 700; letter-spacing: .1em; text-align: center; padding: 14px 10px; font-variant-numeric: tabular-nums; } .cn-numero::placeholder { color: #ffffff30; }
 /* Avisar de un fallo o una mejora (informar.js) */
 .dialogo.informar { width: min(620px, 100%); overflow: auto; } .if-chips { flex-wrap: wrap; overflow: visible; } #if-zona p { margin-bottom: 9px; } textarea.dlg-texto { display: block; flex: none; resize: vertical; min-height: 104px; max-height: 40vh; font: inherit; font-size: 16px; line-height: 1.42; }
 .dialogo .if-tecnico { flex: none; border: 0; padding: 4px 0; min-height: 48px; background: none; text-align: left; } .dialogo .if-publico { font-size: 13.5px; color: var(--texto2); }

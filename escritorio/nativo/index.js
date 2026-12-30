@@ -18,8 +18,10 @@ const goles = require("./goles");
 const escudos = require("./escudos");
 const vigilancia = require("./vigilancia");
 const receptor = require("./receptor");
-const permisos = require("./permisos");
-const dlna = require("./dlna");
+const hogar = require("./hogar");
+const puerta = require("./puerta");
+const ventananumero = require("./ventananumero");
+const almacen = require("./almacen");
 const arranque = require("./arranque");
 const actualizar = require("./actualizar");
 const carpeta = require("./carpeta");
@@ -40,8 +42,7 @@ async function notificar(titulo, texto, alPulsar, logos) {
 /** La grabación usa la cuenta: lo apunta en la caja de casa (como en el móvil). */
 function marcarViendo(g, grabando) {
   if (!grabando && reproductor.abierto()) return Promise.resolve();       // se paró para ver otra cosa: eso ya lo apunta la web
-  return Promise.all((g.cajas || []).map(c => require("electron").net.fetch(c + "/viendo" + (g.firma ? "?" + g.firma : ""), { method: "POST", headers: { "content-type": "application/json" },
-    body: JSON.stringify({ aparato: g.aparato, que: grabando ? `Grabando: ${g.canal}` : "", latido: true }) }).catch(() => {})));
+  return Promise.all((g.cajas || []).map(c => receptor.pedir(c, "/viendo", JSON.stringify({ que: grabando ? `Grabando: ${g.canal}` : "", latido: true }), 2500).catch(() => {})));
 }
 
 /** Mientras se graba o se descarga, que el ordenador no se duerma (la pantalla sí puede apagarse). */
@@ -69,16 +70,23 @@ function sistema() {
 const FUNCIONES = {
   // El aparato
   esTele: () => false,
-  nombre: () => receptor.nombre(),
+  nombre: () => hogar.nombre(),
+  ponerNombre: n => { hogar.ponerNombre(n); receptor.anunciar(); },
   version: () => app.getVersion(),
   sistema,
   salir: () => app.quit(),
   diagnostico: () => registro.texto(),
   miDireccion: () => receptor.miDireccion(),
-  codigoLista: () => permisos.codigo(),
-  permisos: () => JSON.stringify(permisos.lista()),
-  ponerPermiso: (k, nombre, si) => permisos.poner(k, nombre, si),
-  quitarPermiso: k => permisos.quitar(k),
+  codigoLista: () => receptor.codigoLista(),
+  // Los aparatos de casa conectados con este (hogar.js)
+  soy: () => hogar.id(),
+  enlazados: () => JSON.stringify(hogar.lista()),
+  olvidarAparato: id => { hogar.olvidar(id); puerta.olvidarSesiones(id); },
+  enlazar: base => { hogar.enlazar(base); },
+  enlazarNumero: n => { hogar.numero(n); },
+  enlazarDejar: () => hogar.dejar(),
+  presentarse: base => { hogar.presentarse(base).catch(() => {}); },
+  casa: (id, base, ruta, cuerpo, ms) => { receptor.pedir(base, ruta, cuerpo ?? null, Number(ms) || 5000).then(r => web.llamar("alRespuestaWeb", id, r.codigo === 200, r.codigo === 200 ? r.texto : "HTTP " + r.codigo), e => web.llamar("alRespuestaWeb", id, false, e.message)); },
   seguirViendo: () => {},                                  // (solo Google TV)
   abrirAlEncender: () => arranque.activo(),
   ponerAbrirAlEncender: si => arranque.poner(si),
@@ -133,11 +141,6 @@ const FUNCIONES = {
   borrarHistorialCuenta: () => vigilancia.borrarHistorial(),
   // Teles de casa
   buscarTeles: () => receptor.buscarTeles(),
-  teleDlnaPorIp: ip => { ip = String(ip || "").trim(); dlna.porIp(ip).catch(() => null).then(t => web.llamar("alAnadirTele", t, ip)); },
-  enviarDlna: json => {
-    const d = JSON.parse(cuenta.completar(json));
-    dlna.enviar(d).catch(() => false).then(ok => web.llamar("alEnviarDlna", ok, d.nombre));
-  },
 };
 
 function llamar(metodo, args) {
@@ -159,6 +162,8 @@ function empezar(opciones) {
   avisos.configurar({ notificar, alPulsar: a => { if (a.partido) return web.llamar("alPulsarAviso", a); receptor.ponerPendiente(a.clave); web.ejecutar("window.revisarPendiente && revisarPendiente()"); } });
   goles.configurar({ notificar, partidoQueSeVe: () => (reproductor.abierto() ? partidoActual : 0) });
   vigilancia.configurar({ notificar, usandoCuenta: () => reproductor.usaLaCuenta() || grabaciones.grabando() });
+  hogar.configurar({ almacen, traer: receptor.traer, avisar: o => web.llamar("alEnlazar", o) });
+  puerta.configurar({ ensenar: ventananumero.ensenar, quitar: ventananumero.quitar });
   receptor.configurar({ mostrar, ordenAlReproductor: o => reproductor.orden(o) });
   red.borrarListaLeida();                                // (si la app se cerró a medias de leerla)
   receptor.empezar();

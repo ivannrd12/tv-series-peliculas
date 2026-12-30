@@ -1,4 +1,4 @@
-"""La red de casa: cada aparato lleva su firma, la tele y el ordenador lo aceptan una vez, y nadie cambia la lista sin preguntar.
+"""La red de casa: los aparatos se conectan una vez, con un número, y nadie cambia la lista sin preguntar. (Lo que va cifrado, y el ordenador y Java hablando de verdad: HogarTest.java)
 Y lo que se guarda en el aparato: aunque esté dañado, la app arranca."""
 import json
 
@@ -20,55 +20,63 @@ def recibido(a):
     return json.loads(a.pag.evaluate(f"fetch('{CAJA}/mando').then(r => r.text())"))
 
 
+def dice(a, paso, **mas):
+    """Lo que contaría la parte nativa mientras se conectan."""
+    a.pag.evaluate("o => alEnlazar(o)", {"base": CAJA, "paso": paso, **mas}); a.esperar(.35)
+
+
 @prueba
-def permiso_en_casa(nav, srv):
-    print("La tele pregunta una vez antes de dejarse usar")
+def conectar_con_un_numero(nav, srv):
+    print("Conectar con la tele: sale allí un número, se escribe aquí y ya no hace falta más")
     srv.reiniciar_caja()
     a = preparado(nav); a.esperar(.5)
-    f = a.js("Teles.firma()")
-    R.comprobar("cada aparato lleva una clave suya y su nombre", len(f.split("&")[0]) == 34 and f.endswith("n=" + a.js("encodeURIComponent(Conexion.miNombre())")) and f == a.js("Teles.firma()"), f)
-    # El mando: la tele aún no lo conoce
-    poner(a, "preguntando"); a.ir("#/mando"); a.js("document.querySelector('[data-o=arriba]').click()"); a.esperar(1)
-    R.comprobar("el mando dice que hay que aceptarlo en la tele", "Acéptalo en" in a.js("document.querySelector('.mando').innerText"), a.js("document.querySelector('.mando').innerText"))
-    R.comprobar("con su firma en la petición", any(p.startswith("/mando?t=" + f[2:34]) for p in pedidos(a)), pedidos(a))
-    poner(a, "si"); a.esperar(2.2)
-    R.comprobar("al aceptarlo, la orden llega sola", {"o": "arriba"} in recibido(a), recibido(a))
-    poner(a, "no"); a.js("document.querySelector('[data-o=ok]').click()"); a.esperar(1)
-    R.comprobar("si en la tele dicen que no, lo cuenta", "no lo han aceptado" in a.js("document.querySelector('.mando').innerText"), a.js("document.querySelector('.mando').innerText"))
-    # Transmitir
-    poner(a, "preguntando"); a.ir("#/inicio")
-    a.js("window.__c = Catalogo.items.find(i => i.t === 'Películas').c; void enviarATele(__c, 0, Teles.app[0]); 0"); a.esperar(1)
-    R.comprobar("transmitir: lo mismo", "Acéptalo en" in (a.js("document.querySelector('.nota')?.textContent") or ""), a.js("document.querySelector('.nota')?.textContent"))
-    poner(a, "si"); a.esperar(2.2)
-    R.comprobar("y se abre allí en cuanto se acepta", any(x.get("clave") == a.js("__c") for x in recibido(a)), recibido(a))
-    # Sincronizar los perfiles: sin nadie pulsando nada, se espera y se vuelve a probar
-    poner(a, "preguntando"); a.js("Sync.fallidos.clear(); Sync._esperas = 0; Sync.ultima = 0; void Sync.ahora(); 0"); a.esperar(1.5)
-    R.comprobar("los perfiles: dice que falta aceptarlo", "falta aceptar" in a.js("textoSync()"), a.js("textoSync()"))
-    poner(a, "si"); a.esperar(7.5)
-    R.comprobar("y se ponen al día solos", a.js("textoSync()").startswith("Al día"), a.js("textoSync()"))
-    # Mandar la lista
-    poner(a, "preguntando"); a.js("mandarListaATele()"); a.esperar(.5); a.js("document.querySelector('.dialogo [data-ip]').click()"); a.esperar(1)
-    R.comprobar("mandar la lista: también se acepta allí", "Acéptalo en" in a.js("document.querySelector('.dialogo').innerText"), a.js("document.querySelector('.dialogo').innerText"))
-    poner(a, "si"); a.esperar(2.2)
-    R.comprobar("y se manda", any("lista" in x for x in recibido(a)), recibido(a))
-    R.sin_errores(a, "permiso en casa"); a.cerrar(); srv.reiniciar_caja()
+    dlg = lambda: a.js("document.querySelector('.dialogo')?.innerText || ''")
+    # El mando: la tele aún no conoce este móvil
+    poner(a, "no"); a.ir("#/mando"); a.js("document.querySelector('[data-o=arriba]').click()"); a.esperar(1)
+    R.comprobar("al pulsar una tecla del mando, se ofrece conectarlos", "Conectar con «Caja»" in dlg() and a.js("__enlazar") == [CAJA], dlg())
+    dice(a, "numero", nombre="Caja")
+    R.comprobar("pide el número que sale en la tele, y dice con qué nombre se verá este", "sale en la tele" in dlg() and "«Móvil»" in dlg(), dlg())
+    a.pag.type(".cn-numero", "12345"); R.comprobar("con cinco cifras aún no manda nada", a.js("(window.__numeros || []).length") == 0)
+    a.pag.type(".cn-numero", "6"); a.esperar(.2); R.comprobar("con la sexta, sí", a.js("__numeros") == ["123456"] and a.js("document.querySelector('.cn-numero').value") == "123 456")
+    dice(a, "mal"); R.comprobar("si no era ese, vuelve a pedirlo solo", a.js("__enlazar.length") == 2)
+    dice(a, "numero", nombre="Caja"); R.comprobar("y lo explica", "Ese no era" in dlg(), dlg())
+    a.pag.type(".cn-numero", "654321"); poner(a, "si"); dice(a, "hecho", nombre="Caja", id="caja"); a.esperar(1)
+    R.comprobar("conectados: se cierra y la orden de antes llega sola", dlg() == "" and {"o": "arriba"} in recibido(a), [dlg(), recibido(a)])
+    # Cancelar, no contesta, versión vieja
+    poner(a, "no"); a.js("document.querySelector('[data-o=ok]').click()"); a.esperar(.8); a.js("window.__dejado = 0; Nativo.enlazarDejar = () => { __dejado++; }; 0"); a.pag.click(".dialogo [data-no]"); a.esperar(.5)
+    R.comprobar("cancelar: el mando dice qué falta", a.js("__dejado") == 1 and "Falta conectar" in a.js("document.querySelector('.mando').innerText"), a.js("document.querySelector('.mando').innerText"))
+    a.js("document.querySelector('[data-o=ok]').click()"); a.esperar(.8); dice(a, "no"); R.comprobar("si no contesta, qué mirar y otra vez", "No contesta" in dlg() and "Probar otra vez" in dlg(), dlg())
+    n = a.js("__enlazar.length"); a.pag.click(".dialogo [data-otra]"); a.esperar(.3); R.comprobar("y vuelve a llamar", a.js("__enlazar.length") == n + 1 and "Llamando" in dlg())
+    dice(a, "vieja"); R.comprobar("con una versión anterior allí, lo dice", "versión anterior" in dlg(), dlg()); a.pag.click(".dialogo [data-no]"); a.esperar(.5)
+    # Transmitir, y mandar la lista
+    a.ir("#/inicio"); a.js("window.__c = Catalogo.items.find(i => i.t === 'Películas').c; void enviarATele(__c, 0, Teles.app[0]); 0"); a.esperar(.8); dice(a, "numero", nombre="Caja"); poner(a, "si"); dice(a, "hecho", nombre="Caja", id="caja"); a.esperar(1)
+    R.comprobar("transmitir: se conectan y se abre allí", any(x.get("clave") == a.js("__c") for x in recibido(a)), recibido(a))
+    poner(a, "no"); a.js("mandarListaATele()"); a.esperar(.5); a.js("document.querySelector('.dialogo [data-k]').click()"); a.esperar(.8); dice(a, "numero", nombre="Caja"); poner(a, "si"); dice(a, "hecho", nombre="Caja", id="caja"); a.esperar(1.2)
+    R.comprobar("mandar la lista: lo mismo", any("lista" in x for x in recibido(a)), recibido(a))
+    # Los perfiles no preguntan nada solos
+    poner(a, "no"); a.js("Sync.fallidos.clear(); Sync.ultima = 0; void Sync.ahora(); 0"); a.esperar(1)
+    R.comprobar("sincronizar no abre ninguna ventana: lo dice en Ajustes", dlg() == "" and "conectarlo otra vez" in a.js("textoSync()"), [dlg(), a.js("textoSync()")])
+    poner(a, "si"); a.js("Sync.fallidos.clear(); void Sync.ahora(); 0"); a.esperar(1); R.comprobar("y con ellos conectados, al día", a.js("textoSync()").startswith("Al día"), a.js("textoSync()"))
+    R.sin_errores(a, "conectar"); a.cerrar(); srv.reiniciar_caja()
 
 
 @prueba
-def aparatos_con_permiso(nav, srv):
-    print("Ajustes → Aparatos con permiso, y nadie cambia la lista sin preguntar")
+def aparatos_conectados(nav, srv):
+    print("Encontrar una tele, los aparatos conectados y sus nombres; y nadie cambia la lista sin preguntar")
+    a = preparado(nav, iphone=True, nombre="iPhone"); a.esperar(.5); dlg = lambda: a.js("document.querySelector('.dialogo')?.innerText || ''")
+    a.js("window.__enlazados = []; Teles.enlazadosDe = null; localStorage.removeItem('ofrecidos'); alEncontrarTeles([{ nombre: 'Tele del salón', ip: '127.0.0.1', puerto: 8738, id: 'caja' }, { nombre: 'Portátil', ip: '127.0.0.2', puerto: 8738, id: 'pc', pc: true }])"); a.esperar(2)
+    R.comprobar("al encontrar la tele, se ofrece conectarla (antes que el ordenador)", "He encontrado «Tele del salón»" in dlg(), dlg())
+    R.comprobar("sin conectar no se le cuenta nada", a.js("Conexion.puntos().length + Sync.destinos().length") == 0, a.js("[Conexion.puntos(), Sync.destinos()]"))
+    a.pag.click(".dialogo [data-si]"); a.esperar(.4); R.comprobar("el iPhone se pone un nombre que se distingue", a.js("Nativo.nombre()") == "iPhone de Iván", a.js("Nativo.nombre()"))
+    dice(a, "numero", nombre="Tele del salón"); a.js("__enlazados = [{ id: 'caja', nombre: 'Tele del salón', papel: 'tele', por: '' }, { id: 'pc', nombre: 'Portátil', papel: 'pc', por: 'Tele del salón' }]"); dice(a, "hecho", nombre="Tele del salón", id="caja"); a.esperar(2)
+    R.comprobar("el ordenador, que ya conoce la tele, no se pregunta", dlg() == "" and a.js("Teles.app.every(t => Teles.conectada(t))"), dlg())
+    a.js("Eventos.lanzar('teles')"); a.esperar(1.8); R.comprobar("y no se vuelve a ofrecer", dlg() == "")
+    a.ir("#/ajustes", .6); R.comprobar("en Ajustes, cómo se llama y con quién está conectado", "iPhone de Iván" in a.js("document.querySelector('[data-accion=nombre]').innerText") and "Portátil" in a.js("document.querySelector('[data-accion=conectados]').innerText"))
+    a.pag.click("[data-accion=nombre]"); a.esperar(.3); a.pag.fill(".dlg-texto", "El de Iván"); a.pag.keyboard.press("Enter"); a.esperar(.5); R.comprobar("el nombre se cambia", "El de Iván" in a.js("document.querySelector('[data-accion=nombre]').innerText"))
+    a.pag.click("[data-accion=conectados]"); a.esperar(.3); R.comprobar("la lista dice cómo se conoció cada uno", "Conectado con un número" in dlg() and "Por «Tele del salón»" in dlg(), dlg())
+    a.pag.click(".dialogo [data-i='1']"); a.esperar(.4); a.pag.click(".dialogo [data-si]"); a.esperar(.5); R.comprobar("y se puede quitar", a.js("Teles.enlazados().map(x => x.id)") == ["caja"], a.js("Teles.enlazados()"))
+    R.sin_errores(a, "aparatos conectados"); a.cerrar()
     t = preparado(nav, tele=True, nombre="Salón")
-    t.js("""window.__permisos = [{ k: 'a', n: 'Mi móvil', si: true }, { k: 'b', n: 'Vecino', si: false }];
-      Nativo.permisos = () => JSON.stringify(__permisos); Nativo.ponerPermiso = (k, n, si) => { __permisos.find(x => x.k === k).si = si; }; Nativo.quitarPermiso = k => { __permisos = __permisos.filter(x => x.k !== k); }; 0""")
-    t.ir("#/ajustes")
-    R.comprobar("en Ajustes dice cuántos hay", "1 aparato de casa puede usar esta tele" in t.js("document.querySelector('[data-accion=permisos]').innerText"), t.js("document.querySelector('[data-accion=permisos]')?.innerText"))
-    t.js("document.querySelector('[data-accion=permisos]').click()"); t.esperar(.4)
-    R.comprobar("la lista, con los que pueden primero", [x.strip() for x in t.js("[...document.querySelectorAll('.dialogo [data-i]')].map(b => b.innerText)")] == ["Mi móvil · con permiso", "Vecino · sin permiso"], t.js("document.querySelector('.dialogo').innerText"))
-    t.js("document.querySelector('.dialogo [data-i=\"0\"]').click()"); t.esperar(.3); t.js("document.querySelector('.dialogo [data-cambiar]').click()"); t.esperar(.4)
-    R.comprobar("se le puede quitar", t.js("__permisos[0].si") is False)
-    t.js("document.querySelector('.dialogo [data-i=\"1\"]').click()"); t.esperar(.3); t.js("document.querySelector('.dialogo [data-olvidar]').click()"); t.esperar(.4)
-    R.comprobar("u olvidarlo", t.js("__permisos.length") == 1)
-    t.js("document.querySelector('.dialogo [data-no]').click()"); t.esperar(.4)
     # Una lista que llega de otro aparato habiendo ya una
     antes = t.js("Lista.fuente.url || Lista.fuente.nombre")
     t.js("window.__l = JSON.stringify({ tipo: 'url', url: 'http://otro/get.php', deQuien: 'Mi móvil' }); Nativo.listaPendiente = () => { const l = __l; __l = ''; return l; }; void revisarPendiente(); 0"); t.esperar(.5)
@@ -80,7 +88,7 @@ def aparatos_con_permiso(nav, srv):
     R.comprobar("«Cambiarla»: se carga la nueva", "otro" in (t.js("Lista.fuente.url") or ""), t.js("JSON.stringify(Lista.fuente)"))
     t.js("__l = JSON.stringify({ tipo: 'url', url: 'http://tercera/get.php', deQuien: '' }); void revisarPendiente(); 0"); t.esperar(2.5)
     R.comprobar("con el código QR no hace falta preguntar", "tercera" in (t.js("Lista.fuente.url") or ""), t.js("JSON.stringify(Lista.fuente)"))
-    R.sin_errores(t, "aparatos con permiso"); t.cerrar()
+    R.sin_errores(t, "la lista de otro aparato"); t.cerrar()
 
 
 @prueba
@@ -122,7 +130,7 @@ def dos_reproductores(nav, srv):
     R.comprobar("y del de antes se guarda por dónde iba", a.js("Perfil.progreso(__pelis[0]).pos") == 600, a.js("JSON.stringify(Perfil.prog)"))
     a.js(f"alSalirDelReproductor(__pelis[1], 10, 6000, false, {{ vez: {v2} }})"); a.esperar(.4)
     R.comprobar("al cerrar el nuevo, ya no", not a.js("!!Conexion.viendoAqui"))
-    c = a.js("__reproducido.casa"); R.comprobar("el reproductor sabe a quién decirle que la cuenta sigue en uso", c["puntos"] and c["aparato"] == "Mi iPhone" and c["firma"].startswith("t="), c)
+    c = a.js("__reproducido.casa"); R.comprobar("el reproductor sabe a quién decirle que la cuenta sigue en uso", c["puntos"] == [CAJA], c)
     a.js("alAjustarSonido(__pelis[0], -0.25)"); a.js("void reproducirNativo(__pelis[0], 0); 0"); a.esperar(.5)
     R.comprobar("el sonido ajustado se recuerda para esa película", a.js("__reproducido.desfase") == -0.25, a.js("__reproducido.desfase"))
     a.js("alSalirDelReproductor(__pelis[0], 5, 6000, false, null); alAjustarSonido(__pelis[0], 0); void reproducirNativo(__pelis[0], 0); 0"); a.esperar(.5)
@@ -135,7 +143,7 @@ def lo_que_se_ve_en_casa(nav, srv):
     print("Lo que se ve aquí llega a las cajas de casa en su orden, y si se pierde se repite")
     a = preparado(nav)
     a.js("""(() => { window.__l = []; window.__falla = 0; window.__a_la_vez = 0; window.__max = 0; Conexion.cajas = () => ['http://caja:1']; Teles.app = []; Conexion._envios.clear();
-      pedir = async (u, d) => { if (!d || !u.includes('caja:1/viendo')) throw new Error('otra cosa'); __max = Math.max(__max, ++__a_la_vez); await new Promise(ok => setTimeout(ok, d.que ? 300 : 10)); __a_la_vez--; if (__falla-- > 0) throw new Error('se pierde'); __l.push(d.que); }; })()""")
+      Teles.pedir = async (u, r, d) => { if (!d || u + r !== 'http://caja:1/viendo') throw new Error('otra cosa'); __max = Math.max(__max, ++__a_la_vez); await new Promise(ok => setTimeout(ok, d.que ? 300 : 10)); __a_la_vez--; if (__falla-- > 0) throw new Error('se pierde'); __l.push(d.que); }; })()""")
     a.js("Conexion.avisarViendo('La 1'); Conexion.avisarViendo('La 2'); Conexion.avisarViendo('')"); a.esperar(.8)
     R.comprobar("abrir y cerrar deprisa: lo último que llega es que no se ve nada", a.js("__l.at(-1)") == "" and a.js("__max") == 1, a.js("[JSON.stringify(__l), __max].join()"))
     a.js("Conexion.avisarViendo('La 1')"); a.esperar(.5); a.js("__falla = 2; Conexion.avisarViendo('')"); a.esperar(3.6)

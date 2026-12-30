@@ -24,6 +24,8 @@ targets:
         buildPhase: resources
       - path: ../escritorio/nativo/vigilancia.js
         buildPhase: resources
+      - path: ../pruebas/datos/cifra.json        # las cuentas de Cifra.swift tienen que dar esto (Prueba.swift)
+        buildPhase: resources
       - path: ../web                         # la misma interfaz que en Android y en el ordenador, tal cual
         type: folder
         buildPhase: resources

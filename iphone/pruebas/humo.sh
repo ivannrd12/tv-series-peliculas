@@ -16,6 +16,7 @@ x -i "$V/canal1.ts" -c copy -f hls -hls_time 4 -hls_list_size 0 -hls_segment_fil
 cp -R ../../web "$V/web"; sed -i '' 's/<head>/<head><meta name="prueba" content="nueva">/' "$V/web/index.html"; TELON_WEB="$V/web" python3 ../interfaz.py 9.8 "$V"
 echo '<h1>Rota</h1>' > "$V/web/index.html"; TELON_WEB="$V/web" python3 ../interfaz.py 9.9 "$V"
 python3 servidor.py 9566 "$V" & S=$!
+node ../../pruebas/casa_de_prueba.js 8738 tele "Tele salón" & S="$S $!"          # una tele de casa con la que conectarse
 python3 ../../pruebas/proveedor.py --videos "$V/e"; python3 ../../pruebas/proveedor.py 9567 "$V/e" & S="$S $!"          # (otro, de una sola conexión y muy estricto)
 SDK=$(xcrun simctl list runtimes | grep -o 'com.apple.CoreSimulator.SimRuntime.iOS[-0-9]*' | tail -1)
 ID=$(xcrun simctl create TelonPrueba "$MODELO" "$SDK"); echo "Simulador: $MODELO, $SDK"

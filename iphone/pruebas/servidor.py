@@ -1,6 +1,6 @@
 """Un proveedor de mentira para probar la app de iPhone: su lista, canales en directo, pelis y capítulos.
 Como los de verdad, cuenta las conexiones de la cuenta: GET /conexiones dice cuántas ha habido como mucho a la vez.
-Y además hace de tele de casa en el puerto 8738 (/hola, /viendo), sin anunciarse: hay que encontrarla llamando a la puerta.
+(La tele de casa es pruebas/casa_de_prueba.js, en el puerto 8738 y sin anunciarse: hay que encontrarla llamando a la puerta.)
 Uso: python3 servidor.py PUERTO CARPETA_DE_VÍDEOS"""
 import hashlib, http.server, json, os, re, select, socket, sys, threading, time
 
@@ -15,8 +15,6 @@ T0 = time.time()
 abiertas = {}                       # conexiones con un vídeo a medias: enchufe → dirección
 candado, maximo, registro, dobles = threading.Lock(), 0, [], []
 dadas, libre = {}, 0.0              # cuántas conexiones se han dado de cada peli · cuándo acaba de soltarse la última de la 2005
-origenes, firmas, latidos = set(), set(), []          # de qué página dice el iPhone que salen sus peticiones, quién dice ser y lo que repite mientras se ve algo
-casa, ordenes = {}, []              # lo que ha dicho cada aparato que ve, y todo lo que ha ido diciendo
 
 
 def lista():
@@ -49,17 +47,12 @@ class H(http.server.BaseHTTPRequestHandler):
         self.send_header("Content-Length", "0"); self.end_headers()
     def do_POST(self):
         c = self.rfile.read(int(self.headers.get("Content-Length") or 0))
-        origenes.add(self.headers.get("Origin") or "(app)"); firmas.add(self.path.partition("?")[2])
-        if self.path.startswith("/viendo"): d = json.loads(c); latidos.extend([d.get("que")] if d.get("latido") else []); casa[d.get("aparato")] = d.get("que", ""); ordenes.append(d.get("que", ""))
         self.corto(200, b'{"ok":true}', "application/json")
 
     def do_GET(self):
         global maximo, libre
         r = self.path.split("?")[0]
         if r == "/hola": return self.corto(200, json.dumps({"nombre": "Tele salón"}).encode(), "application/json")
-        if r == "/viendo": return self.corto(200, json.dumps([{"aparato": a, "que": q, "edad": 0} for a, q in casa.items() if q]).encode(), "application/json")
-        if r == "/casa": return self.corto(200, json.dumps({"origenes": sorted(origenes), "firmas": sorted(firmas), "latidos": latidos[-40:]}).encode(), "application/json")
-        if r == "/ordenes": return self.corto(200, json.dumps(ordenes).encode(), "application/json")
         m = re.fullmatch(r"/interfaz/([\w.-]+?)(\.sha)?", r)           # la interfaz nueva (iphone/interfaz.py) y su huella
         if m:
             d = open(os.path.join(DIR, m[1]), "rb").read(); return self.corto(200, hashlib.sha256(d).hexdigest().encode() if m[2] else d)
@@ -121,6 +114,4 @@ class H(http.server.BaseHTTPRequestHandler):
 
 http.server.ThreadingHTTPServer.daemon_threads = True
 http.server.ThreadingHTTPServer.handle_error = lambda *a: None          # (que la app cuelgue a medias es lo normal)
-try: threading.Thread(target=http.server.ThreadingHTTPServer(("", 8738), H).serve_forever, daemon=True).start()
-except OSError: print("El 8738 está ocupado: sin tele de casa")
 http.server.ThreadingHTTPServer(("", PUERTO), H).serve_forever()
