@@ -13,7 +13,7 @@ const TECLAS_ATRAS = ["Escape", "GoBack", "BrowserBack", "Back"];
 
 const DIRECCIONES = { ArrowUp: "arriba", ArrowDown: "abajo", ArrowLeft: "izq", ArrowRight: "der" };
 
-const ENFOCABLES = "button, a[href], input, select, pre.diag, section[tabindex]";
+const ENFOCABLES = "button, a[href], input, textarea, select, pre.diag, section[tabindex]";
 
 /** Con las flechas no hacen falta: a la cartelera se le da la vuelta con ◀ ▶ y «Ver todo» está al final de cada fila. */
 const SOLO_RATON = "#abrir-menu, .d-puntos button, .d-flecha, .ver-todo[data-ver], .ver-todo[data-filtro], .ver-todo[data-dias]";
@@ -234,13 +234,17 @@ function restaurarFoco(forzar = false) {
   if (c) focoPorRuta[ruta] = c;                      // aún no está (la lista se pinta a trozos): que no se olvide por haber elegido otra cosa mientras tanto
 }
 
+/** ¿Queda texto hacia ese lado? (si no, la flecha sale del campo) */
+const enMedioDelTexto = (t, dir) => ["izq", "der"].includes(dir) || (dir === "arriba" ? t.value.slice(0, t.selectionStart).includes("\n") || t.selectionStart > 0 : t.selectionEnd < t.value.length);
+
 let pintada = true, ultimaFlecha = 0;                // ¿se ha visto ya el último paso?, y cuándo se dio: si alguien se mueve mientras algo se repinta, manda la persona
 
 document.addEventListener("keydown", e => {
   if (reproductorAbierto()) return;                // el reproductor tiene sus propias teclas
   const dir = DIRECCIONES[e.key], ya = document.activeElement;
-  const escribiendo = ya && ya.tagName === "INPUT" && !ya.readOnly;
+  const escribiendo = ya && (ya.tagName === "INPUT" && !ya.readOnly || ya.tagName === "TEXTAREA");
   if (dir) {
+    if (ya?.tagName === "TEXTAREA" && enMedioDelTexto(ya, dir)) return;      // dentro de un texto de varias líneas, las flechas son del texto hasta el principio o el final
     if (escribiendo && (dir === "izq" || dir === "der")) return;  // mover el cursor del texto
     e.preventDefault();
     if (!modoTele()) document.documentElement.classList.add("teclado");

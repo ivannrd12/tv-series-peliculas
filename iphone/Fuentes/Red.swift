@@ -42,6 +42,16 @@ enum Red {
         }.resume()
     }
 
+    /// Nativo.mandarWeb(id, url, texto): dejar un texto en una dirección https (web/js/datos/informes.js) → window.alRespuestaWeb(id, ok, texto)
+    static func mandarWeb(_ id: Any, _ url: String, _ texto: String) {
+        guard url.hasPrefix("https://"), var r = peticion(url, espera: 15, cabeceras: ["User-Agent": "Telon/\(Puente.version)", "Content-Type": "text/plain; charset=utf-8"]) else { return Web.llamar("alRespuestaWeb", id, false, "Dirección no válida") }
+        r.httpMethod = "POST"; r.httpBody = Data(texto.utf8)
+        sesion.dataTask(with: r) { _, x, e in
+            let codigo = (x as? HTTPURLResponse)?.statusCode ?? 0
+            Web.llamar("alRespuestaWeb", id, e == nil && (200..<300).contains(codigo), e.map(frase) ?? "HTTP \(codigo)")
+        }.resume()
+    }
+
     static func frase(_ e: Error) -> String {
         switch (e as? URLError)?.code {
         case .timedOut: return "El servidor ha tardado demasiado"

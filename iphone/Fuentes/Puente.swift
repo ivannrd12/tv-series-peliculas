@@ -12,7 +12,7 @@ final class Puente {
     var pendiente = ""
 
     static let FUNCIONES = ["esTele", "nombre", "version", "salir", "diagnostico", "miDireccion", "tipoInstalacion",
-        "reproducir", "panelPartido", "avisoPartido", "bajarLista", "borrarListaLeida", "pedirWeb", "pedirWebCon", "mirarInicio", "listaPendiente", "pendiente",
+        "reproducir", "panelPartido", "avisoPartido", "bajarLista", "borrarListaLeida", "pedirWeb", "pedirWebCon", "mandarWeb", "sistema", "mirarInicio", "listaPendiente", "pendiente",
         "guardarCuenta", "guardarCuentaDe", "hayCuenta", "completar", "espacioLibre", "ocupa",
         "descargar", "descargas", "descargada", "borrarDescarga", "pausarDescarga",
         "programarGrabacion", "grabaciones", "borrarGrabacion", "pararGrabacion", "elegirCarpeta", "videosDeCarpeta",
@@ -65,6 +65,11 @@ final class Puente {
         case "borrarListaLeida": Red.borrarListaLeida()
         case "pedirWeb": Red.pedirWeb(a.first ?? "", t(1), [:])
         case "pedirWebCon": Red.pedirWeb(a.first ?? "", t(1), Json.objeto(t(2)).compactMapValues { $0 as? String })
+        case "mandarWeb": Red.mandarWeb(a.first ?? "", t(1), t(2))
+        case "sistema":
+            var u = utsname(); uname(&u)
+            let modelo = withUnsafeBytes(of: &u.machine) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) }
+            return "\(modelo), iOS \(UIDevice.current.systemVersion)"
         case "mirarInicio":
             let id = a.first ?? "", n = max(1024, min(1_000_000, Int(t(2)) ?? 0))
             MiraInicio.mirar(Cuenta.completar(t(1)), n) { Web.llamar("alMirarInicio", id, $0) }

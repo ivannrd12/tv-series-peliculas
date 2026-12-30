@@ -12,6 +12,8 @@
      programarAvisos(json)                                avisos (móvil)
      actualizar(json) actualizando() seguirActualizando() cancelarActualizar()   actualizar la app (→ alActualizar)
      voz() diagnostico()
+     mandarWeb(id, url, texto)                            dejar un texto en una dirección https (→ alRespuestaWeb, datos/informes.js)
+     sistema()                                            modelo y versión del sistema («Xiaomi Mi A2, Android 10»), sin el nombre que le puso su dueño
      mirarInicio(id, url, bytes)                          qué contesta un servidor, sin abrir el reproductor (→ alMirarInicio, datos/comprobar.js)
      ocupa()                                              lo que ocupa la app: { app, datos, temporal } en bytes
      codigoLista() permisos() ponerPermiso(k, n, si) quitarPermiso(k)      tele y ordenador: quién de casa puede usarlos (Permisos.java, nativo/permisos.js)
@@ -47,7 +49,7 @@ window.alCambioRemoto = () => Sync.ahora();
 /** Tele: el móvil (como mando) ha escrito algo: se busca (o se pone en el campo de la ventanita abierta). */
 window.alEscribirDesdeMando = texto => {
   if (reproductorAbierto() || !estado.perfil) return;
-  const campo = $(".dialogo-capa input") || (estado.seccion === "" && $("#contenido input"));
+  const campo = $(".dialogo-capa :is(input, textarea)") || (estado.seccion === "" && $("#contenido input"));
   if (!campo) return $(".dialogo-capa") ? undefined : buscarTexto(texto);
   campo.readOnly = false; campo.value = texto; campo.dispatchEvent(new Event("input"));
 };

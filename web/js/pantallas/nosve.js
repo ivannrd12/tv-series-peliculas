@@ -82,13 +82,14 @@ const NoSeVe = {
   resultado(r, clave, marco) {
     const letras = Comprobar.letras(r.filas), texto = Comprobar.informe(r), arreglada = Object.values(r.lista).some(l => l.cambiadas), de = { esta: "La que falla", Latino: "Latina", Castellano: "Castellano", "Al azar": "Al azar" };
     const dlg = marco(`<p class="nv-conclusion">${esc(r.conclusion)}</p><ul class="nv-filas con-detalle" tabindex="0">${r.filas.map(f => `<li class="${f.x.como === "bien" ? "si" : "no"}"><b>${icono(f.x.como === "bien" ? "visto" : "cerrar")}${de[f.grupo]}: ${esc(f.it.n)}</b><span>${Comprobar.COMO[f.x.como]}</span><small>${esc(Comprobar.detalle(f.x, letras))}</small></li>`).join("")}</ul>`,
-      `${arreglada && clave ? `<button class="boton primario" data-ver>${icono("play")}Verla ahora</button>` : ""}${ES_TELE ? `<button class="boton" data-qr>Pasar el informe al móvil</button>` : `<button class="boton ${arreglada ? "" : "primario"}" data-copiar>Copiar el informe</button>${Nativo.compartirTexto ? `<button class="boton" data-compartir>Compartir</button>` : ""}`}<button class="boton" data-no>Cerrar</button>`);
+      `${arreglada && clave ? `<button class="boton primario" data-ver>${icono("play")}Verla ahora</button>` : ""}${ES_TELE ? `<button class="boton" data-qr>Pasar el informe al móvil</button>` : `<button class="boton ${arreglada ? "" : "primario"}" data-copiar>Copiar el informe</button>${Nativo.compartirTexto ? `<button class="boton" data-compartir>Compartir</button>` : ""}`}${Informes.puede() ? `<button class="boton" data-avisar>Avisar de este fallo</button>` : ""}<button class="boton" data-no>Cerrar</button>`);
     const en = (s, f) => { const b = dlg.querySelector(s); if (b) b.onclick = f; };
     seleccionar(dlg.querySelector(".dlg-botones button"));
     en("[data-ver]", async () => { await cerrarDialogo(); reproducir(clave, -1); });
     en("[data-copiar]", async () => nota(await copiarTexto(texto) ? "Informe copiado: pégalo donde quieras" : "No se ha podido copiar"));
     en("[data-compartir]", () => Nativo.compartirTexto(texto));
     en("[data-qr]", () => this.enQr(texto));
+    en("[data-avisar]", () => Informar.abrir({ zona: "cine", detalle: texto }));
   },
   // --- Los canales de los partidos (Ajustes) ------------------------------------------------------
   /** De uno en uno, solo cuando se pide: se abre la cuenta un momento por cada uno (datos/funciona.js). */

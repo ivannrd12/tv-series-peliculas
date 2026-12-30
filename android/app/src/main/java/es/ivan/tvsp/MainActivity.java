@@ -495,6 +495,29 @@ public class MainActivity extends Activity {
             }).start();
         }
 
+        /** Dejar un texto en una dirección https (los avisos de fallos: web/js/datos/informes.js). Contesta en window.alRespuestaWeb(id, ok, texto). */
+        @JavascriptInterface
+        public void mandarWeb(String id, String url, String texto) {
+            new Thread(() -> {
+                boolean ok = false; String r = "";
+                try {
+                    if (!url.startsWith("https://")) throw new Exception("solo https");
+                    java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
+                    c.setConnectTimeout(8000); c.setReadTimeout(10000); c.setRequestMethod("POST"); c.setDoOutput(true);
+                    c.setRequestProperty("Content-Type", "text/plain; charset=utf-8"); c.setRequestProperty("User-Agent", "Telon/" + version());
+                    try (java.io.OutputStream o = c.getOutputStream()) { o.write(texto.getBytes(java.nio.charset.StandardCharsets.UTF_8)); }
+                    int n = c.getResponseCode(); ok = n >= 200 && n < 300; r = "HTTP " + n;
+                    c.disconnect();
+                } catch (Exception e) { r = e.getMessage() != null ? e.getMessage() : "error"; }
+                final String js = "window.alRespuestaWeb && window.alRespuestaWeb(" + JSONObject.quote(id) + "," + ok + "," + JSONObject.quote(r) + ")";
+                runOnUiThread(() -> web.evaluateJavascript(js, null));
+            }).start();
+        }
+
+        /** Modelo y versión de Android (sin el nombre que le haya puesto su dueño). */
+        @JavascriptInterface
+        public String sistema() { return android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL + ", Android " + android.os.Build.VERSION.RELEASE; }
+
         /** Qué contesta el servidor de un vídeo (solo el principio): MiraInicio.java → window.alMirarInicio(id, json). */
         @JavascriptInterface
         public void mirarInicio(String id, String url, int bytes) {

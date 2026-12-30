@@ -106,10 +106,13 @@ function mostrarAjustes() {
       (ES_TELE || EN_ESCRITORIO) && Nativo.permisos ? accion("permisos", "Aparatos con permiso", (n => n ? cuenta(n, "aparato de casa puede usar", "aparatos de casa pueden usar") + (ES_TELE ? " esta tele" : " este ordenador") : "Los móviles y ordenadores de casa que has aceptado aquí")(aparatosConPermiso().filter(x => x.si).length)) : "",
       Cortafuegos.estado === "cerrado" ? accion("cortafuegos", "Que los móviles encuentren este ordenador", "Windows no les deja llegar: pulsa para permitirlo") : "",
       HAY_MANDO ? accion("mando", "Usar el móvil como mando", "De la tele y del ordenador con la app, en la misma Wi‑Fi") : "",
-      accion("bienvenida", "Cómo funciona la app", "Un repaso rápido a todo lo que puedes hacer"),
       Actualizar.puede() ? accion("actualizar", "Actualizar la app", `Tienes la ${esc(Nativo.version())}${Actualizar.nueva() ? ` · <b class="hay-nueva">Hay una nueva: la ${esc(Actualizar.nueva().version)}</b>` : ""}`)
         : info("Versión", EN_IPHONE && Nativo.versionInstalada && Nativo.versionInstalada() !== Nativo.version() ? `${esc(Nativo.version())} (la app instalada es la ${esc(Nativo.versionInstalada())})` : EN_APP && Nativo.version ? esc(Nativo.version()) : `Web ${VERSION_APP}`),
       interruptor("desarrollador", "Mostrar opciones de desarrollador", "Ajustes técnicos, actualizar a mano y borrar datos", dev),
+    ])}
+    ${grupo("Ayuda", [
+      accion("bienvenida", "Cómo funciona la app", "Un repaso rápido a todo lo que puedes hacer"),
+      Informes.puede() ? accion("informar", "Avisar de un fallo o una mejora", (n => n ? cuenta(n, "aviso espera", "avisos esperan") + " a que haya conexión" : "Llega a quien hace la app. No hace falta tener cuenta en ningún sitio")(Informes.pendientes().length)) : "",
     ])}
     ${!dev ? "" : `<h1 class="aj-dev">Opciones de desarrollador</h1>
     ${EN_APP ? grupo("Directo", [
@@ -237,6 +240,7 @@ const ACCIONES_AJUSTES = {
   bajadas: t => confirmar(t, `Se borrarán de ${ESTE_APARATO} todas las pelis y capítulos descargados.`, "Borrar todo",
     () => { for (const k of Object.keys(bajadas())) Nativo.borrarDescarga(k); }),
   "canales-partidos": () => NoSeVe.canales(),
+  informar: () => Informar.abrir(),
   cortafuegos: () => Cortafuegos.ofrecer(true),
   permisos: () => elegirPermisos(),
   caidos: () => hechoEnAjustes(() => Caidos.olvidar(), "Se vuelve a mostrar todo"),
@@ -303,8 +307,9 @@ const ACCIONES_AJUSTES = {
   diagnostico: () => {
     const t = Nativo.diagnostico() || "Todavía no hay nada apuntado. Ve un canal un rato y vuelve aquí.";
     abrirDialogo(`<h3>Diagnóstico de reproducción</h3><pre class="diag" tabindex="0">${esc(t)}</pre>
-      <div class="dlg-botones"><button class="boton" data-no>Cerrar</button></div>`,
+      <div class="dlg-botones">${Informes.puede() ? `<button class="boton" data-avisar>Avisar de un fallo</button>` : ""}<button class="boton" data-no>Cerrar</button></div>`,
       dlg => {
+        dlg.querySelector("[data-avisar]")?.addEventListener("click", () => Informar.abrir());
         const pre = dlg.querySelector("pre"); pre.scrollTop = pre.scrollHeight;     // lo último, abajo
         dlg.querySelector("[data-no]").onclick = () => cerrarDialogo();
       }, "pre.diag", "grande");

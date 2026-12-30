@@ -48,6 +48,7 @@ function ponerEnMarcha() {
   Deportes.actualizar().catch(() => {});            // fútbol: partidos de hoy y mañana (escudos en los canales)
   Avisos.vigilar();                                 // avisos con la app abierta (móvil)
   setTimeout(() => Cortafuegos.mirar(), 15_000);    // Windows: ¿pueden llegar los móviles a este ordenador?
+  setTimeout(() => Informes.mandarPendientes(), 20_000);   // avisos de fallos que se quedaron sin salir
   publicarSeguirViendo();
   Lista.actualizarSiToca();                         // la lista, si es una dirección, cada 12 h
   Guia.actualizar();                                // la guía, como mucho cada 12 h

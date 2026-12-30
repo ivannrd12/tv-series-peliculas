@@ -453,6 +453,9 @@ img[src*="wikimedia.org"][src$=".jpg"] { border-radius: 14%; }
 .girando { width: 44px; height: 44px; border-radius: 50%; border: 4px solid #ffffff2b; border-top-color: var(--telon); animation: gira .8s linear infinite; margin: 0 auto 14px; display: block; }
 :is(.tarjeta, .guia-canal, .partido, .chip-equipo, .episodio, .eq-partido, .tema, .nav, .guardada) { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
 
+/* Avisar de un fallo o una mejora (informar.js) */
+.dialogo.informar { width: min(620px, 100%); overflow: auto; } .if-chips { flex-wrap: wrap; overflow: visible; } #if-zona p { margin-bottom: 9px; } textarea.dlg-texto { display: block; flex: none; resize: vertical; min-height: 104px; max-height: 40vh; font: inherit; font-size: 16px; line-height: 1.42; }
+.dialogo .if-tecnico { flex: none; border: 0; padding: 4px 0; min-height: 48px; background: none; text-align: left; } .dialogo .if-publico { font-size: 13.5px; color: var(--texto2); }
 /* Lo que no se ve (nosve.js) */
 .nv-estado { display: flex; align-items: center; gap: 11px; min-height: 26px; font-size: 14.5px; } .nv-estado .girando { flex: none; width: 18px; height: 18px; border-width: 2.5px; margin: 0; } .nv-estado span { min-width: 0; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; } .dialogo.nv-dialogo { width: min(620px, 100%); }
 .nv-barra { height: 4px; border-radius: 2px; background: #ffffff24; overflow: hidden; } .nv-barra i { display: block; height: 100%; background: #fff; transform: scaleX(0); transform-origin: 0 50%; transition: transform .4s var(--suave); }

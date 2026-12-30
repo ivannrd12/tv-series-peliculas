@@ -1,0 +1,15 @@
+[
+ ["No se ve http://servidor.tv:8080/live/juan/abc123/77.ts desde ayer", "No se ve «dirección» desde ayer"],
+ ["Sale rtsp://10.0.0.4/uno y https://a.b/c?x=1&y=2, y nada más", "Sale «dirección» y «dirección» y nada más"],
+ ["Mi correo es nombre.apellido@correo.com por si acaso", "Mi correo es «correo» por si acaso"],
+ ["usuario: juan33 contraseña=hola,mundo", "usuario: «quitado» contraseña=«quitado»,mundo"],
+ ["get.php?username=pepe&password=1234&type=m3u", "get.php?username=«quitado»&password=«quitado»&type=m3u"],
+ ["La tele 192.168.1.37:8738 no contesta y la fe80:0:0:1:2:3:4:5 tampoco", "La tele «dirección» no contesta y la «dirección» tampoco"],
+ ["MAC: 00:1A:79:12:34:56 y también aa-bb-cc-dd-ee-ff", "MAC: «quitado» y también «aparato»"],
+ ["El servidor linea.ejemplo.xyz:8000 corta; panel.ejemplo.com también", "El servidor «dirección» corta; «dirección» también"],
+ ["Falla en C:\\Users\\Pepe García\\Videos y en /home/pepe/x", "Falla en C:\\Users\\«usuario» García\\Videos y en /home/«usuario»/x"],
+ ["la clave a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6 no va, ni el 600123123", "la clave «clave» no va, ni el «número»"],
+ ["En La 1 HD, a las 21:30, se corta 3 veces.Luego va bien a 6.5 Mb/s", "En La 1 HD, a las 21:30, se corta 3 veces.Luego va bien a 6.5 Mb/s"],
+ ["El partido FC Barcelona – Real Madrid (2-1) salió en DAZN LaLiga 2 a 1080p60", "El partido FC Barcelona – Real Madrid (2-1) salió en DAZN LaLiga 2 a 1080p60"],
+ ["23:14:05  Error del reproductor: ERROR_CODE_IO_BAD_HTTP_STATUS", "23:14:05  Error del reproductor: ERROR_CODE_IO_BAD_HTTP_STATUS"]
+]

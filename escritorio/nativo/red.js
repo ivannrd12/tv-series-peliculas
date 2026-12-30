@@ -38,6 +38,17 @@ async function pedirWebCon(id, url, cabeceras = "{}") {
   web.llamar("alRespuestaWeb", id, ok, texto);
 }
 
+/** Nativo.mandarWeb(id, url, texto): dejar un texto en una dirección https (web/js/datos/informes.js) → window.alRespuestaWeb(id, ok, texto) */
+async function mandarWeb(id, url, texto) {
+  let ok = false, r = "";
+  try {
+    if (!/^https:\/\//.test(url)) throw new Error("solo https");
+    const x = await net.fetch(url, { method: "POST", body: String(texto), headers: { "content-type": "text/plain; charset=utf-8", "user-agent": "Telon/" + app.getVersion() }, signal: AbortSignal.timeout(15_000) });
+    ok = x.ok; r = "HTTP " + x.status;
+  } catch (e) { r = e.message || "error"; }
+  web.llamar("alRespuestaWeb", id, ok, r);
+}
+
 /** Nativo.bajarLista(url) → se guarda en la carpeta de la app y avisa con window.alListaBajada(ok, error) */
 async function bajarLista(url) {
   try {
@@ -57,4 +68,4 @@ async function bajarLista(url) {
 /** Ya leída la lista: borrarla (lleva el usuario y la contraseña dentro). */
 function borrarListaLeida() { try { fs.unlinkSync(archivoLista()); } catch (e) { /* ya no estaba */ } }
 
-module.exports = { obtener, pedirWebCon, pedirWeb: (id, url) => pedirWebCon(id, url, "{}"), bajarLista, borrarListaLeida, archivoLista, MAXIMO_LISTA, AGENTE };
+module.exports = { obtener, pedirWebCon, pedirWeb: (id, url) => pedirWebCon(id, url, "{}"), mandarWeb, bajarLista, borrarListaLeida, archivoLista, MAXIMO_LISTA, AGENTE };

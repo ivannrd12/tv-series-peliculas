@@ -59,11 +59,19 @@ function ocupa() {
   return JSON.stringify({ app: app.isPackaged ? mide(path.dirname(process.execPath)) : 0, datos, temporal: aparte.n || 0 });
 }
 
+/** «Windows 11 Pro», «Linux Mint 22»: la versión del sistema, sin el nombre del ordenador. */
+function sistema() {
+  const os = require("os");
+  if (process.platform !== "linux") return `${os.version()} (${os.release()})`;
+  try { return fs.readFileSync("/etc/os-release", "utf8").match(/^PRETTY_NAME="?([^"\n]+)/m)[1]; } catch (e) { return "Linux " + os.release(); }
+}
+
 const FUNCIONES = {
   // El aparato
   esTele: () => false,
   nombre: () => receptor.nombre(),
   version: () => app.getVersion(),
+  sistema,
   salir: () => app.quit(),
   diagnostico: () => registro.texto(),
   miDireccion: () => receptor.miDireccion(),
@@ -95,6 +103,7 @@ const FUNCIONES = {
   borrarListaLeida: () => red.borrarListaLeida(),
   pedirWeb: (id, url) => red.pedirWeb(id, url),
   pedirWebCon: (id, url, cab) => red.pedirWebCon(id, url, cab),
+  mandarWeb: (id, url, texto) => red.mandarWeb(id, url, texto),
   mirarInicio: (id, url, bytes) => { mirainicio.mirar(cuenta.completar(url), Math.max(1024, Math.min(1_000_000, Number(bytes) || 0))).then(r => web.llamar("alMirarInicio", id, r)); },
   listaPendiente: () => receptor.tomarListaPendiente(),
   pendiente: () => receptor.tomarPendiente(),
