@@ -67,7 +67,10 @@ public class Emisor extends Service {
     @Override public IBinder onBind(Intent i) { return null; }
     @Override public void onCreate() {
         super.onCreate(); este = this;
-        if (Build.VERSION.SDK_INT >= 26) getSystemService(NotificationManager.class).createNotificationChannel(new NotificationChannel("transmitir", "Transmitir a una tele", NotificationManager.IMPORTANCE_LOW));
+        if (Build.VERSION.SDK_INT >= 26) {          // (de los normales y no de los «en silencio»: así sale arriba y en la pantalla bloqueada; pero sin sonar)
+            NotificationChannel k = new NotificationChannel("transmitir", "Transmitir a una tele", NotificationManager.IMPORTANCE_DEFAULT); k.setSound(null, null); k.enableVibration(false); k.setShowBadge(false);
+            getSystemService(NotificationManager.class).createNotificationChannel(k);
+        }
         despierto = ((PowerManager) getSystemService(POWER_SERVICE)).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "tvsp:transmitir");
         wifi = ((WifiManager) getApplicationContext().getSystemService(WIFI_SERVICE)).createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "tvsp:transmitir");
         limpiar(carpeta());
@@ -149,7 +152,7 @@ public class Emisor extends Service {
         String tele = e.optString("tele"), que = e.optString("que"), titulo = e.optString("titulo"), sub = e.optString("sub"); boolean pausa = que.equals("pausa"), carga = que.equals("cargando") && e.optBoolean("visto"), se = pausa || carga || que.equals("viendo");
         b.setSmallIcon(R.drawable.ic_transmitir).setContentTitle(titulo.isEmpty() ? "Transmitir a una tele" : titulo + (sub.isEmpty() ? "" : " · " + sub))
                 .setContentText(tele.isEmpty() ? "Conectando…" : se ? (pausa ? "En pausa en " : carga ? "Cargando en " : "Viéndose en ") + tele : "Conectando con " + tele + "…")
-                .setOngoing(true).setOnlyAlertOnce(true).setShowWhen(false).setVisibility(Notification.VISIBILITY_PUBLIC)
+                .setGroup("transmitir").setOngoing(true).setOnlyAlertOnce(true).setShowWhen(false).setVisibility(Notification.VISIBILITY_PUBLIC)
                 .setContentIntent(PendingIntent.getActivity(this, 59, new Intent(this, MainActivity.class).setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE));
         if (se) b.addAction(new Notification.Action.Builder(Icon.createWithResource(this, pausa ? R.drawable.ic_play : R.drawable.ic_pausa), pausa ? "Seguir" : "Pausa", boton(1, pausa ? "seguir" : "pausa", 0)).build());
         if (se && !e.optBoolean("directo")) b.addAction(new Notification.Action.Builder(Icon.createWithResource(this, R.drawable.ic_mas10), "+10 s", boton(2, "mas", 10)).build());

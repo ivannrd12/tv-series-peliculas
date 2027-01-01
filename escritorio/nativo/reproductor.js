@@ -186,6 +186,8 @@ async function colocar(s, luegoCompleta = false) {
     await new Promise(ok => setTimeout(ok, ms));
     if (vez !== vezSitio || p !== proceso) return;
     await mover(p.pid, s.x, s.y);
+    // (alguna vez mpv se salta el cambio de tamaño: se mira el que tiene y se le pide otra vez, con un píxel de diferencia porque lo mismo dos veces no lo atiende)
+    if (ms === 400 && osd && Math.abs(osd.w - s.w) > 16) { mpv("set_property", "geometry", `${s.w + 1}x${s.h}`); await new Promise(ok => setTimeout(ok, 150)); if (vez === vezSitio && p === proceso) await mover(p.pid, s.x, s.y); }
   }
   if (luegoCompleta && vez === vezSitio && p === proceso) mpv("set_property", "fullscreen", true);
 }

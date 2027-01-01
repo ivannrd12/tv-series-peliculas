@@ -175,7 +175,8 @@ def mando_sostenido(nav, srv):
             a.js(f"delete focoPorRuta[{json.dumps(ruta)}]; document.activeElement?.blur()"); a.ir(ruta, .8); total = a.js(total)
             i, quieto, saltos, fuera, desde = a.js(fila), 0, [], [], time.time()
             columnas = a.js("(l => l[0]?.matches('.guia-fila') ? 1 : l.filter(e => Math.abs(e.getBoundingClientRect().top - l[0].getBoundingClientRect().top) < 5).length)([...document.querySelectorAll('#rejilla > *, .guia-fila')].slice(0, 20))")
-            for _ in range(3000):
+            tope = time.time() + 120
+            while time.time() < tope:                                                      # (por tiempo y no por pulsaciones: en un equipo rápido caben miles por segundo)
                 a.pag.keyboard.down("ArrowDown"); j = a.js(fila)                     # (sin soltarla: el navegador la repite)
                 quieto = quieto + 1 if j == i else 0
                 if quieto > 25:                                                        # (con el equipo ocupado caben 25 en una décima, y nadie pulsa tan deprisa: que además pase un rato)
