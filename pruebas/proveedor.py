@@ -148,7 +148,7 @@ class Proveedor:
             t = time.time() - t0
             if n == 1003 and t > 5: return
             if n == 1011 and t > 4: time.sleep(.2); s.siguen(); 
-            elif env < (t + 2) * vel: b = d[(pos + env) % len(d):][:188 * 60]; x.sendall(b); env += len(b)
+            elif env < (t + (0.3 if n == 1013 else 2)) * vel: b = d[(pos + env) % len(d):][:188 * 60]; x.sendall(b); env += len(b)
             else: time.sleep(.02)
             if x not in s.vivas: return
     def peli(s, x, n, rango):

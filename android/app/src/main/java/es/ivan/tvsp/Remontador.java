@@ -35,7 +35,7 @@ final class Remontador implements Desmontador.Recoge {
     static final class Trozo { byte[] datos, cabecera; double dura; boolean salto; Suelto suelto; }
     static final class Suelto { Fmp4.Video v; Fmp4.Audio a; List<Fmp4.Muestra> vi, so; boolean corte; }
 
-    private static final int CORTE = 3_000_000, LARGO = 6_000_000;   // lo que dura cada trozo, como poco: en un canal y en una película (microsegundos)
+    private static final int CORTE = 1_900_000, LARGO = 6_000_000;   // lo que dura cada trozo, como poco: en un canal y en una película (microsegundos)
     private final Desmontador.Entrada entrada; private final boolean directo; private final String idioma; private final Taller taller;
     private Desmontador d; private Desmontador.Pista pv, pa; private Conversor conv; private int cualAudio;
     private Fmp4.Video v; private Fmp4.Audio a; private Fmp4 mp4; private Ts ts; private final boolean enTs;
@@ -151,7 +151,23 @@ final class Remontador implements Desmontador.Recoge {
 
     // ------------------------------------------------------------------ lo que va llegando
 
-    private void vaciar() { imgs.clear(); sons.clear(); ultima = null; enCola = 0; sonHasta = Long.MIN_VALUE; sonSig = Long.MIN_VALUE; if (conv != null) conv.vaciar(); }
+    // Hay canales que cambian de reloj sin cortar (al empezar la publicidad, al dar la vuelta un canal de reposiciones…): sus horas saltan de golpe. Lo de después se pone a continuación
+    // de lo de antes, moviendo lo mismo la imagen y el sonido, que no saltan a la vez.
+    private long muevoImg, muevoSon, vaImg = Long.MIN_VALUE, vaSon = Long.MIN_VALUE;
+    private static boolean sigue(long us, long va) { return va == Long.MIN_VALUE || us > va - 1_000_000 && us < va + 10_000_000; }
+    private static boolean aLaVez(long us, long otro) { return otro != Long.MIN_VALUE && Math.abs(us - otro) < 3_000_000; }
+    private long horaImg(long us) {
+        if (!directo) return us;
+        if (!sigue(us + muevoImg, vaImg)) { muevoImg = aLaVez(us + muevoSon, vaSon) ? muevoSon : vaImg + cuadro - us; Diagnostico.apuntar("Transmitir: el canal ha cambiado de reloj"); }
+        us += muevoImg; vaImg = Math.max(vaImg, us); return us;
+    }
+    private long horaSon(long us) {
+        if (!directo) return us;
+        if (!sigue(us + muevoSon, vaSon)) muevoSon = aLaVez(us + muevoImg, vaImg) ? muevoImg : Math.max(vaSon + 21_333, vaImg == Long.MIN_VALUE ? vaSon : vaImg - 1_000_000) - us;
+        us += muevoSon; vaSon = Math.max(vaSon, us); return us;
+    }
+
+    private void vaciar() { muevoImg = muevoSon = 0; vaImg = vaSon = Long.MIN_VALUE; imgs.clear(); sons.clear(); ultima = null; enCola = 0; sonHasta = Long.MIN_VALUE; sonSig = Long.MIN_VALUE; if (conv != null) conv.vaciar(); }
     private boolean leer() throws IOException {
         if (fallo != null) { IOException f = fallo; fallo = null; throw f; }
         return d.leer();
@@ -160,9 +176,11 @@ final class Remontador implements Desmontador.Recoge {
 
     @Override public void muestra(Desmontador.Pista p, byte[] b, long us, boolean clave) {
         if (p == pv || pv == null && p.tipo == C.TRACK_TYPE_VIDEO) {
+            us = horaImg(us);
             if (ultima != null && ultima.us == us && !imgs.isEmpty()) { ultima.b = Fmp4.pegar(ultima.b, b); ultima.clave |= clave; enCola += b.length; return; }          // (la otra mitad de la misma imagen: canales entrelazados)
             Img i = new Img(); i.b = b; i.us = us; i.clave = clave; imgs.add(i); ultima = i; enCola += b.length;
         } else if (p == pa) {
+            us = horaSon(us);
             try { if (conv == null) { Fmp4.Muestra m = new Fmp4.Muestra(b, us, true); sons.add(m); sonHasta = Math.max(sonHasta, us); } else { conv.meter(b, us); recoger(false); } }
             catch (IOException e) { fallo = e; }
         }

@@ -42,7 +42,7 @@ final class Emision {
     private volatile boolean acabada; private volatile Que nueva, q; private final ArrayDeque<Object[]> ordenes = new ArrayDeque<>();
     private volatile Fuente fuente; private volatile Cinta cinta, vieja; private volatile String clave = "", claveVieja = "", tipoCrudo = "", dicho = "";
     private volatile boolean conTamano;
-    private String que = "abriendo", texto = ""; private TeleAjena.Estado como = new TeleAjena.Estado(); private double desdeCero;
+    private String que = "abriendo", texto = ""; private boolean visto; private TeleAjena.Estado como = new TeleAjena.Estado(); private double desdeCero;
     private List<String> audios = new ArrayList<>(); private int audio = -1;
 
     Emision(TeleAjena tele, String nombre, boolean cast, File carpeta, Turno mia, Remontador.Taller taller, Local local, Aviso aviso) {
@@ -61,7 +61,7 @@ final class Emision {
         Que x = nueva != null ? nueva : q; JSONObject e = new JSONObject();
         try {
             e.put("activa", !acabada).put("tele", nombre).put("cast", cast).put("que", que).put("texto", texto);
-            if (x != null) e.put("clave", x.clave).put("titulo", x.titulo).put("sub", x.sub).put("imagen", x.imagen).put("directo", x.directo).put("cuenta", gasta());
+            if (x != null) e.put("clave", x.clave).put("titulo", x.titulo).put("sub", x.sub).put("imagen", x.imagen).put("directo", x.directo).put("visto", visto).put("cuenta", gasta());
             double p = como.pos < 0 ? -1 : como.pos + desdeCero, d = dura();
             if (x != null && !x.directo) e.put("pos", Math.max(0, p < 0 ? x.inicio : p)).put("dura", d);
             e.put("volumen", como.volumen).put("audios", new JSONArray(audios)).put("audio", audio);
@@ -87,7 +87,7 @@ final class Emision {
             Thread d = despidiendo; if (d != null) d.join(5000);
             while (!acabada) {
                 if (nueva != null) {
-                    q = nueva; nueva = null; como = new TeleAjena.Estado(); corte = null; paradas = 0; desdeCero = 0; audios = new ArrayList<>(); audio = -1; decir("abriendo", ""); sinSaber = 0;
+                    q = nueva; nueva = null; como = new TeleAjena.Estado(); corte = null; paradas = 0; desdeCero = 0; audios = new ArrayList<>(); audio = -1; visto = false; decir("abriendo", ""); sinSaber = 0;
                     apartar(); Fuente f = fuente; fuente = null; if (f != null) f.dejar();
                     try { fuente = abrir(); montar(); } catch (Cambio c) { continue; }
                 }
@@ -106,7 +106,7 @@ final class Emision {
                 }
                 if (e.que.equals("fuera")) { acabar("fuera", "Se ha dejado de ver en " + nombre); return; }
                 if (e.que.equals("error")) { Diagnostico.apuntar("Transmitir: la tele se ha parado (" + e.motivo + ")"); if (q.directo && ++paradas < 3) { try { montar(); } catch (Cambio x) { } continue; } throw new Remontador.NoSePuede("la tele se ha parado"); }
-                if (!e.que.isEmpty()) { que = e.que; texto = que.equals("cargando") && (corte != null || f instanceof DeCanal && ((DeCanal) f).g.corte() != null) ? "El servidor ha cortado. Reconectando…" : ""; }
+                if (!e.que.isEmpty()) { que = e.que; visto |= que.equals("viendo"); texto = que.equals("cargando") && (corte != null || f instanceof DeCanal && ((DeCanal) f).g.corte() != null) ? "El servidor ha cortado. Reconectando…" : ""; }
                 avisar();
             }
         } catch (InterruptedException e) { acabar("parada", "");
@@ -331,9 +331,14 @@ final class Emision {
             r.preparar(x.inicio);
             if (r.duracion > 0) dura = r.duracion / 1e6;
             if (r.cortes != null) { int n = 0; while (n + 1 < r.cortes.length && r.cortes[n + 1] / 1e6 <= x.inicio + 0.5) n++; primero = pedido = hechos = n; r.ir(n); }
-            // (en un canal, dos trozos o lo que haya en 12 segundos; y si el proveedor manda de golpe lo último, tres: la tele empieza con más margen)
-            long ini = Turno.ya();
-            for (int i = 0; i < (directo ? 3 : 1) && (i == 0 || Turno.ya() - ini < (i == 1 ? 12_000 : 2500)); i++) if (!hacer()) { if (i == 0) throw new Remontador.NoSePuede("no trae imagen"); break; }
+            // En un canal se espera a tener unos segundos por delante, para que la tele no se pare a cargar: 8 de vídeo, o lo que dé tiempo en 5,5 (si el proveedor manda de golpe lo último, hasta 12)
+            long ini = Turno.ya(); double hay = 0;
+            for (int i = 1; ; i++) {
+                if (!hacer()) { if (i == 1) throw new Remontador.NoSePuede("no trae imagen"); break; }
+                if (!directo) break;
+                long va = Turno.ya() - ini; hay += duran.get(duran.lastKey());
+                if (hay >= 12 || va > 12_000 || i > 1 && va > (hay < 8 ? 5500 : 2500)) break;
+            }
         }
         void empezar() { t = new Thread(this::seguir, "emision-trozos"); t.start(); }
         /** No se hace ni uno más (los que hay se siguen dando). */

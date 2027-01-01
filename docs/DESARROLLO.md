@@ -275,6 +275,7 @@ ordenador). El móvil hace de puente: lee con las piezas de siempre (`Grabador`,
 - **Google Cast** (`Cast.java`: los mensajes van a mano, sin las librerías de Google; se usa su reproductor de serie, CC1AD845). `Desmontador` saca imágenes y sonido con los extractores de
   Media3, `Remontador` hace los trozos y los escribe en fMP4 (`Fmp4.java`); si la tele no puede con ellos, en .ts (`Ts.java`). Muchos canales no mandan nunca
   una imagen IDR (la que borra todo lo anterior) y las teles no arrancan sin ella: `Enderezar.java` reescribe la primera imagen del trozo por el que la tele empieza o salta, y las que dependen de ella.
+  Un canal que cambia de reloj sin cortar (publicidad, reposiciones) se sigue a continuación, moviendo lo mismo imagen y sonido.
   Cada trozo tiene que empezar **exactamente** cuando dice la lista (Shaka, el reproductor de Google, los compara y si no casan tira imágenes): lo comprueba `pruebas/trozos.py`. La
   imagen no se toca. El sonido que no es AAC pasa por `Sonido.java`. Una película es una lista HLS entera (los cortes salen de su índice) y se hace el trozo que pide la tele; un canal, una lista
   que avanza.

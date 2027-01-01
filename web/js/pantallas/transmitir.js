@@ -59,7 +59,7 @@ const Transmitir = {
   },
 
   // ------------------------------------------------------------------ la barrita y la ventanita
-  dice(e) { return e.texto || { abriendo: "Preparándolo en el móvil…", cargando: `Conectando con ${e.tele}…`, viendo: `Viéndose en ${e.tele}`, pausa: `En pausa en ${e.tele}`, fin: "Se ha acabado" }[e.que] || ""; },
+  dice(e) { return e.texto || { abriendo: "Preparándolo en el móvil…", cargando: e.visto ? `Cargando en ${e.tele}…` : `Conectando con ${e.tele}…`, viendo: `Viéndose en ${e.tele}`, pausa: `En pausa en ${e.tele}`, fin: "Se ha acabado" }[e.que] || ""; },
   reloj(s) { s = Math.max(0, Math.round(s)); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, d = n => String(n).padStart(2, "0"); return h ? `${h}:${d(m)}:${d(s % 60)}` : `${m}:${d(s % 60)}`; },
   /** "es" → "Español" (si ya viene con su nombre, tal cual). */
   idioma(a) { if (!/^[a-z]{2,3}(-\w+)?$/i.test(a || "")) return a || ""; if (a === "und") return ""; try { const n = new Intl.DisplayNames(["es"], { type: "language" }).of(a); return n && n !== a ? n[0].toUpperCase() + n.slice(1) : ""; } catch (e) { return ""; } },

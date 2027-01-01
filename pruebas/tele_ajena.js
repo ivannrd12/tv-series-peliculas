@@ -52,15 +52,16 @@ class DeMentira {
     const ahora = Date.now(), dt = (ahora - this.antes) / 1000; this.antes = ahora;
     const x = this.trozos.find(z => this.t >= z.ini - 0.01 && this.t < z.ini + z.d), hay = x && this.ya[x.n];
     if (this.vod && this.t >= this.fin() - 0.05) { this.parar(); this.estado = "IDLE"; return this.avisa("FINISHED"); }
-    const e = this.pausa ? "PAUSED" : hay ? "PLAYING" : "BUFFERING"; if (hay && !this.pausa) this.t += dt;
+    que.cast.donde = `en ${this.t.toFixed(1)}, hay hasta ${this.fin().toFixed(1)}, ${this.bajando || "sin bajar nada"}`;
+    const e = this.pausa ? "PAUSED" : hay ? "PLAYING" : "BUFFERING"; if (hay && !this.pausa) { this.t += dt; this.visto = true; } else if (e === "BUFFERING" && this.visto) que.cast.parada = (que.cast.parada || 0) + dt;          // (segundos cargando, ya empezado)
     if (e !== this.estado) { this.estado = e; this.avisa(); }
-    if (this.bajando) return; this.bajando = true;
+    if (this.bajando) return; this.bajando = "mirando";
     try {
-      if (!this.vod && ahora > this.sig) { this.sig = ahora + 2000; this.leerLista(await this.lista(this.base + this.hija)); }
+      if (!this.vod && ahora > this.sig) { this.sig = ahora + 2000; this.bajando = "la lista"; this.leerLista(await this.lista(this.base + this.hija)); }
       const falta = this.trozos.find(z => z.ini + z.d > this.t && z.ini < this.t + 20 && !this.ya[z.n]);
       if (falta) {
         if (falta.c && !this.ya[falta.c]) { const r = await pedir(this.base + falta.c); que.cast.pedido.push([falta.c, r.codigo]); if (r.codigo !== 200) throw new Error(falta.c + " " + r.codigo); this.ya[falta.c] = r.cuerpo; que.cast.cabeceras++; }
-        const r = await pedir(this.base + falta.u); que.cast.pedido.push([falta.u, r.codigo, r.cuerpo.length]); if (!this.vivo) return;
+        this.bajando = falta.u; const r = await pedir(this.base + falta.u); que.cast.pedido.push([falta.u, r.codigo, r.cuerpo.length]); if (!this.vivo) return;
         if (r.codigo !== 200) throw new Error(falta.u + " " + r.codigo);
         if (process.env.GUARDAR) { fs.mkdirSync(process.env.GUARDAR, { recursive: true }); fs.writeFileSync(path.join(process.env.GUARDAR, medios + "-" + falta.u), falta.c ? Buffer.concat([this.ya[falta.c], r.cuerpo]) : r.cuerpo); }
         this.ya[falta.n] = 1;

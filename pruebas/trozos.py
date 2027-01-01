@@ -21,6 +21,11 @@ def videos(c):
     f(*V("1280x720", 40, 50), *A(40), *X, "-b:v", "3M", "-bf", "2", *ab(":cabac=0"), "abierto_cavlc0.ts"); f(*V("1920x1080", 40, 25), *A(40), *X, "-b:v", "5M", "-bf", "2", "-flags", "+ildct+ilme", *ab(":tff=1:keyint=40"), "abierto_entrelazado0.ts")
     for x in ("abierto", "abierto_cavlc", "abierto_entrelazado"):                                      # sin el principio: así no queda ninguna imagen IDR
         b = open(os.path.join(c, x + "0.ts"), "rb").read(); n = len(b) // 188; open(os.path.join(c, x + ".ts"), "wb").write(b[n // 12 * 188:]); os.remove(os.path.join(c, x + "0.ts"))
+    # el reloj del canal salta dos veces sin que se corte: media hora hacia delante y vuelta a empezar
+    f("-i", os.path.join(c, "canal_b.ts"), "-t", "30", "-c", "copy", "r1.ts"); f("-i", os.path.join(c, "canal_b.ts"), "-t", "60", "-c", "copy", "-output_ts_offset", "1800", "r2.ts")
+    with open(os.path.join(c, "relojes.ts"), "wb") as g:
+        for x in ("r1.ts", "r2.ts", "r1.ts"): g.write(open(os.path.join(c, x), "rb").read())
+    os.remove(os.path.join(c, "r1.ts")); os.remove(os.path.join(c, "r2.ts"))
     f(*V("1920x1080", 30, 25), *A(30), *X, "-b:v", "5M", "-g", "50", "-bf", "2", "-flags", "+ildct+ilme", "-x264-params", "tff=1:scenecut=0", "-c:a", "aac", "entrelazado.ts")
     f(*V("1280x720", 60, "24000/1001"), *A(60), "-c:v", "libx265", "-preset", "ultrafast", "-b:v", "2M", "-x265-params", "keyint=96:log-level=none", "-pix_fmt", "yuv420p10le", "-c:a", "aac", "hevc.mkv")
     f(*V("1280x534", 90, "24000/1001"), *A(90), *A(90, 880), "-map", "0:v", "-map", "1:a", "-map", "2:a", "-metadata:s:a:0", "language=eng", "-metadata:s:a:1", "language=spa", *X, "-b:v", "2M", "-bf", "3", "-g", "250", "-c:a", "aac", "multi.mkv")
@@ -31,7 +36,7 @@ def videos(c):
 
 def huellas(que, mapa, codec):
     """[(cuándo, huella)]"""
-    r = subprocess.run(["ffmpeg", "-v", "error", "-copyts", "-i", que, "-map", mapa, *codec, "-f", "framemd5", "-"], capture_output=True, text=True)
+    r = subprocess.run(["ffmpeg", "-v", "error", "-copyts", "-i", que, "-map", mapa, *codec, "-fps_mode", "passthrough", "-f", "framemd5", "-"], capture_output=True, text=True)
     base, l = 1.0, []
     for x in r.stdout.splitlines():
         if x.startswith("#tb"): a, b = x.split(":")[1].split("/"); base = int(a) / int(b)
@@ -79,18 +84,18 @@ def compara(nombre, original, trozos, audio, falla):
             while k + 1 < len(img[4]) and img[4][k + 1] <= cuando: k += 1
             d.append(m - img[0][k])
         # (el .mkv dice además cuánto silencio lleva el AAC al empezar, 21 ms, y los reproductores de Android no lo miran: igual que verlo en el móvil. Donde se cortó, un pedazo suelto da igual)
-        d.sort(); q = len(d) // (20 if nombre == "cortado" else 200); lejos = max(abs(d[q]), abs(d[-1 - q]))
+        d.sort(); q = len(d) // (20 if nombre == "cortado" else 50 if nombre == "relojes" else 200); lejos = max(abs(d[q]), abs(d[-1 - q]))
         t += f"; sonido {son[3]} de {son[2]} ({son[1]} huecos), respecto a la imagen {statistics.median(d)*1000:+.0f} ms (como mucho {lejos*1000:.0f})"
         if lejos > 0.045: falla(f"{nombre}: el sonido se separa {lejos*1000:.0f} ms de la imagen")
     print("  ·", t)
-    if nombre != "cortado" and (max(img[0]) - min(img[0]) > 0.004 or img[1] > 1): falla(f"{nombre}: la imagen no va seguida")
+    if nombre not in ("cortado", "relojes") and (max(img[0]) - min(img[0]) > 0.004 or img[1] > 1): falla(f"{nombre}: la imagen no va seguida")
 
 def main():
     if sys.argv[1] == "--videos": return videos(sys.argv[2])
     c, s = sys.argv[1:3]; malas = []
     falla = lambda m: (malas.append(m), print("  ✗", m))
     for nombre, original, audio in (("canal", "canal_b.ts", "0:a:0"), ("canal_ts", "canal_b.ts", "0:a:0"), ("abierto", "abierto.ts", "0:a:0"), ("abierto_ts", "abierto.ts", "0:a:0"), ("abierto_cavlc", "abierto_cavlc.ts", "0:a:0"), ("abierto_entrelazado", "abierto_entrelazado.ts", "0:a:0"), ("abierto_a_medias", "abierto.ts", "0:a:0"),
-                                   ("peliabierta", "abierto.mkv", "0:a:0"), ("peliabierta_a_medias", "abierto.mkv", "0:a:0"), ("entrelazado", "entrelazado.ts", "0:a:0"), ("sd", "sd_ac3.ts", None), ("cortado", "canal_b.ts", "0:a:0"),
+                                   ("peliabierta", "abierto.mkv", "0:a:0"), ("peliabierta_a_medias", "abierto.mkv", "0:a:0"), ("entrelazado", "entrelazado.ts", "0:a:0"), ("sd", "sd_ac3.ts", None), ("cortado", "canal_b.ts", "0:a:0"), ("relojes", "relojes.ts", "0:a:0"),
                                    ("hevc", "hevc.mkv", "0:a:0"), ("mkv", "multi.mkv", "0:a:1"), ("mp4", "multi.mp4", "0:a:0"), ("sinindice", "sincues.mkv", "0:a:0")):
         compara(nombre, os.path.join(c, original), os.path.join(s, nombre), audio, falla)
     print("FALLOS:" if malas else "TODO BIEN", len(malas) or ""); sys.exit(1 if malas else 0)

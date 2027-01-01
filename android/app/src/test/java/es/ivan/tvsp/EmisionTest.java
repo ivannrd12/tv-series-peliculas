@@ -62,6 +62,17 @@ public class EmisionTest {
         e.orden("vol", 30); Thread.sleep(500); assertEquals(30, e.estado().getInt("volumen"));
         e.orden("parar", 0); soltada(); assertEquals("parada", e.estado().getString("que")); Thread.sleep(500); assertTrue(tele("cast").getJSONArray("ordenes").toString(), tele("cast").getJSONArray("ordenes").toString().contains("STOP"));
     }
+    /** Un proveedor que manda a la velocidad justa, sin nada de golpe: la tele empieza con margen y no se para a cargar. */
+    @Test public void canalSinParones() throws Exception {
+        long t0 = Turno.ya(); poner(true, que(true, 0, "/live/ivan/secreta/1013.ts")); seVe(); long ve = Turno.ya() - t0; double menos = 99; int cargando = 0;
+        for (int i = 0; i < 180; i++) {
+            Thread.sleep(250); JSONObject t = tele("cast").optJSONObject("info"); if (!e.estado().getString("que").equals("viendo")) cargando++;
+            if (t != null && t.getJSONArray("buf").length() > 1) menos = Math.min(menos, t.getJSONArray("buf").getDouble(1) - t.getDouble("t"));
+        }
+        JSONObject t = tele("cast").optJSONObject("info"); System.out.println("CONEXIONES transmitir sin parones: se ve a los " + ve + " ms, paradas " + (t == null ? "?" : t.getInt("esperas")) + ", cargando " + cargando * 250 + " ms, lo mínimo por delante " + (t == null ? "?" : String.format(java.util.Locale.ROOT, "%.1f s", menos)));
+        JSONArray ped = tele("cast").getJSONArray("pedido"); StringBuilder ult = new StringBuilder(); for (int i = Math.max(0, ped.length() - 14); i < ped.length(); i++) ult.append(ped.get(i));
+        assertTrue("se para a cargar: " + cargando * 250 + " ms; " + ult + " " + tele("cast").opt("donde") + " " + e.estado(), cargando * 250 < 1500);
+    }
     @Test public void canalQueSeCorta() throws Exception {
         poner(true, que(true, 0, "/live/ivan/secreta/1003.ts")); seVe(); Thread.sleep(20_000);
         assertEquals(e.estado().toString(), "viendo", e.estado().getString("que")); assertFalse(tele("cast").toString(), tele("cast").has("fallo")); unaSola(9); e.orden("parar", 0); soltada();

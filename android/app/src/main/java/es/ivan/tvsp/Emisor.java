@@ -146,9 +146,9 @@ public class Emisor extends Service {
     private PendingIntent boton(int n, String orden, double valor) { return PendingIntent.getService(this, 60 + n, new Intent(this, Emisor.class).setAction("orden" + n).putExtra("orden", orden).putExtra("valor", valor), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT); }
     private Notification aviso(JSONObject e) {
         Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(this, "transmitir") : new Notification.Builder(this);
-        String tele = e.optString("tele"), que = e.optString("que"), titulo = e.optString("titulo"), sub = e.optString("sub"); boolean pausa = que.equals("pausa"), se = pausa || que.equals("viendo");
+        String tele = e.optString("tele"), que = e.optString("que"), titulo = e.optString("titulo"), sub = e.optString("sub"); boolean pausa = que.equals("pausa"), carga = que.equals("cargando") && e.optBoolean("visto"), se = pausa || carga || que.equals("viendo");
         b.setSmallIcon(R.drawable.ic_transmitir).setContentTitle(titulo.isEmpty() ? "Transmitir a una tele" : titulo + (sub.isEmpty() ? "" : " · " + sub))
-                .setContentText(tele.isEmpty() ? "Conectando…" : se ? (pausa ? "En pausa en " : "Viéndose en ") + tele : "Conectando con " + tele + "…")
+                .setContentText(tele.isEmpty() ? "Conectando…" : se ? (pausa ? "En pausa en " : carga ? "Cargando en " : "Viéndose en ") + tele : "Conectando con " + tele + "…")
                 .setOngoing(true).setOnlyAlertOnce(true).setShowWhen(false).setVisibility(Notification.VISIBILITY_PUBLIC)
                 .setContentIntent(PendingIntent.getActivity(this, 59, new Intent(this, MainActivity.class).setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE));
         if (se) b.addAction(new Notification.Action.Builder(Icon.createWithResource(this, pausa ? R.drawable.ic_play : R.drawable.ic_pausa), pausa ? "Seguir" : "Pausa", boton(1, pausa ? "seguir" : "pausa", 0)).build());
