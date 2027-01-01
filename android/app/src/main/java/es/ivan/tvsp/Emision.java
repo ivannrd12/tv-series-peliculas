@@ -15,6 +15,7 @@ import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.TreeMap;
@@ -266,7 +267,6 @@ final class Emision {
                 if (fuente instanceof DeHls && !esMia(q.urls.indexOf(fuente.url))) { TeleAjena.Video v = video(fuente.url, "application/x-mpegURL"); v.ts = true; tele.poner(v); if (seVe(null)) return; }
                 throw e;
             }
-            if (ts == null && c.r.sinClaves() && !c.r.hevc()) { c.dejar(); ts = true; vez--; continue; }           // (este canal, mejor en .ts: ver Ts.java)
             hevc = c.r.hevc(); audios = c.r.audios; audio = c.r.audioPuesto; clave = Cifra.claveCorta() + Cifra.claveCorta(); c.empezar();
             TeleAjena.Video v = video(base() + "lista.m3u8", "application/x-mpegURL"); v.ts = c.enTs; v.dura = c.dura; v.ancho = c.r.ancho(); v.alto = c.r.alto();
             if (!c.saltable()) { desdeCero = q.directo ? 0 : q.inicio; v.inicio = 0; }
@@ -355,10 +355,11 @@ final class Emision {
                 int n = directo || r.cortes == null ? hechos++ : r.va() - 1;
                 if (z.cabecera != null) cabeceras.add(z.cabecera);
                 if (z.salto) saltos.add(n);
-                cabecera.put(n, cabeceras.size() - 1); duran.put(n, z.dura); bits = Math.max(bits, (long) (z.datos.length * 8 / Math.max(0.5, z.dura)));
-                Object donde = z.datos; File a = new File(sitio, "t" + n);
-                try (FileOutputStream o = new FileOutputStream(a)) { o.write(z.datos); donde = a; } catch (IOException lleno) { a.delete(); }        // (sin sitio en el móvil: en la memoria)
-                trozos.put(n, donde); guardado += z.datos.length; tirar(); notifyAll();
+                cabecera.put(n, cabeceras.size() - 1); duran.put(n, z.dura); bits = Math.max(bits, (long) (pesa(z) * 8 / Math.max(0.5, z.dura)));
+                if (z.suelto != null) sueltos.put(n, z.suelto);
+                byte[] b = z.suelto != null ? guardar(z.suelto) : z.datos; Object donde = b; File a = new File(sitio, "t" + n);
+                try (FileOutputStream o = new FileOutputStream(a)) { o.write(b); donde = a; } catch (IOException lleno) { a.delete(); }              // (sin sitio en el móvil: en la memoria)
+                trozos.put(n, donde); guardado += b.length; tirar(); notifyAll();
             }
             return true;
         }
@@ -369,7 +370,7 @@ final class Emision {
                 else if (v < pedido - 2) sobra = true;
                 else { v = trozos.lastKey(); sobra = v > pedido + 6; }
                 if (!sobra) return;
-                Object o = trozos.remove(v); if (o instanceof File) { guardado -= ((File) o).length(); ((File) o).delete(); } else guardado -= ((byte[]) o).length;
+                Object o = trozos.remove(v); sueltos.remove(v); if (o instanceof File) { guardado -= ((File) o).length(); ((File) o).delete(); } else guardado -= ((byte[]) o).length;
                 if (directo) { primero = trozos.firstKey(); duran.remove(v); cabecera.remove(v); if (saltos.remove((Integer) v)) saltosFuera++; }
             }
         }
@@ -399,22 +400,49 @@ final class Emision {
             StringBuilder s = new StringBuilder("#EXTM3U\n#EXT-X-VERSION:" + (enTs ? 3 : 7) + "\n#EXT-X-INDEPENDENT-SEGMENTS\n"); double max = 4; String ext = enTs ? ".ts" : ".m4s";
             if (r.cortes != null) {
                 StringBuilder l = new StringBuilder(); if (!enTs) l.append("#EXT-X-MAP:URI=\"c0.mp4\"\n");
-                for (int i = 0; i < r.cortes.length; i++) { double d = ((i + 1 < r.cortes.length ? r.cortes[i + 1] : Math.max(r.duracion, r.cortes[i] + 40_000)) - r.cortes[i]) / 1e6; max = Math.max(max, d); l.append(String.format(Locale.ROOT, "#EXTINF:%.5f,\nt%d%s\n", d, i, ext)); }
+                for (int i = 0; i < r.cortes.length; i++) { double d = ((i + 1 < r.cortes.length ? r.cortes[i + 1] : Math.max(r.duracion, r.cortes[i] + 40_000)) - r.cortes[i]) / 1e6; max = Math.max(max, d); l.append(String.format(Locale.ROOT, "#EXTINF:%.6f,\nt%d%s\n", d, i, ext)); }
                 return s.append("#EXT-X-TARGETDURATION:").append((int) Math.ceil(max)).append("\n#EXT-X-MEDIA-SEQUENCE:0\n#EXT-X-PLAYLIST-TYPE:VOD\n").append(l).append("#EXT-X-ENDLIST\n").toString();
             }
             StringBuilder l = new StringBuilder(); int c = -1;
             for (int n : duran.keySet()) {
                 max = Math.max(max, duran.get(n)); if (saltos.contains(n)) l.append("#EXT-X-DISCONTINUITY\n");
                 if (!enTs && cabecera.get(n) != c) { c = cabecera.get(n); l.append("#EXT-X-MAP:URI=\"c").append(c).append(".mp4\"\n"); }
-                l.append(String.format(Locale.ROOT, "#EXTINF:%.5f,\nt%d%s\n", duran.get(n), n, ext));
+                l.append(String.format(Locale.ROOT, "#EXTINF:%.6f,\nt%d%s\n", duran.get(n), n, ext));
             }
             s.append("#EXT-X-TARGETDURATION:").append((int) Math.ceil(max)).append("\n#EXT-X-MEDIA-SEQUENCE:").append(duran.isEmpty() ? 0 : duran.firstKey()).append('\n');
             if (saltosFuera > 0) s.append("#EXT-X-DISCONTINUITY-SEQUENCE:").append(saltosFuera).append('\n');
             if (!directo) s.append("#EXT-X-PLAYLIST-TYPE:EVENT\n#EXT-X-START:TIME-OFFSET=0,PRECISE=YES\n");
             return s.append(l).append(acabado && !directo ? "#EXT-X-ENDLIST\n" : "").toString();
         }
+        private int pesa(Remontador.Trozo z) { if (z.suelto == null) return z.datos.length; int n = 0; for (Fmp4.Muestra m : z.suelto.vi) n += m.datos.length; for (Fmp4.Muestra m : z.suelto.so) n += m.datos.length; return n; }
+
+        // Los que no empiezan por una imagen IDR se guardan por piezas, y se escriben al dárselos a la tele: hay que saber si es el primero que pide (Enderezar.java)
+        private final TreeMap<Integer, Remontador.Suelto> sueltos = new TreeMap<>(); private Enderezar recto; private int dado = -9; private byte[] loDado;
+        private byte[] guardar(Remontador.Suelto s) throws IOException {
+            java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream(1 << 20); java.io.DataOutputStream o = new java.io.DataOutputStream(b);
+            for (List<Fmp4.Muestra> l : Arrays.asList(s.vi, s.so)) { o.writeInt(l.size()); for (Fmp4.Muestra m : l) { o.writeLong(m.t); o.writeLong(m.d); o.writeInt(m.dura); o.writeBoolean(m.clave); o.writeInt(m.datos.length); o.write(m.datos); } }
+            s.vi = s.so = null; return b.toByteArray();
+        }
+        private List<List<Fmp4.Muestra>> piezas(byte[] b) throws IOException {
+            java.io.DataInputStream in = new java.io.DataInputStream(new java.io.ByteArrayInputStream(b)); List<List<Fmp4.Muestra>> r = new ArrayList<>();
+            for (int k = 0; k < 2; k++) { List<Fmp4.Muestra> l = new ArrayList<>(); r.add(l); for (int i = in.readInt(); i > 0; i--) { long t = in.readLong(), d = in.readLong(); int dura = in.readInt(); boolean c = in.readBoolean(); byte[] x = new byte[in.readInt()]; in.readFully(x); Fmp4.Muestra m = new Fmp4.Muestra(x, t, c); m.d = d; m.dura = dura; l.add(m); } }
+            return r;
+        }
+        private final Object turno = new Object();
         /** Un trozo (se espera a que esté hecho), o null si ya no está. */
         byte[] trozo(int n) throws IOException, InterruptedException {
+            byte[] b = hecho(n); if (b == null) return null;
+            Remontador.Suelto s; synchronized (this) { s = sueltos.get(n); }
+            synchronized (turno) {
+                if (n == dado && loDado != null) return loDado;
+                boolean empieza = n != dado + 1 || s != null && s.corte; dado = n; loDado = null;
+                if (s == null) { recto = null; return b; }
+                if (empieza) recto = new Enderezar(s.v);
+                List<List<Fmp4.Muestra>> l = piezas(b); List<Fmp4.Muestra> vi = recto == null ? l.get(0) : recto.pasar(l.get(0), empieza);
+                return loDado = enTs ? new Ts(s.v, s.a).fragmento(vi, l.get(1)) : new Fmp4(s.v, s.a).fragmento(vi, l.get(1));
+            }
+        }
+        private byte[] hecho(int n) throws IOException, InterruptedException {
             Object o;
             synchronized (this) {
                 pedidas++; if (!directo) { pedido = n; notifyAll(); }

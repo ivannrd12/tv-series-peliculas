@@ -30,7 +30,8 @@
 **Detalles**
 
 Una tele con un formato que no puede (por ejemplo, 4K en HEVC) lo dice, y la app prueba antes de más de una manera. Los subtítulos no salen al transmitir a
-una tele sin Telón. Desde el iPhone y el ordenador se transmite a las teles con Telón.
+una tele sin Telón. Desde el iPhone y el ordenador se transmite a las teles con Telón. En enero, mientras no hay Copa del Rey de
+baloncesto, los partidos de la Liga Endesa ya no pueden salir repetidos.
 
 ## 3.28 — El vídeo en pequeño, tus deportes primero y la red de casa, con permiso
 

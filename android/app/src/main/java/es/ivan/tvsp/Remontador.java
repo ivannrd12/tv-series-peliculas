@@ -31,7 +31,9 @@ final class Remontador implements Desmontador.Recoge {
     interface Conversor { Fmp4.Audio formato(); void meter(byte[] b, long us) throws IOException; List<Fmp4.Muestra> sacar(boolean fin) throws IOException; void vaciar(); void cerrar(); }
     interface Taller { Conversor para(Format f) throws IOException; }
 
-    static final class Trozo { byte[] datos, cabecera; double dura; boolean salto; }       // cabecera: solo si cambia (salto: y además no era lo primero)
+    /** cabecera: solo si cambia (salto: y además no era lo primero). suelto: si no empieza por una imagen IDR, sus piezas, sin escribir todavía (Enderezar.java). */
+    static final class Trozo { byte[] datos, cabecera; double dura; boolean salto; Suelto suelto; }
+    static final class Suelto { Fmp4.Video v; Fmp4.Audio a; List<Fmp4.Muestra> vi, so; boolean corte; }
 
     private static final int CORTE = 3_000_000, LARGO = 6_000_000;   // lo que dura cada trozo, como poco: en un canal y en una película (microsegundos)
     private final Desmontador.Entrada entrada; private final boolean directo; private final String idioma; private final Taller taller;
@@ -48,16 +50,13 @@ final class Remontador implements Desmontador.Recoge {
     private final ArrayDeque<Fmp4.Muestra> sons = new ArrayDeque<>();     // (su t, en µs hasta que se escriben)
     private long enCola, sonHasta = Long.MIN_VALUE, base, finUs, margen = -1, sonSig = Long.MIN_VALUE, cuadro = 40_000;
     private long desdeUs = Long.MIN_VALUE;                           // tras un salto: lo de antes no vale
-    private boolean conBase;
+    private boolean conBase, trasCorte;
 
     Remontador(Desmontador.Entrada e, boolean directo, String idioma, int audio, boolean enTs, Taller taller) { entrada = e; this.directo = directo; this.idioma = idioma == null ? "" : idioma; cualAudio = audio; this.enTs = enTs; this.taller = taller; }
 
     /** Nombres de los idiomas que tiene, en orden. */
     List<String> audios = new ArrayList<>(); int audioPuesto;
     boolean hevc() { return v != null && v.hevc; }
-    /** ¿Nunca manda una imagen «de empezar» como es debido? */
-    boolean sinClaves() { return idrs == 0; }
-    private int idrs;
     String codecs() { return new Fmp4(v, a).codecs(); }
     int ancho() { return v == null ? 0 : v.ancho; } int alto() { return v == null ? 0 : v.alto; }
 
@@ -212,21 +211,32 @@ final class Remontador implements Desmontador.Recoge {
     }
 
     private Trozo escribir(List<Img> l, long ini, long finImg, long finSon) {
-        if (!conBase) { base = directo || cortes == null ? finUs - ini : 0; conBase = true; }
         List<Fmp4.Muestra> vi = new ArrayList<>(), so = new ArrayList<>();
         long[] orden = new long[l.size()]; int k = 0; long tope = Long.MIN_VALUE;
         for (Img i : l) { orden[k++] = i.us; tope = Math.max(tope, i.us); }
         Arrays.sort(orden);
+        // El trozo empieza justo donde dice la lista que empieza: hay reproductores (Shaka, el de Google) que los comparan y, si no casan, lo recolocan y se pierde lo que va hasta la siguiente imagen de empezar
+        if (cortes != null && Math.abs(ini - cortes[n]) < 60_000) ini = cortes[n];
+        if (cortes != null && finImg >= 0 && n + 1 < cortes.length && Math.abs(finImg - cortes[n + 1]) < 60_000) finImg = cortes[n + 1];
+        if (!conBase) { base = directo || cortes == null ? finUs - ini : 0; conBase = true; }
         if (orden.length > 3) cuadro = Math.max(5_000, Math.min(200_000, (orden[orden.length - 1] - orden[0]) / (orden.length - 1)));
-        if (margen < 0) { margen = 2 * cuadro; k = 0; for (Img i : l) margen = Math.max(margen, orden[k++] - i.us); margen = Math.min(margen, 1_000_000); }
-        for (Img i : l) if (i.clave) { List<byte[]> p = Fmp4.piezas(i.b); if (guardarParametros(v, p)) cambia = true; for (byte[] x : p) { int t = Fmp4.tipo(x, v.hevc); if (v.hevc ? t >= 16 && t <= 21 : t == 5) { idrs++; break; } } }
-        // cuándo hay que tener cada una (d): los mismos momentos, ordenados; y cuándo se ve (t), con el margen para que d nunca pase de t
-        k = 0;
-        for (Img i : l) { Fmp4.Muestra m = new Fmp4.Muestra(Fmp4.conLargos(i.b, v.hevc), en90(i.us + base + margen), i.clave); m.d = Math.min(m.t, en90(orden[k++] + base)); vi.add(m); }
-        for (int i = vi.size() - 2; i >= 0; i--) if (vi.get(i).d >= vi.get(i + 1).d) vi.get(i).d = vi.get(i + 1).d - 1;
-        for (int i = 0; i < vi.size(); i++) vi.get(i).dura = (int) Math.max(1, i + 1 < vi.size() ? vi.get(i + 1).d - vi.get(i).d : en90(cuadro));
+        if (margen < 0) {                                          // lo que más se retrasa una imagen y lo que más se adelanta, entre llegar y verse
+            long tarda = cuadro, pronto = cuadro; k = 0; for (Img i : l) { tarda = Math.max(tarda, orden[k] - i.us); pronto = Math.max(pronto, i.us - orden[k++]); }
+            margen = Math.min(tarda + pronto, 1_000_000);
+        }
+        for (Img i : l) if (i.clave) { List<byte[]> p = Fmp4.piezas(i.b); if (guardarParametros(v, p)) cambia = true; }
         if (finImg < 0) finImg = tope + cuadro;
         finUs = finImg + base;
+        // (con imágenes adelantadas aquí y no en el siguiente, este trae más de las que caben en su rato: se aprietan un poco, para que no pise al siguiente)
+        long ancho = orden[orden.length - 1] - orden[0] + cuadro; double aprieta = ancho > finImg - ini && finImg > ini ? (finImg - ini) / (double) ancho : 1;
+        // cuándo hay que tener cada una (d): los mismos momentos, ordenados, desde que empieza el trozo; y cuándo se ve (t), con el margen para que d nunca pase de t
+        k = 0;
+        for (Img i : l) { Fmp4.Muestra m = new Fmp4.Muestra(Fmp4.conLargos(i.b, v.hevc), en90(i.us + base + margen), i.clave); m.d = Math.min(m.t, en90(Math.round((orden[k++] - orden[0]) * aprieta) + ini + base)); vi.add(m); }
+        for (int i = vi.size() - 2; i >= 0; i--) if (vi.get(i).d >= vi.get(i + 1).d) vi.get(i).d = vi.get(i + 1).d - 1;
+        if (!vi.isEmpty() && vi.get(0).d < en90(ini + base)) {       // (se adelanta más de lo que se vio al principio: se mueve un pelo cuándo se ve, pero el trozo empieza donde tiene que empezar)
+            long d = en90(ini + base); for (Fmp4.Muestra m : vi) { m.d = Math.max(m.d, d); m.t = Math.max(m.t, m.d); d = m.d + 1; }
+        }
+        for (int i = 0; i < vi.size(); i++) vi.get(i).dura = (int) Math.max(1, (i + 1 < vi.size() ? vi.get(i + 1).d : en90(finUs)) - vi.get(i).d);
         if (a != null) while (!sons.isEmpty() && sons.peek().t < finSon) {
             Fmp4.Muestra m = sons.poll(); long us = m.t;
             if (primero && us < ini - 1_000_000 || desdeUs != Long.MIN_VALUE && us < ini - 30_000 || us + base + margen < 0) continue;
@@ -240,8 +250,11 @@ final class Remontador implements Desmontador.Recoge {
             r.salto = !primero; cambia = false; mp4 = new Fmp4(v, a); ts = new Ts(v, a);
             if (!enTs) r.cabecera = mp4.cabecera(cortes != null ? duracion / 1e6 : 0);
         }
-        r.datos = enTs ? ts.fragmento(vi, so) : mp4.fragmento(vi, so);
-        primero = false; desdeUs = Long.MIN_VALUE; n++;
+        if (!v.hevc && !vi.isEmpty() && !Enderezar.esIdr(vi.get(0).datos)) {
+            Suelto s = r.suelto = new Suelto(); s.a = a; s.vi = vi; s.so = so; s.corte = trasCorte;
+            s.v = new Fmp4.Video(); s.v.ancho = v.ancho; s.v.alto = v.alto; s.v.pixel = v.pixel; s.v.sps = v.sps; s.v.pps = v.pps;
+        } else r.datos = enTs ? ts.fragmento(vi, so) : mp4.fragmento(vi, so);
+        primero = trasCorte = false; desdeUs = Long.MIN_VALUE; n++;
         return r;
     }
     private static long en90(long us) { return Math.round(us * 0.09); }
@@ -249,7 +262,7 @@ final class Remontador implements Desmontador.Recoge {
     /** El canal se cortó y ha vuelto (los relojes de dentro son otros): se sigue leyendo desde aquí, contando el tiempo donde iba. */
     void otraVez(long pos) throws IOException {
         double sonido = sonSig == Long.MIN_VALUE || a == null ? -1 : sonSig / (double) a.hz;
-        conBase = false; abrir(pos);
+        conBase = false; trasCorte = true; abrir(pos);
         if (sonido >= 0 && a != null) sonSig = Math.round(sonido * a.hz);
     }
     void cerrar() { if (conv != null) conv.cerrar(); entrada.cerrar(); }

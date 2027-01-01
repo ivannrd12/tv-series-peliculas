@@ -4,8 +4,7 @@ import java.io.ByteArrayOutputStream;
 import java.util.List;
 
 /**
- * Escribe un trozo en el formato de la tele de siempre (.ts, H.264 y AAC). Lo normal es Fmp4; este es para los canales que nunca mandan una imagen «de empezar»
- * como es debido, que en fMP4 no arrancan en todas las teles, y para probar otra cosa si la tele no ha podido con el otro.
+ * Escribe un trozo en el formato de la tele de siempre (.ts, H.264 y AAC). Lo normal es Fmp4; este es para probar otra cosa si la tele no ha podido con el otro.
  */
 final class Ts {
     private static final int PMT = 0x1000, VIDEO = 0x100, AUDIO = 0x101;

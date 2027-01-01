@@ -76,10 +76,12 @@ def acb_lector(nav, srv):
     a.js("Clubes.porId.delete(5700)"); R.sin_errores(a, "lector de la ACB"); a.cerrar()
 
 
+TODO_EL_ANO = "for (const L of Object.values(Baloncesto.LIGAS)) if (L.meses) L.meses = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]"         # (la Copa y la Supercopa se miran en sus meses: aquí siempre, y su página trae los de la Liga)
+
 @prueba
 def acb_liga(nav, srv):
     print("Liga Endesa: una competición más (partidos, clasificación, equipos, fichas y avisos)")
-    a = preparado(nav); a.js(GUIA_FALSA); dia = MANANA.isoformat()
+    a = preparado(nav); a.js(TODO_EL_ANO); a.js(GUIA_FALSA); dia = MANANA.isoformat()
     a.js("""(() => { const E = Catalogo.epg, dep = Catalogo.items.filter(i => i.d && i.t === 'Deportes'); window.__hoy = (E.base + 260 * 60);
       E.canales[dep[1].c] = [[0, 260, 'Algo'], [260, 380, 'DIRECTO Jornada 14: Barcelona - Real Madrid T26/27 · Liga Endesa']]; })()""")
     ini = a.js("__hoy"); iso = datetime.datetime.fromtimestamp(ini, datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -160,7 +162,7 @@ def acb_reserva(nav, srv):
 @prueba
 def acb_europa(nav, srv):
     print("Euroliga y EuroCup, de su API")
-    a = preparado(nav, tele=True); a.js(GUIA_FALSA); poner(a, **{"competitions/E": euro(), "acb_com": pagina_acb()})
+    a = preparado(nav, tele=True); a.js(TODO_EL_ANO); a.js(GUIA_FALSA); poner(a, **{"competitions/E": euro(), "acb_com": pagina_acb()})
     r = a.js("Promise.all([Deportes.clasificacion('euroliga'), Deportes.proximos('euroliga', 4), Deportes.equiposLiga('euroliga')]).then(([t, p, e]) => [t.length, t.find(x => x.id === 1), p.map(x => [x.local.n, x.visit.n, x.comp]), e.length])")
     R.comprobar("clasificación, próximos y equipos, con los de la tabla de clubes", r[0] == 20 and r[1]["g"] == 1 and r[1]["casa"] == "1-0" and r[2] == [["Olympiacos", "Valencia Basket", "Euroliga"]] and r[3] == 20, r)
     R.comprobar("si una no contesta (EuroCup), las demás siguen", a.js("Deportes.clasificacion('eurocup').then(() => 'bien', () => 'error')") == "error")

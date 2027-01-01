@@ -64,6 +64,8 @@ const Baloncesto = {
         }
       } catch (e) { this._fallo[slug] = Date.now(); throw e; }
     });
+    // Mientras no hay Copa (o Supercopa), su página puede traer los partidos de la Liga: esos ya están, con el mismo número, y no se repiten
+    if (L.meses && t.p.length) { const liga = new Set((await this.temporada("acb").catch(() => null))?.p.map(p => p[0]) || []); if (t.p.some(p => liga.has(p[0]))) t.p = t.p.filter(p => !liga.has(p[0])); }
     return this.alDia(t, slug);
   },
   /** Los equipos que no están en la tabla (un recién ascendido) se apuntan; y todos, con el escudo que lleven hoy. */

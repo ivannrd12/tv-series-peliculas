@@ -273,7 +273,9 @@ Desde la web se pide con `Teles.pedir(base, ruta, datos)`; quien contesta es `Re
 ordenador). El móvil hace de puente: lee con las piezas de siempre (`Grabador`, `Colchon`, `Turno`: una sola conexión) y sirve a la tele por una dirección con una clave que cambia cada vez.
 
 - **Google Cast** (`Cast.java`: los mensajes van a mano, sin las librerías de Google; se usa su reproductor de serie, CC1AD845). `Desmontador` saca imágenes y sonido con los extractores de
-  Media3, `Remontador` hace los trozos y los escribe en fMP4 (`Fmp4.java`) o, si el canal nunca manda una imagen IDR, en .ts (`Ts.java`); si la tele no puede con uno, se prueba el otro. La
+  Media3, `Remontador` hace los trozos y los escribe en fMP4 (`Fmp4.java`); si la tele no puede con ellos, en .ts (`Ts.java`). Muchos canales no mandan nunca
+  una imagen IDR (la que borra todo lo anterior) y las teles no arrancan sin ella: `Enderezar.java` reescribe la primera imagen del trozo por el que la tele empieza o salta, y las que dependen de ella.
+  Cada trozo tiene que empezar **exactamente** cuando dice la lista (Shaka, el reproductor de Google, los compara y si no casan tira imágenes): lo comprueba `pruebas/trozos.py`. La
   imagen no se toca. El sonido que no es AAC pasa por `Sonido.java`. Una película es una lista HLS entera (los cortes salen de su índice) y se hace el trozo que pide la tele; un canal, una lista
   que avanza.
 - **DLNA** (`Dlna.java`): el vídeo tal cual, con las cabeceras que piden las Samsung. Si no arranca, se le dice lo mismo con otro nombre de formato.

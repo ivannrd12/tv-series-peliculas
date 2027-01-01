@@ -27,31 +27,45 @@ public class RemontadorTest {
     }
     private static void guardar(File f, byte[] b) throws IOException { try (FileOutputStream o = new FileOutputStream(f)) { o.write(b); } }
 
+    private static Enderezar recto; private static int sueltos, salta;
+    private static byte[] recto(Remontador.Suelto s, boolean empieza, boolean ts) {
+        if (empieza || s.corte) recto = new Enderezar(s.v);
+        java.util.List<Fmp4.Muestra> vi = recto == null ? s.vi : recto.pasar(s.vi, empieza || s.corte);
+        return ts ? new Ts(s.v, s.a).fragmento(vi, s.so) : new Fmp4(s.v, s.a).fragmento(vi, s.so);
+    }
     private static Remontador hacer(String archivo, String nombre, boolean directo, boolean ts, double desde, int[] saltos, long... cortes) throws Exception {
         assumeTrue("sin vídeos", DE != null && A != null);
         File c = new File(A, nombre); c.mkdirs(); Archivo e = new Archivo(DE + "/" + archivo, cortes);
         Remontador r = new Remontador(e, directo, "es", -1, ts, null); long t0 = System.nanoTime();
         r.preparar(desde);
-        StringBuilder l = new StringBuilder("#EXTM3U\n#EXT-X-VERSION:7\n#EXT-X-TARGETDURATION:30\n#EXT-X-PLAYLIST-TYPE:VOD\n"); int n = 0, cab = 0; double total = 0;
-        if (saltos != null) for (int s : saltos) { r.ir(s); Remontador.Trozo t = r.siguiente(); if (t.cabecera != null) guardar(new File(c, "salto-cab"), t.cabecera); guardar(new File(c, "salto" + s), t.datos); }
+        StringBuilder l = new StringBuilder("#EXTM3U\n#EXT-X-VERSION:7\n#EXT-X-TARGETDURATION:30\n#EXT-X-PLAYLIST-TYPE:VOD\n"); int n = 0, cab = 0; double total = 0; recto = null; sueltos = 0;
+        if (saltos != null) for (int s : saltos) { r.ir(s); Remontador.Trozo t = r.siguiente(); if (t.cabecera != null) guardar(new File(c, "salto-cab"), t.cabecera); guardar(new File(c, "salto" + s), t.datos != null ? t.datos : recto(t.suelto, true, ts)); }
         if (saltos != null) { r.cerrar(); r = new Remontador(e, directo, "es", -1, ts, null); r.preparar(desde); }
         for (int k = 0; ; ) {
             Remontador.Trozo t;
             while ((t = r.siguiente()) != null) {
                 if (t.salto) l.append("#EXT-X-DISCONTINUITY\n");
                 if (t.cabecera != null) { guardar(new File(c, "cab" + cab + ".mp4"), t.cabecera); l.append("#EXT-X-MAP:URI=\"cab").append(cab++).append(".mp4\"\n"); }
-                guardar(new File(c, n + (ts ? ".ts" : ".m4s")), t.datos); l.append(String.format(java.util.Locale.ROOT, "#EXTINF:%.4f,\n%d%s\n", t.dura, n++, ts ? ".ts" : ".m4s")); total += t.dura;
+                byte[] b = t.datos; if (b == null) sueltos++;
+                if (n >= salta) { if (b == null) b = recto(t.suelto, n == salta, ts); else recto = null; } else if (b == null) b = new byte[0];          // (como Emision: la tele empieza por el trozo «salta»)
+                if (n < salta) { n++; continue; }
+                guardar(new File(c, n + (ts ? ".ts" : ".m4s")), b); l.append(String.format(java.util.Locale.ROOT, "#EXTINF:%.6f,\n%d%s\n", t.dura, n++, ts ? ".ts" : ".m4s")); total += t.dura;
             }
             if (k >= cortes.length) break;
             r.otraVez(cortes[k++]);
         }
         guardar(new File(c, "index.m3u8"), (l + "#EXT-X-ENDLIST\n").getBytes());
-        System.out.println("TROZOS " + nombre + ": " + n + " trozos, " + Math.round(total * 100) / 100.0 + " s, " + r.codecs() + ", " + r.ancho() + "x" + r.alto() + ", cortes " + (r.cortes == null ? "no" : r.cortes.length) + ", idiomas " + r.audios + " (" + r.audioPuesto + "), sin claves " + r.sinClaves() + ", aperturas " + e.saltos + ", " + (System.nanoTime() - t0) / 1_000_000 + " ms");
+        System.out.println("TROZOS " + nombre + ": " + n + " trozos, " + Math.round(total * 100) / 100.0 + " s, " + r.codecs() + ", " + r.ancho() + "x" + r.alto() + ", cortes " + (r.cortes == null ? "no" : r.cortes.length) + ", idiomas " + r.audios + " (" + r.audioPuesto + "), sin IDR " + sueltos + ", aperturas " + e.saltos + ", " + (System.nanoTime() - t0) / 1_000_000 + " ms");
         assertTrue(n > 1);
         return r;
     }
     @Test public void canal() throws Exception { hacer("canal_b.ts", "canal", true, false, 0, null); hacer("canal_b.ts", "canal_ts", true, true, 0, null); }
-    @Test public void canalSinImagenesDeEmpezar() throws Exception { assertTrue(hacer("abierto.ts", "abierto", true, false, 0, null).sinClaves()); hacer("abierto.ts", "abierto_ts", true, true, 0, null); }
+    @Test public void canalSinImagenesDeEmpezar() throws Exception { hacer("abierto.ts", "abierto", true, false, 0, null); assertTrue("" + sueltos, sueltos > 10); hacer("abierto.ts", "abierto_ts", true, true, 0, null);
+        hacer("abierto_cavlc.ts", "abierto_cavlc", true, false, 0, null); hacer("abierto_entrelazado.ts", "abierto_entrelazado", true, false, 0, null);
+        try { salta = 6; hacer("abierto.ts", "abierto_a_medias", true, false, 0, null); } finally { salta = 0; }
+    }
+    /** (las de Blu-ray suelen venir así: empieza por una IDR y ya no hay más) */
+    @Test public void peliculaSinIdr() throws Exception { hacer("abierto.mkv", "peliabierta", false, false, 0, null); assertTrue("" + sueltos, sueltos > 5); try { salta = 4; hacer("abierto.mkv", "peliabierta_a_medias", false, false, 0, null); } finally { salta = 0; } }
     @Test public void canalEntrelazado() throws Exception { hacer("entrelazado.ts", "entrelazado", true, false, 0, null); }
     @Test public void canalAntiguo() throws Exception { hacer("sd_ac3.ts", "sd", true, false, 0, null); }
     @Test public void canalQueSeCorta() throws Exception { long c = 60_000 * 188L; hacer("canal_b.ts", "cortado", true, false, 0, null, c, 2 * c); }

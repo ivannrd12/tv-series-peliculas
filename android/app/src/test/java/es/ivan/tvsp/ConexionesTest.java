@@ -129,7 +129,7 @@ public class ConexionesTest {
 
     // ------------------------------------------------------------------ sin sitio en el aparato (TVSP_LLENO: una carpeta en un disco de 120 MB)
 
-    private static final File LLENO = System.getenv("TVSP_LLENO") == null ? null : new File(System.getenv("TVSP_LLENO"));
+    private static final File LLENO = System.getenv("TVSP_LLENO") == null || new File(System.getenv("TVSP_LLENO")).getTotalSpace() > 300L << 20 ? null : new File(System.getenv("TVSP_LLENO"));      // (nunca el disco de verdad: lo llenaría)
     /** Llena el disco hasta el último byte. */
     private static File llenar() throws Exception {
         File r = new File(LLENO, "relleno"); byte[] b = new byte[60_001];
