@@ -2,19 +2,22 @@
 # «Android en un emulador» → Run workflow. No bloquea publicar: el emulador a veces tarda en arrancar o se atasca él solo.
 name: Android en un emulador
 on:
-  workflow_dispatch:
+  push: { branches: [iphone] }
 permissions: { contents: read }
 jobs:
   emulador:
-    name: ${{ matrix.que }}
+    name: ${{ matrix.que }}-${{ matrix.n }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { que: movil, api: 34, imagen: google_apis, arq: x86_64, modelo: pixel_6 }
-          - { que: tele, api: 34, imagen: android-tv, arq: x86, modelo: tv_1080p }
+          - { n: a, que: movil, api: 34, imagen: google_apis, arq: x86_64, modelo: pixel_6, gpu: "guest" }
+          - { n: b, que: movil, api: 34, imagen: google_apis, arq: x86_64, modelo: pixel_6, gpu: "guest" }
+          - { n: c, que: movil, api: 34, imagen: google_apis, arq: x86_64, modelo: pixel_6, gpu: "guest" }
+          - { n: e, que: tele, api: 34, imagen: android-tv, arq: x86, modelo: tv_1080p, gpu: "guest" }
+          - { n: f, que: tele, api: 34, imagen: android-tv, arq: x86, modelo: tv_1080p, gpu: "guest" }
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-java@v5
@@ -30,7 +33,7 @@ jobs:
           sudo apt-get update -q && sudo apt-get install -y -q ffmpeg && pip install -q websocket-client
       - name: APK de pruebas
         run: herramientas/preparar-web.sh && mkdir -p android/app/src/main/assets && cp -r web android/app/src/main/assets/web && cd android && gradle --no-daemon -q assembleDebug
-      # (-gpu guest: más lento, pero con swiftshader_indirect el emulador se queda colgado la mitad de las veces)
+      # (-gpu ${{ matrix.gpu }}: más lento, pero con swiftshader_indirect el emulador se queda colgado la mitad de las veces)
       - name: Usarla
         uses: reactivecircus/android-emulator-runner@v2
         env: { FOTOS_EN_REGISTRO: "1" }
@@ -43,8 +46,8 @@ jobs:
           cores: 4
           ram-size: 4096M
           heap-size: 512M
-          emulator-options: -no-window -gpu guest -no-snapshot -noaudio -no-boot-anim -camera-back none
+          emulator-options: -no-window -gpu ${{ matrix.gpu }} -no-snapshot -noaudio -no-boot-anim -camera-back none
           script: timeout 2100 python3 android/pruebas/emulador.py android/app/build/outputs/apk/debug/app-debug.apk ${{ matrix.que }}
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: "fotos-${{ matrix.que }}", path: fotos }
+        with: { name: "fotos-${{ matrix.que }}-${{ matrix.n }}", path: fotos }
