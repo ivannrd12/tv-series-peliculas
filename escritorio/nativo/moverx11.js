@@ -3,14 +3,14 @@
 
    mpv cambia el tamaño de su ventana en marcha, pero el sitio, hasta la versión 0.38, solo al abrirse, y la de Linux Mint es más vieja.
    Se le pide al gestor de ventanas, como hacen xdotool o wmctrl. En Wayland ningún programa puede: la ventana sale donde diga el escritorio.
-     mover(pid, x, y) → true si se ha podido      donde(pid) → { x, y, w, h } (para las pruebas)
+     mover(pid, x, y, vale) → true si se ha podido (vale: se pregunta justo antes, que encontrar la ventana lleva un rato)      donde(pid) → { x, y, w, h } (para las pruebas)
    ============================================================================= */
 let x11 = null;
 try { x11 = require("x11"); } catch (e) { /* sin él, la ventana se queda donde estaba */ }
 
 const pedir = (X, orden, ...x) => new Promise((ok, mal) => X[orden](...x, (e, r) => (e ? mal(e) : ok(r))));
 
-const mover = (pid, x, y) => conSuVentana(pid, async (X, v) => { X.MoveWindow(v, Math.round(x), Math.round(y)); await pedir(X, "GetInputFocus"); return true; });          // (lo último, para no colgar antes de que llegue)
+const mover = (pid, x, y, vale = () => true) => conSuVentana(pid, async (X, v) => { if (!vale()) return false; X.MoveWindow(v, Math.round(x), Math.round(y)); await pedir(X, "GetInputFocus"); return true; });          // (lo último, para no colgar antes de que llegue)
 const donde = pid => conSuVentana(pid, async (X, v, raiz) => { const g = await pedir(X, "GetGeometry", v), t = await pedir(X, "TranslateCoordinates", v, raiz, 0, 0); return { x: t.destX, y: t.destY, w: g.width, h: g.height }; });
 
 function conSuVentana(pid, hacer) {

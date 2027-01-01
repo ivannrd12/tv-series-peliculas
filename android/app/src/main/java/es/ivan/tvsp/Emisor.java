@@ -56,10 +56,18 @@ public class Emisor extends Service {
     /** Se va a ver otra cosa en el móvil: la cuenta solo admite una conexión. */
     static void dejar() { orden("parar", 0); }
 
-    /** Con la tele se habla por la Wi‑Fi, aunque el móvil tenga puesta una VPN o prefiera los datos. */
-    private static void porLaWifi(Context c) {
-        android.net.ConnectivityManager m = (android.net.ConnectivityManager) c.getSystemService(CONNECTIVITY_SERVICE); android.net.Network w = null;
-        for (android.net.Network n : m.getAllNetworks()) { android.net.NetworkCapabilities x = m.getNetworkCapabilities(n); if (x != null && !x.hasTransport(android.net.NetworkCapabilities.TRANSPORT_VPN) && (x.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) || x.hasTransport(android.net.NetworkCapabilities.TRANSPORT_ETHERNET))) w = n; }
+    private static boolean deLaMisma(byte[] a, byte[] b, int bits) { if (a.length != b.length) return false; for (int i = 0; i < bits; i++) if (((a[i / 8] ^ b[i / 8]) & 0x80 >> i % 8) != 0) return false; return true; }
+    /** Con la tele se habla por la Wi‑Fi, aunque el móvil tenga puesta una VPN o prefiera los datos: por la que llega a su dirección, si hay más de una. */
+    private static void porLaWifi(Context c, String ip) {
+        android.net.ConnectivityManager m = (android.net.ConnectivityManager) c.getSystemService(CONNECTIVITY_SERVICE); android.net.Network w = null; int mejor = 0;
+        byte[] t = null; try { if (ip.matches("[0-9.]+|[0-9a-fA-F:]*:[0-9a-fA-F:.]*")) t = java.net.InetAddress.getByName(ip).getAddress(); } catch (Exception rara) { }
+        for (android.net.Network n : m.getAllNetworks()) {
+            android.net.NetworkCapabilities x = m.getNetworkCapabilities(n); android.net.LinkProperties p = m.getLinkProperties(n);
+            if (t == null || x == null || p == null || x.hasTransport(android.net.NetworkCapabilities.TRANSPORT_VPN) || !x.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) && !x.hasTransport(android.net.NetworkCapabilities.TRANSPORT_ETHERNET)) continue;
+            int nota = 0; for (android.net.RouteInfo r : p.getRoutes()) if (r.isDefaultRoute() && r.getDestination().getAddress().getAddress().length == t.length) nota = 1;          // (aún sin dirección ni salida: no sirve)
+            for (android.net.LinkAddress a : p.getLinkAddresses()) if (deLaMisma(a.getAddress().getAddress(), t, a.getPrefixLength())) nota = 2;
+            if (nota > mejor) { mejor = nota; w = n; }
+        }
         final android.net.Network red = w; Cast.enchufe = red == null ? s -> { } : s -> { try { red.bindSocket(s); } catch (Exception noDeja) { } };          // (hay VPN que no dejan salirse de ellas: entonces, como se pueda)
         Dlna.abre = u -> { if (red != null) try (java.net.Socket s = new java.net.Socket()) { red.bindSocket(s); return (java.net.HttpURLConnection) red.openConnection(u); } catch (Exception noDeja) { } return (java.net.HttpURLConnection) u.openConnection(); };
     }
@@ -100,7 +108,7 @@ public class Emisor extends Service {
         boolean cuenta = !(q.libre && q.gi < 0) && q.urls.get(0).startsWith("http");
         if (cuenta) GrabacionServicio.parar(this, "video");
         DescargaServicio.pausarPorVideo(this, cuenta);
-        porLaWifi(this);
+        porLaWifi(this, t.has("cast") || !t.has("dlna") ? t.optString("ip") : String.valueOf(Uri.parse(t.optString("dlna")).getHost()));
         String a = t.optString("ip") + t.optString("dlna");
         if (emision != null && a.equals(aQuien)) emision.otra(q);
         else {

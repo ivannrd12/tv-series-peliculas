@@ -32,6 +32,18 @@ final class Cast implements TeleAjena {
 
     /** Por qué red se sale (lo pone Emisor: la Wi‑Fi). */
     static volatile java.util.function.Consumer<Socket> enchufe = s -> { };
+    /** Una conexión con la tele, por esa red. Si por ahí no se llega (la Wi‑Fi se está conectando otra vez, por ejemplo), por la que use el móvil, y ya así con todo lo demás. */
+    static Socket conectado(String ip, int puerto, int ms) throws IOException {
+        Socket s = new Socket(); enchufe.accept(s);
+        try { s.connect(new InetSocketAddress(ip, puerto), ms); return s; }
+        catch (IOException e) {
+            try { s.close(); } catch (IOException ya) { }
+            if (!String.valueOf(e.getMessage()).toLowerCase(java.util.Locale.ROOT).contains("unreach")) throw e;
+            s = new Socket();
+            try { s.connect(new InetSocketAddress(ip, puerto), ms); } catch (IOException tampoco) { try { s.close(); } catch (IOException ya) { } throw e; }
+            enchufe = x -> { }; Dlna.abre = u -> (java.net.HttpURLConnection) u.openConnection(); return s;
+        }
+    }
     private final String ip; private final int puerto;
     private SSLSocket s; private OutputStream out;
     private volatile boolean cerrada; private volatile String roto = "";
@@ -87,7 +99,7 @@ final class Cast implements TeleAjena {
             @Override public void checkServerTrusted(X509Certificate[] x, String t) { }
             @Override public X509Certificate[] getAcceptedIssuers() { return new X509Certificate[0]; }
         }}, new SecureRandom());
-        Socket base = new Socket(); enchufe.accept(base); base.connect(new InetSocketAddress(ip, puerto), 5000);
+        Socket base = conectado(ip, puerto, 5000);
         SSLSocket x = (SSLSocket) c.getSocketFactory().createSocket(base, ip, puerto, true);
         x.setSoTimeout(20_000); x.startHandshake();
         roto = ""; app = sesion = ""; medio = -1; viejo = -2; lanzada = puesta = false; s = x; out = x.getOutputStream();

@@ -174,22 +174,24 @@ function traerDelante() {
  */
 function sitioMini() {
   const v = web.ventana(), p = v ? screen.getDisplayMatching(v.getBounds()) : screen.getPrimaryDisplay(), a = p.workArea, w = Math.max(320, Math.min(520, a.width * 0.27)), h = w * 9 / 16;
-  return enPixeles(p, { x: a.x + a.width - w - 24, y: a.y + a.height - h - 24, w, h });
+  return enPixeles(p, { x: a.x + a.width - w - 24, y: a.y + a.height - h - 24, w, h, x0: p.bounds.x, y0: p.bounds.y });
 }
 /** (mpv cuenta en píxeles de verdad, y Electron en los suyos, que en una pantalla ampliada son más grandes) */
 const enPixeles = (p, r) => Object.fromEntries(Object.entries(r).map(([k, n]) => [k, Math.round(n * p.scaleFactor)]));
 let vezSitio = 0;                                          // (cambia con cada sitio nuevo y al ponerlo a pantalla completa: lo que quedara a medias ya no vale)
 async function colocar(s, luegoCompleta = false) {
-  const vez = ++vezSitio, p = proceso;
+  const vez = ++vezSitio, p = proceso, vale = () => vez === vezSitio && p === proceso, espera = ms => new Promise(ok => setTimeout(ok, ms));
   mpv("set_property", "geometry", WIN ? `${s.w}x${s.h}+${s.x}+${s.y}` : `${s.w}x${s.h}`);
   if (!WIN) for (const ms of luegoCompleta ? [80] : [80, 400]) {                              // (en Linux el gestor de ventanas puede tardar un poco en hacer caso)
-    await new Promise(ok => setTimeout(ok, ms));
-    if (vez !== vezSitio || p !== proceso) return;
-    await mover(p.pid, s.x, s.y);
+    await espera(ms);
     // (alguna vez mpv se salta el cambio de tamaño: se mira el que tiene y se le pide otra vez, con un píxel de diferencia porque lo mismo dos veces no lo atiende)
-    if (ms === 400 && osd && Math.abs(osd.w - s.w) > 16) { mpv("set_property", "geometry", `${s.w + 1}x${s.h}`); await new Promise(ok => setTimeout(ok, 150)); if (vez !== vezSitio || p !== proceso) return; await mover(p.pid, s.x, s.y); }
+    if (ms === 400 && vale() && !completa && Math.abs(osd.w - s.w) > 16) { mpv("set_property", "geometry", `${s.w + 1}x${s.h}`); await espera(150); }
+    if (!vale()) return;
+    await mover(p.pid, s.x, s.y, vale);
+    // (justo mientras se movía se ha puesto a pantalla completa: a la esquina de su pantalla. Con un gestor de ventanas no hace falta, pero tampoco estorba)
+    await espera(60); if (completa && !vale() && p === proceso && !mini) { await mover(p.pid, s.x0, s.y0, () => completa); return; }
   }
-  if (luegoCompleta && vez === vezSitio && p === proceso) mpv("set_property", "fullscreen", true);
+  if (luegoCompleta && vale()) mpv("set_property", "fullscreen", true);
 }
 function minimizar() {
   if (!estado || !abierto() || mini) return;
@@ -206,7 +208,7 @@ function ampliar() {
   mini = null;
   telon("mini", "no");
   mpv("set_property", "border", true); mpv("set_property", "ontop", false);
-  colocar(enPixeles(p, { x: a.x + (a.width - w) / 2, y: a.y + (a.height - h) / 2, w, h }), antes.completa);     // (primero, una ventana normal: es lo que queda al salir de pantalla completa)
+  colocar(enPixeles(p, { x: a.x + (a.width - w) / 2, y: a.y + (a.height - h) / 2, w, h, x0: p.bounds.x, y0: p.bounds.y }), antes.completa);     // (primero, una ventana normal: es lo que queda al salir de pantalla completa)
   traerDelante();
 }
 

@@ -177,7 +177,7 @@ final class Dlna implements TeleAjena {
     /** La dirección del móvil por la que se llega a la tele. */
     @Override public String desde() throws Exception {
         URL u = new URL(control);
-        try (java.net.Socket s = new java.net.Socket()) { Cast.enchufe.accept(s); s.connect(new java.net.InetSocketAddress(u.getHost(), u.getPort() > 0 ? u.getPort() : 80), 4000); return s.getLocalAddress().getHostAddress(); }
+        try (java.net.Socket s = Cast.conectado(u.getHost(), u.getPort() > 0 ? u.getPort() : 80, 4000)) { return s.getLocalAddress().getHostAddress(); }
     }
 
     /** DLNA.ORG_OP=01: se puede saltar dentro del archivo; 00: es un chorro (directo). Lo mismo se dice en la ficha del vídeo y en lo que contesta el móvil al mandarlo. */
