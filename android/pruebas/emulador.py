@@ -127,7 +127,10 @@ def a_una_tele(w):
         foto("60-transmitiendo"); suena("canal")
         adb("shell", "input", "keyevent", "KEYCODE_SLEEP"); n = len(que()["pedido"]); time.sleep(45); q = que(); mira("con la pantalla apagada sigue", q["estado"] == "PLAYING" and len(q["pedido"]) > n + 8 and "fallo" not in q, q); mira("y con una sola conexión", informe()["max"] == 1 and informe()["vivas"] == 1, informe())
         adb("shell", "input", "keyevent", "KEYCODE_WAKEUP"); adb("shell", "wm", "dismiss-keyguard"); time.sleep(2)
-        adb("shell", "cmd", "statusbar", "expand-notifications"); time.sleep(1.5); foto("61-transmitir-aviso"); t = [x[0] for x in pantalla()]; mira("el aviso dice qué se ve y dónde, y se puede parar", any("Viéndose en Tele de prueba" in x for x in t) and any("Dejar de transmitir" in x or "DEJAR DE TRANSMITIR" in x for x in t), t); adb("shell", "cmd", "statusbar", "collapse"); time.sleep(1)
+        adb("shell", "cmd", "statusbar", "expand-notifications"); time.sleep(1.5); foto("61-transmitir-aviso"); l = pantalla(); yo = next((x for x in l if "Viéndose en Tele de prueba" in x[0]), None)
+        if yo and not any("dejar de transmitir" in x[0].lower() for x in l):                                   # (debajo de otros avisos sale plegado: se abre con su flecha)
+            fl = min((x for x in l if x[0] == "Expand"), key=lambda x: abs(x[2] - yo[2]), default=None); adb("shell", "input", "tap", str(fl[1]), str(fl[2])) if fl else None; time.sleep(1.5); l = pantalla()
+        t = [x[0] for x in l]; mira("el aviso dice qué se ve y dónde, y se puede parar", any("Viéndose en Tele de prueba" in x for x in t) and any("Dejar de transmitir" in x or "DEJAR DE TRANSMITIR" in x for x in t), t); adb("shell", "cmd", "statusbar", "collapse"); time.sleep(1)
     if pon("canal con Dolby 5.1", canal(1012), True): time.sleep(6); suena("Dolby 5.1")
     if pon("película con DTS, empezada", peli(2012, "mkv"), False, 30):
         mira("empieza por donde iba", w.hasta("Transmitir.estado?.pos > 30 && Transmitir.estado.pos < 45", 10), est()); suena("DTS 5.1")
