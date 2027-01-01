@@ -178,7 +178,7 @@ function sitioMini() {
 }
 /** (mpv cuenta en píxeles de verdad, y Electron en los suyos, que en una pantalla ampliada son más grandes) */
 const enPixeles = (p, r) => Object.fromEntries(Object.entries(r).map(([k, n]) => [k, Math.round(n * p.scaleFactor)]));
-let vezSitio = 0;
+let vezSitio = 0;                                          // (cambia con cada sitio nuevo y al ponerlo a pantalla completa: lo que quedara a medias ya no vale)
 async function colocar(s, luegoCompleta = false) {
   const vez = ++vezSitio, p = proceso;
   mpv("set_property", "geometry", WIN ? `${s.w}x${s.h}+${s.x}+${s.y}` : `${s.w}x${s.h}`);
@@ -187,7 +187,7 @@ async function colocar(s, luegoCompleta = false) {
     if (vez !== vezSitio || p !== proceso) return;
     await mover(p.pid, s.x, s.y);
     // (alguna vez mpv se salta el cambio de tamaño: se mira el que tiene y se le pide otra vez, con un píxel de diferencia porque lo mismo dos veces no lo atiende)
-    if (ms === 400 && osd && Math.abs(osd.w - s.w) > 16) { mpv("set_property", "geometry", `${s.w + 1}x${s.h}`); await new Promise(ok => setTimeout(ok, 150)); if (vez === vezSitio && p === proceso) await mover(p.pid, s.x, s.y); }
+    if (ms === 400 && osd && Math.abs(osd.w - s.w) > 16) { mpv("set_property", "geometry", `${s.w + 1}x${s.h}`); await new Promise(ok => setTimeout(ok, 150)); if (vez !== vezSitio || p !== proceso) return; await mover(p.pid, s.x, s.y); }
   }
   if (luegoCompleta && vez === vezSitio && p === proceso) mpv("set_property", "fullscreen", true);
 }
@@ -332,7 +332,7 @@ function evento(m) {
     if (m.name === "volume" && typeof m.data === "number") return recordarVolumen(m.data);
     if (m.name === "osd-dimensions" && m.data && m.data.w > 0 && m.data.h > 0) { osd = m.data; if (hoja.abierto()) hoja.medir(osd); else if (panel) pintarPanel(); return; }
     if (m.name === "track-list") { e.pistas = (Array.isArray(m.data) ? m.data : []).filter(p => p.type === "audio"); return; }
-    if (m.name === "fullscreen") { completa = m.data === true; if (completa && mini) ampliar(); return; }
+    if (m.name === "fullscreen") { completa = m.data === true; if (completa) vezSitio++; if (completa && mini) ampliar(); return; }
     if (m.name === "paused-for-cache") { e.esperando = m.data === true; if (e.esperando && e.sinDatos) decirCorte(e); return; }
     if (e.entrada === null || typeof m.data !== "number") return;
     if (m.name === "time-pos") { e.pos = m.data; apuntarSitioDeVezEnCuando(e); }

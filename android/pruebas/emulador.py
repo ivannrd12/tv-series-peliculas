@@ -122,6 +122,7 @@ def a_una_tele(w):
         p = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=codec_name,channels,sample_rate", "-of", "csv=p=0", f], capture_output=True, text=True); v = subprocess.run(["ffmpeg", "-hide_banner", "-i", f, "-map", "0:a", "-af", "volumedetect", "-f", "null", "-"], capture_output=True, text=True).stderr; m = re.search(r"mean_volume: (-?[\d.]+)", v)
         mira(f"{nombre}: el sonido llega en AAC y se oye ({m and m[1]} dB)", "h264" in p.stdout and "aac" in p.stdout and m and -45 < float(m[1]) < -3, [f, p.stdout, p.stderr[-300:], v[-400:]])
     canal = lambda n: f"{B}/live/ivan/secreta/{n}.ts"; peli = lambda n, x: f"{B}/movie/ivan/secreta/{n}.{x}"
+    hasta(lambda: "1 received" in adb("shell", "ping", "-c", "1", "-W", "2", "10.0.2.2"), 60)                     # (el emulador se queda a veces un rato sin red)
     pide("/cero?suelta=1")
     if pon("canal", canal(1001), True):
         foto("60-transmitiendo"); suena("canal")
